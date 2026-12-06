@@ -1,0 +1,263 @@
+<div class="shell" [class.admin-shell]="role() === 'admin'" [class.student-shell]="role() === 'student'" [class.collapsed]="collapsed()"
+  [class.mobile-open]="mobileOpen()"
+  (keydown.escape)="mobileOpen.set(false); closeNavbarPanels(); notificationsOpen.set(false)">
+  <header class="navbar">
+    <svg class="nav-waves" viewBox="0 0 1740 135" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="nav-upper-wave" x1="0" y1="1" x2="1" y2="0" gradientUnits="objectBoundingBox">
+          <stop stop-color="#e7d4ff" stop-opacity="0" />
+          <stop offset=".48" stop-color="#bb8af7" stop-opacity=".43" />
+          <stop offset=".77" stop-color="#8b39ef" stop-opacity=".67" />
+          <stop offset="1" stop-color="#f4e2ff" stop-opacity=".16" />
+        </linearGradient>
+        <linearGradient id="nav-lower-wave">
+          <stop stop-color="#ede5ff" stop-opacity="0" />
+          <stop offset=".52" stop-color="#8063fa" stop-opacity=".75" />
+          <stop offset="1" stop-color="#d8a8ff" stop-opacity=".14" />
+        </linearGradient>
+      </defs>
+      <path d="M420 80C640 178 878 82 1040 3H1450C1282 14 1256 97 1050 119C799 152 580 147 420 80Z" fill="url(#nav-upper-wave)" />
+      <path d="M846 111C1039 102 1082 24 1150 0H1380C1268 16 1235 77 1100 109C1017 130 916 130 846 111Z" fill="url(#nav-upper-wave)" />
+      <path d="M850 135C1058 151 1124 38 1220 0H1380C1240 29 1230 108 1080 135Z" fill="#faf1ff" fill-opacity=".21" />
+      <path d="M1120 135C1230 125 1258 78 1350 86C1443 94 1470 128 1556 111C1630 97 1665 75 1740 75V135Z" fill="url(#nav-lower-wave)" />
+      <path d="M1280 135C1410 93 1555 145 1740 91V135Z" fill="#f8e6ff" fill-opacity=".36" />
+      <path d="M879 134C1053 144 1128 29 1220 1M1120 135C1230 125 1258 78 1350 86C1443 94 1470 128 1556 111C1630 97 1665 75 1740 75"
+        fill="none" stroke="#fff" stroke-opacity=".65" vector-effect="non-scaling-stroke" />
+    </svg>
+    <div class="nav-identity">
+      <button class="toggle icon-button" type="button" (click)="toggleSidebar()" aria-label="Toggle navigation"
+        aria-controls="dashboard-navigation" [attr.aria-expanded]="isMobile() ? mobileOpen() : !collapsed()"><span
+          class="material-symbols-outlined" aria-hidden="true">menu</span></button>
+      <span class="brand-icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 3 1.5 8.7 12 14.4l8.2-4.45V16h2.1V8.7L12 3Zm-5.4 8.85v2.7c0 .55.85 2.35 5.4 2.35s5.4-1.8 5.4-2.35v-2.7L12 14.9l-5.4-3.05Z" />
+        </svg></span>
+      <div class="brand-copy">
+        <span class="brand-name">Edu<span>ERP</span></span>
+        <span class="brand-subtitle">Academic Management Suite</span>
+      </div>
+    </div>
+    <div class="global-search" [class.search-open]="globalSearchOpen()" [style.display]="role() === 'admin' ? 'flex' : 'none'"
+      (focusout)="leaveRecordSearch($event)">
+      <button class="icon-button search-trigger" id="navbar-search-button" type="button" title="Search records"
+        aria-label="Search records" [attr.aria-expanded]="globalSearchOpen()" (click)="focusRecordSearch()">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      </button>
+      <div class="search">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input #recordSearch type="search" role="combobox" aria-label="Search records" aria-autocomplete="list"
+          placeholder="Search records..." autocomplete="off" maxlength="80"
+          [attr.aria-expanded]="globalSearchOpen()" [attr.aria-controls]="globalSearchOpen() ? 'record-search-results' : null"
+          [attr.aria-activedescendant]="activeResultId()" [readonly]="role() !== 'admin'"
+          [value]="searchQuery()" (focus)="openSearch()" (click)="openSearch()"
+          (input)="openSearch(); updateRecordSearch(recordSearch.value)" (keydown)="handleSearchKey($event)" />
+      </div>
+      @if (globalSearchOpen()) {
+        <div class="popover search-popover">
+          @if (role() !== 'admin') {
+            <p role="status">Record search is available in the Admin Portal.</p>
+          } @else if (searchState().loading) {
+            <p role="status">Searching records…</p>
+          } @else if (searchState().error) {
+            <p role="status">{{ searchState().error }}</p>
+          } @else if (searchQuery().trim().length < 2) {
+            <p role="status">Enter at least 2 characters to search.</p>
+          } @else if (!searchResults().length) {
+            <p role="status">No matching records.</p>
+          }
+          <div id="record-search-results" role="listbox" aria-label="Record results">
+            @for (group of searchGroups(); track group.module) {
+              <div class="search-group" role="group" [attr.aria-label]="searchModules[group.module]">
+                <strong aria-hidden="true">{{ searchModules[group.module] }}</strong>
+                @for (record of group.records; track record.id) {
+                  @let resultId = 'record-' + group.module + '-' + record.id;
+                  <button class="navbar-option" type="button" role="option" tabindex="-1" [id]="resultId"
+                    [attr.aria-selected]="activeResultId() === resultId" (mousedown)="$event.preventDefault()"
+                    (click)="openRecord(group.module, record.id)">
+                    <span>{{ record.name }}</span>@if (record.code) { <small>{{ record.code }}</small> }
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </div>
+    <div class="nav-actions">
+      <div class="popup-anchor">
+        <button class="year-button" id="navbar-year-button" type="button" title="Academic year"
+          [attr.aria-label]="'Academic year: ' + (selectedYear()?.name || 'not selected')"
+          [attr.aria-expanded]="yearsOpen()" (click)="toggleNavbarPanel('years'); loadYearsIfNeeded()">
+          <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>
+          <span class="year-copy"><small>Academic year</small><strong>{{ selectedYear()?.name || 'Select year' }}</strong></span>
+          <span class="material-symbols-outlined chevron" aria-hidden="true">expand_more</span>
+        </button>
+        @if (yearsOpen()) {
+          <div class="popover year-popover" role="group" aria-label="Academic year options">
+            @if (role() !== 'admin') { <p>Academic year selection is available in the Admin Portal.</p> }
+            @else if (yearsLoading()) { <p role="status">Loading academic years…</p> }
+            @else if (yearsError()) {
+              <p role="status">{{ yearsError() }}</p>
+              <button class="navbar-option" type="button" (click)="loadYears()">Retry</button>
+            } @else if (!years().length) { <p>No academic years are available.</p> }
+            @for (year of years(); track year.id) {
+              <button class="navbar-option" type="button" [attr.aria-pressed]="selectedYear()?.id === year.id"
+                (click)="selectYear(year)"><span>{{ year.name }}</span>@if (year.is_current) { <small>Current</small> }</button>
+            }
+          </div>
+        }
+      </div>
+      <div class="popup-anchor">
+        <button class="icon-button fullscreen-button" type="button"
+          [title]="!fullscreenAvailable ? 'Fullscreen unavailable' : fullscreen() ? 'Exit fullscreen' : 'Enter fullscreen'"
+          [attr.aria-label]="fullscreen() ? 'Exit fullscreen' : 'Enter fullscreen'"
+          [attr.aria-pressed]="fullscreen()" [disabled]="!fullscreenAvailable" (click)="toggleFullscreen()">
+          <span class="material-symbols-outlined" aria-hidden="true">{{ fullscreen() ? 'fullscreen_exit' : 'fullscreen' }}</span>
+        </button>
+        @if (fullscreenError()) { <div class="popover" role="status">{{ fullscreenError() }}</div> }
+      </div>
+      <div class="popup-anchor"><button class="icon-button notification" type="button" aria-label="Notifications"
+          title="Notifications" [attr.aria-expanded]="navbarNotificationsOpen()"
+          (click)="toggleNavbarPanel('notifications')"><span class="material-symbols-outlined"
+            aria-hidden="true">notifications</span></button>@if (navbarNotificationsOpen()) { <div
+          class="popover notice-popover" role="status"><strong>Notifications</strong>
+          <p>Notifications are not available yet.</p>
+        </div> }</div>
+      <div class="popup-anchor profile-anchor" (keydown.escape)="dismissAdminProfile($event, profileTrigger)">
+        <button #profileTrigger class="profile-button" type="button" [attr.aria-expanded]="profileOpen()"
+          aria-controls="profile-menu" [attr.aria-label]="'Account menu for ' + auth.user()?.name"
+          (click)="toggleNavbarPanel('profile')"><span
+            class="avatar">{{ initials() }}</span><span class="profile-copy"><strong>{{ auth.user()?.name
+              }}</strong><span>{{ roleLabel() }}</span></span><span class="material-symbols-outlined chevron"
+            aria-hidden="true">expand_more</span></button>
+        @if (role() === 'admin') {
+            <div class="popover admin-profile-menu" id="profile-menu"
+              [class.is-open]="profileOpen()" [attr.inert]="profileOpen() ? null : ''">
+              <div class="admin-profile-heading">
+                <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+                <div class="admin-profile-identity">
+                  <strong>{{ auth.user()?.name }}</strong>
+                  <span>{{ roleLabel() }}</span>
+                  <small><span class="material-symbols-outlined" aria-hidden="true">badge</span>{{ role() | titlecase }} Portal</small>
+                </div>
+                <span class="material-symbols-outlined profile-watermark" aria-hidden="true">admin_panel_settings</span>
+              </div>
+              <div class="admin-profile-actions">
+                @for (action of adminProfileActions; track action.title) {
+                  @if (action.path; as path) {
+                    <a class="admin-profile-action" [routerLink]="path">
+                      <ng-container *ngTemplateOutlet="profileAction; context: { $implicit: action }" />
+                    </a>
+                  } @else {
+                    <button class="admin-profile-action" type="button" disabled [title]="action.description + ' (Unavailable)'">
+                      <ng-container *ngTemplateOutlet="profileAction; context: { $implicit: action }" />
+                    </button>
+                  }
+                }
+              </div>
+              <div class="admin-profile-footer">
+                <button class="admin-sign-out" type="button" [disabled]="loggingOut()" (click)="logout()">
+                  <span class="material-symbols-outlined" aria-hidden="true">logout</span>
+                  {{ loggingOut() ? 'Signing out…' : 'Sign Out' }}
+                </button>
+                @if (logoutError()) { <p role="alert">{{ logoutError() }}</p> }
+              </div>
+            </div>
+            <ng-template #profileAction let-action>
+              <span class="material-symbols-outlined profile-action-icon" aria-hidden="true">{{ action.icon }}</span>
+              <span class="profile-action-label">
+                <strong>{{ action.title }}</strong>
+                <small>{{ action.path ? action.description : 'Unavailable' }}</small>
+              </span>
+              <span class="material-symbols-outlined profile-action-chevron" aria-hidden="true">chevron_right</span>
+            </ng-template>
+        } @else if (profileOpen()) {
+            <div class="popover profile-menu" id="profile-menu">
+              <strong>{{ auth.user()?.name }}</strong><span class="profile-role">{{ roleLabel() }}</span>
+              <button type="button" disabled title="Profile is not available yet">
+                <span class="material-symbols-outlined" aria-hidden="true">person</span>My Profile (soon)
+              </button>
+              <button type="button" [disabled]="loggingOut()" (click)="logout()">
+                <span class="material-symbols-outlined" aria-hidden="true">logout</span>
+                {{ loggingOut() ? 'Signing out...' : 'Sign out' }}
+              </button>
+              @if (logoutError()) { <p role="alert">{{ logoutError() }}</p> }
+            </div>
+        }
+      </div>
+    </div>
+  </header>
+  @if (mobileOpen()) { <button class="backdrop" type="button" aria-label="Close navigation"
+    (click)="mobileOpen.set(false)"></button> }
+  <aside class="sidebar" id="dashboard-navigation" aria-label="Main navigation"
+    [attr.inert]="mobile() && !mobileOpen() ? '' : null">
+    <div class="workspace"><span class="workspace-icon"><span class="material-symbols-outlined"
+          aria-hidden="true">{{ role() === 'admin' ? 'account_balance' : 'badge' }}</span></span>
+      <div class="workspace-copy"><strong>{{ role() }} portal</strong><span>Institutional Workspace</span></div><button
+        class="sidebar-collapse" type="button" (click)="collapsed.set(true)" aria-label="Collapse navigation"><span
+          class="material-symbols-outlined" aria-hidden="true">{{ role() === 'admin' ? 'expand_less' : 'chevron_left' }}</span></button><button
+        class="mobile-close icon-button" type="button" aria-label="Close navigation"
+        (click)="mobileOpen.set(false)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+    </div>
+    @if (role() === 'admin') {
+      <label class="module-search">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input #moduleSearch type="search" placeholder="Search modules..." aria-label="Search modules"
+          aria-keyshortcuts="Control+K" [value]="moduleQuery()" (input)="moduleQuery.set(moduleSearch.value)" />
+        <kbd aria-hidden="true">Ctrl + K</kbd>
+      </label>
+    }
+    <nav class="nav-list" aria-label="Workspace navigation">
+      @for (section of visibleSections(); track section.label) {
+      <div class="nav-section" [class.nav-tree-section]="role() === 'admin' || role() === 'student'">
+        @if (role() === 'admin' || role() === 'student') {
+          <button type="button"
+          class="section-toggle" [attr.aria-label]="section.label" [attr.aria-expanded]="!!searchTerm() || isGroupOpen(section)"
+          [attr.aria-disabled]="searchTerm() ? true : null" (click)="!searchTerm() && toggleGroup(section)"><span
+            class="group-name"><span class="material-symbols-outlined"
+              aria-hidden="true">{{sectionIcon(section.label)}}</span><span>{{section.label.toLowerCase()}}</span></span><span
+            class="material-symbols-outlined group-chevron" aria-hidden="true">{{ searchTerm() || isGroupOpen(section) ? 'expand_less' :
+            'expand_more' }}</span></button> } @else { <p class="section-label">{{ section.label }}</p> }
+        @if (role() !== 'admin' && role() !== 'student' || searchTerm() || isGroupOpen(section)) {
+        <div class="section-items">
+        @for (item of section.items; track item.label) {
+        @if (item.path === '/admin/notifications' && !isAvailable(item)) {
+          <button class="nav-item" type="button" aria-label="Notifications" [attr.aria-expanded]="notificationsOpen()"
+            (click)="notificationsOpen.update(v => !v); profileOpen.set(false)">
+            <span class="material-symbols-outlined" aria-hidden="true">{{ item.icon }}</span>
+            <span class="nav-text">{{ item.label }}</span>
+          </button>
+          @if (notificationsOpen()) { <p class="nav-status" role="status">Notifications are not available yet.</p> }
+        }
+        @else if (isAvailable(item)) { <a class="nav-item" [routerLink]="item.path || ('/' + role() + '/dashboard')"
+          routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page"
+          (click)="mobileOpen.set(false)" [title]="item.label"><span class="material-symbols-outlined"
+            aria-hidden="true">{{ item.icon }}</span><span class="nav-text">{{ item.label }}</span></a> }
+        @else { <button class="nav-item unavailable" type="button" disabled
+          [attr.aria-label]="item.label + ', unavailable'" [title]="item.label + ' - unavailable'"><span
+            class="material-symbols-outlined" aria-hidden="true">{{ item.icon }}</span><span class="nav-text">{{
+            item.label }}</span><span class="soon">Soon</span></button> }
+        }
+        </div>
+        }
+      </div>
+      }
+      @if (searchTerm() && !visibleSections().length) {
+        <p class="nav-status" role="status">No matching modules.</p>
+      }
+    </nav>
+    <div class="sidebar-footer"><span class="material-symbols-outlined" aria-hidden="true">{{role() === 'admin' ?
+        'account_balance' : 'shield'}}</span><span class="footer-copy">@if(role() === 'admin'){<span
+          class="footer-brand"><strong>EduERP</strong><small>Institutional Management System</small></span>}@else{Secure
+        institutional access}</span>
+      @if (role() === 'admin') {
+        <button class="footer-settings" type="button" aria-label="System settings unavailable"
+          title="System settings are not available yet" disabled>
+          <span class="material-symbols-outlined" aria-hidden="true">settings</span>
+        </button>
+      }
+    </div>
+  </aside>
+  <div class="main-area">
+    <main class="content"><router-outlet /></main>
+  </div>
+</div>

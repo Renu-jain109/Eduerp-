@@ -1,0 +1,230 @@
+<app-success-toast></app-success-toast>
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <span>Admin Portal</span><span aria-hidden="true">/</span>
+  <span>Academic Management</span><span aria-hidden="true">/</span>
+  <strong aria-current="page">Subjects</strong>
+</nav>
+<header class="page-header subject-hero">
+  <div>
+    <span class="eyebrow">ACADEMIC MANAGEMENT</span>
+    <h1>Subjects</h1>
+    <p>Manage institutional subjects, syllabus credits, and curriculum mapping.</p>
+    <div class="subject-hero-actions">
+      <button class="primary" type="button" (click)="open()">
+        <span class="material-symbols-outlined" aria-hidden="true">add</span>Add Subject
+      </button>
+      <button type="button" (click)="exportCsv()" [disabled]="exporting()">
+        <span class="material-symbols-outlined" aria-hidden="true">download</span>{{ exporting() ? 'Exporting…' : 'Export CSV' }}
+      </button>
+    </div>
+  </div>
+</header>
+
+@if (exportError()) { <p class="notice" role="alert">{{ exportError() }}</p> }
+@if (error()) {
+  <p class="notice" role="alert">{{ error() }} <button type="button" (click)="load()">Retry</button></p>
+}
+<section class="summary subject-summary" aria-label="Subjects summary" [attr.aria-busy]="summaryLoading()">
+  @for (metric of [
+    {label:'Total Subjects', icon:'menu_book', tone:'violet', value:totals().all, note:'Across all courses and semesters'},
+    {label:'Active Subjects', icon:'check_circle', tone:'green', value:totals().active, note:statusPercent(totals().active)},
+    {label:'Total Credits', icon:'layers', tone:'violet', value:totalCredits(), note:'Combined credit weight'},
+    {label:'Inactive Subjects', icon:'pause_circle', tone:'amber', value:totals().inactive, note:statusPercent(totals().inactive)}
+  ]; track metric.label) {
+    <article [attr.data-tone]="metric.tone">
+      <span class="metric-icon material-symbols-outlined" aria-hidden="true">{{ metric.icon }}</span>
+      <div>
+        <span class="metric-label">{{ metric.label }}</span>
+        <strong>
+          @if (summaryLoading() && metric.value === null) {
+            <span class="summary-skeleton" role="status" aria-label="Loading summary"></span>
+          } @else {
+            {{ metric.value ?? 'Unavailable' }}
+          }
+        </strong>
+        <span class="metric-note">{{ metric.note }}</span>
+      </div>
+    </article>
+  }
+</section>
+@if (summaryError()) {
+  <p class="notice" role="status">Some summary data could not be refreshed. <button type="button" (click)="refreshSummary()">Retry</button></p>
+}
+@if (choicesError()) {
+  <p class="notice" role="alert">{{ choicesError() }} <button type="button" (click)="loadChoices()">Retry</button></p>
+}
+
+<section class="table-panel subjects-directory" aria-labelledby="subjects-directory-title">
+  <div class="panel-heading">
+    <div>
+      <h2 id="subjects-directory-title">Subjects Directory</h2>
+      <p>Search, filter, and manage institutional subject records.</p>
+    </div>
+    <div class="view-switch" role="group" aria-label="Directory view">
+      @for (view of [{key:'list',title:'Matrix Table',icon:'table_chart'},{key:'grid',title:'Bento Grid',icon:'grid_view'},{key:'card',title:'Curriculum View',icon:'layers'}]; track view.key) {
+        <button type="button" [class.selected]="directoryView() === view.key" [attr.aria-pressed]="directoryView() === view.key"
+          [disabled]="bulk.busy()" (click)="directoryView.set($any(view.key)); bulk.clear()">
+          <span class="material-symbols-outlined" aria-hidden="true">{{ view.icon }}</span>{{ view.title }}
+        </button>
+      }
+    </div>
+  </div>
+  <div class="subject-tools">
+    <div class="subject-search-row">
+      <div class="subject-search">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input #term aria-label="Search by subject name or code" type="search" [value]="search()"
+          (input)="search.set(term.value); bulk.clear()" (keydown.enter)="apply()"
+          placeholder="Search by subject name or code (e.g., MCA401, DBMS)...">
+      </div>
+      <button class="primary" type="button" (click)="apply()">Search</button>
+    </div>
+    <div class="subject-filters">
+      <label>Status<select #state [value]="status()" (change)="status.set(state.value); apply()">
+        <option value="">All Statuses</option><option value="active">Active</option><option value="inactive">Inactive</option>
+      </select></label>
+      <label>Course / program<select #courseInput [value]="courseFilter()" (change)="courseFilter.set(courseInput.value); semesterFilter.set(''); apply()">
+        <option value="">All Courses</option>
+        @for (course of courses(); track course.id) { <option [value]="course.id">{{ course.name }}</option> }
+      </select></label>
+      <label>Semester<select #semesterInput [value]="semesterFilter()" (change)="semesterFilter.set(semesterInput.value); apply()">
+        <option value="">All Semesters</option>
+        @for (semester of semesters(); track semester.id) {
+          @if (!courseFilter() || semester.course_id?.toString() === courseFilter()) {
+            <option [value]="semester.id">{{ semester.name }}</option>
+          }
+        }
+      </select></label>
+      <label>Subject type<select #type [value]="typeFilter()" (change)="typeFilter.set(type.value); apply()">
+        <option value="">All Types</option><option value="theory">Theory</option>
+        <option value="practical">Practical</option><option value="theory_practical">Theory + Practical</option>
+      </select></label>
+      <label>Classification<select #classification [value]="classificationFilter()" (change)="classificationFilter.set(classification.value); apply()">
+        <option value="">All Classifications</option><option value="Core">Core</option><option value="Elective">Elective</option>
+      </select></label>
+      <button class="clear-subject-filters" type="button" (click)="clear()">
+        <span class="material-symbols-outlined" aria-hidden="true">filter_alt</span>Clear Filters
+      </button>
+    </div>
+  </div>
+  @if(directoryView() === 'grid' || (directoryView() === 'list' && bulk.ids().length)){<div class="bulk-toolbar" role="group" aria-label="Bulk actions"><label><input type="checkbox" [checked]="items().length > 0 && bulk.ids().length === items().length" [disabled]="bulk.busy() || !items().length" (change)="$any($event.target).checked ? bulk.all(items()) : bulk.clear()"> Select all</label><span>{{bulk.ids().length}} selected</span><button type="button" [disabled]="bulk.busy() || !bulk.ids().length" (click)="bulk.clear()">Clear selection</button><button type="button" [disabled]="bulk.busy() || !bulk.eligible(items(),'archive').length" (click)="runBulk('archive')">Bulk Archive</button><button type="button" [disabled]="bulk.busy() || !bulk.eligible(items(),'restore').length" (click)="runBulk('restore')">Bulk Restore</button>@if(bulk.busy()){<span role="status">Processing...</span>}</div>}@if(bulk.report()){<p class="bulk-report" role="status">{{bulk.report()}}</p>}
+
+  @if (directoryView() === 'list') {
+    <div class="table-scroll subject-matrix">
+      <table>
+        <thead><tr>
+          <th scope="col" class="subject-select">
+            <input type="checkbox" aria-label="Select all subjects on this page" [disabled]="loading() || bulk.busy() || !items().length"
+              [checked]="items().length > 0 && bulk.ids().length === items().length"
+              [indeterminate]="bulk.ids().length > 0 && bulk.ids().length < items().length"
+              (change)="$any($event.target).checked ? bulk.all(items()) : bulk.clear()">
+          </th>
+          @for (column of columns; track column.key) {
+            <th scope="col" [attr.aria-sort]="sort() === column.key ? (order() === 'asc' ? 'ascending' : 'descending') : null">
+              <button type="button" [disabled]="bulk.busy()" (click)="sortColumn(column.key)">
+                {{ column.title }}<span class="material-symbols-outlined" aria-hidden="true">{{ sort() === column.key ? (order() === 'asc' ? 'arrow_upward' : 'arrow_downward') : 'unfold_more' }}</span>
+              </button>
+            </th>
+          }
+          <th scope="col">Status</th><th scope="col">Actions</th>
+        </tr></thead>
+        <tbody>
+          @if (loading() || error()) {
+            <tr><td colspan="10" class="empty">{{ loading() ? 'Loading…' : 'Records unavailable.' }}</td></tr>
+          } @else if (!items().length) {
+            <tr><td colspan="10">
+              <div class="erp-empty-state">
+                <span class="erp-empty-icon material-symbols-outlined" aria-hidden="true">add_box</span>
+                <strong>No subjects found</strong><p>Create a record or change your filters.</p>
+                <button type="button" class="erp-empty-button" (click)="open()">+ Add Subject</button>
+              </div>
+            </td></tr>
+          } @else {
+            @for (item of items(); track item.id) {
+              @let mappedCourses = this.mappedCourses(item);
+              @let mappedSemesters = this.mappedSemesters(item);
+              @let classes = classifications(item);
+              <tr class="record-row" [class.subject-selected]="bulk.selected(item.id)">
+                <td data-label="Select" class="subject-select"><input type="checkbox" [attr.aria-label]="'Select ' + item.name"
+                  [checked]="bulk.selected(item.id)" [disabled]="bulk.busy()" (change)="bulk.toggle(item.id)"></td>
+                <td data-label="Subject Code"><span class="subject-tag subject-code">{{ item.code }}</span></td>
+                <td data-label="Subject Name"><strong>{{ item.name }}</strong></td>
+                <td data-label="Course (Mapped)">
+                  @if (mappedCourses.length) {
+                    <span class="subject-tag course-tag" [title]="mappedCourses[0]">{{ mappedCourses[0] }}</span>
+                    @if (mappedCourses.length > 1) { <span class="subject-tag course-extra" [title]="mappedCourses.slice(1).join(', ')">+{{ mappedCourses.length - 1 }}</span> }
+                  } @else { {{ item.mappings ? '—' : 'Unavailable' }} }
+                </td>
+                <td data-label="Semester (Mapped)">
+                  @if (mappedSemesters.length) {
+                    <span [title]="mappedSemesters.join(', ')">{{ mappedSemesters[0] }}</span>
+                    @if (mappedSemesters.length > 1) { <span class="subject-tag course-extra" [title]="mappedSemesters.slice(1).join(', ')">+{{ mappedSemesters.length - 1 }}</span> }
+                  } @else { {{ item.mappings ? '—' : 'Unavailable' }} }
+                </td>
+                <td data-label="Credits" class="subject-credit">{{ item.credits }}</td>
+                <td data-label="Type"><span class="subject-tag">{{ typeLabel(item.subject_type) }}</span></td>
+                <td data-label="Classification">
+                  @for (classification of classes; track classification) {
+                    <span class="subject-tag classification-tag" [class.elective]="classification === 'Elective'">{{ classification }}</span>
+                  } @empty { {{ item.mappings ? '—' : 'Unavailable' }} }
+                </td>
+                <td data-label="Status"><span class="badge subject-status" [class.active]="item.status === 'active'">{{ item.status === 'active' ? 'Active' : 'Inactive' }}</span></td>
+                <td data-label="Actions">
+                  <div class="actions subject-actions">
+                    <button type="button" title="View" [attr.aria-label]="'View ' + item.name" (click)="open(item, true)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+                    <button type="button" title="Edit" [attr.aria-label]="'Edit ' + item.name" [disabled]="bulk.busy()" (click)="open(item)"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
+                    <button type="button" title="More actions" [attr.aria-label]="'More actions for ' + item.name" [disabled]="bulk.busy()" [attr.popovertarget]="'subject-actions-' + item.id"><span class="material-symbols-outlined" aria-hidden="true">more_vert</span></button>
+                    <div class="subject-action-menu" popover [id]="'subject-actions-' + item.id" #menu>
+                      <button type="button" (click)="menu.hidePopover(); openCurriculum(item)">Manage curriculum</button>
+                      <button type="button" (click)="menu.hidePopover(); confirm(item, item.status === 'active' ? 'archive' : 'restore')">{{ item.status === 'active' ? 'Archive' : 'Restore' }}</button>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else { @if(loading()){<div class="empty">Loading records...</div>}@else if(error()){<div class="empty">Records unavailable.</div>}@else if(!items().length){<div class="erp-empty-state"><span class="erp-empty-icon material-symbols-outlined" aria-hidden="true">add_box</span><strong>No subjects found</strong><p>Create a record or change your filters.</p><button type="button" class="erp-empty-button" (click)="open()">+ Add Subject</button></div>}@else{<div class="directory-cards semester-views" [class.single-column]="directoryView() === 'card'">@for(item of items();track item.id){@if(directoryView() === 'card'){<article class="directory-card semester-card"><div class="directory-card-head semester-card-head"><span class="directory-icon material-symbols-outlined" aria-hidden="true">menu_book</span><div class="semester-heading"><strong>{{$any(item).name}}</strong><span>{{$any(item).code}}</span></div><span class="badge" [class.active]="item.status === 'active'">{{item.status === 'active' ? 'Active' : 'Archived'}}</span></div><div class="directory-details semester-details"><div><span class="material-symbols-outlined" aria-hidden="true">account_balance</span><span>Department</span><strong>{{item.department_name || choiceName(departments(),item.department_id)}}</strong></div><div><span class="material-symbols-outlined" aria-hidden="true">grade</span><span>Credits</span><strong>{{$any(item).credits}}</strong></div><div><span class="material-symbols-outlined" aria-hidden="true">category</span><span>Type</span><strong>{{$any(item).subject_type}}</strong></div>@if($any(item).description){<div><span class="material-symbols-outlined">description</span><span>Description</span><strong class="card-description">{{$any(item).description}}</strong></div>}<span class="semester-illustration material-symbols-outlined" aria-hidden="true">menu_book</span></div><div class="semester-links"><button type="button" (click)="openCurriculum(item)"><span class="material-symbols-outlined">menu_book</span>View Mappings</button></div><div class="actions semester-actions"><button type="button" title="View" [attr.aria-label]="'View '+$any(item).name" (click)="open(item,true)"><span class="material-symbols-outlined">visibility</span><span>View</span></button><button type="button" title="Edit" class="edit" [attr.aria-label]="'Edit '+$any(item).name" (click)="open(item)"><span class="material-symbols-outlined">edit</span><span>Edit</span></button>@if(item.status === 'active'){<button type="button" class="archive" title="Archive" [attr.aria-label]="'Archive '+$any(item).name" (click)="confirm(item,'archive')"><span class="material-symbols-outlined">archive</span><span>Archive</span></button>}@else{<button type="button" class="restore" title="Restore" [attr.aria-label]="'Restore '+$any(item).name" (click)="confirm(item,'restore')"><span class="material-symbols-outlined">unarchive</span><span>Restore</span></button>}</div></article>}@else{<article class="directory-card"><div class="directory-card-head">@if(directoryView() === 'grid'){<label class="bulk-check"><span class="sr-only">Select record</span><input type="checkbox" [checked]="bulk.selected(item.id)" [disabled]="bulk.busy()" (change)="bulk.toggle(item.id)"></label>}<span class="directory-icon material-symbols-outlined">school</span><strong>{{$any(item).name}}</strong><span class="badge" [class.active]="item.status === 'active'">{{item.status}}</span></div><div class="directory-details"><span>Code: {{$any(item).code}}</span><span>Department: {{item.department_name || choiceName(departments(),item.department_id)}}</span><span>Credits: {{$any(item).credits}}</span><span>Type: {{$any(item).subject_type}}</span><button type="button" (click)="openCurriculum(item)">Manage curriculum</button></div><div class="actions"><button type="button" title="View" aria-label="View record" (click)="open(item,true)"><span class="material-symbols-outlined">visibility</span></button><button type="button" class="edit" title="Edit" aria-label="Edit record" (click)="open(item)"><span class="material-symbols-outlined">edit</span></button>@if(item.status === 'active'){<button type="button" class="archive" title="Archive" aria-label="Archive record" (click)="confirm(item,'archive')"><span class="material-symbols-outlined">archive</span></button>}@else{<button type="button" class="restore" title="Restore" aria-label="Restore record" (click)="confirm(item,'restore')"><span class="material-symbols-outlined">unarchive</span></button>}</div></article>}}</div>} }
+  <div class="table-footer subject-pagination">
+    <span>
+      @if (loading()) { Loading… }
+      @else if (total() === null) { Matching count unavailable }
+      @else if (total()) { Showing {{ (page() - 1) * pageSize() + 1 }} to {{ (page() - 1) * pageSize() + items().length }} of {{ total() }} records }
+      @else { Showing 0 records }
+    </span>
+    <div>
+      <select #size aria-label="Records per page" [value]="pageSize().toString()" [disabled]="loading() || bulk.busy()"
+        (change)="pageSize.set(+size.value); apply()">
+        @for (limit of [10, 25, 50]; track limit) { <option [value]="limit">{{ limit }} per page</option> }
+      </select>
+      <button type="button" aria-label="Previous page" [disabled]="loading() || bulk.busy() || page() <= 1" (click)="changePage(-1)">
+        <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+      </button>
+      @for (number of pageButtons(); track number) {
+        <button type="button" [class.current-page]="number === page()" [attr.aria-current]="number === page() ? 'page' : null"
+          [disabled]="loading() || bulk.busy()" (click)="changePage(number - page())">{{ number }}</button>
+      }
+      <button type="button" aria-label="Next page" [disabled]="loading() || bulk.busy() || page() >= pages()" (click)="changePage(1)">
+        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+      </button>
+    </div>
+  </div>
+</section>
+<dialog #formDialog [class.erp-record-editor]="mode() !== 'view'" [class.subject-form-dialog]="mode() !== 'view'" aria-labelledby="subject-dialog-title"
+  [attr.aria-describedby]="mode() === 'view' ? null : 'subject-form-description'">
+  <header class="erp-editor-heading">
+    @if (mode() !== 'view') { <span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">menu_book</span> }
+    <div>
+      <h2 id="subject-dialog-title">{{ mode() === 'view' ? 'View' : mode() === 'edit' ? 'Edit' : 'Add' }} Subject</h2>
+      @if (mode() !== 'view') {
+        <p id="subject-form-description">Set the subject code, name, credits, type, and department.</p>
+      }
+    </div>
+    <button type="button" aria-label="Close" [disabled]="saving()" (click)="close()">&times;</button>
+  </header>
+  @if(mode() === 'view'){<div class="structure-details"><div><span>Code</span><strong>{{selected()?.code}}</strong></div><div><span>Name</span><strong>{{selected()?.name}}</strong></div><div><span>Credits</span><strong>{{selected()?.credits}}</strong></div><div><span>Subject type</span><strong>{{selected()?.subject_type}}</strong></div><div class="detail-wide"><span>Description</span><strong>{{selected()?.description || 'No description provided.'}}</strong></div><div><span>Department</span><strong>{{choiceName(departments(),selected()?.department_id)}}</strong></div><div><span>Status</span><strong>{{selected()?.status}}</strong></div></div>@if(formError()){<p class="form-error" role="alert">{{formError()}}</p>}<footer><button type="button" (click)="close()">Close</button></footer>}@else{<form [formGroup]="form" (ngSubmit)="save()"><fieldset [disabled]="saving()"><label><span class="erp-field-label">Subject code <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">tag</span><input placeholder="e.g. MCA401" formControlName="code" maxlength="30" required></span><small class="erp-input-help">Unique subject identification code</small></label><label><span class="erp-field-label">Subject name <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">menu_book</span><input placeholder="e.g. Database Management" formControlName="name" maxlength="150" required></span><small class="erp-input-help">Enter the full name of the subject</small></label><label><span class="erp-field-label">Credits <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">layers</span><input placeholder="Enter credits" type="number" formControlName="credits" min="0" max="999.9" step="0.1" required><span class="erp-input-unit" aria-hidden="true">Cr</span></span><small class="erp-input-help">Total credit value for this subject</small></label><label><span class="erp-field-label">Subject type <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">category</span><select formControlName="subject_type"><option value="theory">Theory</option><option value="practical">Practical</option><option value="theory_practical">Theory &amp; Practical</option></select></span><small class="erp-input-help">Select the type of subject</small></label><label class="subject-form-description-field"><span class="erp-field-label erp-optional-label">Description <span class="erp-optional">Optional</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">description</span><textarea placeholder="Enter a brief overview…" formControlName="description" rows="3"></textarea></span></label><label><span class="erp-field-label">Department <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">account_balance</span><select formControlName="department_id"><option [ngValue]="0">Select department</option>@for(d of departments();track d.id){@if(d.status === 'active'){<option [ngValue]="d.id">{{d.name}}</option>}}</select></span><small class="erp-input-help">Choose the department offering this subject</small></label></fieldset>@if(formError()){<p class="form-error" role="alert">{{formError()}}</p>}<footer><button type="button" (click)="close()"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Cancel</span></button><button class="primary" type="submit" [disabled]="saving()"><span class="material-symbols-outlined" aria-hidden="true">check</span><span>{{saving() ? 'Saving...' : 'Save Subject'}}</span></button></footer></form>}</dialog>
+<dialog #confirmDialog [attr.aria-label]="action() + ' Subject'"><h2>{{action() === 'archive' ? 'Archive' : 'Restore'}} Subject?</h2><p>{{action() === 'archive' ? 'Deactivate' : 'Reactivate'}} this record?</p>@if(formError()){<p class="form-error" role="alert">{{formError()}}</p>}<footer><button type="button" [disabled]="saving()" (click)="closeConfirm()">Cancel</button><button type="button" [disabled]="saving()" [class.destructive]="action() === 'archive'" [class.primary]="action() === 'restore'" (click)="perform()">{{saving() ? 'Working...' : action() === 'archive' ? 'Archive' : 'Restore'}}</button></footer></dialog>
+<dialog #mappingConfirmDialog aria-label="Confirm curriculum mapping status"><h2>{{pendingMapping()?.status === 'active' ? 'Archive' : 'Restore'}} curriculum mapping?</h2><p>Confirm this change to the curriculum mapping.</p>@if(formError()){<p class="form-error" role="alert">{{formError()}}</p>}<footer><button type="button" [disabled]="saving()" (click)="closeMappingConfirm()">Cancel</button><button type="button" [disabled]="saving()" [class.destructive]="pendingMapping()?.status === 'active'" [class.primary]="pendingMapping()?.status !== 'active'" (click)="mappingStatus()">{{saving() ? 'Working...' : pendingMapping()?.status === 'active' ? 'Archive' : 'Restore'}}</button></footer></dialog>
+<dialog #curriculumDialog aria-label="Manage curriculum"><header><h2>Curriculum mappings</h2><button type="button" aria-label="Close" (click)="closeCurriculum()">×</button></header><div class="curriculum"><h3>Curriculum mappings</h3>@if(detailLoading()){<p>Loading mappings...</p>}@else if(!mappings().length){<p>No curriculum mappings.</p>}@else{@for(m of mappings();track m.id){<div class="mapping"><span>{{choiceName(courses(),m.course_id)}} / {{choiceName(semesters(),m.semester_id)}} · {{m.is_elective ? 'Elective' : 'Compulsory'}} · {{m.status}}</span><div class="mapping-actions"><button type="button" [disabled]="saving()" (click)="toggleElective(m)">{{m.is_elective ? 'Mark compulsory' : 'Mark elective'}}</button><button type="button" [disabled]="saving()" (click)="confirmMapping(m)">{{m.status === 'active' ? 'Archive' : 'Restore'}}</button></div></div>}}<form [formGroup]="mappingForm" (ngSubmit)="addMapping()"><fieldset [disabled]="saving() || choicesError() !== ''"><label>Course<select formControlName="course_id"><option [ngValue]="0">Select course</option>@for(c of courses();track c.id){@if(c.status === 'active'){<option [ngValue]="c.id">{{c.name}}</option>}}</select></label><label>Semester<select formControlName="semester_id"><option [ngValue]="0">Select semester</option>@for(s of semesters();track s.id){@if(s.status === 'active' && s.course_id === mappingForm.controls.course_id.value){<option [ngValue]="s.id">{{s.name}}</option>}}</select></label><label class="check"><input type="checkbox" formControlName="is_elective"> Elective</label><button type="submit" [disabled]="saving()">Add mapping</button></fieldset></form></div>@if(formError()){<p class="form-error" role="alert">{{formError()}}</p>}<footer><button type="button" (click)="closeCurriculum()">Close</button></footer></dialog>

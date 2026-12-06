@@ -1,0 +1,214 @@
+<div class="page-wrapper">
+    <!-- Ambient Background Glow Orbs -->
+    <div class="bg-orb orb-1"></div>
+    <div class="bg-orb orb-2"></div>
+
+    <!-- Top Header Bar -->
+    <div class="top-bar">
+        <button type="button" class="pill-btn" (click)="goBackToPortals()">
+            <span class="arrow">←</span> Back to Portals
+        </button>
+        <div class="status-pill">
+            <span class="dot"></span>
+            {{ isSignUp() ? config().roleTag.toUpperCase() + ' ACTIVATION' : config().badge }}
+        </div>
+    </div>
+
+    <!-- Main Card Container (Exact Same Sliding Animation) -->
+    <div class="container" [class.right-panel-active]="isSignUp()">
+
+        <!-- Activate Account (Sign Up) Form -->
+        <div class="form-container sign-up-container">
+            <form [formGroup]="signUpForm" (ngSubmit)="onSignUp()">
+                <span class="badge-tag">{{ config().badge }}</span>
+                <h1>{{ config().signUpTitle }}</h1>
+                <p class="subtitle">{{ config().signUpSubtitle }}</p>
+
+                <div class="input-row">
+                    <div class="input-group">
+                        <label>{{ config().signUpIdLabel }}</label>
+                        <input type="text" [placeholder]="config().signUpIdPlaceholder" formControlName="userId" />
+                        @if (signUpForm.get('userId')?.touched && signUpForm.get('userId')?.invalid) {
+                        <span class="error">Required</span>
+                        }
+                    </div>
+
+                    <div class="input-group">
+                        <label>Full Name</label>
+                        <input type="text" placeholder="Enter Full Name" formControlName="fullName" />
+                        @if (signUpForm.get('fullName')?.touched && signUpForm.get('fullName')?.invalid) {
+                        <span class="error">Required</span>
+                        }
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>Official Email</label>
+                    <input type="email" placeholder="name@institution.edu" formControlName="email" />
+                    @if (signUpForm.get('email')?.touched && signUpForm.get('email')?.invalid) {
+                    <span class="error">Valid email is required</span>
+                    }
+                </div>
+
+                <div class="input-group">
+                    <label>Create Password</label>
+                    <div class="password-wrapper">
+                        <input [type]="showSignUpPassword() ? 'text' : 'password'" placeholder="Minimum 12 characters"
+                            formControlName="password" />
+                        <button type="button" class="eye-btn" (click)="showSignUpPassword.set(!showSignUpPassword())">
+                            {{ showSignUpPassword() ? 'Hide' : 'Show' }}
+                        </button>
+                    </div>
+                    @if (signUpForm.get('password')?.touched && signUpForm.get('password')?.invalid) {
+                    <span class="error">Minimum 12 characters required</span>
+                    }
+                </div>
+
+                <div class="input-group">
+                    <label for="activation-code">Activation code</label>
+                    <input id="activation-code" type="text" formControlName="activationCode" autocomplete="off" />
+                    @if (signUpForm.get('activationCode')?.touched && signUpForm.get('activationCode')?.invalid) { <span class="error">Enter your 64-character activation code</span> }
+                </div>
+                <p role="status">{{ message() }}</p>
+                <button type="submit" class="btn-submit" [disabled]="loading()">
+                    <span>Activate Account</span>
+                    <span class="btn-arrow">→</span>
+                </button>
+            </form>
+        </div>
+
+        <!-- Sign In Form -->
+        <div class="form-container sign-in-container">
+            <form [formGroup]="signInForm" (ngSubmit)="onSignIn()">
+                <span class="badge-tag">{{ config().badge }}</span>
+                <h1>{{ config().signInTitle }}</h1>
+                <p class="subtitle">{{ config().signInSubtitle }}</p>
+
+                <div class="input-group">
+                    <label>{{ config().idLabel }}</label>
+                    <input type="text" [placeholder]="config().idPlaceholder" formControlName="email" />
+                    @if (signInForm.get('email')?.touched && signInForm.get('email')?.invalid) {
+                    <span class="error">This field is required</span>
+                    }
+                </div>
+
+                <div class="input-group">
+                    <label>Password</label>
+                    <div class="password-wrapper">
+                        <input [type]="showSignInPassword() ? 'text' : 'password'" placeholder="••••••••••••"
+                            formControlName="password" />
+                        <button type="button" class="eye-btn" (click)="showSignInPassword.set(!showSignInPassword())">
+                            {{ showSignInPassword() ? 'Hide' : 'Show' }}
+                        </button>
+                    </div>
+                    @if (signInForm.get('password')?.touched && signInForm.get('password')?.invalid) {
+                    <span class="error">Password is required</span>
+                    }
+                </div>
+
+                <div class="form-options">
+                    <label class="checkbox-label" hidden>
+                        <input type="checkbox" formControlName="rememberMe" />
+                        <span>Remember me</span>
+                    </label>
+                    <a href="javascript:void(0)" class="forgot-link">Forgot password?</a>
+                </div>
+
+                <p role="status" aria-live="polite">{{ message() }}</p>
+                <button type="submit" class="btn-submit" [disabled]="loading()">
+                    <span>Sign In to Workspace</span>
+                    <span class="btn-arrow">→</span>
+                </button>
+            </form>
+        </div>
+
+        <!-- Sliding Midnight Overlay Panel -->
+        <div class="overlay-container">
+            <div class="overlay">
+                <svg class="aurora-wave" viewBox="0 0 600 450" fill="none" xmlns="http://w3.org">
+                    <defs>
+                        <linearGradient id="waveGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.6" />
+                            <stop offset="50%" stop-color="#6366F1" stop-opacity="0.4" />
+                            <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.65" />
+                        </linearGradient>
+                        <linearGradient id="waveGrad2" x1="100%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.55" />
+                            <stop offset="100%" stop-color="#7C3AED" stop-opacity="0.1" />
+                        </linearGradient>
+                    </defs>
+                    <path d="M120,-30 C210,120 340,40 430,170 C520,300 480,380 610,420" stroke="url(#waveGrad1)"
+                        stroke-width="1.4" />
+                    <path d="M145,-30 C235,115 360,35 450,165 C540,295 495,375 620,410" stroke="url(#waveGrad1)"
+                        stroke-width="1.3" />
+                    <path d="M170,-30 C260,110 380,30 470,160 C560,290 510,370 630,400" stroke="url(#waveGrad1)"
+                        stroke-width="1.2" />
+                    <path d="M195,-30 C285,105 400,25 490,155 C580,285 525,365 640,390" stroke="url(#waveGrad2)"
+                        stroke-width="1.1" />
+                    <path d="M220,-30 C310,100 420,20 510,150 C600,280 540,360 650,380" stroke="url(#waveGrad2)"
+                        stroke-width="1" />
+                    <path d="M245,-30 C335,95 440,15 530,145 C620,275 555,355 660,370" stroke="url(#waveGrad2)"
+                        stroke-width="0.9" />
+                </svg>
+
+                <!-- Left Overlay -->
+                <div class="overlay-panel overlay-left">
+                    <div class="brand-header">
+                        <div class="brand-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"
+                                stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+                                <path d="M6 12v5c3 3 9 3 12 0v-5" />
+                            </svg>
+                        </div>
+                        <span class="brand-name">EduERP</span>
+                        <span class="brand-role">{{ config().roleTag }}</span>
+                    </div>
+
+                    <h2>Already Activated?</h2>
+                    <p class="overlay-desc">{{ config().signInSubtitle }}</p>
+
+                    <ul class="feature-list">
+                        @for (item of config().features; track item) {
+                        <li>{{ item }}</li>
+                        }
+                    </ul>
+
+                    <button type="button" class="btn-ghost" (click)="toggleMode(false)">
+                        <span class="btn-arrow-left">←</span> Back to Sign In
+                    </button>
+                </div>
+
+                <!-- Right Overlay -->
+                <div class="overlay-panel overlay-right">
+                    <div class="brand-header">
+                        <div class="brand-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"
+                                stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+                                <path d="M6 12v5c3 3 9 3 12 0v-5" />
+                            </svg>
+                        </div>
+                        <span class="brand-name">EduERP</span>
+                        <span class="brand-role">{{ config().roleTag }}</span>
+                    </div>
+
+                    <h2>{{ config().overlayHeading }}</h2>
+                    <p class="overlay-desc">{{ config().overlayDesc }}</p>
+
+                    <ul class="feature-list">
+                        @for (item of config().features; track item) {
+                        <li>{{ item }}</li>
+                        }
+                    </ul>
+
+                    <button type="button" class="btn-ghost" [hidden]="currentRole() === 'admin'" (click)="toggleMode(true)">
+                        Activate Account <span class="btn-arrow">→</span>
+                    </button>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+</div>

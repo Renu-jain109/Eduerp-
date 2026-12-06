@@ -1,0 +1,473 @@
+<div class="fd-shell">
+  <main class="fd-canvas">
+
+    <!-- ═══════════════════════════════════════════════════
+         HERO BANNER
+    ════════════════════════════════════════════════════ -->
+    <section class="fd-hero">
+      <div class="fd-hero-glow"></div>
+
+      <div class="fd-hero-left">
+        <!-- Breadcrumb badge -->
+        <div class="fd-workspace-tag">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+            <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+          </svg>
+          <span>FACULTY WORKSPACE • COMPUTER APPLICATIONS</span>
+        </div>
+
+        <!-- Welcome greeting -->
+        <h1 class="fd-hero-title">Welcome back, {{ facultyName }} <span class="fd-wave">👋</span></h1>
+        <p class="fd-hero-subtitle">
+          {{ facultyProfile()?.designation || 'Faculty' }}, Department of {{ facultyProfile()?.department_name || 'Computer Applications' }}
+          &nbsp;•&nbsp; Manage live lectures, attendance, internal marks, and mentoring.
+        </p>
+      </div>
+
+      <div class="fd-hero-right">
+        <!-- Sem + Year pill -->
+        <div class="fd-year-pill">
+          <span>{{ currentYearLabel() }}</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="fd-caret">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+          <select [ngModel]="selectedYearId()" (ngModelChange)="onYearChange($event)"
+            [disabled]="yearsLoading() || !academicYears.length" class="fd-year-select">
+            <option *ngFor="let yr of academicYears" [value]="yr.id">{{ yr.label }}</option>
+          </select>
+        </div>
+
+        <!-- Action buttons -->
+        <div class="fd-hero-actions">
+          <button class="fd-btn-outline" (click)="markAttendance()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+            </svg>
+            Mark Attendance
+          </button>
+          <button class="fd-btn-solid" (click)="createAssignment()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            Create Assignment
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════
+         KPI STATS ROW
+    ════════════════════════════════════════════════════ -->
+    <section class="fd-kpi-grid">
+
+      <!-- Assigned Courses -->
+      <div class="fd-kpi-card">
+        <div class="fd-kpi-icon fd-icon-purple">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+          </svg>
+        </div>
+        <div class="fd-kpi-body">
+          <span class="fd-kpi-label">Assigned Courses &amp; Sections</span>
+          <div class="fd-kpi-val-row">
+            <span class="fd-kpi-value">
+              <ng-container *ngIf="!allocationsLoading(); else kpiLoad">{{ assignedCount() }}</ng-container>
+            </span>
+          </div>
+          <span class="fd-kpi-sub">{{ assignedCount() }} Batches</span>
+        </div>
+      </div>
+
+      <!-- Total Students -->
+      <div class="fd-kpi-card">
+        <div class="fd-kpi-icon fd-icon-indigo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+        </div>
+        <div class="fd-kpi-body">
+          <span class="fd-kpi-label">Total Students Taught</span>
+          <div class="fd-kpi-val-row">
+            <span class="fd-kpi-value">
+              <ng-container *ngIf="!allocationsLoading(); else kpiLoad">—</ng-container>
+            </span>
+          </div>
+          <span class="fd-kpi-sub">MCA Roster</span>
+        </div>
+      </div>
+
+      <!-- Avg Attendance -->
+      <div class="fd-kpi-card">
+        <div class="fd-kpi-icon fd-icon-green">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+          </svg>
+        </div>
+        <div class="fd-kpi-body">
+          <span class="fd-kpi-label">Avg. Class Attendance</span>
+          <div class="fd-kpi-val-row">
+            <span class="fd-kpi-value">
+              <ng-container *ngIf="avgAttendancePct() !== null; else kpiDash">{{ avgAttendancePct() }}%</ng-container>
+            </span>
+            <span class="fd-kpi-badge fd-badge-green" *ngIf="avgAttendancePct() !== null">Live</span>
+          </div>
+          <span class="fd-kpi-sub">Min required: 75.0%</span>
+        </div>
+      </div>
+
+      <!-- Pending Evaluations -->
+      <div class="fd-kpi-card">
+        <div class="fd-kpi-icon fd-icon-orange">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="16" y1="13" x2="8" y2="13"/>
+            <line x1="16" y1="17" x2="8" y2="17"/>
+            <polyline points="10 9 9 9 8 9"/>
+          </svg>
+        </div>
+        <div class="fd-kpi-body">
+          <span class="fd-kpi-label">Pending Evaluations</span>
+          <div class="fd-kpi-val-row">
+            <span class="fd-kpi-value">{{ pendingEvalCount() }}</span>
+            <span class="fd-kpi-badge fd-badge-orange">Grading Queue</span>
+          </div>
+          <span class="fd-kpi-sub">Assignments &amp; internal tests</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════
+         TODAY'S TIMETABLE & LIVE CLASS CONSOLE
+    ════════════════════════════════════════════════════ -->
+    <section class="fd-surface-card">
+      <div class="fd-card-header">
+        <div class="fd-card-title-group">
+          <div class="fd-card-icon-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="4" width="18" height="18" rx="2"/>
+              <line x1="16" y1="2" x2="16" y2="6"/>
+              <line x1="8" y1="2" x2="8" y2="6"/>
+              <line x1="3" y1="10" x2="21" y2="10"/>
+            </svg>
+          </div>
+          <div>
+            <h2>Today's Timetable &amp; Live Class Console</h2>
+            <p>Launch live attendance rosters, verify session status, and track real-time class turnout.</p>
+          </div>
+        </div>
+        <!-- Date tabs -->
+        <div class="fd-date-tabs">
+          <button *ngFor="let tab of dateTabs; let i = index"
+            class="fd-date-tab"
+            [class.fd-date-tab--active]="selectedDateTab() === i"
+            (click)="selectedDateTab.set(i)">
+            {{ tab.short }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Class cards -->
+      <div class="fd-class-cards" *ngIf="!timetableLoading(); else loadingBlock">
+        <ng-container *ngIf="todayEntries().length > 0; else noClasses">
+          <div class="fd-class-card" *ngFor="let card of todayEntries()" [ngClass]="'fd-class-card--' + card.status">
+            <div class="fd-class-card-top">
+              <span class="fd-subject-code">{{ card.subjectCode }}</span>
+              <span class="fd-status-badge" [ngClass]="'fd-status--' + card.status">
+                <span class="fd-status-dot"></span>
+                {{ card.status === 'live' ? '● Live Now' : card.status === 'marked' ? '✓ Marked' : 'Upcoming' }}
+              </span>
+            </div>
+            <div class="fd-class-name">{{ card.subjectName }}</div>
+            <div class="fd-class-meta">{{ card.courseName }} {{ card.semesterName }} • Sec {{ card.sectionName }}</div>
+            <div class="fd-class-details">
+              <span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                </svg>
+                {{ card.startTime }} – {{ card.endTime }}
+              </span>
+              <span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M3 21h18M5 21V7l7-4 7 4v14"/>
+                </svg>
+                {{ card.room }}
+              </span>
+            </div>
+            <button class="fd-roster-btn" (click)="openAttendanceRoster(card)">Open Attendance Roster</button>
+          </div>
+        </ng-container>
+
+        <ng-template #noClasses>
+          <div class="fd-empty-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="3" y="4" width="18" height="18" rx="2"/>
+              <line x1="16" y1="2" x2="16" y2="6"/>
+              <line x1="8" y1="2" x2="8" y2="6"/>
+              <line x1="3" y1="10" x2="21" y2="10"/>
+            </svg>
+            <span>No classes scheduled for this day.</span>
+          </div>
+        </ng-template>
+      </div>
+
+      <ng-template #loadingBlock>
+        <div class="fd-loading-row">
+          <div class="fd-skeleton" *ngFor="let _ of [1,2,3,4]"></div>
+        </div>
+      </ng-template>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════
+         ASSIGNMENT & INTERNAL MARKS EVALUATION QUEUE
+    ════════════════════════════════════════════════════ -->
+    <section class="fd-surface-card">
+      <div class="fd-card-header fd-card-header--wrap">
+        <div class="fd-card-title-group">
+          <div class="fd-card-icon-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="16" y1="13" x2="8" y2="13"/>
+              <line x1="16" y1="17" x2="8" y2="17"/>
+            </svg>
+          </div>
+          <div>
+            <h2>Assignment &amp; Internal Marks Evaluation Queue</h2>
+            <p>Score submissions, auto-compute CBCS letter grades &amp; grade points, and publish verified internal marks.</p>
+          </div>
+        </div>
+        <div class="fd-eval-header-actions">
+          <!-- Tab pills -->
+          <div class="fd-eval-tabs">
+            <button class="fd-eval-tab" [class.fd-eval-tab--active]="evalTab() === 'pending'" (click)="evalTab.set('pending')">
+              Pending Grading <span class="fd-eval-count">{{ pendingEvalCount() }}</span>
+            </button>
+            <button class="fd-eval-tab" [class.fd-eval-tab--active]="evalTab() === 'submitted'" (click)="evalTab.set('submitted')">
+              Submitted <span class="fd-eval-count">{{ submittedEvalCount() }}</span>
+            </button>
+            <button class="fd-eval-tab" [class.fd-eval-tab--active]="evalTab() === 'published'" (click)="evalTab.set('published')">
+              Published <span class="fd-eval-count">{{ publishedEvalCount() }}</span>
+            </button>
+          </div>
+          <button class="fd-batch-publish-btn" (click)="batchPublish()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+              <polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+            </svg>
+            Batch Publish All
+          </button>
+        </div>
+      </div>
+
+      <!-- Search + Filter bar -->
+      <div class="fd-eval-filter-bar">
+        <div class="fd-search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input type="text" placeholder="Filter by student name, roll no, or assignment title…"
+            [ngModel]="evalSearch()" (ngModelChange)="evalSearch.set($event)">
+        </div>
+        <div class="fd-select-wrapper">
+          <select [ngModel]="evalSubjectFilter()" (ngModelChange)="evalSubjectFilter.set($event)">
+            <option value="">All Assigned Subjects</option>
+            <option *ngFor="let code of uniqueSubjectCodes()" [value]="code">{{ code }}</option>
+          </select>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="fd-select-caret">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="fd-eval-table-wrap">
+        <table class="fd-eval-table">
+          <thead>
+            <tr>
+              <th><input type="checkbox"></th>
+              <th>STUDENT &amp; ROLL NO</th>
+              <th>ASSIGNMENT / ASSESSMENT</th>
+              <th>SUBJECT</th>
+              <th>SCORE</th>
+              <th>GRADE &amp; GP</th>
+              <th>STATUS</th>
+              <th>ACTION</th>
+            </tr>
+          </thead>
+          <tbody>
+            <ng-container *ngIf="filteredEvalItems().length > 0; else emptyEval">
+              <tr *ngFor="let item of filteredEvalItems()">
+                <td><input type="checkbox"></td>
+                <td>
+                  <div class="fd-student-name">{{ item.studentName }}</div>
+                  <div class="fd-roll-no">{{ item.rollNo }}</div>
+                </td>
+                <td>{{ item.assignment }}</td>
+                <td><span class="fd-subject-tag">{{ item.subjectCode }}</span></td>
+                <td>{{ item.score }}</td>
+                <td>—</td>
+                <td><span class="fd-status-pill fd-status-pill--pending">● Pending</span></td>
+                <td class="fd-action-cell">
+                  <button class="fd-action-btn" (click)="gradeItem(item)">Grade</button>
+                  <button class="fd-action-btn fd-action-btn--publish" (click)="publishItem(item)">Publish</button>
+                </td>
+              </tr>
+            </ng-container>
+            <ng-template #emptyEval>
+              <tr>
+                <td colspan="8" class="fd-table-empty">
+                  No evaluation items to display. Submissions will appear here when students submit work.
+                </td>
+              </tr>
+            </ng-template>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════
+         BOTTOM GRID: AT-RISK STUDENTS + EXAM DUTIES
+    ════════════════════════════════════════════════════ -->
+    <section class="fd-bottom-grid">
+
+      <!-- AT-RISK STUDENTS & MENTORING -->
+      <div class="fd-surface-card">
+        <div class="fd-card-header">
+          <div class="fd-card-title-group">
+            <div class="fd-card-icon-box fd-card-icon-box--alert">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+              </svg>
+            </div>
+            <div>
+              <h2>At-Risk Students &amp; Mentoring</h2>
+              <p>Students below 75% attendance threshold or needing academic mentoring.</p>
+            </div>
+          </div>
+          <span class="fd-alert-badge" *ngIf="atRiskAlertCount() > 0">{{ atRiskAlertCount() }} Alerts</span>
+        </div>
+
+        <div *ngIf="!atRiskLoading(); else atRiskLoadingTpl">
+          <ng-container *ngIf="atRiskStudents().length > 0; else noAtRisk">
+            <div class="fd-at-risk-item" *ngFor="let student of atRiskStudents()">
+              <div class="fd-at-risk-info">
+                <div class="fd-at-risk-name">
+                  {{ student.name }}
+                  <span class="fd-at-risk-roll">{{ student.rollNo }}</span>
+                  <span class="fd-attendance-pct" [ngClass]="student.attendancePct < 60 ? 'fd-pct--danger' : 'fd-pct--warn'">
+                    {{ student.attendancePct }}% NL
+                  </span>
+                </div>
+                <div class="fd-at-risk-meta">
+                  Attendance below 75% in {{ student.subjectName }} • {{ student.batchSection }}
+                </div>
+                <div class="fd-at-risk-status">Status: {{ student.statusLabel }}</div>
+              </div>
+              <button class="fd-mentor-btn" (click)="openMentor(student)">Mentor / Advisory</button>
+            </div>
+          </ng-container>
+          <ng-template #noAtRisk>
+            <div class="fd-empty-state fd-empty-state--sm">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                <polyline points="22 4 12 14.01 9 11.01"/>
+              </svg>
+              <span>No at-risk students. All students are above the attendance threshold.</span>
+            </div>
+          </ng-template>
+        </div>
+        <ng-template #atRiskLoadingTpl>
+          <div class="fd-loading-rows">
+            <div class="fd-skeleton fd-skeleton--row" *ngFor="let _ of [1,2,3]"></div>
+          </div>
+        </ng-template>
+      </div>
+
+      <!-- UPCOMING INVIGILATION & EXAM DUTIES -->
+      <div class="fd-surface-card">
+        <div class="fd-card-header">
+          <div class="fd-card-title-group">
+            <div class="fd-card-icon-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="4" width="18" height="18" rx="2"/>
+                <line x1="16" y1="2" x2="16" y2="6"/>
+                <line x1="8" y1="2" x2="8" y2="6"/>
+                <line x1="3" y1="10" x2="21" y2="10"/>
+              </svg>
+            </div>
+            <div>
+              <h2>Upcoming Invigilation &amp; Exam Duties</h2>
+              <p>Assigned examination halls, lab batches, and evaluation schedules.</p>
+            </div>
+          </div>
+          <span class="fd-month-badge">{{ dutyMonthLabel }}</span>
+        </div>
+
+        <div *ngIf="!examDutiesLoading(); else examLoadingTpl">
+          <ng-container *ngIf="examDuties().length > 0; else noDuties">
+            <div class="fd-duty-item" *ngFor="let duty of examDuties()">
+              <div class="fd-duty-date-col">
+                <span class="fd-duty-date">{{ formatDateForDuty(duty.date) }}</span>
+                <span class="fd-duty-subject-tag" *ngIf="duty.subjectCode">{{ duty.subjectCode }}</span>
+              </div>
+              <div class="fd-duty-info">
+                <div class="fd-duty-name">{{ duty.examName }}</div>
+                <div class="fd-duty-meta">
+                  <span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                    </svg>
+                    {{ duty.time }}
+                  </span>
+                  <span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M3 21h18M5 21V7l7-4 7 4v14"/>
+                    </svg>
+                    {{ duty.venue }}
+                  </span>
+                </div>
+                <div class="fd-duty-role">Role: {{ duty.role }}</div>
+              </div>
+              <button class="fd-duty-btn" (click)="openDutyOrder(duty)">Duty Order</button>
+            </div>
+          </ng-container>
+          <ng-template #noDuties>
+            <div class="fd-empty-state fd-empty-state--sm">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <rect x="3" y="4" width="18" height="18" rx="2"/>
+                <line x1="16" y1="2" x2="16" y2="6"/>
+                <line x1="8" y1="2" x2="8" y2="6"/>
+                <line x1="3" y1="10" x2="21" y2="10"/>
+              </svg>
+              <span>No upcoming exam duties assigned.</span>
+            </div>
+          </ng-template>
+        </div>
+        <ng-template #examLoadingTpl>
+          <div class="fd-loading-rows">
+            <div class="fd-skeleton fd-skeleton--row" *ngFor="let _ of [1,2,3]"></div>
+          </div>
+        </ng-template>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- TOAST -->
+  <div class="fd-toast" *ngIf="toastMessage()">
+    <span class="fd-toast-dot"></span>
+    <span>{{ toastMessage() }}</span>
+  </div>
+</div>
+
+<!-- Shared loading/dash templates -->
+<ng-template #kpiLoad><span class="fd-kpi-loading">…</span></ng-template>
+<ng-template #kpiDash>—</ng-template>

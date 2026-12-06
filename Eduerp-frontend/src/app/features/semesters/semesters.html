@@ -1,0 +1,350 @@
+<app-success-toast></app-success-toast>
+<nav class="breadcrumb" aria-label="Breadcrumb">Admin Portal / Academic Management / Semesters</nav>
+<header class="page-header semester-header">
+  <div class="structure-heading semester-hero-heading">
+    <span class="semester-hero-icon material-symbols-outlined" aria-hidden="true">calendar_month</span>
+    <div>
+      <span class="eyebrow">ACADEMIC MANAGEMENT</span>
+      <h1>Semesters</h1>
+      <p>Manage course-wise semesters, duration and academic timeline.</p>
+    </div>
+  </div>
+  <div class="semester-hero-actions">
+    <button class="primary" type="button" (click)="open()">+ Add Semester</button>
+    <button class="export-button" type="button" [disabled]="exporting() || (directoryView() === 'timeline' && !timeline())" (click)="exportSchedule()">
+      <span class="material-symbols-outlined" aria-hidden="true">download</span>{{exporting() ? 'Exporting…' : 'Export Schedule'}}
+    </button>
+  </div>
+</header>
+@if(exportMessage()){
+  <p class="export-feedback" [class.notice]="exportError()" [attr.role]="exportError() ? 'alert' : 'status'">{{exportMessage()}}</p>
+}
+<section class="summary semester-summary" aria-label="Semesters summary" [attr.aria-busy]="summaryLoading()">
+  @for(metric of [
+    {label: 'Total Semesters', icon: 'calendar_month', value: summary()?.totals?.all},
+    {label: 'Active Semesters', icon: 'task_alt', value: summary()?.totals?.active},
+    {label: 'Inactive Semesters', icon: 'pause_circle', value: summary()?.totals?.inactive},
+    {label: 'Linked Courses & Programs', icon: 'school', value: summary()?.totals?.linked}
+  ]; track metric.icon){
+    <article>
+      <span class="semester-stat-icon material-symbols-outlined" [class.metric-active]="metric.icon === 'task_alt'" aria-hidden="true">{{metric.icon}}</span>
+      <div><span>{{metric.label}}</span>
+        <strong>@if(metric.value == null && summaryLoading()){
+          <span class="summary-skeleton" role="status" aria-label="Loading metric"></span>
+        }@else{ {{metric.value ?? 'Unavailable'}} }</strong>
+      </div>
+    </article>
+  }
+</section>
+@if(summaryError()){
+  <p class="notice" role="alert">Unable to refresh semester totals and course filters. <button type="button" (click)="refreshSummary()">Retry</button></p>
+}
+<section class="table-panel semester-directory" [attr.aria-busy]="loading()">
+  <div class="panel-heading semester-panel-heading">
+    <div class="semester-panel-title">
+      <h2>Semesters Directory</h2>
+      <p>Search and manage course-wise semester records.</p>
+    </div>
+    <div class="view-switch" role="group" aria-label="Directory view">
+      @for(view of views; track view.id){
+        <button type="button" [class.selected]="directoryView() === view.id" [attr.aria-pressed]="directoryView() === view.id"
+          (click)="setView(view.id)">
+          <span class="material-symbols-outlined" aria-hidden="true">{{view.icon}}</span><span>{{view.label}}</span>
+        </button>
+      }
+    </div>
+  </div>
+  <div class="semester-course-tabs" role="group" aria-label="Filter by course or program">
+    <button type="button" [attr.aria-pressed]="!parent()" (click)="parent.set(''); apply()">
+      All Courses &amp; Programs @if(summary(); as stats){<span class="course-count">{{stats.totals.all}}</span>}
+    </button>
+    @for(course of summary()?.courses ?? []; track course.id){
+      <button type="button" [attr.aria-pressed]="parent() === course.id.toString()" [title]="course.name"
+        (click)="parent.set(course.id.toString()); apply()">{{course.name || course.code}} <span class="course-count">{{course.total}}</span></button>
+    }
+  </div>
+  <form class="toolbar semester-filters" (submit)="$event.preventDefault(); apply()">
+    <label class="search">Search semesters
+      <span class="semester-search-field">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input #searchInput type="search" placeholder="Search by semester name, number or course…" [value]="search()"
+          (input)="search.set(searchInput.value)">
+      </span>
+    </label>
+    <button class="primary" type="submit">Search</button>
+    <label>Status
+      <select #statusInput [value]="status()" (change)="status.set(statusInput.value); apply()">
+        <option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option>
+      </select>
+    </label>
+    <label>Sort by
+      <select #sortInput [value]="sort() + ':' + sortOrder()" (change)="sort.set(sortInput.value.split(':')[0]); sortOrder.set(sortInput.value.split(':')[1]); apply()">
+        <option value="semester_number:asc">Semester number ↑</option><option value="semester_number:desc">Semester number ↓</option>
+        <option value="start_date:asc">Start date ↑</option><option value="start_date:desc">Start date ↓</option>
+      </select>
+    </label>
+    <button class="reset-button" type="button" (click)="clearFilters()">
+      <span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>Clear Filters
+    </button>
+  </form>
+  @if(directoryView() === 'timeline'){
+    <div class="timeline-controls">
+      <label>Academic Year
+        <select #yearSelect (change)="selectYear(+yearSelect.value)" [disabled]="yearsLoading() || !years().length">
+          @if(!years().length){<option value="">{{yearsLoading() ? 'Loading academic years…' : 'No academic years'}}</option>}
+          @for(year of years(); track year.id){
+            <option [value]="year.id" [selected]="year.id === yearId()">{{year.name}}{{year.is_current ? ' (Current)' : ''}}</option>
+          }
+        </select>
+      </label>
+      <button type="button" [disabled]="yearIndex() <= 0" (click)="moveYear(-1)">Previous year</button>
+      <button type="button" [disabled]="yearIndex() < 0 || yearIndex() >= years().length - 1" (click)="moveYear(1)">Next year</button>
+      <div class="timeline-legend" aria-label="Semester legend">
+        <span><i class="odd" aria-hidden="true"></i>Odd semester</span>
+        <span><i class="even" aria-hidden="true"></i>Even semester</span>
+      </div>
+    </div>
+    <p class="timeline-scope">Shows semester dates that overlap the selected academic year.</p>
+  }
+  @if(directoryView() === 'timeline' && yearsLoading()){
+    <div class="empty" role="status">Loading academic years…</div>
+  }@else if(directoryView() === 'timeline' && yearsError()){
+    <div class="empty" role="alert">{{yearsError()}} <button type="button" (click)="loadYears()">Retry</button></div>
+  }@else if(directoryView() === 'timeline' && !timeline()){
+    <div class="empty">{{selectedYear() ? 'The selected academic year has invalid dates.' : 'No academic years are available.'}}</div>
+  }@else if(loading()){
+    <div class="empty" role="status">Loading semesters…</div>
+  }@else if(error()){
+    <div class="empty" role="alert">{{error()}} <button type="button" (click)="load()">Retry</button></div>
+  }@else if(!items().length && directoryView() !== 'timeline'){
+    <div class="semester-empty-state">
+      <span class="semester-empty-icon material-symbols-outlined" aria-hidden="true">event</span>
+      @if(hasFilteredEmptyState()){
+        <strong>No matching semesters</strong>
+        <p>Try a different search or clear the filters.</p>
+        <button type="button" class="reset-button" (click)="clearFilters()">Clear Filters</button>
+      }@else{
+        <strong>No semesters yet</strong>
+        <p>Add a semester to set its dates and link it to a course.</p>
+        <button type="button" class="primary" (click)="open()">+ Add Semester</button>
+      }
+    </div>
+  }@else {
+    @switch(directoryView()){
+      @case('matrix'){
+        <div class="table-scroll">
+          <table class="semester-table">
+            <thead><tr>
+              <th scope="col">Code</th><th scope="col">Semester &amp; Program</th><th scope="col">Term Cycle</th>
+              <th scope="col">Duration &amp; Academic Period</th><th scope="col">Credits &amp; Subjects</th>
+              <th scope="col">Time Elapsed</th><th scope="col">Status</th><th scope="col">Actions</th>
+            </tr></thead>
+            <tbody>
+              @for(item of items(); track item.id){
+                <tr class="record-row">
+                  <td><span class="semester-code">{{code(item)}}</span></td>
+                  <td><strong>{{item.name}}</strong><small>{{courseName(item)}}</small></td>
+                  <td><span class="term-label">{{term(item)}}</span></td>
+                  <td><strong>{{duration(item) === null ? 'Unavailable' : duration(item) + ' days'}}</strong><small><ng-container *ngTemplateOutlet="period; context: { $implicit: item }"></ng-container></small></td>
+                  <td>{{item.curriculum_credits ?? '—'}} credits<small>{{item.mapped_subject_count ?? '—'}} mapped subjects</small></td>
+                  <td><ng-container *ngTemplateOutlet="progress; context: { $implicit: item }"></ng-container></td><td><ng-container *ngTemplateOutlet="badges; context: { $implicit: item }"></ng-container></td><td><ng-container *ngTemplateOutlet="actions; context: { $implicit: item }"></ng-container></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @case('roadmap'){
+        <div class="bulk-toolbar" role="group" aria-label="Bulk actions">
+          <label><input type="checkbox" [checked]="bulk.ids().length === items().length" [disabled]="bulk.busy()"
+            (change)="$any($event.target).checked ? bulk.all(items()) : bulk.clear()"> Select all</label>
+          <span>{{bulk.ids().length}} selected</span>
+          <button type="button" [disabled]="bulk.busy() || !bulk.ids().length" (click)="bulk.clear()">Clear selection</button>
+          <button type="button" [disabled]="bulk.busy() || !bulk.eligible(items(),'archive').length" (click)="runBulk('archive')">Bulk Deactivate</button>
+          <button type="button" [disabled]="bulk.busy() || !bulk.eligible(items(),'restore').length" (click)="runBulk('restore')">Bulk Activate</button>
+          @if(bulk.busy()){<span role="status">Processing…</span>}
+        </div>
+        @if(bulk.report()){<p class="bulk-report" role="status">{{bulk.report()}}</p>}
+        <div class="semester-roadmap">
+          @for(item of items(); track item.id){
+            <article class="semester-card">
+              <div class="roadmap-card-top"><span class="semester-code">{{code(item)}}</span><ng-container *ngTemplateOutlet="badges; context: { $implicit: item }"></ng-container></div>
+              <div><h3>{{item.name}}</h3><p>{{courseName(item)}}</p></div>
+              <div class="roadmap-term">{{term(item)}} term &middot; Semester {{item.semester_number ?? 'unassigned'}}</div>
+              <div class="roadmap-period"><span class="material-symbols-outlined" aria-hidden="true">date_range</span><ng-container *ngTemplateOutlet="period; context: { $implicit: item }"></ng-container></div>
+              <div><div class="progress-label">Time Elapsed</div><ng-container *ngTemplateOutlet="progress; context: { $implicit: item }"></ng-container></div>
+              <dl class="roadmap-metrics">
+                <div><dt>Curriculum Credits</dt><dd>{{item.curriculum_credits ?? '—'}}</dd></div>
+                <div><dt>Mapped Subjects</dt><dd>{{item.mapped_subject_count ?? '—'}}</dd></div>
+              </dl>
+              <div class="roadmap-card-footer">
+                <label class="bulk-check"><span class="sr-only">Select {{item.name}}</span>
+                  <input type="checkbox" [checked]="bulk.selected(item.id)" [disabled]="bulk.busy()" (change)="bulk.toggle(item.id)">
+                </label>
+                <ng-container *ngTemplateOutlet="actions; context: { $implicit: item }"></ng-container>
+              </div>
+            </article>
+          }
+        </div>
+      }
+      @case('timeline'){
+        @if(timeline(); as chart){
+        <div class="academic-timeline" tabindex="0" role="region" [attr.aria-label]="'Semester calendar for ' + selectedYear()?.name">
+          <div class="timeline-grid" [style.--timeline-months]="chart.months.length">
+            <div class="timeline-row timeline-header">
+              <strong>Program &amp; Semester</strong>
+              <div class="timeline-months">
+                @for(month of chart.months; track month.labelDate){
+                  <span [title]="month.labelDate | date:'MMMM yyyy':'UTC'">
+                    {{month.labelDate | date:($first || $last || (month.labelDate | date:'M':'UTC') === '1' ? 'MMM yy' : 'MMM'):'UTC'}}
+                  </span>
+                }
+              </div>
+            </div>
+            @if(chart.today !== null){
+              <div class="timeline-today-track">
+                <div class="timeline-today" [style.left.%]="chart.today"><span>Today</span></div>
+              </div>
+            }
+            @for(group of timelineGroups(); track group.id){
+              <div class="timeline-row timeline-group"><strong>{{group.name}}</strong></div>
+              @for(item of group.items; track item.id){
+                @let warnings = timelineWarnings(item);
+                <div class="timeline-row">
+                  <div class="timeline-identity">
+                    <strong>{{item.name}}</strong>
+                    <small>No. {{item.semester_number ?? 'unassigned'}} &middot; {{item.status === 'active' ? 'Active' : 'Inactive'}} &middot; {{scheduleStatus(item)}}</small>
+                    @for(warning of warnings; track warning){<small class="timeline-warning">{{warning}}</small>}
+                  </div>
+                  <div class="timeline-track">
+                    @for(month of chart.months; track month.labelDate){
+                      <span class="timeline-month-cell" aria-hidden="true"></span>
+                    }
+                    @if(timelineBar(item); as bar){
+                      <button type="button" class="timeline-bar" [class.even]="term(item) === 'Even'" [class.unassigned]="term(item) === 'Unassigned'"
+                        [style.left.%]="bar.left" [style.width.%]="bar.width"
+                        [attr.aria-label]="'View ' + item.name + ', ' + group.name + ', ' + item.start_date + ' to ' + item.end_date"
+                        [title]="group.name + ' · ' + item.name + ' · ' + term(item) + ' · ' + item.start_date + ' to ' + item.end_date + ' · ' + scheduleStatus(item) + (warnings.length ? ' · ' + warnings.join(' · ') : '')"
+                        (click)="open(item, true)">
+                        <span>{{term(item)}} semester</span>
+                        <span class="timeline-bar-dates"><ng-container *ngTemplateOutlet="period; context: { $implicit: item }"></ng-container></span>
+                      </button>
+                    }@else{<button type="button" class="timeline-undated" (click)="open(item, true)">Dates unavailable · View</button>}
+                  </div>
+                </div>
+              }
+            }@empty{
+              <p class="empty timeline-empty">No semesters match the selected academic year and filters.</p>
+            }
+          </div>
+        </div>
+        }
+      }
+    }
+  }
+  @if(parentError()){<p class="notice" role="alert">{{parentError()}} <button type="button" (click)="loadParents()">Retry</button></p>}
+  <div class="table-footer"><span>{{total() === null ? 'Matching count unavailable' : 'Showing ' + items().length + ' of ' + total() + ' semesters'}}</span>
+    <div><button type="button" [disabled]="loading() || page() <= 1"
+        (click)="changePage(-1)">Previous</button>
+      @for(number of visiblePages();track number){<button type="button" [class.current-page]="number === page()"
+        [attr.aria-current]="number === page() ? 'page' : null" [attr.aria-label]="'Page ' + number"
+        [disabled]="loading() || number === page()" (click)="changePage(number - page())">{{number}}</button>}
+      <button type="button"
+        [disabled]="loading() || page() >= pages()" (click)="changePage(1)">Next</button></div>
+  </div>
+</section>
+<dialog #formDialog [class.erp-record-editor]="mode() !== 'view'" [class.semester-preview]="mode() === 'view'" [attr.aria-label]="mode() + ' Semester'">
+  @if(mode() === 'view'){
+    @if(selected(); as item){
+      <header class="preview-header">
+        <div>
+          <h2>{{item.name}}</h2>
+          <p>{{courseName(item)}} &middot; {{item.semester_number == null ? 'Semester number unassigned' : term(item) + ' semester · No. ' + item.semester_number}}</p>
+        </div>
+        <button type="button" aria-label="Close semester details" (click)="closeForm()">&times;</button>
+      </header>
+      <div class="preview-body">
+        <section class="preview-window" aria-label="Term window">
+          <div>
+            <span class="preview-label">Term Window</span>
+            <strong><ng-container *ngTemplateOutlet="period; context: { $implicit: item }"></ng-container></strong>
+          </div>
+          <ng-container *ngTemplateOutlet="badges; context: { $implicit: item }"></ng-container>
+        </section>
+        @for(warning of timelineWarnings(item); track warning){<p class="preview-warning">{{warning}}</p>}
+        <section class="preview-curriculum" aria-label="Curriculum and time elapsed">
+          <div>Curriculum Load <strong>{{item.curriculum_credits ?? '—'}} credits / {{item.mapped_subject_count ?? '—'}} mapped subjects</strong></div>
+          <div class="preview-elapsed">
+            <span class="preview-label">Time Elapsed</span>
+            <ng-container *ngTemplateOutlet="progress; context: { $implicit: item }"></ng-container>
+          </div>
+          <div class="preview-related">
+            <button type="button" (click)="openRelated(item, 'subjects')">View Subjects</button>
+            <button type="button" (click)="openRelated(item, 'sections')">View Sections</button>
+          </div>
+        </section>
+      </div>
+      <footer class="preview-footer">
+        <button type="button" (click)="closeForm(); confirm(item, item.status === 'active' ? 'archive' : 'restore')">{{item.status === 'active' ? 'Deactivate' : 'Activate'}}</button>
+        <button type="button" (click)="open(item)">Edit Semester</button>
+        <button type="button" class="primary" (click)="closeForm()">Done</button>
+      </footer>
+    }
+  }@else{
+    <header class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">calendar_view_month</span><div><h2>{{mode() === 'edit' ? 'Edit' : 'Add'}} Semester</h2><p>Set the course, semester number, and session dates.</p></div><button type="button" aria-label="Close" (click)="closeForm()">&times;</button></header>
+    <form [formGroup]="form" (ngSubmit)="save()"><fieldset [disabled]="saving()"><label><span class="erp-field-label">Name <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">badge</span><input placeholder="e.g. Semester 1" formControlName="name" maxlength="50" required></span></label><label><span class="erp-field-label">Course <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">school</span><select formControlName="course_id"><option [ngValue]="0">Select course</option>@for(item of parents();track item.id){<option [ngValue]="item.id">{{item.name}} ({{item.status}})</option>}</select></span></label><label><span class="erp-field-label">Semester number <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">format_list_numbered</span><input placeholder="e.g. 1" type="number" min="1" step="1" formControlName="semester_number"></span></label><div class="form-row"><label><span class="erp-field-label">Start date <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">event</span><input type="date" formControlName="start_date"></span></label><label><span class="erp-field-label">End date <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">event_available</span><input type="date" formControlName="end_date"></span></label></div>@if(mode() === 'add'){<label>Status<span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">toggle_on</span><select formControlName="status"><option value="active">Active</option><option value="inactive">Inactive</option></select></span></label>}@else{<p>Status: {{selected()?.status}}. Use Deactivate or Activate to change status.</p>}</fieldset>@if(formError()){<p class="form-error" role="alert">{{formError()}}</p>}<footer><button type="button" (click)="closeForm()"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Cancel</span></button><button class="primary" type="submit" [disabled]="saving()"><span class="material-symbols-outlined" aria-hidden="true">check</span><span>{{saving()?'Saving...':'Save'}}</span></button></footer></form>}</dialog>
+<dialog #confirmDialog  [attr.aria-label]="action() + ' Semester'">
+  <h2>{{ action() === 'archive' ? 'Deactivate' : 'Activate' }} Semester?</h2>
+  <p>{{ action() === 'archive' ? 'Deactivate' : 'Activate' }} {{ selected()?.name }}?</p>@if (formError()) { <p
+    class="form-error" role="alert">{{ formError() }}</p> }<footer><button type="button" [disabled]="saving()"
+      (click)="closeConfirm()">Cancel</button><button type="button" [class.destructive]="action() === 'archive'"
+      [class.primary]="action() === 'restore'" [disabled]="saving()" (click)="perform()">{{ saving() ? 'Working...' :
+      action() === 'archive' ? 'Deactivate' : 'Activate' }}</button></footer>
+</dialog>
+<dialog #relatedDialog class="related-dialog" aria-labelledby="related-title">
+  <header>
+    <div>
+      <h2 id="related-title">{{relatedTitle()}}</h2>
+      <p>Related to {{relatedOwner()}}</p>
+    </div><button type="button" aria-label="Close" (click)="closeRelated()">&times;</button>
+  </header>@if(relatedLoading()){<div class="related-state" role="status">Loading {{relatedTitle().toLowerCase()}}...
+  </div>}@else if(relatedError()){<div class="related-state" role="alert">{{relatedError()}} <button type="button"
+      (click)="loadRelated()">Retry</button></div>}@else if(!relatedItems().length){<div class="related-state">No
+    related {{relatedTitle().toLowerCase()}} found.</div>}@else{<div class="related-list">@for(row of
+    relatedItems();track row.id){<article><span class="material-symbols-outlined" aria-hidden="true">school</span>
+      <div><strong>{{row.name || row.full_name || 'Unnamed record'}}</strong>@if(row.code ||
+        row.faculty_code){<small>{{row.code || row.faculty_code}}</small>}</div>@if(row.semester_number !=
+      null){<small>Semester {{row.semester_number}}</small>}@if(row.status){<span class="badge"
+        [class.active]="row.status === 'active'">{{row.status}}</span>}
+    </article>}</div>}<footer><span>{{relatedTotal()}} record(s) &middot; Page {{relatedPage()}} of {{relatedPages() ||
+      1}}</span><button type="button" [disabled]="relatedLoading() || relatedPage() <= 1"
+      (click)="moveRelated(-1)">Previous</button><button type="button"
+      [disabled]="relatedLoading() || relatedPage() >= relatedPages()" (click)="moveRelated(1)">Next</button><button
+      type="button" (click)="closeRelated()">Close</button></footer>
+</dialog>
+
+<ng-template #period let-item>
+  {{(calendarDate(item.start_date) | date:'dd MMM yyyy':'UTC') || '—'}} &ndash; {{(calendarDate(item.end_date) | date:'dd MMM yyyy':'UTC') || '—'}}
+</ng-template>
+<ng-template #progress let-item>
+  @let percent = elapsed(item);
+  @if(percent !== null){
+    <div class="semester-progress"><progress [value]="percent" max="100" [attr.aria-label]="'Time elapsed for ' + item.name"></progress><span>{{percent}}%</span></div>
+  }@else{<span class="schedule-status">Unavailable</span>}
+</ng-template>
+<ng-template #badges let-item>
+  <div class="semester-badges">
+    <span class="badge" [class.active]="item.status === 'active'">{{item.status === 'active' ? 'Active' : 'Inactive'}}</span>
+    @let phase = scheduleStatus(item);
+    <span class="schedule-status" [attr.data-status]="phase">{{phase}}</span>
+  </div>
+</ng-template>
+<ng-template #actions let-item>
+  <div class="actions semester-actions">
+    <button type="button" title="View" [attr.aria-label]="'View ' + item.name" (click)="open(item, true)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+    <button type="button" class="edit" title="Edit" [attr.aria-label]="'Edit ' + item.name" (click)="open(item)"><span class="material-symbols-outlined" aria-hidden="true">edit_square</span></button>
+    <button type="button" class="semester-status-action" [class.archive]="item.status === 'active'" [class.restore]="item.status !== 'active'"
+      [attr.aria-label]="(item.status === 'active' ? 'Deactivate ' : 'Activate ') + item.name"
+      (click)="confirm(item, item.status === 'active' ? 'archive' : 'restore')">{{item.status === 'active' ? 'Deactivate' : 'Activate'}}</button>
+  </div>
+</ng-template>

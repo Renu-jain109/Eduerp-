@@ -1,0 +1,28 @@
+﻿<nav class="breadcrumb">Admin Portal <span>›</span> Academic Operations <span>›</span> <strong>Results &amp; Grades</strong></nav>
+<header class="hero">
+  <div class="hero-title"><span class="hero-icon material-symbols-outlined">analytics</span><div><h1>Results &amp; Grades <span class="scale-badge">10-Point CBCS Grading</span></h1><p>Review examination results, grade sheets, and publication status.</p></div></div>
+  <div class="hero-actions"><button type="button" class="secondary" (click)="openGradeScale()"><span class="material-symbols-outlined">format_list_bulleted</span> Grade Scale</button><button type="button" class="primary" (click)="openCreate()"><span class="material-symbols-outlined">add</span> Enter Student Result</button></div>
+</header>
+<section class="summaries" aria-label="Results summary">
+  <article><div><span>Total Results</span><strong>—</strong><small>Results service unavailable</small></div><span class="metric-icon material-symbols-outlined">description</span></article>
+  <article><div><span>Draft Results</span><strong>—</strong><small>Results service unavailable</small></div><span class="metric-icon amber material-symbols-outlined">edit_document</span></article>
+  <article><div><span>Published Results</span><strong>—</strong><small>Results service unavailable</small></div><span class="metric-icon green material-symbols-outlined">verified</span></article>
+</section>
+<section class="directory"><div class="directory-header"><div><h2>Results &amp; Grades Directory</h2><p>Review examination results and publication status.</p></div><div class="view-switch" role="group" aria-label="Directory view"><button type="button" [class.active]="view()==='list'" (click)="view.set('list')">List View</button><button type="button" [class.active]="view()==='grid'" (click)="view.set('grid')">Grid View</button><button type="button" [class.active]="view()==='matrix'" (click)="view.set('matrix')">Matrix View</button></div></div><div class="empty"><span class="material-symbols-outlined">description</span><strong>Results are unavailable</strong><p>Results will appear when the service is connected.</p></div></section>
+
+<dialog #editDialog class="result-dialog" aria-labelledby="result-dialog-title">
+  <header class="dialog-header"><span class="dialog-icon">+</span><div><h2 id="result-dialog-title">Enter Student Result</h2><p>Marks automatically compute Grade &amp; Grade Point on the active CBCS scale</p></div><button type="button" class="close" aria-label="Close" (click)="editDialog.close()">&times;</button></header>
+  <form [formGroup]="editForm" class="result-form">
+    <div class="form-grid"><label class="span-two">Student Name <em>*</em><input formControlName="student" placeholder="e.g., Siddharth Kulkarni"></label><label>Roll / Seat Number <em>*</em><input formControlName="roll" placeholder="E.G., MCA25-401"></label>
+      <label>Course / Programme<select formControlName="course"><option value="">Select course</option></select></label><label>Semester<select formControlName="semester"><option value="">Select semester</option></select></label><label>Examination<select formControlName="examination"><option value="">Select examination</option></select></label>
+      <label class="span-two">Subject Name &amp; Code <em>*</em><input formControlName="subject" placeholder="e.g., Distributed Systems &amp; Cloud (MCA-402)"></label><label>Subject Credits<input type="number" formControlName="credits" placeholder="—"></label>
+      <label>Marks Obtained <em>*</em><input type="number" formControlName="marks" placeholder="—"></label><label>Maximum Marks<input type="number" formControlName="maxMarks" placeholder="—"></label><label>Publication Status<select formControlName="status"><option value="draft">Draft</option></select></label>
+    </div>
+    <div class="grade-preview"><div><strong>Auto-calculated grade preview</strong><p>Grade calculation is unavailable until the grading service is connected.</p></div><div class="grade-value"><span>Grade</span><b>—</b></div><div class="grade-value"><span>Grade Point</span><b>—</b></div></div>
+    <div class="dialog-actions"><button type="button" class="neutral" (click)="editDialog.close()">Cancel</button><button type="button" class="primary" disabled title="Results service is not available">Save Result Record</button></div>
+  </form>
+</dialog>
+<dialog #gradeScaleDialog class="scale-dialog" aria-labelledby="scale-title">
+  <header class="dialog-header"><div><h2 id="scale-title">10-Point CBCS Grading Scale</h2><p>Reference thresholds for grade &amp; SGPA/CGPA calculation</p></div><button type="button" class="close" aria-label="Close" (click)="gradeScaleDialog.close()">&times;</button></header>
+  <div class="scale-body"><div class="table-wrap"><table><thead><tr><th>Grade</th><th>Marks % Range</th><th>Grade Point</th><th>Classification</th></tr></thead><tbody><tr *ngFor="let item of scale"><td class="grade">{{item.grade}}</td><td>{{item.range}}</td><td class="points">{{item.point}}</td><td>{{item.classification}}</td></tr></tbody></table></div><p class="scale-note">Reference only; the institution’s active grading scale is not connected.</p><div class="scale-footer"><button type="button" class="primary" (click)="gradeScaleDialog.close()">Done</button></div></div>
+</dialog>

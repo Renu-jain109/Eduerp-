@@ -1,0 +1,6 @@
+.curriculum { margin-top:18px; padding-top:14px; border-top:1px solid #e2e8f0; }.curriculum h3 { font-size:13px; }.mapping { display:flex; justify-content:space-between; gap:10px; align-items:center; padding:8px 0; font-size:11px; border-bottom:1px solid #e2e8f0; }.curriculum form { margin-top:14px; }.check { display:flex!important; align-items:center; gap:8px; }.check input { width:auto!important; min-height:0!important; }
+.mapping-actions { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }.mapping-actions button { font-size:10px; padding:6px 8px; }
+
+.directory-cards:not(.single-column) .directory-details { display:flex; padding:0; }
+.directory-cards:not(.single-column) .directory-details > span { display:none; }
+.directory-cards:not(.single-column) .directory-details > button { padding:5px 8px; font-size:10px; }

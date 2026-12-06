@@ -1,0 +1,128 @@
+<nav class="breadcrumb" aria-label="Breadcrumb"><span>Admin Portal</span><span aria-hidden="true">/</span><span>Administration</span><span aria-hidden="true">/</span><span aria-current="page">User Accounts</span></nav>
+<header class="page-header"><div><span class="eyebrow">ADMINISTRATION</span><h1>User Accounts</h1><p>Manage institutional identities, activation codes, and account states.</p></div></header>
+@if (error()) { <section class="notice" role="alert"><span class="material-symbols-outlined" aria-hidden="true">info</span><div><strong>{{ error() }}</strong><p>Search, filters and changes require the user accounts service.</p><button type="button" (click)="load()">Retry</button></div></section> }
+<app-success-toast></app-success-toast>
+<section class="summary" aria-label="Account summary"><article><span>Total Identities</span><strong>{{ totalIdentities() === null ? 'Unavailable' : totalIdentities() }}</strong><small>All institutional identities</small><span class="summary-icon material-symbols-outlined" aria-hidden="true">badge</span></article><article><span>Active Accounts</span><strong>{{ activeAccounts() === null ? 'Unavailable' : activeAccounts() }}</strong><small>Accounts fully activated</small><span class="summary-icon material-symbols-outlined" aria-hidden="true">verified_user</span></article><article><span>Pending Activation</span><strong>{{ pendingActivation() === null ? 'Unavailable' : pendingActivation() }}</strong><small>Awaiting first login</small><span class="summary-icon material-symbols-outlined" aria-hidden="true">pending</span></article><article><span>Suspended</span><strong>{{ suspendedAccounts() === null ? 'Unavailable' : suspendedAccounts() }}</strong><small>Access restricted</small><span class="summary-icon material-symbols-outlined" aria-hidden="true">block</span></article></section>
+@if (summaryError()) { <p class="summary-warning" role="status">Some summary data could not be loaded. <button type="button" (click)="refreshSummary()">Retry</button></p> }
+
+<section class="table-panel" aria-labelledby="accounts-heading">
+  <div class="panel-heading"><div><span class="directory-kicker">IDENTITY DIRECTORY</span><h2 id="accounts-heading">User Account Directory</h2><p>Review and manage identity and account states for your institution.</p></div></div>
+  <div class="toolbar">
+    <div class="search-group"><label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search identities</span><input #searchInput type="search" placeholder="Search by name, ID, or email" [value]="search()" [disabled]="!serviceAvailable()" (input)="setSearch(searchInput.value)" (keydown.enter)="applyFilters()"></label><button class="search-button" type="button" [disabled]="!serviceAvailable()" (click)="applyFilters()">Search</button></div>
+    <label class="filter"><span>Role</span><select #roleInput [value]="filterRole()" [disabled]="!serviceAvailable()" (change)="setFilterRole(roleInput.value)"><option value="">All roles</option><option value="admin">Admin</option><option value="student">Student</option><option value="faculty">Faculty</option><option value="parent">Parent</option></select></label>
+    <label class="filter"><span>Account Status</span><select #statusInput [value]="filterAccountStatus()" [disabled]="!serviceAvailable()" (change)="setFilterAccountStatus(statusInput.value)"><option value="">All statuses</option><option value="active">Active</option><option value="pending_activation">Pending Activation</option><option value="suspended">Suspended</option><option value="no_account">No Account</option><option value="identity_inactive">Inactive Identity</option></select></label>
+    <label class="filter"><span>Sort by</span><select #sortInput [value]="sort()" [disabled]="!serviceAvailable()" (change)="setSort(sortInput.value)"><option value="full_name">Full Name</option><option value="institutional_id">Institutional ID</option><option value="role">Role</option><option value="created_at">Created Date</option></select></label>
+  </div>
+  <div class="table-scroll"><table><thead><tr><th>Institutional ID</th><th>Full Name</th><th>Role</th><th>Account Status</th><th>Last Active</th><th class="actions-heading">Actions</th></tr></thead><tbody>
+    @if (loading()) { <tr><td colspan="6"><div class="empty">Loading user accounts...</div></td></tr> }
+    @else if (!serviceAvailable()) { <tr><td colspan="6"><div class="empty"><span class="material-symbols-outlined" aria-hidden="true">manage_accounts</span><strong>User accounts unavailable</strong><p>The directory will be available when the service is connected.</p></div></td></tr> }
+    @else if (items().length === 0) { <tr><td colspan="6"><div class="empty"><span class="material-symbols-outlined" aria-hidden="true">badge</span><strong>No identities found</strong><p>Adjust the filters or add an identity.</p></div></td></tr> }
+    @else { @for (account of items(); track account.identity_id) {
+      <tr>
+        <td class="id-cell">{{ account.institutional_id }}</td>
+        <td class="name-cell">{{ account.full_name }}</td>
+        <td><span class="badge" [class]="'badge ' + account.role">{{ account.role }}</span></td>
+        <td>
+          @if (account.account_status === 'active') { <span class="badge active">Active</span> }
+          @else if (account.account_status === 'pending_activation') { <span class="badge pending">Pending Activation</span> }
+          @else if (account.account_status === 'suspended') { <span class="badge suspended">Suspended</span> }
+          @else if (account.account_status === 'identity_inactive') { <span class="badge suspended">Inactive Identity</span> }
+          @else { <span class="badge no-account">No Account</span> }
+        </td>
+        <td class="date-cell">{{ formatDate(account.last_active) }}</td>
+        <td>
+          <div class="row-actions">
+            <button class="action view" type="button" (click)="openView(account)" [attr.aria-label]="'View details for ' + account.full_name" title="View details"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+            @if ((account.account_status === 'no_account' || account.account_status === 'pending_activation') && !account.user_id) {
+              <button class="action gen-code" type="button" [disabled]="saving()" (click)="generateCode(account)" [attr.aria-label]="'Generate activation code for ' + account.full_name" title="Generate activation code"><span class="material-symbols-outlined" aria-hidden="true">key</span></button>
+            }
+            @if (account.account_status === 'active') {
+              <button class="action suspend" type="button" [disabled]="isSelf()(account)" (click)="confirmSuspend(account)" [attr.aria-label]="'Suspend ' + account.full_name" title="Suspend account"><span class="material-symbols-outlined" aria-hidden="true">block</span></button>
+            }
+            @if (account.account_status === 'suspended') {
+              <button class="action reactivate" type="button" [disabled]="saving()" (click)="confirmReactivate(account)" [attr.aria-label]="'Reactivate ' + account.full_name" title="Reactivate account"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span></button>
+            }
+          </div>
+        </td>
+      </tr>
+    } }
+  </tbody></table></div>
+  <div class="table-footer"><span>{{ total() === null ? 'Pagination unavailable' : total() + ' matching identity/identities' }}</span><div class="pagination"><button type="button" [disabled]="!serviceAvailable() || page() <= 1" (click)="changePage(-1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span> Previous</button><span>{{ total() === null ? '—' : 'Page ' + page() + ' of ' + (totalPages() || 1) }}</span><button type="button" [disabled]="!serviceAvailable() || page() >= totalPages()" (click)="changePage(1)">Next <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button></div></div>
+</section>
+
+<!-- View Details Dialog -->
+<dialog #viewDialog aria-labelledby="view-dialog-title">
+  <div class="dialog-heading">
+    <div><h2 id="view-dialog-title">Account Details</h2><p>Identity and account information. No sensitive data is shown.</p></div>
+    <button type="button" class="dialog-close" aria-label="Close" (click)="closeView()">&#215;</button>
+  </div>
+  @if (viewingAccount()) {
+    <div class="detail-grid">
+      <div class="detail-row"><span class="detail-label">Identity ID</span><span class="detail-value">{{ viewingAccount()!.identity_id }}</span></div>
+      <div class="detail-row"><span class="detail-label">Institutional ID</span><span class="detail-value">{{ viewingAccount()!.institutional_id }}</span></div>
+      <div class="detail-row"><span class="detail-label">Full Name</span><span class="detail-value">{{ viewingAccount()!.full_name }}</span></div>
+      <div class="detail-row"><span class="detail-label">Email</span><span class="detail-value">{{ viewingAccount()!.email || '—' }}</span></div>
+      <div class="detail-row"><span class="detail-label">Mobile</span><span class="detail-value">{{ viewingAccount()!.mobile || '—' }}</span></div>
+      <div class="detail-row"><span class="detail-label">Role</span><span class="detail-value"><span class="badge" [class]="'badge ' + viewingAccount()!.role">{{ viewingAccount()!.role }}</span></span></div>
+      <div class="detail-row"><span class="detail-label">Account Status</span><span class="detail-value">
+        @if (viewingAccount()!.account_status === 'active') { <span class="badge active">Active</span> }
+        @else if (viewingAccount()!.account_status === 'pending_activation') { <span class="badge pending">Pending Activation</span> }
+        @else if (viewingAccount()!.account_status === 'suspended') { <span class="badge suspended">Suspended</span> }
+        @else if (viewingAccount()!.account_status === 'identity_inactive') { <span class="badge suspended">Inactive Identity</span> }
+        @else { <span class="badge no-account">No Account</span> }
+      </span></div>
+      <div class="detail-row"><span class="detail-label">Activated At</span><span class="detail-value">{{ formatDate(viewingAccount()!.activated_at) }}</span></div>
+      <div class="detail-row"><span class="detail-label">Last Active</span><span class="detail-value">{{ formatDate(viewingAccount()!.last_active) }}</span></div>
+      <div class="detail-row"><span class="detail-label">Code Expires At</span><span class="detail-value">{{ formatDate(viewingAccount()!.code_expires_at) }}</span></div>
+    </div>
+    @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+    <div class="dialog-actions">
+      <button type="button" (click)="closeView()">Close</button>
+      @if ((viewingAccount()!.account_status === 'no_account' || viewingAccount()!.account_status === 'pending_activation') && !viewingAccount()!.user_id) {
+        <button class="gen-code-button" type="button" [disabled]="saving()" (click)="generateCode(viewingAccount()!)">{{ saving() ? 'Generating...' : 'Generate Activation Code' }}</button>
+      }
+      @if (viewingAccount()!.account_status === 'active') {
+        <button class="suspend-button" type="button" [disabled]="isSelf()(viewingAccount()!)" (click)="confirmSuspend(viewingAccount()!); closeView()">Suspend</button>
+      }
+      @if (viewingAccount()!.account_status === 'suspended') {
+        <button class="reactivate-button" type="button" [disabled]="saving()" (click)="confirmReactivate(viewingAccount()!); closeView()">Reactivate</button>
+      }
+    </div>
+  }
+</dialog>
+
+<!-- Activation Code Dialog -->
+<dialog #codeDialog aria-labelledby="code-dialog-title">
+  <div class="dialog-heading">
+    <div><h2 id="code-dialog-title">Activation Code Generated</h2><p>Share this code with <strong>{{ activationCodeIdentity()?.full_name }}</strong>.</p></div>
+  </div>
+  <p class="code-warning" role="alert"><strong>This code is shown only once.</strong> Copy it now — it cannot be retrieved after closing this dialog.</p>
+  <p class="code-warning">The code expires after 15 minutes. Generating another code invalidates this one.</p>
+  <div class="code-box" aria-label="Activation code">{{ activationCode() }}</div>
+  <div class="dialog-actions">
+    <button type="button" (click)="copyCode()"><span class="material-symbols-outlined" aria-hidden="true">content_copy</span> Copy Code</button>
+    <button class="save-button" type="button" (click)="dismissCode()">Close</button>
+  </div>
+</dialog>
+
+<!-- Suspend Confirmation Dialog -->
+<dialog #suspendDialog aria-labelledby="suspend-dialog-title">
+  <h2 id="suspend-dialog-title">Suspend account?</h2>
+  <p>This will suspend <strong>{{ selected()?.full_name }}</strong>'s account and revoke all active sessions. They will not be able to log in until reactivated.</p>
+  @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+  <div class="dialog-actions">
+    <button type="button" [disabled]="saving()" (click)="closeSuspend()">Cancel</button>
+    <button class="suspend-button" type="button" [disabled]="saving()" (click)="executeSuspend()">{{ saving() ? 'Suspending...' : 'Suspend' }}</button>
+  </div>
+</dialog>
+
+<!-- Reactivate Confirmation Dialog -->
+<dialog #reactivateDialog aria-labelledby="reactivate-dialog-title">
+  <h2 id="reactivate-dialog-title">Reactivate account?</h2>
+  <p>This will restore <strong>{{ selected()?.full_name }}</strong>'s account to active status.</p>
+  @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+  <div class="dialog-actions">
+    <button type="button" [disabled]="saving()" (click)="closeReactivate()">Cancel</button>
+    <button class="reactivate-button" type="button" [disabled]="saving()" (click)="executeReactivate()">{{ saving() ? 'Reactivating...' : 'Reactivate' }}</button>
+  </div>
+</dialog>

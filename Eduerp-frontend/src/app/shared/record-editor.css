@@ -1,0 +1,131 @@
+/* Shared Add/Edit surface. View and confirmation dialogs use their existing styles. */
+dialog.erp-record-editor {
+  --erp-field-bg: #f8f6fc;
+  --erp-field-border: #ddd6e8;
+  --erp-field-ink: #2e214b;
+  --erp-field-violet: #7026d1;
+  --erp-field-error: #b42336;
+  --erp-field-icon-bg: #eee6fb;
+  padding: 0 !important;
+  border: 1px solid #e1d3f7;
+  border-radius: 18px;
+}
+
+dialog.erp-record-editor > .erp-editor-heading {
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px !important;
+  min-height: 70px;
+  margin: 0 !important;
+  padding: 12px 16px !important;
+  color: #fff;
+  background:
+    radial-gradient(ellipse at 90% -25%, #a666f43d 0 30%, transparent 31%),
+    linear-gradient(105deg, #261344, #5825b0) !important;
+}
+
+.erp-record-editor .erp-editor-heading h2 { margin: 0; color: #fff; font-size: 20px; line-height: 1.2; }
+.erp-record-editor .erp-editor-heading p { margin: 4px 0 0; color: #e8dcfa; font-size: 12px; line-height: 1.4; }
+
+.erp-record-editor .erp-editor-title-icon,
+.erp-record-editor .erp-editor-heading > button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: #ffffff26;
+  color: #fff;
+  font-size: 20px;
+}
+
+.erp-record-editor .erp-editor-heading > button:hover { background: #ffffff40; }
+.erp-record-editor form label { color: var(--erp-field-ink); font-weight: 600; }
+.erp-record-editor form label:has(> .erp-input-shell) { display: grid; align-content: start; gap: 5px; min-width: 0; }
+.erp-record-editor .erp-required { color: #c22239; }
+.erp-record-editor .erp-field-label { display: block; }
+.erp-record-editor .erp-optional-label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.erp-record-editor .erp-optional { padding: 2px 8px; border-radius: 10px; background: #ece5f7; color: #66597b; font-size: 10px; font-weight: 400; }
+.erp-record-editor .erp-input-help { color: #625478; font-size: 11px; font-weight: 400; line-height: 1.4; }
+
+.erp-record-editor .erp-input-shell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 46px;
+  border: 1px solid var(--erp-field-border);
+  border-radius: 9px;
+  background: var(--erp-field-bg);
+  color: var(--erp-field-ink);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.erp-record-editor .erp-input-shell:hover:not(:has(:disabled)) { border-color: #bba8d7; }
+.erp-record-editor .erp-input-shell:focus-within { border-color: #8a54dc; box-shadow: 0 0 0 3px #8a54dc26; }
+.erp-record-editor .erp-input-shell:has(.ng-invalid.ng-touched, [aria-invalid="true"]) { border-color: var(--erp-field-error); }
+.erp-record-editor .erp-input-shell:has(.ng-invalid.ng-touched, [aria-invalid="true"]):focus-within { box-shadow: 0 0 0 3px #b4233624; }
+.erp-record-editor .erp-input-shell:has(:disabled, [readonly]) { background: #f0edf5; color: #625478; }
+.erp-record-editor .erp-input-shell:has(:disabled) { opacity: .72; }
+
+.erp-record-editor .erp-input-icon {
+  position: absolute;
+  inset-inline-start: 8px;
+  inset-block-start: 9px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  color: var(--erp-field-violet);
+  background: var(--erp-field-icon-bg);
+  font-size: 17px;
+  pointer-events: none;
+}
+
+/* The shell supplies the visual surface across the existing component-scoped editors. */
+.erp-record-editor .erp-input-shell > :is(input, select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 44px !important;
+  min-height: 44px !important;
+  margin: 0 !important;
+  padding: 8px 10px 8px 42px !important;
+  border: 0 !important;
+  border-radius: inherit !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: inherit !important;
+  font-family: inherit;
+}
+
+.erp-record-editor .erp-input-shell > select { padding-inline-end: 22px !important; }
+.erp-record-editor .erp-input-shell > textarea { height: auto !important; min-height: 78px !important; padding-block: 12px !important; resize: vertical; }
+.erp-record-editor .erp-input-shell > :disabled { cursor: not-allowed; }
+.erp-record-editor .erp-input-shell ::placeholder { color: #6e6183; }
+.erp-record-editor .erp-input-unit { align-self: stretch; display: grid; place-items: center; padding-inline: 10px; border-inline-start: 1px solid var(--erp-field-border); color: #54416c; font-size: 12px; }
+
+.erp-record-editor form .erp-read-icon { color: var(--erp-field-violet); font-size: 16px; vertical-align: middle; }
+.erp-record-editor form :is(.status-value, .unavailable-field) { background: var(--erp-field-bg); border-color: var(--erp-field-border); }
+.erp-record-editor form :is(.form-error, .field-error, .batch-field-error, .error) { color: var(--erp-field-error); }
+
+.erp-record-editor form :is(footer, .dialog-actions) { gap: 8px; border-top: 1px solid var(--erp-field-border); }
+.erp-record-editor form :is(footer, .dialog-actions) > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  border-radius: 9px;
+  font-weight: 600;
+}
+.erp-record-editor form :is(footer, .dialog-actions) > button .material-symbols-outlined { font-size: 16px; }
+.erp-record-editor form :is(footer, .dialog-actions) > button[type="submit"] { color: #fff; border-color: transparent; background: linear-gradient(135deg, #7f2ce3, #5620b8) !important; }
+.erp-record-editor form :is(footer, .dialog-actions) > button:enabled:hover { filter: brightness(.95); }
+.erp-record-editor :is(.erp-editor-heading > button, form button):focus-visible { outline: 2px solid #ad80ef; outline-offset: 2px; }

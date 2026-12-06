@@ -1,0 +1,241 @@
+﻿<app-success-toast></app-success-toast>
+<header class="hero">
+    <div class="hero-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="6" width="20" height="15" rx="2" />
+            <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M2 12h20" />
+        </svg></div>
+    <div class="hero-copy"><span>PEOPLE MANAGEMENT</span>
+        <h1>Designations</h1>
+        <p>Manage faculty designations and maintain the official position hierarchy.</p>
+    </div>
+    <div class="hero-art" aria-hidden="true"></div>
+    <div class="hero-actions"><button (click)="export()"><span class="material-symbols-outlined">download</span> Export
+            CSV</button><button class="primary" (click)="open()">+ &nbsp; Add Designation</button></div>
+</header>
+<section class="metrics" aria-label="Designation summary">@for(m of [{label:'Total
+    Designations',value:summary()?.total,icon:'work'},{label:'Active
+    Designations',value:summary()?.active,icon:'check_circle'},{label:'Inactive
+    Designations',value:summary()?.inactive,icon:'pause_circle'},{label:'Assigned
+    Faculty',value:summary()?.assigned_faculty,icon:'group'}];track m.label){<article><span
+            class="metric-icon material-symbols-outlined"
+            [class.metric-active]="m.icon === 'check_circle'">{{m.icon}}</span>
+        <div><small>{{m.label}}</small><strong>{{m.value ?? '—'}}</strong></div>
+    </article>}</section>
+<section class="directory">
+    <div class="heading">
+        <div>
+            <h2>Designation Directory</h2>
+            <p>View, search and manage all faculty designations.</p>
+        </div>
+        <div class="views">@for(v of [{key:'list',label:'List View',icon:'list'},{key:'grid',label:'Grid
+            View',icon:'grid_view'},{key:'hierarchy',label:'Hierarchy View',icon:'account_tree'}];track v.key){<button
+                [class.selected]="view()===v.key" (click)="setView($any(v.key))">@if(v.key === 'hierarchy'){<svg
+                    class="hierarchy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="9" y="2" width="6" height="6" rx="1" />
+                    <rect x="2" y="16" width="6" height="6" rx="1" />
+                    <rect x="16" y="16" width="6" height="6" rx="1" />
+                    <path d="M12 8v4M5 16v-4h14v4" />
+                </svg>}@else{<span class="material-symbols-outlined">{{v.icon}}</span>}{{v.label}}</button>}</div>
+    </div>
+    <div class="toolbar">
+        <div class="toolbar-search"><span class="material-symbols-outlined" aria-hidden="true">search</span><input
+                aria-label="Search designations" placeholder="Search by designation name or code" [value]="search()"
+                (input)="search.set($any($event.target).value)" (keydown.enter)="apply()"></div><button class="primary"
+            (click)="apply()">Search</button><label>Status<select [value]="status()"
+                (change)="status.set($any($event.target).value);apply()">
+                <option value="">All statuses</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+            </select></label><label>Category<select [value]="category()"
+                (change)="category.set($any($event.target).value);apply()">
+                <option value="">All categories</option>@for(c of categories();track c){<option [value]="c">{{c}}
+                </option>}
+            </select></label><label>Sort by<select [value]="sort()"
+                (change)="sort.set($any($event.target).value);apply()">
+                <option value="code">Designation Code</option>
+                <option value="name">Name</option>
+                <option value="rank">Hierarchy Rank</option>
+                <option value="category">Category</option>
+            </select></label><button class="clear-filters" type="button" (click)="clear()"><span class="material-symbols-outlined"
+                aria-hidden="true">filter_alt_off</span>Clear Filters</button>
+    </div>
+    @if(error()){<p class="notice" role="alert">{{error()}} <button (click)="load()">Retry</button></p>}
+    @else if(loading()){<div class="skeleton" role="status">Loading designations…</div>}@else if(!items().length){<p
+        class="empty">No designations found.</p>}@else if(view()==='list'){<div class="table-scroll">
+        <table>
+            <thead>
+                <tr>
+                    <th>Designation Code</th>
+                    <th>Designation Name</th>
+                    <th>Description</th>
+                    <th>Assigned Faculty</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>@for(item of items();track item.id){<tr>
+                    <td><span class="code">{{item.code}}</span></td>
+                    <td data-label="designation-name"><strong>{{item.name}}</strong><small>{{item.hierarchy_rank ? 'Rank
+                            ' + item.hierarchy_rank : item.category}}{{item.academic_level ? ' • ' + item.academic_level
+                            : ''}}</small></td>
+                    <td>{{item.description || '—'}}</td>
+                    <td>{{item.assigned_faculty}}</td>
+                    <td><span class="badge" [class.active]="item.status==='active'">{{item.status}}</span></td>
+                    <td>
+                        <div class="actions"><button aria-label="View designation" (click)="show(item)"><span
+                                    class="material-symbols-outlined">visibility</span></button><button
+                                aria-label="Edit designation" (click)="open(item)"><span
+                                    class="material-symbols-outlined">edit</span></button><button class="status-action" [class.activate-action]="item.status === 'inactive'"
+                                (click)="confirm(item)">{{item.status==='active'?'Deactivate':'Activate'}}</button>
+                        </div>
+                    </td>
+                </tr>}</tbody>
+        </table>
+    </div>}@else if(view()==='grid'){<div class="grid">@for(item of items();track item.id){<article class="card">
+            <div class="card-top">
+                <div class="card-tags"><span class="code">{{item.code}}</span><span
+                        class="card-rank">{{item.hierarchy_rank ? 'Rank ' + item.hierarchy_rank :
+                        item.category}}{{item.academic_level ? ' ? ' + item.academic_level : ''}}</span></div><span
+                    class="badge" [class.active]="item.status==='active'">{{item.status}}</span>
+            </div>
+            <h3>{{item.name}}</h3>
+            <p class="card-description">{{item.description || 'No description provided.'}}</p>
+            <div class="faculty-share">
+                <div><span>Faculty Share</span><strong>{{item.assigned_faculty}} faculty @if(facultyShare(item) !==
+                        null){({{facultyShare(item)}}%)}</strong></div>
+                <div class="share-track" role="progressbar" aria-label="Share of assigned faculty"
+                    [attr.aria-valuenow]="facultyShare(item)" aria-valuemin="0" aria-valuemax="100"><span
+                        [style.width.%]="facultyShare(item) ?? 0"></span></div>
+            </div>
+            <div class="actions"><button class="card-inspect" (click)="show(item)">Inspect</button><button
+                    class="card-edit" (click)="open(item)">Edit</button><button
+                    [class.card-deactivate]="item.status==='active'" [class.card-activate]="item.status==='inactive'"
+                    (click)="confirm(item)">{{item.status==='active'?'Deactivate':'Activate'}}</button></div>
+        </article>}</div>}@else{<div class="hierarchy">
+        <div class="hierarchy-intro">
+            <div><strong>Institutional Academic Cadre &amp; Reporting Ladder</strong>
+                <p>Designations grouped by their configured hierarchy rank and faculty allocation.</p></div>
+            <span>Academic hierarchy</span>
+        </div>
+        @for(group of hierarchyGroups(); track group.rank){<section class="hierarchy-tier">
+            <div class="tier-heading"><h3>Tier {{group.rank}} — Hierarchy Rank {{group.rank}}</h3><span>{{group.items.length}} designation(s)</span></div>
+            <div class="tier-cards">@for(item of group.items; track item.id){<article class="tier-card">
+                <div class="tier-card-main"><div class="tier-card-title"><span class="tier-code">{{item.code}}</span><strong>{{item.name}}</strong></div>
+                    <small>{{item.academic_level || 'Academic level not specified'}}</small></div>
+                <div class="tier-faculty"><strong>{{item.assigned_faculty}}</strong><small>Faculty</small></div>
+            </article>}</div>
+        </section>}
+        @if(other().length){<section class="hierarchy-tier"><div class="tier-heading"><h3>Other appointments</h3><span>{{other().length}} designation(s)</span></div>
+            <div class="tier-cards">@for(item of other(); track item.id){<article class="tier-card">
+                <div class="tier-card-main"><div class="tier-card-title"><span class="tier-code">{{item.code}}</span><strong>{{item.name}}</strong></div><small>{{item.academic_level || item.category}}</small></div>
+                <div class="tier-faculty"><strong>{{item.assigned_faculty}}</strong><small>Faculty</small></div>
+            </article>}</div></section>}
+    </div>}
+    <footer class="pagination"><span>{{total()}} designation(s)</span>
+        <div><button [disabled]="page()<=1 || loading()" (click)="changePage(-1)">Previous</button><span>Page {{page()}}
+                of {{pages() || 1}}</span><button [disabled]="page()>=pages() || loading()"
+                (click)="changePage(1)">Next</button></div>
+    </footer>
+</section>
+<dialog #editor class="designation-editor">
+    <header>
+        <div>
+            <h2>{{selected() ? 'Edit Designation - ' + selected()!.code : 'Add New Designation'}}</h2>
+            <p>Define academic rank, level, and appointment details.</p>
+        </div><button type="button" aria-label="Close" (click)="editor.close()" [disabled]="saving()">&times;</button>
+    </header>
+    <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+        <div class="form-grid">
+            <label>Code *<input formControlName="code" maxlength="50" placeholder="e.g. PROF"
+                    (input)="uppercaseCode($event)"
+                    [attr.aria-invalid]="form.controls.code.invalid && form.controls.code.touched">@if(form.controls.code.invalid
+                && form.controls.code.touched){<small class="field-error">Enter a designation code.</small>}</label>
+            <label>Designation Name *<input formControlName="name" maxlength="100" placeholder="e.g. Professor"
+                    [attr.aria-invalid]="form.controls.name.invalid && form.controls.name.touched">@if(form.controls.name.invalid
+                && form.controls.name.touched){<small class="field-error">Enter a designation name.</small>}</label>
+            <label>Category *<select formControlName="category"
+                    [attr.aria-invalid]="!categoryValid() && form.controls.category.touched">@for(option of
+                    availableCategories();track option){<option [value]="option">{{option}}</option>
+                    }</select>@if(!categoryValid() && form.controls.category.touched){<small class="field-error">Select
+                    one of the available categories.</small>}</label>
+            <label>Hierarchy Rank<input type="text" inputmode="numeric" formControlName="hierarchy_rank"
+                    placeholder="e.g. 1" aria-describedby="rank-help"
+                    [attr.aria-invalid]="form.controls.hierarchy_rank.invalid && form.controls.hierarchy_rank.touched"><small
+                    id="rank-help" class="field-help">Lower rank = higher
+                    position.</small>@if(form.controls.hierarchy_rank.invalid &&
+                form.controls.hierarchy_rank.touched){<small class="field-error">Enter a positive whole number up to
+                    100000.</small>}</label>
+            <label>Academic Level<input formControlName="academic_level" maxlength="100"
+                    placeholder="e.g. Level 10"></label><label>Status *<select formControlName="status">
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                </select></label>
+            <label class="wide">Description<textarea formControlName="description" maxlength="5000"
+                    placeholder="Describe the role and responsibilities"></textarea></label>
+        </div>@if(formError()){<p class="editor-error" role="alert">{{formError()}}</p>}<footer><button type="button"
+                (click)="editor.close()" [disabled]="saving()">Cancel</button><button class="primary"
+                [disabled]="saving()">{{saving()?'Saving?':selected()?'Save Changes':'Create Designation'}}</button>
+        </footer>
+    </form>
+</dialog>
+<dialog #details class="designation-details">
+    <header>
+        <div class="details-title"><span class="details-code">{{selected()?.code}}</span>
+            <div>
+                <h2>{{selected()?.name}}</h2>
+                <p>@if(selected()?.hierarchy_rank != null){Hierarchy Rank {{selected()?.hierarchy_rank}} &middot;
+                    }{{selected()?.category}}</p>
+            </div>
+        </div><button type="button" aria-label="Close" (click)="details.close()">&times;</button>
+    </header>
+    <div class="detail-body">
+        <h3 class="description-heading">Role &amp; Responsibilities</h3>
+        <p class="description">{{selected()?.description || 'No description provided.'}}</p>
+        <div class="detail-stats">
+            <div>ASSIGNED FACULTY<strong>{{selected()?.assigned_faculty}}</strong></div>
+            <div>ACADEMIC LEVEL<strong>{{selected()?.academic_level || 'Not specified'}}</strong></div>
+            <div>STATUS<strong><span class="detail-status"
+                        [class.active]="selected()?.status === 'active'">{{selected()?.status}}</span></strong></div>
+        </div>
+        <h3>Assigned Faculty</h3>@if(facultyLoading()){<p>Loading faculty…</p>}@else if(facultyError()){<p
+            class="notice" role="alert">{{facultyError()}}</p>}@else if(!faculty().length){<div class="faculty-empty">
+            <span class="material-symbols-outlined" aria-hidden="true">group</span>
+            <div><strong>No faculty assigned</strong>
+                <p>Faculty assigned to this designation will appear here.</p>
+            </div>
+        </div>}@else{<div class="faculty-table-wrap">
+            <table class="faculty-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Faculty ID</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Department</th>
+                        <th scope="col">Status</th>
+                    </tr>
+                </thead>
+                <tbody>@for(f of faculty();track f.id){<tr>
+                        <td>{{f.faculty_code}}</td>
+                        <td>{{f.full_name}}</td>
+                        <td>{{f.department_name}}</td>
+                        <td><span class="detail-status" [class.active]="f.status === 'active'">{{f.status}}</span></td>
+                    </tr>}</tbody>
+            </table>
+        </div>}
+    </div>
+    <footer><button class="detail-edit" (click)="editSelected()">Edit Designation</button><button class="detail-close"
+            (click)="details.close()">Close</button></footer>
+</dialog>
+<dialog #confirmation class="designation-confirmation">
+    <header>
+        <h2>{{selected()?.status==='active'?'Deactivate':'Activate'}} Designation?</h2><button aria-label="Close"
+            (click)="confirmation.close()">×</button>
+    </header>
+    <div class="detail-body">
+        <p>Confirm status change for {{selected()?.name}}.</p>@if(formError()){<p class="notice" role="alert">
+            {{formError()}}</p>}
+    </div>
+    <footer><button (click)="confirmation.close()" [disabled]="saving()">Cancel</button><button class="primary"
+            (click)="toggle()" [disabled]="saving()">Confirm</button></footer>
+</dialog>

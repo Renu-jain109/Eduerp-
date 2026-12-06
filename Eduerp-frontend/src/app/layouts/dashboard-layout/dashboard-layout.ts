@@ -1,0 +1,416 @@
+﻿import { Component, computed, ElementRef, HostListener, inject, signal, viewChild, DestroyRef } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { DOCUMENT, NgTemplateOutlet, TitleCasePipe } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { Observable, Subject, catchError, distinctUntilChanged, filter, map, of, startWith, switchMap, timer } from 'rxjs';
+import { API_BASE_URL } from '../../core/api-config';
+import { AcademicYearService } from '../../core/services/academic-year.service';
+import { DashboardService, DashboardYear } from '../../core/services/dashboard.service';
+import { AuthService, Role } from '../../core/services/auth.service';
+
+interface NavItem { label: string; icon: string; path?: string; available?: boolean; }
+interface NavSection { label: string; items: NavItem[]; }
+
+const searchModules = {
+  students: 'Students', faculty: 'Faculty', departments: 'Departments',
+  courses: 'Courses & Programs', semesters: 'Semesters', subjects: 'Subjects',
+};
+
+interface SearchRecord { id: number; name: string; code: string | null; }
+interface SearchGroup { module: keyof typeof searchModules; records: SearchRecord[]; }
+interface SearchState { loading: boolean; groups: SearchGroup[]; error?: string; }
+
+const overview: NavItem = { label: 'Dashboard', icon: 'dashboard', available: true };
+
+const navigation: Record<Role, NavSection[]> = {
+  admin: [
+    { label: 'OVERVIEW', items: [{ ...overview, icon: 'home', path: '/admin/dashboard' }, { label: 'Recent Activity', icon: 'history', path: '/admin/activity-history' }] },
+    { label: 'ACADEMIC MANAGEMENT', items: [ { label: 'Academic Years', icon: 'event', path: '/admin/academic-years' }, { label: 'Departments', icon: 'account_balance', path: '/admin/departments' }, { label: 'Courses & Programs', icon: 'menu_book', path: '/admin/courses' }, { label: 'Semesters', icon: 'date_range', path: '/admin/semesters' }, { label: 'Sections & Batches', icon: 'groups', path: '/admin/sections-batches' }, { label: 'Subjects', icon: 'library_books', path: '/admin/subjects' }, { label: 'Subject Allocation', icon: 'assignment_ind', path: '/admin/subject-allocation' }, { label: 'Academic Calendar', icon: 'calendar_month', path: '/admin/academic-calendar' } ] },
+    { label: 'PEOPLE MANAGEMENT', items: [ { label: 'Students & Admissions', icon: 'school', path: '/admin/students' }, { label: 'Faculty', icon: 'badge', path: '/admin/faculty' }, { label: 'Designations', icon: 'work', path: '/admin/designations' }, { label: 'Parents', icon: 'family_restroom', path: '/admin/parents' }, { label: 'User Accounts', icon: 'manage_accounts', path: '/admin/user-accounts' }, { label: 'Roles & Permissions', icon: 'admin_panel_settings', path: '/admin/roles-permissions' } ] },
+    { label: 'ACADEMIC OPERATIONS', items: [ { label: 'Attendance', icon: 'fact_check', path: '/admin/attendance' }, { label: 'Examinations', icon: 'quiz', path: '/admin/examinations' }, { label: 'Results & Grades', icon: 'grade', path: '/admin/results-grades' }, { label: 'Assignments', icon: 'assignment', path: '/admin/assignments' }, { label: 'Timetable', icon: 'calendar_month', path: '/admin/timetable' } ] },
+    { label: 'FEES & FINANCE', items: [ { label: 'Fee Structure', icon: 'receipt_long', path: '/admin/fee-structure' }, { label: 'Fee Collection', icon: 'payments', path: '/admin/fee-collection' }, { label: 'Payment History & Receipts', icon: 'receipt', path: '/admin/payment-history' } ] },
+    { label: 'COMMUNICATION', items: [ { label: 'Notices & Announcements', icon: 'campaign', path: '/admin/notices' }, { label: 'Notifications', icon: 'notifications', path: '/admin/notifications' } ] },
+    { label: 'ANALYTICS & REPORTS', items: [ { label: 'Student Performance', icon: 'monitoring', path: '/admin/student-performance' }, { label: 'Attendance Analytics', icon: 'bar_chart', path: '/admin/attendance-analytics' }, { label: 'Examination Reports', icon: 'summarize', path: '/admin/examination-reports' }, { label: 'Fee Reports', icon: 'description', path: '/admin/fee-reports' }, { label: 'Faculty Reports', icon: 'contact_page', path: '/admin/faculty-reports' } ] },
+    { label: 'SYSTEM & SECURITY', items: [ { label: 'System Settings', icon: 'settings', path: '/admin/system-settings' }, { label: 'Audit Logs', icon: 'security', path: '/admin/audit-logs' } ] }
+  ],
+  faculty: [
+    { label: 'OVERVIEW', items: [overview] },
+    { label: 'ACADEMICS', items: [ { label: 'My Subjects', icon: 'library_books', path: '/faculty/my-subjects', available: true }, { label: 'My Classes', icon: 'co_present' }, { label: 'Students', icon: 'school' }, { label: 'Attendance', icon: 'fact_check' }, { label: 'Timetable', icon: 'calendar_month' }, { label: 'Examinations', icon: 'quiz' }, { label: 'Assignments', icon: 'assignment' }, { label: 'Notices', icon: 'campaign' } ] }
+  ],
+  student: [
+    { label: 'OVERVIEW', items: [{ ...overview, icon: 'dashboard', path: '/student/dashboard', available: true }] },
+    { label: 'MY ACADEMICS', items: [
+      { label: 'My Program', icon: 'school', path: '/student/my-program', available: true },
+      { label: 'My Subjects', icon: 'library_books', path: '/student/my-subjects', available: true },
+      { label: 'My Timetable', icon: 'calendar_month', path: '/student/my-timetable', available: true },
+      { label: 'My Attendance', icon: 'fact_check', path: '/student/my-attendance', available: true },
+      { label: 'Academic Calendar', icon: 'event', path: '/student/academic-calendar', available: true }
+    ] },
+    { label: 'LEARNING & ASSESSMENT', items: [
+      { label: 'Study Materials', icon: 'menu_book', path: '/student/study-materials', available: true },
+      { label: 'Assignments', icon: 'assignment', path: '/student/assignments', available: true },
+      { label: 'Internal Assessments', icon: 'quiz', path: '/student/internal-assessments', available: true },
+      { label: 'Examinations', icon: 'school', path: '/student/examinations', available: true },
+      { label: 'Results & Grades', icon: 'grade', path: '/student/results-grades', available: true }
+    ] },
+    { label: 'FEES & FINANCE', items: [
+      { label: 'My Fees', icon: 'payments', path: '/student/my-fees', available: true },
+      { label: 'Payment History', icon: 'receipt_long', path: '/student/payment-history', available: true }
+    ] },
+    { label: 'STUDENT SERVICES', items: [
+      { label: 'Academic Requests', icon: 'request_page', path: '/student/academic-requests', available: true },
+      { label: 'Mentoring & Guidance', icon: 'psychology', path: '/student/mentoring-guidance', available: true },
+      { label: 'My Documents', icon: 'folder', path: '/student/my-documents', available: true },
+      { label: 'Help & Support', icon: 'support_agent', path: '/student/help-support', available: true }
+    ] },
+    { label: 'COMMUNICATION', items: [
+      { label: 'Notices & Announcements', icon: 'campaign', path: '/student/notices', available: true },
+      { label: 'Notifications', icon: 'notifications', path: '/student/notifications', available: true }
+    ] }
+  ],
+  parent: [ { label: 'OVERVIEW', items: [overview] }, { label: 'MY FAMILY', items: [ { label: 'My Children', icon: 'family_restroom' }, { label: 'Attendance', icon: 'fact_check' }, { label: 'Academic Performance', icon: 'monitoring' }, { label: 'Fees', icon: 'payments' }, { label: 'Notices', icon: 'campaign' } ] } ]
+};
+
+@Component({
+  selector: 'app-dashboard-layout',
+  imports: [NgTemplateOutlet, TitleCasePipe, RouterOutlet, RouterLink, RouterLinkActive],
+  templateUrl: './dashboard-layout.html',
+  styleUrl: './dashboard-layout.css'
+})
+export class DashboardLayout {
+  readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
+  private readonly http = inject(HttpClient);
+  private readonly academicYears = inject(AcademicYearService);
+  private readonly dashboard = inject(DashboardService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly collapsed = signal(false);
+  readonly mobileOpen = signal(false);
+  readonly mobile = signal(window.innerWidth <= 800);
+
+  @HostListener('window:resize')
+  onResize(): void {
+    this.mobile.set(window.innerWidth <= 800);
+    if (!this.mobile()) this.mobileOpen.set(false);
+  }
+
+  readonly expandedGroups = signal<Set<string>>(new Set(['OVERVIEW']));
+
+  constructor() {
+    this.router.events.pipe(filter(event => event instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.profileOpen.set(false);
+      const currentUrl = this.router.url.split('?')[0];
+      let section: NavSection | undefined;
+      
+      if (this.role() === 'admin') {
+        section = navigation.admin.find(group => group.items.some(item => item.path === currentUrl));
+      } else if (this.role() === 'student') {
+        section = navigation.student.find(group => group.items.some(item => item.path === currentUrl));
+      }
+      
+      if (section) this.expandedGroups.update(current => new Set([...current, section!.label]));
+    });
+  }
+
+  isGroupOpen(section: NavSection): boolean {
+    return this.expandedGroups().has(section.label);
+  }
+
+  sectionIcon(label: string): string {
+    return ({
+      'ACADEMIC MANAGEMENT': 'school',
+      'PEOPLE MANAGEMENT': 'groups',
+      'ACADEMIC OPERATIONS': 'event_note',
+      'FEES & FINANCE': 'account_balance_wallet',
+      'COMMUNICATION': 'campaign',
+      'ANALYTICS & REPORTS': 'bar_chart',
+      'SYSTEM & SECURITY': 'shield',
+      'MY ACADEMICS': 'school',
+      'LEARNING & ASSESSMENT': 'menu_book',
+      'STUDENT SERVICES': 'support_agent'
+    } as Record<string, string>)[label] || 'grid_view';
+  }
+
+  toggleGroup(section: NavSection): void {
+    this.expandedGroups.update(current => {
+      const next = new Set(current);
+      if (next.has(section.label)) next.delete(section.label);
+      else next.add(section.label);
+      return next;
+    });
+  }
+
+  readonly profileOpen = signal(false);
+  readonly adminProfileActions = [
+    { icon: 'person', title: 'My Profile', description: 'Personal information & account details', path: null },
+    { icon: 'verified_user', title: 'Account & Security', description: 'Password & session management', path: null },
+    { icon: 'monitoring', title: 'Audit Activity', description: 'View administrative activity history', path: '/admin/activity-history' },
+    { icon: 'settings', title: 'System Settings', description: 'Manage institutional preferences', path: null },
+    { icon: 'database', title: 'Data & Backups', description: 'Database backup & recovery', path: null },
+  ];
+
+  readonly notificationsOpen = signal(false);
+  readonly navbarNotificationsOpen = signal(false);
+  readonly yearsOpen = signal(false);
+  readonly years = signal<DashboardYear[]>([]);
+  readonly yearsLoading = signal(false);
+  readonly yearsError = signal('');
+  readonly selectedYear = computed(() => this.years().find(year => year.id === this.academicYears.viewingYearId()));
+
+  readonly fullscreen = signal(!!this.document.fullscreenElement);
+  readonly fullscreenAvailable = !!this.document.fullscreenEnabled;
+  readonly fullscreenError = signal('');
+
+  readonly globalSearchOpen = signal(false);
+  readonly searchQuery = signal('');
+  readonly selectedResult = signal(-1);
+  readonly searchModules = searchModules;
+
+  private readonly recordSearch = viewChild<ElementRef<HTMLInputElement>>('recordSearch');
+  private readonly queries = new Subject<string>();
+
+  readonly searchState = toSignal(this.queries.pipe(
+    distinctUntilChanged(),
+    switchMap((q): Observable<SearchState> => {
+      if (q.length < 2 || this.role() !== 'admin') return of({ loading: false, groups: [] });
+      return timer(260).pipe(
+        switchMap(() => this.http.get<{ data: SearchGroup[] }>(`${API_BASE_URL}/search`, {
+          params: { q }, withCredentials: true,
+        })),
+        map(({ data }): SearchState => ({ loading: false, groups: data })),
+        catchError(() => of<SearchState>({ loading: false, groups: [], error: 'Record search is temporarily unavailable.' })),
+        startWith<SearchState>({ loading: true, groups: [] }),
+      );
+    }),
+  ), { initialValue: { loading: false, groups: [] } as SearchState });
+
+  readonly searchGroups = computed(() => this.role() === 'admin' ? this.searchState().groups : []);
+  readonly searchResults = computed(() => this.searchGroups().flatMap(group =>
+    group.records.map(record => ({ ...record, module: group.module }))));
+
+  readonly activeResultId = computed(() => {
+    const record = this.searchResults()[this.selectedResult()];
+    return this.globalSearchOpen() && record ? `record-${record.module}-${record.id}` : null;
+  });
+
+  readonly logoutError = signal('');
+  readonly loggingOut = signal(false);
+
+  readonly role = computed(() => this.auth.user()?.role ?? null);
+
+  readonly roleLabel = computed(() => {
+    const role = this.role();
+    if (!role) return '';
+    return { admin: 'Administrator', faculty: 'Faculty', student: 'Student', parent: 'Parent' }[role];
+  });
+
+  readonly sections = computed(() => { const role = this.role(); return role ? navigation[role] : []; });
+
+  readonly moduleQuery = signal('');
+  readonly searchTerm = computed(() => this.role() === 'admin' ? this.moduleQuery().trim().toLowerCase() : '');
+
+  readonly visibleSections = computed(() => {
+    const term = this.searchTerm();
+    if (!term) return this.sections();
+    return this.sections().map(section => ({
+      ...section,
+      items: section.label.toLowerCase().includes(term)
+        ? section.items
+        : section.items.filter(item => item.label.toLowerCase().includes(term)),
+    })).filter(section => section.items.length);
+  });
+
+  private readonly moduleSearch = viewChild<ElementRef<HTMLInputElement>>('moduleSearch');
+
+  @HostListener('document:keydown', ['$event'])
+  focusModuleSearch(event: KeyboardEvent): void {
+    if (this.role() !== 'admin' || event.defaultPrevented || !event.ctrlKey || event.key.toLowerCase() !== 'k') return;
+    event.preventDefault();
+    if (this.mobile()) this.mobileOpen.set(true);
+    else this.collapsed.set(false);
+    requestAnimationFrame(() => this.moduleSearch()?.nativeElement.focus());
+  }
+
+  isAvailable(item: NavItem): boolean {
+    if (item.available) return true;
+    if (this.role() !== 'admin' || !item.path) return false;
+    const path = item.path.replace(/^\//, '');
+    return this.router.config.some(route => route.path === path && route.data?.['role'] === 'admin' && !!route.canActivate?.length);
+  }
+
+  readonly initials = computed(() => (this.auth.user()?.name || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0].toUpperCase()).join(''));
+
+  ngOnInit(): void {
+    this.academicYears.setViewingUser(this.auth.user()?.id ?? null);
+    if (this.role() === 'admin') this.loadYears();
+  }
+
+  loadYearsIfNeeded(): void {
+    if (this.yearsOpen() && !this.years().length && !this.yearsError()) this.loadYears();
+  }
+
+  loadYears(): void {
+    if (this.role() !== 'admin' || this.yearsLoading()) return;
+    this.yearsLoading.set(true);
+    this.yearsError.set('');
+    this.dashboard.getAcademicYears().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: years => {
+        this.years.set(years);
+        if (!years.some(year => year.id === this.academicYears.viewingYearId())) {
+          this.academicYears.viewingYearId.set(years.find(year => year.is_current)?.id ?? null);
+        }
+        this.yearsLoading.set(false);
+      },
+      error: () => {
+        this.yearsLoading.set(false);
+        this.yearsError.set('Unable to load academic years.');
+      },
+    });
+  }
+
+  selectYear(year: DashboardYear): void {
+    this.academicYears.viewingYearId.set(year.id);
+    this.yearsOpen.set(false);
+    this.document.getElementById('navbar-year-button')?.focus();
+  }
+
+  openSearch(): void {
+    this.closeNavbarPanels();
+    this.globalSearchOpen.set(true);
+  }
+
+  focusRecordSearch(): void {
+    this.openSearch();
+    requestAnimationFrame(() => this.recordSearch()?.nativeElement.focus());
+  }
+
+  leaveRecordSearch(event: FocusEvent): void {
+    const container = event.currentTarget;
+    const next = event.relatedTarget;
+    if (container instanceof HTMLElement && next instanceof Node && !container.contains(next)) {
+      this.globalSearchOpen.set(false);
+    }
+  }
+
+  updateRecordSearch(value: string): void {
+    this.searchQuery.set(value);
+    this.selectedResult.set(-1);
+    this.queries.next(value.trim());
+  }
+
+  handleSearchKey(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      if (!this.globalSearchOpen()) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.globalSearchOpen.set(false);
+      if (this.document.getElementById('navbar-search-button')?.getClientRects().length) {
+        this.document.getElementById('navbar-search-button')?.focus();
+      }
+      return;
+    }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      const records = this.searchResults();
+      if (!records.length) return;
+      event.preventDefault();
+      this.globalSearchOpen.set(true);
+      const previous = this.selectedResult();
+      this.selectedResult.set(event.key === 'ArrowDown'
+        ? (previous + 1) % records.length
+        : (previous < 1 ? records.length - 1 : previous - 1));
+      this.document.getElementById(this.activeResultId()!)?.scrollIntoView?.({ block: 'nearest' });
+    } else if (event.key === 'Enter' && this.globalSearchOpen()) {
+      const record = this.searchResults()[Math.max(0, this.selectedResult())];
+      if (record) {
+        event.preventDefault();
+        this.openRecord(record.module, record.id);
+      }
+    }
+  }
+
+  openRecord(module: keyof typeof searchModules, id: number): void {
+    if (this.role() !== 'admin') return;
+    void this.router.navigate(['/admin', module], { queryParams: { record: id } });
+    this.globalSearchOpen.set(false);
+    this.updateRecordSearch('');
+  }
+
+  closeNavbarPanels(): void {
+    this.globalSearchOpen.set(false);
+    this.yearsOpen.set(false);
+    this.navbarNotificationsOpen.set(false);
+    this.profileOpen.set(false);
+  }
+
+  toggleNavbarPanel(panel: 'years' | 'notifications' | 'profile'): void {
+    const state = { years: this.yearsOpen, notifications: this.navbarNotificationsOpen, profile: this.profileOpen }[panel];
+    const open = !state();
+    this.closeNavbarPanels();
+    this.notificationsOpen.set(false);
+    state.set(open);
+  }
+
+  @HostListener('document:click', ['$event.target'])
+  closeOutsideNavbar(target: EventTarget | null): void {
+    if (!(target instanceof Element) || !target.closest('.navbar')) {
+      this.closeNavbarPanels();
+    } else if (this.role() === 'admin' && !target.closest('.profile-anchor')) {
+      this.profileOpen.set(false);
+    }
+    if (!(target instanceof Element) || !target.closest('.global-search')) {
+      this.globalSearchOpen.set(false);
+    }
+  }
+
+  dismissAdminProfile(event: Event, trigger: HTMLButtonElement): void {
+    if (this.role() !== 'admin' || !this.profileOpen()) return;
+    event.stopPropagation();
+    this.profileOpen.set(false);
+    trigger.focus();
+  }
+
+  @HostListener('document:fullscreenchange')
+  syncFullscreen(): void {
+    this.fullscreen.set(!!this.document.fullscreenElement);
+  }
+
+  async toggleFullscreen(): Promise<void> {
+    this.closeNavbarPanels();
+    this.fullscreenError.set('');
+    try {
+      if (this.document.fullscreenElement) await this.document.exitFullscreen();
+      else await this.document.documentElement.requestFullscreen();
+    } catch {
+      this.fullscreenError.set('Fullscreen could not be changed.');
+    }
+  }
+
+  private readonly navigationEnd = toSignal(this.router.events.pipe(filter(event => event instanceof NavigationEnd)));
+
+  readonly pageTitle = computed(() => { this.navigationEnd(); let route = this.router.routerState.snapshot.root; while (route.firstChild) route = route.firstChild; return (route.data['title'] as string | undefined) || 'Dashboard'; });
+
+  isMobile(): boolean { return this.mobile(); }
+
+  toggleSidebar(): void { if (this.isMobile()) this.mobileOpen.update(v => !v); else this.collapsed.update(v => !v); }
+
+  logout(): void {
+    if (this.loggingOut()) return;
+    const role = this.role();
+    this.loggingOut.set(true);
+    this.logoutError.set('');
+    this.auth.logout().subscribe({
+      next: () => {
+        this.academicYears.setViewingUser(null);
+        this.loggingOut.set(false);
+        void this.router.navigate([role === 'admin' ? '/admin/login' : '/login']);
+      },
+      error: () => {
+        this.loggingOut.set(false);
+        this.logoutError.set('Unable to sign out. Please try again.');
+      }
+    });
+  }
+}

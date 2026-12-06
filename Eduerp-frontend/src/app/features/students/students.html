@@ -1,0 +1,307 @@
+<nav class="breadcrumb" aria-label="Breadcrumb"><span>Admin Portal</span><span aria-hidden="true">/</span><span>People Management</span><span aria-hidden="true">/</span><span aria-current="page">Students &amp; Admissions</span></nav>
+<header class="page-header"><div><span class="eyebrow">PEOPLE MANAGEMENT</span><h1>Students &amp; Admissions</h1><p>Manage student admissions and enrollment records.</p></div><button class="primary" type="button" (click)="openForm()"><span class="material-symbols-outlined" aria-hidden="true">add</span>{{ serviceAvailable() ? 'Admit Student' : 'Preview Admission Form' }}</button></header>
+
+@if (error()) { <section class="notice" role="alert"><span class="material-symbols-outlined" aria-hidden="true">info</span><div><strong>{{ error() }}</strong><p>Search, filters and changes require the students service.</p><button type="button" (click)="load()">Retry</button></div></section> }
+
+<app-success-toast></app-success-toast>
+
+<!-- Summary cards: show skeleton during first load; preserve values during background refresh; show Unavailable only on actual failure -->
+<section class="summary" aria-label="Student summary" [attr.aria-busy]="summaryLoading()">
+  <article>
+    <span>Total Students</span>
+    <strong>
+      @if (summaryLoading() && totalStudents() === null) { <span class="summary-skeleton" role="status" aria-label="Loading"></span> }
+      @else { {{ totalStudents() !== null ? totalStudents() : 'Unavailable' }} }
+    </strong>
+    <small>All admitted students</small>
+    <span class="summary-icon material-symbols-outlined" aria-hidden="true">school</span>
+  </article>
+  <article>
+    <span>Enrolled Students</span>
+    <strong>
+      @if (summaryLoading() && enrolledStudents() === null) { <span class="summary-skeleton" role="status" aria-label="Loading"></span> }
+      @else { {{ enrolledStudents() !== null ? enrolledStudents() : 'Unavailable' }} }
+    </strong>
+    <small>Currently enrolled</small>
+    <span class="summary-icon material-symbols-outlined" aria-hidden="true">how_to_reg</span>
+  </article>
+  <article>
+    <span>Inactive Students</span>
+    <strong>
+      @if (summaryLoading() && inactiveStudents() === null) { <span class="summary-skeleton" role="status" aria-label="Loading"></span> }
+      @else { {{ inactiveStudents() !== null ? inactiveStudents() : 'Unavailable' }} }
+    </strong>
+    <small>Archived records</small>
+    <span class="summary-icon material-symbols-outlined" aria-hidden="true">person_off</span>
+  </article>
+</section>
+@if (summaryError()) { <p class="summary-warning" role="status">Some summary data could not be refreshed. <button type="button" (click)="refreshSummary()">Retry</button></p> }
+
+<section class="table-panel" aria-labelledby="students-heading">
+  <div class="panel-heading"><div><span class="directory-kicker">STUDENT DIRECTORY</span><h2 id="students-heading">Student Records</h2><p>Review and manage student enrollment records.</p></div></div>
+  <div class="toolbar">
+    <div class="search-group">
+      <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search students</span><input #searchInput type="search" placeholder="Search by name, ID or email" [value]="search()" [disabled]="!serviceAvailable()" (input)="setSearch(searchInput.value)" (keydown.enter)="applyFilters()"></label>
+      <button class="search-button" type="button" [disabled]="!serviceAvailable()" (click)="applyFilters()">Search</button>
+    </div>
+    <label class="filter"><span>Department</span>
+      <select #deptFilterInput [value]="filterDept() ?? ''" [disabled]="!serviceAvailable()" (change)="setFilterDept(deptFilterInput.value)">
+        <option value="">All departments</option>
+        @for (dept of filterDepts(); track dept.id) { <option value="{{ dept.id }}">{{ dept.name }}</option> }
+      </select>
+    </label>
+    <label class="filter"><span>Course</span>
+      <select #courseFilterInput [value]="filterCourse() ?? ''" [disabled]="!serviceAvailable()" (change)="setFilterCourse(courseFilterInput.value)">
+        <option value="">All courses</option>
+        @for (course of filterCourses(); track course.id) { <option value="{{ course.id }}">{{ course.name }}</option> }
+      </select>
+    </label>
+    <label class="filter"><span>Enrollment Status</span>
+      <select #enrollStatusInput [value]="filterEnrollmentStatus()" [disabled]="!serviceAvailable()" (change)="setFilterEnrollmentStatus(enrollStatusInput.value)">
+        <option value="">All statuses</option><option value="enrolled">Enrolled</option><option value="graduated">Graduated</option><option value="withdrawn">Withdrawn</option><option value="suspended">Suspended</option>
+      </select>
+    </label>
+    <label class="filter"><span>Record Status</span>
+      <select #statusFilterInput [value]="filterStatus()" [disabled]="!serviceAvailable()" (change)="setFilterStatus(statusFilterInput.value)">
+        <option value="">All records</option><option value="active">Active</option><option value="inactive">Inactive</option>
+      </select>
+    </label>
+    <label class="filter"><span>Sort by</span>
+      <select #sortInput [value]="sort()" [disabled]="!serviceAvailable()" (change)="setSort(sortInput.value)">
+        <option value="created_at">Admission date (newest)</option><option value="name">Name</option><option value="student_id">Student ID</option><option value="admission_date">Admission date</option>
+      </select>
+    </label>
+    <button class="clear-button" type="button" [disabled]="!serviceAvailable()" (click)="clearFilters()">Clear filters</button>
+  </div>
+  <div class="table-scroll"><table><thead><tr><th>Student ID</th><th>Full Name</th><th>Course</th><th>Semester</th><th>Enrollment Status</th><th>Account</th><th class="actions-heading">Actions</th></tr></thead><tbody>
+    @if (loading()) { <tr><td colspan="7"><div class="empty">Loading students...</div></td></tr> }
+    @else if (!serviceAvailable()) { <tr><td colspan="7"><div class="empty"><span class="material-symbols-outlined" aria-hidden="true">school</span><strong>Students unavailable</strong><p>The directory will be available when the service is connected.</p></div></td></tr> }
+    @else if (items().length === 0) { <tr><td colspan="7"><div class="empty"><span class="material-symbols-outlined" aria-hidden="true">school</span><strong>No students found</strong><p>Adjust the filters or admit a student.</p></div></td></tr> }
+    @else { @for (student of items(); track student.id) {
+      <tr class="student-row">
+        <td class="student-id-cell" data-label="Student ID">{{ student.student_id }}</td>
+        <td class="student-name" data-label="Full name">{{ student.full_name }}</td>
+        <td data-label="Course">{{ student.course_name }}</td>
+        <td data-label="Semester">{{ student.semester_name }}</td>
+        <td data-label="Enrollment status"><span class="badge" [class.enrolled]="student.enrollment_status === 'enrolled'" [class.graduated]="student.enrollment_status === 'graduated'" [class.withdrawn]="student.enrollment_status === 'withdrawn'" [class.suspended-status]="student.enrollment_status === 'suspended'">{{ student.enrollment_status }}</span></td>
+        <td data-label="Account"><span class="badge" [class.has-account]="student.has_account" [class.no-account]="!student.has_account">{{ student.has_account ? 'Has Account' : 'No Account' }}</span></td>
+        <td data-label="Actions"><div class="row-actions">
+          <button class="action view" type="button" (click)="openView(student)" [attr.aria-label]="'View ' + student.full_name" title="View student"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+          <button class="action edit" type="button" [disabled]="!serviceAvailable()" (click)="openForm(student)" [attr.aria-label]="'Edit ' + student.full_name" title="Edit student"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
+          @if (student.status === 'active') { <button class="action archive" type="button" [disabled]="!serviceAvailable()" (click)="confirmArchive(student)" [attr.aria-label]="'Archive ' + student.full_name" title="Archive student"><span class="material-symbols-outlined" aria-hidden="true">archive</span></button> }
+          @else { <button class="action restore" type="button" [disabled]="!serviceAvailable() || saving()" (click)="confirmRestore(student)" [attr.aria-label]="'Restore ' + student.full_name" title="Restore student"><span class="material-symbols-outlined" aria-hidden="true">unarchive</span></button> }
+        </div></td>
+      </tr>
+    } }
+  </tbody></table></div>
+  <div class="table-footer"><span>{{ total() === null ? 'Pagination unavailable' : total() + ' matching student(s)' }}</span><div class="pagination"><button type="button" [disabled]="!serviceAvailable() || page() <= 1" (click)="changePage(-1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span> Previous</button><span>{{ total() === null ? '—' : 'Page ' + page() + ' of ' + (totalPages() || 1) }}</span><button type="button" [disabled]="!serviceAvailable() || page() >= totalPages()" (click)="changePage(1)">Next <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button></div></div>
+</section>
+
+<!-- ═══ ADD / EDIT DIALOG ═══ -->
+<dialog #studentDialog aria-labelledby="student-form-title">
+  <div class="dialog-heading">
+    <div>
+      <h2 id="student-form-title">{{ editing() ? 'Edit Student' : 'Admit Student' }}</h2>
+      <p>{{ serviceAvailable() ? (editing() ? 'Update the student record below.' : 'Enter the new student details below.') : 'Preview only. Saving requires the students service.' }}</p>
+    </div>
+    <button type="button" class="dialog-close" aria-label="Close" (click)="closeForm()">&#215;</button>
+  </div>
+  @if (dialogDropdownLoading()) { <p class="dropdown-loading" role="status">Loading dropdown data…</p> }
+  @if (dialogDropdownError()) { <p class="error" role="alert">{{ dialogDropdownError() }}</p> }
+  <p class="field-hint">{{ editing() ? 'Student ID: ' + editing()!.student_id : 'A unique Student ID will be generated after admission.' }}</p>
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <label for="st-full-name">Full name <span class="required-mark">*</span></label>
+    <input id="st-full-name" formControlName="full_name" placeholder="e.g. Priya Sharma" autocomplete="off">
+    @if (form.controls.full_name.touched && form.controls.full_name.invalid) { <span class="field-error">Full name is required.</span> }
+
+    <div class="two-col">
+      <div>
+        <label for="st-email">Email</label>
+        <input id="st-email" type="email" formControlName="email" placeholder="student@example.com" autocomplete="off">
+      </div>
+      <div>
+        <label for="st-mobile">Mobile</label>
+        <input id="st-mobile" type="tel" formControlName="mobile" placeholder="+91 9876543210">
+      </div>
+    </div>
+
+    <label for="st-dept">Department <span class="required-mark">*</span></label>
+    <select id="st-dept" formControlName="department_id" [attr.disabled]="dialogDropdownLoading() ? '' : null">
+      <option value="">— Select department —</option>
+      @for (d of dialogDepts(); track d.id) { <option value="{{ d.id }}">{{ d.name }}</option> }
+    </select>
+    @if (form.controls.department_id.touched && form.controls.department_id.invalid) { <span class="field-error">Department is required.</span> }
+
+    <label for="st-course">Course <span class="required-mark">*</span></label>
+    <select id="st-course" formControlName="course_id" [attr.disabled]="dialogDropdownLoading() ? '' : null">
+      <option value="">— Select course —</option>
+      @for (c of dialogCourses(); track c.id) { <option value="{{ c.id }}">{{ c.name }}</option> }
+    </select>
+    @if (form.controls.course_id.touched && form.controls.course_id.invalid) { <span class="field-error">Course is required.</span> }
+    @if (form.controls.department_id.value && dialogCourses().length === 0 && !dialogDropdownLoading()) { <span class="field-hint">No active courses found for the selected department.</span> }
+
+    <label for="st-ay">Academic year <span class="required-mark">*</span></label>
+    <select id="st-ay" formControlName="academic_year_id" [attr.disabled]="dialogDropdownLoading() ? '' : null">
+      <option value="">— Select academic year —</option>
+      @for (y of dialogAcademicYears(); track y.id) { <option value="{{ y.id }}">{{ y.name }}</option> }
+    </select>
+    @if (form.controls.academic_year_id.touched && form.controls.academic_year_id.invalid) { <span class="field-error">Academic year is required.</span> }
+
+    <label for="st-sem">Semester <span class="required-mark">*</span></label>
+    <select id="st-sem" formControlName="semester_id" [attr.disabled]="dialogDropdownLoading() ? '' : null">
+      <option value="">— Select semester —</option>
+      @for (s of dialogSemesters(); track s.id) { <option value="{{ s.id }}">{{ s.name }}</option> }
+    </select>
+    @if (form.controls.semester_id.touched && form.controls.semester_id.invalid) { <span class="field-error">Semester is required.</span> }
+    @if (form.controls.course_id.value && dialogSemesters().length === 0 && !dialogDropdownLoading()) { <span class="field-hint">Select a course first to load its semesters.</span> }
+
+    <div class="two-col">
+      <div>
+        <label for="st-section">Section <span class="optional-mark">(optional)</span></label>
+        <select id="st-section" formControlName="section_id" [attr.disabled]="dialogDropdownLoading() || !form.controls.course_id.value || !form.controls.academic_year_id.value || !form.controls.semester_id.value ? '' : null">
+          <option value="">No section</option>
+          @for (sec of dialogSections(); track sec.id) { <option value="{{ sec.id }}">{{ sec.name }}</option> }
+        </select>
+      </div>
+      <div>
+        <label for="st-batch">Batch <span class="optional-mark">(optional)</span></label>
+        <select id="st-batch" formControlName="batch_id" [attr.disabled]="dialogDropdownLoading() || !form.controls.section_id.value ? '' : null">
+          <option value="">No batch</option>
+          @for (b of dialogBatches(); track b.id) { <option value="{{ b.id }}">{{ b.name }}</option> }
+        </select>
+      </div>
+    </div>
+
+    <label for="st-admission-date">Admission date <span class="required-mark">*</span></label>
+    <input id="st-admission-date" type="date" formControlName="admission_date">
+    @if (form.controls.admission_date.touched && form.controls.admission_date.invalid) { <span class="field-error">Admission date is required.</span> }
+
+    <label for="st-enrollment">Enrollment status</label>
+    <select id="st-enrollment" formControlName="enrollment_status">
+      <option value="enrolled">Enrolled</option>
+      <option value="graduated">Graduated</option>
+      <option value="withdrawn">Withdrawn</option>
+      <option value="suspended">Suspended</option>
+    </select>
+
+    @if (formError()) { <p class="field-error form-error" role="alert">{{ formError() }}</p> }
+    <div class="dialog-actions">
+      <button type="button" (click)="closeForm()">Cancel</button>
+      <button class="save-button" type="submit" [disabled]="!serviceAvailable() || saving() || dialogDropdownLoading()">{{ saving() ? 'Saving…' : serviceAvailable() ? (editing() ? 'Update Student' : 'Admit Student') : 'Service unavailable' }}</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ═══ VIEW (READ-ONLY DETAILS) DIALOG ═══ -->
+<dialog #viewDialog aria-labelledby="view-student-title">
+  @if (viewing()) {
+    <div class="dialog-heading">
+      <div>
+        <h2 id="view-student-title">Student Details</h2>
+        <p>Read-only record for {{ viewing()!.student_id }}</p>
+      </div>
+      <button type="button" class="dialog-close" aria-label="Close" (click)="closeView()">&#215;</button>
+    </div>
+    <div class="student-detail">
+      <section class="detail-section">
+        <h3 class="detail-section-title"><span class="material-symbols-outlined" aria-hidden="true">person</span> Student Profile</h3>
+        <dl class="detail-grid">
+          <div class="detail-item">
+            <dt>Student ID</dt>
+            <dd class="mono">{{ viewing()!.student_id }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Full Name</dt>
+            <dd>{{ viewing()!.full_name }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Email</dt>
+            <dd>{{ viewing()!.email || '—' }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Mobile</dt>
+            <dd>{{ viewing()!.mobile || '—' }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Account</dt>
+            <dd><span class="badge" [class.has-account]="viewing()!.has_account" [class.no-account]="!viewing()!.has_account">{{ viewing()!.has_account ? 'Has Account' : 'No Account' }}</span></dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="detail-section">
+        <h3 class="detail-section-title"><span class="material-symbols-outlined" aria-hidden="true">school</span> Academic Information</h3>
+        <dl class="detail-grid">
+          <div class="detail-item">
+            <dt>Department</dt>
+            <dd>{{ viewing()!.department_name }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Course</dt>
+            <dd>{{ viewing()!.course_name }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Academic Year</dt>
+            <dd>{{ viewing()!.academic_year_name }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Semester</dt>
+            <dd>{{ viewing()!.semester_name }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Section</dt>
+            <dd>{{ viewing()!.section_name || '—' }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Batch</dt>
+            <dd>{{ viewing()!.batch_name || '—' }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="detail-section">
+        <h3 class="detail-section-title"><span class="material-symbols-outlined" aria-hidden="true">event_note</span> Admission Information</h3>
+        <dl class="detail-grid">
+          <div class="detail-item">
+            <dt>Admission Date</dt>
+            <dd>{{ viewing()!.admission_date }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Enrollment Status</dt>
+            <dd><span class="badge" [class.enrolled]="viewing()!.enrollment_status === 'enrolled'" [class.graduated]="viewing()!.enrollment_status === 'graduated'" [class.withdrawn]="viewing()!.enrollment_status === 'withdrawn'" [class.suspended-status]="viewing()!.enrollment_status === 'suspended'">{{ viewing()!.enrollment_status }}</span></dd>
+          </div>
+          <div class="detail-item">
+            <dt>Record Status</dt>
+            <dd><span class="badge" [class.active]="viewing()!.status === 'active'">{{ viewing()!.status }}</span></dd>
+          </div>
+        </dl>
+      </section>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" (click)="openForm(viewing()!); closeView()">Edit</button>
+      <button class="save-button" type="button" (click)="closeView()">Close</button>
+    </div>
+  }
+</dialog>
+
+<!-- ═══ ARCHIVE DIALOG ═══ -->
+<dialog #archiveDialog aria-labelledby="archive-title">
+  <h2 id="archive-title">Archive student?</h2>
+  <p>This will mark <strong>{{ selected()?.full_name }}</strong> as inactive. The record can be restored later.</p>
+  @if (formError()) { <p class="field-error form-error" role="alert">{{ formError() }}</p> }
+  <div class="dialog-actions">
+    <button type="button" (click)="closeArchive()">Cancel</button>
+    <button class="archive-button" type="button" [disabled]="saving()" (click)="archive()">{{ saving() ? 'Archiving…' : 'Archive' }}</button>
+  </div>
+</dialog>
+
+<!-- ═══ RESTORE DIALOG ═══ -->
+<dialog #restoreDialog aria-labelledby="restore-title">
+  <h2 id="restore-title">Restore student?</h2>
+  <p>Restore <strong>{{ selected()?.full_name }}</strong> to active status.</p>
+  @if (formError()) { <p class="field-error form-error" role="alert">{{ formError() }}</p> }
+  <div class="dialog-actions">
+    <button type="button" [disabled]="saving()" (click)="closeRestore()">Cancel</button>
+    <button class="save-button" type="button" [disabled]="saving() || !serviceAvailable()" (click)="restore()">{{ saving() ? 'Restoring…' : 'Restore' }}</button>
+  </div>
+</dialog>

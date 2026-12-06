@@ -1,0 +1,142 @@
+@import './app/shared/record-editor.css';
+
+/* Official EduERP v2.0 palette */
+:root {
+  --primary: #4f46e5;
+  --accent: #6366f1;
+  --primary-dark: #4338ca;
+  --primary-gradient: linear-gradient(135deg, #4338ca, #4f46e5);
+  --midnight: #0f172a;
+  --sidebar: #0b1120;
+  --background: #f8fafc;
+  --surface: #ffffff;
+  --text-primary: #0f172a;
+  --text-secondary: #64748b;
+  --border: rgba(15, 23, 42, .08);
+  --glass: rgba(255, 255, 255, .08);
+  --font-heading: 'Poppins', sans-serif;
+  --font-family: 'Poppins', sans-serif;
+  --success: #10b981;
+  --warning: #d97706;
+  --danger: #dc2626;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text-primary);
+  font-family: var(--font-family);
+}
+
+/* Shared empty-directory action, matching the allocation directory. */
+.erp-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 220px;
+  padding: 36px 20px;
+  text-align: center;
+  color: #64748b
+}
+
+.erp-empty-state strong {
+  font-size: 17px;
+  font-weight: 700;
+  color: #0f172a
+}
+
+.erp-empty-state p {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px
+}
+
+.erp-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 15px;
+  background: #ede5ff;
+  color: #7c3aed;
+  font-size: 26px
+}
+
+.erp-empty-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  margin-top: 8px;
+  padding: 10px 17px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #9333ea, #6200ee);
+  box-shadow: 0 4px 10px #6d28d924;
+  color: #fff;
+  font-family: Poppins, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer
+}
+
+.erp-empty-button:hover {
+  background: linear-gradient(135deg, #7e22ce, #5b21b6)
+}
+
+.erp-empty-button:focus-visible {
+  outline: 3px solid #a78bfa;
+  outline-offset: 3px
+}
+
+/* Keep the empty-state action identical inside component-scoped button styles. */
+.erp-empty-state button.erp-empty-button,
+.empty button.erp-empty-button,
+.calendar-empty button.erp-empty-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-height: 42px;
+  margin: 8px 0 0;
+  padding: 10px 17px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #9333ea, #6200ee);
+  box-shadow: 0 4px 10px #6d28d924;
+  color: #fff;
+  font: 600 12px Poppins, sans-serif;
+  line-height: 1.4;
+  text-decoration: none;
+  cursor: pointer
+}
+
+.erp-empty-state button.erp-empty-button:hover,
+.empty button.erp-empty-button:hover,
+.calendar-empty button.erp-empty-button:hover {
+  background: linear-gradient(135deg, #7e22ce, #5b21b6);
+  color: #fff
+}
+
+.erp-empty-state button.erp-empty-button:focus-visible,
+.empty button.erp-empty-button:focus-visible,
+.calendar-empty button.erp-empty-button:focus-visible {
+  outline: 3px solid #a78bfa;
+  outline-offset: 3px
+}
+
+/* Admin portal code and aligned numeric values */
+.admin-shell .tabular-nums,
+.admin-shell code {
+  font-family: 'JetBrains Mono', 'Plus Jakarta Sans', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-shell .erp-empty-button,
+.admin-shell .erp-empty-state button.erp-empty-button,
+.admin-shell .empty button.erp-empty-button,
+.admin-shell .calendar-empty button.erp-empty-button {
+  font-family: var(--font-family);
+}

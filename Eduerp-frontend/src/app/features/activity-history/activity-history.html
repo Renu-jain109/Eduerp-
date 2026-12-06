@@ -1,0 +1,141 @@
+<nav class="breadcrumb" aria-label="Breadcrumb"><span>Admin Portal</span><span aria-hidden="true">/</span><span
+    aria-current="page">Activity History</span></nav>
+<header class="page-header"><span class="header-icon material-symbols-outlined" aria-hidden="true">schedule</span>
+  <div>
+    <h1>Recent Activity</h1>
+    <p>Track the latest actions and changes across your institution.</p>
+  </div><img class="header-art" src="images/recent-activity-hero.png" alt="" aria-hidden="true">
+</header>
+@if (error()) { <section class="notice" role="alert"><span class="material-symbols-outlined"
+    aria-hidden="true">info</span>
+  <div><strong>{{ error() }}</strong><button type="button" (click)="load()">Retry</button></div>
+</section> }
+
+<section class="activity-metrics" aria-label="Activity summary" [attr.aria-busy]="summaryLoading()">
+  <article><span class="material-symbols-outlined" aria-hidden="true">event_note</span>
+    <div><small>Total Activities</small><strong>{{ summaryLoading() && !summary() ? 'Loading…' : summary()?.total ??
+        'Unavailable' }}</strong></div>
+  </article>
+  <article><span class="material-symbols-outlined" aria-hidden="true">today</span>
+    <div><small>Today's Activities</small><strong>{{ summaryLoading() && !summary() ? 'Loading…' : summary()?.today ??
+        'Unavailable' }}</strong></div>
+  </article>
+  <article><span class="material-symbols-outlined" aria-hidden="true">person</span>
+    <div><small>Recorded Users</small><strong>{{ summaryLoading() && !summary() ? 'Loading…' : summary()?.performers ??
+        'Unavailable' }}</strong></div>
+  </article>
+  <article><span class="material-symbols-outlined" aria-hidden="true">monitor_heart</span>
+    <div><small>This Week's Activities</small><strong>{{ weekLoading() ? '' : weekTotal() ?? 'Unavailable' }}</strong></div>
+  </article>
+</section>
+
+<section class="table-panel" aria-labelledby="ah-heading">
+  <div class="panel-heading">
+    <div class="view-tabs"><button type="button" class="feed-tab" [class.tab-inactive]="view()!=='feed'"
+        (click)="view.set('feed')"><span class="material-symbols-outlined"
+          aria-hidden="true">format_list_bulleted</span> Activity Feed</button><button type="button" class="feed-tab"
+        [class.tab-inactive]="view()!=='timeline'" (click)="view.set('timeline')"><span
+          class="material-symbols-outlined" aria-hidden="true">timeline</span> Timeline</button>
+      <h2 id="ah-heading" class="sr-only">Activity Feed</h2>
+    </div>
+  </div>
+  <div class="toolbar">
+    <div class="search-group">
+      <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span
+          class="sr-only">Search</span><input #si type="search" placeholder="Search description, performer…"
+          [value]="search()" (input)="search.set(si.value)" (keydown.enter)="apply()"></label>
+      <button class="search-button" type="button" (click)="apply()">Search</button>
+    </div>
+    <label class="filter"><span>Module</span>
+      <select #mi [value]="filterModule()" (change)="filterModule.set(mi.value); apply()">
+        <option value="">All modules</option>
+        @for (m of moduleOpts; track m) { <option value="{{ m }}">{{ displayModule(m) }}</option> }
+      </select>
+    </label>
+    <label class="filter"><span>Action</span>
+      <select #ai [value]="filterAction()" (change)="filterAction.set(ai.value); apply()">
+        <option value="">All actions</option>
+        @for (a of actionOpts; track a) { <option value="{{ a }}">{{ a }}</option> }
+      </select>
+    </label>
+    <label class="filter"><span>From</span><input class="date-input" type="date" [value]="filterDateFrom()"
+        (change)="filterDateFrom.set($any($event.target).value); apply()"></label>
+    <label class="filter"><span>To</span><input class="date-input" type="date" [value]="filterDateTo()"
+        (change)="filterDateTo.set($any($event.target).value); apply()"></label>
+    <button class="clear-btn" type="button" (click)="clearFilters()"><span
+        class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span> Clear Filters</button>
+  </div>
+  @if(view()==='feed') { <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th><button type="button" class="sort-btn" (click)="setSort('created_at')">Date/Time @if
+              (sort()==='created_at') { <span class="material-symbols-outlined sort-icon" aria-hidden="true">{{
+                sortOrder()==='asc' ? 'arrow_upward' : 'arrow_downward' }}</span> }</button></th>
+          <th>Performed By</th>
+          <th><button type="button" class="sort-btn" (click)="setSort('module')">Module</button></th>
+          <th><button type="button" class="sort-btn" (click)="setSort('action')">Action</button></th>
+          <th>Description</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) { <tr>
+          <td colspan="6">
+            <div class="empty">Loading activity history…</div>
+          </td>
+        </tr> }
+        @else if (!serviceAvailable()) { <tr>
+          <td colspan="6">
+            <div class="empty"><span class="material-symbols-outlined" aria-hidden="true">history</span><strong>Activity
+                History unavailable</strong>
+              <p>Logs will appear after activities are recorded.</p>
+            </div>
+          </td>
+        </tr> }
+        @else if (items().length === 0) { <tr>
+          <td colspan="6">
+            <div class="empty"><span class="material-symbols-outlined" aria-hidden="true">search_off</span><strong>No
+                activities found</strong>
+              <p>Adjust filters or try a different search.</p>
+            </div>
+          </td>
+        </tr> }
+        @else { @for (e of items(); track e.id) {
+        <tr>
+          <td class="date-cell">{{ formatDate(e.created_at) }}</td>
+          <td class="performer-cell">{{ e.performer_name }}</td>
+          <td><span class="module-tag">{{ displayModule(e.module) }}</span></td>
+          <td><span class="badge {{ actionBadgeClass(e.action) }}">{{ e.action }}</span></td>
+          <td class="desc-cell"><button type="button" class="entry-button"
+              (click)="selected.set(e); activityDetail.showModal()">{{ e.description }}</button></td><td class="activity-actions"><button type="button" class="activity-menu-trigger" [attr.aria-label]="'Actions for '+e.description" [attr.popovertarget]="'activity-menu-'+e.id" (click)="$event.preventDefault();openMenu($event,e.id)"><span class="material-symbols-outlined" aria-hidden="true">more_horiz</span></button><div class="activity-menu" [id]="'activity-menu-'+e.id" popover="auto"><button type="button" (click)="openDetails(e,activityDetail)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span>View Details</button><button type="button" (click)="openRecord(e,activityRecord)"><span class="material-symbols-outlined" aria-hidden="true">description</span>View Record</button></div></td>
+        </tr>
+        } }
+      </tbody>
+    </table>
+  </div> } @else { <div class="timeline-list">@if(loading()){<p>Loading activities…</p>}@else if(!serviceAvailable()){
+    <p>Activity history is unavailable.</p>}@else if(!items().length){<p>No activities to display.</p>}@else{@for(e of
+    items();track e.id){<button type="button" class="timeline-entry"
+      (click)="selected.set(e); activityDetail.showModal()"><span
+        class="timeline-dot"></span><span><strong>{{e.description}}</strong><small>{{displayModule(e.module)}} · {{e.performer_name}} ·
+          {{formatDate(e.created_at)}}</small></span></button>}}
+  </div> }
+  <div class="table-footer">
+    <span>{{ loading() && total() === null ? '' : total() === null ? 'Records unavailable' : 'Showing ' + (total() ? ((page() - 1) * 10 + 1) : 0) + '–' + ((page() - 1) * 10 + items().length) + ' of ' + total() + ' records' }}</span>
+    <div class="pagination">
+      <button type="button" [disabled]="page() <= 1" (click)="changePage(-1)"><span class="material-symbols-outlined"
+          aria-hidden="true">chevron_left</span> Prev</button>
+      <span>{{ total() === null ? '—' : 'Page ' + page() + ' of ' + (totalPages() || 1) }}</span>
+      <button type="button" [disabled]="page() >= totalPages()" (click)="changePage(1)">Next <span
+          class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+    </div>
+  </div>
+</section>
+<dialog #activityDetail class="activity-dialog" aria-labelledby="activity-detail-title">
+  <div class="dialog-heading"><span class="dialog-icon material-symbols-outlined">history</span><div><h2 id="activity-detail-title">Activity details</h2><p>Review this activity in your institution.</p></div><button type="button" class="dialog-close" aria-label="Close" (click)="activityDetail.close()">×</button></div>
+  @if(selected();as entry){<div class="dialog-highlight">{{entry.description}}</div><dl class="detail-grid"><div><dt>Module</dt><dd>{{displayModule(entry.module)}}</dd></div><div><dt>Action</dt><dd>{{entry.action}}</dd></div><div><dt>Performed by</dt><dd>{{entry.performer_name}}</dd></div><div><dt>Date & time</dt><dd>{{formatDate(entry.created_at)}}</dd></div></dl>}
+  <div class="dialog-footer"><button type="button" (click)="activityDetail.close()">Close</button></div>
+</dialog>
+<dialog #activityRecord class="activity-dialog" aria-labelledby="activity-record-title">
+  <div class="dialog-heading"><span class="dialog-icon material-symbols-outlined">description</span><div><h2 id="activity-record-title">Related record</h2><p>Record information captured with this activity.</p></div><button type="button" class="dialog-close" aria-label="Close" (click)="activityRecord.close()">×</button></div>
+  @if(selected();as entry){<dl class="detail-grid"><div><dt>Record</dt><dd>{{entry.entity_label || 'Not available'}}</dd></div><div><dt>Record ID</dt><dd>{{entry.entity_id ?? 'Not available'}}</dd></div><div><dt>Module</dt><dd>{{displayModule(entry.module)}}</dd></div><div><dt>Activity</dt><dd>{{entry.action}}</dd></div></dl><p class="record-note">This information reflects the activity log. Open the module to review current records.</p><div class="dialog-footer"><button type="button" (click)="activityRecord.close()">Close</button><button type="button" class="dialog-primary" (click)="openModule(entry,activityRecord)">Open module</button></div>}
+</dialog>

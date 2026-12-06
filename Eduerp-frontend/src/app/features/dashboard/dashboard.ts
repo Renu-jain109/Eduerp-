@@ -1,0 +1,4 @@
+﻿import { Component, inject } from '@angular/core';
+import { AuthService } from '../../core/services/auth.service';
+@Component({ standalone: true, template: `<section class="placeholder"><span class="material-symbols-outlined" aria-hidden="true">space_dashboard</span><h2>Welcome, {{ auth.user()?.name }}</h2><p>Your {{ auth.user()?.role }} dashboard is being prepared. Your workspace will appear here when available.</p></section>`, styles: [`.placeholder { max-width: 680px; padding: 38px; border: 1px solid #e2e8f0; border-radius: 16px; background: #fff; } .placeholder > span { color: #4f46e5; font-size: 32px; } h2 { margin: 15px 0 8px; color: #0f172a; font-size: 20px; } p { margin: 0; color: #64748b; font-size: 13px; line-height: 1.7; }`] })
+export class Dashboard { readonly auth = inject(AuthService); }

@@ -1,0 +1,352 @@
+﻿<nav class="breadcrumb" aria-label="Breadcrumb"><span>Admin Portal</span><span aria-hidden="true">/</span><span>Academic
+    Management</span><span aria-hidden="true">/</span><span aria-current="page">Academic Years</span></nav>
+<header class="page-header">
+  <div class="year-heading"><span class="year-heading-icon material-symbols-outlined"
+      aria-hidden="true">event_available</span>
+    <div><span class="eyebrow">ACADEMIC MANAGEMENT</span>
+      <h1>Academic Years</h1>
+      <p>Manage academic sessions and keep your institution's calendar organized.</p>
+    </div>
+  </div><button class="primary" type="button" (click)="openForm()"><span class="material-symbols-outlined"
+      aria-hidden="true">add</span>{{ serviceAvailable() ? 'Add Academic Year' : 'Preview Academic Year Form'
+    }}</button>
+</header>
+@if (error()) { <section class="notice" role="alert"><span class="material-symbols-outlined"
+    aria-hidden="true">info</span>
+  <div><strong>{{ error() }}</strong>
+    <p>Search, filters and changes require the academic years service.</p><button type="button"
+      (click)="load()">Retry</button>
+  </div>
+</section> }
+<app-success-toast></app-success-toast>
+<section class="summary" aria-label="Academic year summary" [attr.aria-busy]="summaryLoading()">
+  <article><span>Total Academic Years</span><strong>@if (summaryLoading() && institutionalTotal() === null) { <span
+        class="summary-skeleton" role="status" aria-label="Loading total academic years"></span> } @else { {{
+      institutionalTotal() === null ? 'Unavailable' : institutionalTotal() }} }</strong><small>Institution-wide
+      total</small><span class="summary-icon material-symbols-outlined" aria-hidden="true">calendar_month</span>
+  </article>
+  <article><span>Current Academic Year</span><strong>@if (summaryLoading() && currentYear() === null) { <span
+        class="summary-skeleton" role="status" aria-label="Loading current academic year"></span> } @else { {{
+      currentYear() ?? 'Unavailable' }} }</strong><small>Institution-wide current year</small><span
+      class="summary-icon material-symbols-outlined" aria-hidden="true">event_available</span></article>
+  <article><span>Active Academic Years</span><strong>@if (summaryLoading() && activeTotal() === null) { <span
+        class="summary-skeleton" role="status" aria-label="Loading active academic years"></span> } @else { {{
+      activeTotal() === null ? 'Unavailable' : activeTotal() }} }</strong><small>Institution-wide active
+      total</small><span class="summary-icon material-symbols-outlined" aria-hidden="true">date_range</span></article>
+  <article><span>Inactive Academic Years</span><strong>@if (summaryLoading() && (institutionalTotal() === null ||
+      activeTotal() === null)) { <span class="summary-skeleton" role="status"
+        aria-label="Loading inactive academic years"></span> } @else { {{ institutionalTotal() === null || activeTotal()
+      === null ? 'Unavailable' : institutionalTotal()! - activeTotal()! }} }</strong><small>Institution-wide inactive
+      total</small><span class="summary-icon material-symbols-outlined" aria-hidden="true">pause_circle</span></article>
+</section>
+@if (summaryError()) { <p class="summary-warning" role="status">Some summary data could not be loaded. <button
+    type="button" (click)="refreshSummary()">Retry</button></p> }
+@if (currentInconsistent()) { <p class="summary-warning" role="alert">The server reports an inactive academic year as
+  current. This inconsistency requires correction.</p> }
+@if (hasUnsafeDates()) { <p class="summary-warning" role="alert">Some dates were returned as timestamps. Their dates and
+  edit controls are unavailable until the server returns date-only values.</p> }
+<section class="table-panel" aria-labelledby="years-heading">
+  <div class="panel-heading">
+    <div>
+      <h2 id="years-heading">Academic Year Directory</h2>
+      <p>View, filter and manage all academic years.</p>
+    </div>
+    <div class="view-switch" role="group" aria-label="Academic year view"><button type="button"
+        [class.selected]="directoryView() === 'list'" [attr.aria-pressed]="directoryView() === 'list'"
+        (click)="directoryView.set('list'); bulk.clear()"><span class="material-symbols-outlined">view_list</span> List
+        View</button><button type="button" [class.selected]="directoryView() === 'grid'"
+        [attr.aria-pressed]="directoryView() === 'grid'" (click)="directoryView.set('grid'); bulk.clear()"><span
+          class="material-symbols-outlined">grid_view</span> Grid View</button><button type="button"
+        [class.selected]="directoryView() === 'timeline'" [attr.aria-pressed]="directoryView() === 'timeline'"
+        (click)="directoryView.set('timeline'); bulk.clear()"><span class="material-symbols-outlined">timeline</span>
+        Timeline View</button></div>
+  </div>
+  @if(directoryView() === 'grid' && (bulk.ids().length || bulk.busy())){<div class="bulk-toolbar" role="group"
+    aria-label="Bulk actions"><label><input type="checkbox"
+        [checked]="items().length > 0 && bulk.ids().length === items().length"
+        [disabled]="bulk.busy() || !items().length"
+        (change)="$any($event.target).checked ? bulk.all(items()) : bulk.clear()"> Select
+      all</label><span>{{bulk.ids().length}} selected</span><button type="button"
+      [disabled]="bulk.busy() || !bulk.ids().length" (click)="bulk.clear()">Clear selection</button><button
+      type="button" [disabled]="bulk.busy() || !bulk.eligible(items(),'archive').length"
+      (click)="runBulk('archive')">Bulk Archive</button><button type="button"
+      [disabled]="bulk.busy() || !bulk.eligible(items(),'restore').length" (click)="runBulk('restore')">Bulk
+      Restore</button>@if(bulk.busy()){<span role="status">Processing...</span>}</div>}@if(bulk.report()){<p
+    class="bulk-report" role="status">{{bulk.report()}}</p>}<div class="toolbar">
+    <div class="search-group"><label class="search"><span class="material-symbols-outlined"
+          aria-hidden="true">search</span><span class="sr-only">Search academic years</span><input #searchInput
+          type="search" placeholder="Search by academic year" [value]="search()" [disabled]="!serviceAvailable()"
+          (input)="setSearch(searchInput.value); bulk.clear()" (keydown.enter)="applyFilters()"></label><button
+        class="search-button" type="button" [disabled]="!serviceAvailable()" (click)="applyFilters()">Search</button>
+    </div>
+    <label class="filter"><span>Status</span><select #statusInput [value]="status()" [disabled]="!serviceAvailable()"
+        (change)="setStatus(statusInput.value)">
+        <option value="">All statuses</option>
+        <option value="active">Active</option>
+        <option value="inactive">Inactive</option>
+      </select></label>
+    <label class="filter"><span>Sort by</span><select #sortInput [value]="sort()" [disabled]="!serviceAvailable()"
+        (change)="setSort(sortInput.value)">
+        <option value="start_date">Start date</option>
+        <option value="name">Name</option>
+        <option value="created_at">Created date</option>
+      </select></label><button class="reset-button" type="button" [disabled]="!serviceAvailable()"
+      (click)="clearFilters()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span> Clear
+      Filters</button>
+  </div>
+  @if(directoryView() === 'list') { <div class="table-scroll">
+    <table>
+      <colgroup>
+        <col class="col-year">
+        <col class="col-start">
+        <col class="col-end">
+        <col class="col-status">
+        <col class="col-current">
+        <col class="col-actions">
+      </colgroup>
+      <thead>
+        <tr>
+          <th>Academic year</th>
+          <th>Start date</th>
+          <th>End date</th>
+          <th>Status</th>
+          <th>Current</th>
+          <th class="actions-heading">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) { <tr>
+          <td colspan="6">
+            <div class="empty">Loading academic years...</div>
+          </td>
+        </tr> }
+        @else if (!serviceAvailable()) { <tr>
+          <td colspan="6">
+            <div class="empty"><span class="material-symbols-outlined"
+                aria-hidden="true">event_busy</span><strong>Academic years unavailable</strong>
+              <p>The directory will be available when the service is connected.</p>
+            </div>
+          </td>
+        </tr> }
+        @else if (items().length === 0) { <tr>
+          <td colspan="6">
+            <div class="empty"><span class="material-symbols-outlined"
+                aria-hidden="true">calendar_month</span><strong>No academic years found</strong>
+              <p>Adjust the filters or add an academic year.</p><button type="button" class="erp-empty-button"
+                (click)="openForm()">+ Add Academic Year</button>
+            </div>
+          </td>
+        </tr> }
+        @else { @for (year of items(); track year.id) { <tr class="record-row">
+          <td class="year-name" data-label="Academic year"><span class="year-icon year-initials"
+              aria-hidden="true">AY</span><span>{{ year.name }}<small class="year-duration">{{ listDuration(year)
+                }}@if(year.working_days !== null && year.working_days !== undefined){ <span> &bull;
+                  {{year.working_days}} working days</span>
+                }</small>@if(nameDateMismatch(year.name,year.start_date,year.end_date)){<small
+                class="year-date-warning">Name and dates differ</small>}</span></td>
+          <td class="date-cell" data-label="Start date">{{ listDate(year.start_date) }}</td>
+          <td class="date-cell" data-label="End date">{{ listDate(year.end_date) }}</td>
+          <td data-label="Status"><span class="badge" [class.active]="year.status === 'active'">{{ year.status }}</span>
+          </td>
+          <td data-label="Current">@if (year.is_current) { <span class="badge current">Current Year</span> @if
+            (year.status
+            === 'inactive') { <span class="data-warning">Inactive current year</span> } } @else { <button
+              class="set-current" type="button" [disabled]="saving() || year.status !== 'active'"
+              [title]="year.status !== 'active' ? 'Activate this academic year before setting it as current' : 'Set as current academic year'"
+              (click)="requestCurrent(year)">Set as Current</button> }</td>
+          <td data-label="Actions">
+            <div class="row-actions"><button class="action view" type="button" [disabled]="!datesSafe(year)"
+                (click)="openForm(year, true)" [attr.aria-label]="'View ' + year.name" title="View academic year"><span
+                  class="material-symbols-outlined" aria-hidden="true">visibility</span></button><button
+                class="action edit" type="button" [disabled]="!datesSafe(year)" (click)="openForm(year)"
+                [attr.aria-label]="'Edit ' + year.name" title="Edit academic year"><span
+                  class="material-symbols-outlined" aria-hidden="true">edit</span></button>@if (year.status ===
+              'active') { <button class="action archive" type="button" (click)="confirmArchive(year)"
+                [attr.aria-label]="'Archive ' + year.name" title="Archive academic year"><span
+                  class="material-symbols-outlined" aria-hidden="true">archive</span> Deactivate</button> } @else {
+              <span
+                [attr.title]="year.is_current ? 'Correct the inactive current status before restoring' : 'Restore academic year'"><button
+                  class="action restore" type="button" [disabled]="!!year.is_current || saving()"
+                  (click)="confirmRestore(year)" [attr.aria-label]="'Restore ' + year.name"><span
+                    class="material-symbols-outlined" aria-hidden="true">unarchive</span> Activate</button></span> }
+            </div>
+          </td>
+        </tr> } }
+      </tbody>
+    </table>
+  </div> } @else {
+  @if (loading()) { <div class="empty">Loading academic years...</div> } @else if (!serviceAvailable()) { <div
+    class="empty">Academic years unavailable.</div> } @else if (!items().length) { <div class="erp-empty-state"><span
+      class="erp-empty-icon material-symbols-outlined" aria-hidden="true">add_box</span><strong>No academic years
+      found</strong>
+    <p>Adjust the filters or add an academic year.</p><button type="button" class="erp-empty-button"
+      (click)="openForm()">+ Add Academic Year</button>
+  </div> } @else {
+  <div class="year-views" [class.timeline-view]="directoryView() === 'timeline'"
+    [class.grid-view]="directoryView() === 'grid'">
+    @for (year of items(); track year.id) { <article class="year-card" [class.is-current]="year.is_current">
+      <div class="year-card-title">@if(directoryView() === 'grid'){<label class="bulk-check"
+          title="Select for bulk actions"><span class="sr-only">Select {{year.name}}</span><input type="checkbox"
+            [checked]="bulk.selected(year.id)" [disabled]="bulk.busy()"
+            (change)="bulk.toggle(year.id)"></label>}<strong>{{directoryView() === 'timeline' ? 'Academic Year ' :
+          ''}}{{year.name}}</strong><span class="badge" [class.active]="year.status === 'active'">{{year.status}}</span>
+      </div>
+      <div class="year-dates">{{listDate(year.start_date)}} &ndash; {{listDate(year.end_date)}} <span
+          class="timeline-duration">({{ duration(year) }})</span></div>
+      <div class="year-duration grid-duration">Duration: {{ listDuration(year) }}@if(year.working_days !== null &&
+        year.working_days !== undefined){ <span> &bull; {{year.working_days}} working days</span> }</div>
+      <div class="semester-pair">
+        <div class="semester-unavailable"><strong>{{directoryView() === 'timeline' ? 'Odd Semester Milestone' :
+            'Odd:'}}</strong><span>Dates unavailable</span></div>
+        <div class="semester-unavailable"><strong>{{directoryView() === 'timeline' ? 'Even Semester Milestone' :
+            'Even:'}}</strong><span>Dates unavailable</span></div>
+      </div>
+      @if(year.is_current && year.status === 'inactive'){<span class="data-warning">Inactive current year</span>}
+      <div class="row-actions"><button class="details-button" type="button" [disabled]="!datesSafe(year)"
+          (click)="openForm(year,true)">{{ directoryView() === 'timeline' ? 'Inspect Calendar ?' : 'Semesters & Details'
+          }}</button>@if(directoryView() === 'grid'){<button class="set-current" type="button"
+          [disabled]="saving() || !!year.is_current || year.status !== 'active'"
+          [title]="year.is_current ? 'Already the current academic year' : year.status !== 'active' ? 'Activate this academic year first' : 'Set current academic year'"
+          (click)="requestCurrent(year)">Set Current</button><button class="action edit" type="button"
+          [disabled]="!datesSafe(year)" (click)="openForm(year)" [attr.aria-label]="'Edit '+year.name"
+          title="Edit academic year"><span class="grid-edit-label">Edit</span></button>}</div>
+    </article> }
+  </div>
+  } }
+  <div class="table-footer"><span>{{ total() === null ? 'Pagination unavailable' : total() + ' matching academic
+      year(s)' }}</span>
+    <div class="pagination"><button type="button" [disabled]="!serviceAvailable() || page() <= 1"
+        (click)="changePage(-1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+        Previous</button><span>{{ total() === null ? '—' : 'Page ' + page() + ' of ' + (totalPages() || 1)
+        }}</span><button type="button" [disabled]="!serviceAvailable() || page() >= totalPages()"
+        (click)="changePage(1)">Next <span class="material-symbols-outlined"
+          aria-hidden="true">chevron_right</span></button></div>
+  </div>
+</section>
+<dialog #yearDialog [class.erp-record-editor]="!viewOnly()" class="year-dialog" [class.details-dialog]="viewOnly()"
+  [class.edit-dialog]="!viewOnly() && !!editing()" aria-labelledby="year-form-title">
+  <div class="dialog-heading erp-editor-heading">@if (!viewOnly()) { <span
+      class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">event</span> }<div>
+      <h2 id="year-form-title">{{ viewOnly() ? 'Academic Year ' + (editing()?.name || '') : editing() ? 'Edit Academic
+        Year - ' + editing()?.name : 'Add Academic Year' }}</h2>
+      <p>{{ viewOnly() ? (listDate(editing()?.start_date)) + ' - ' + (listDate(editing()?.end_date)) + (editing() ? ' |
+        ' + calendarDays(editing()!) + ' calendar days' : '') : 'Configure academic session dates and current status' }}
+      </p>
+    </div><button type="button" class="dialog-close" aria-label="Close" (click)="closeForm()">&times;</button></div>
+  @if(viewOnly()) { @if(editing(); as year){
+  <div class="year-details-body">
+    <div class="year-details-metrics">
+      <div><span>Status</span><strong>{{year.status === 'active' ? 'Active' : 'Inactive'}}</strong></div>
+      <div><span>Working Days</span><strong class="metric-violet">{{year.working_days != null ? year.working_days + '
+          Days' : 'Unavailable'}}</strong></div>
+      <div><span>Duration</span><strong>{{listDuration(year)}}</strong></div>
+    </div>
+    <section class="year-schedule">
+      <h3>Semester Schedule</h3>
+      <div class="year-schedule-row"><span>Odd Semester</span>
+        <p>Schedule unavailable</p>
+      </div>
+      <div class="year-schedule-row"><span>Even Semester</span>
+        <p>Schedule unavailable</p>
+      </div>
+    </section>
+    <div class="year-details-note">
+      <p><strong>Enrolled Batches:</strong> Data unavailable</p>
+      <p><strong>Calendar Notes:</strong> Data unavailable</p>
+    </div>
+  </div>
+  <div class="dialog-actions year-details-actions">@if(!year.is_current && year.status === 'active'){<button
+      type="button" class="details-current" (click)="closeForm(); requestCurrent(year)">Set as Current</button>}<button
+      type="button" (click)="closeForm(); openForm(year)">Edit Session</button>@if(year.status === 'active'){<button
+      type="button" (click)="closeForm(); confirmArchive(year)">Deactivate</button>}@else{<button type="button"
+      [disabled]="!!year.is_current" (click)="closeForm(); confirmRestore(year)">Activate</button>}<button type="button"
+      class="details-close" (click)="closeForm()">Close</button></div>
+  } }
+
+  @else { <form class="year-form" [formGroup]="form" (ngSubmit)="save()">
+    <div class="year-form-grid">
+      <div><label for="year-name"><span class="erp-field-label">Academic Year (Session Name) <span class="erp-required"
+              aria-hidden="true">*</span></span></label><span class="erp-input-shell"><span
+            class="material-symbols-outlined erp-input-icon" aria-hidden="true">badge</span><input id="year-name"
+            formControlName="name" placeholder="e.g. 2026-2027"></span>@if(form.controls.name.touched &&
+        form.controls.name.invalid){<span class="error">Enter a name of up to 50 characters.</span>}</div>
+      <div><label for="year-status">Status</label><span class="erp-input-shell"><span
+            class="material-symbols-outlined erp-input-icon" aria-hidden="true">toggle_on</span><select id="year-status"
+            formControlName="status" (change)="onFormStatusChange()">
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select></span></div>
+      <div><label for="start-date"><span class="erp-field-label">Session Start Date <span class="erp-required"
+              aria-hidden="true">*</span></span></label><span class="erp-input-shell"><span
+            class="material-symbols-outlined erp-input-icon" aria-hidden="true">event</span><input id="start-date"
+            type="date" formControlName="start_date"></span>@if(form.controls.start_date.value){<small
+          class="date-preview">{{ listDate(form.controls.start_date.value)
+          }}</small>}@if(form.controls.start_date.touched && form.controls.start_date.invalid){<span class="error">Start
+          date is required.</span>}</div>
+      <div><label for="end-date"><span class="erp-field-label">Session End Date <span class="erp-required"
+              aria-hidden="true">*</span></span></label><span class="erp-input-shell"><span
+            class="material-symbols-outlined erp-input-icon" aria-hidden="true">event_available</span><input
+            id="end-date" type="date" formControlName="end_date"></span>@if(form.controls.end_date.value){<small
+          class="date-preview">{{ listDate(form.controls.end_date.value) }}</small>}@if(form.controls.end_date.touched
+        && form.controls.end_date.invalid){<span class="error">End date is required.</span>}</div>
+    </div>@if(invalidDateRange){<span class="error">End date must be after the start
+      date.</span>}@if(form.controls.name.touched && invalidYearName){<p class="error" role="alert">Use the academic
+      year format YYYY-YYYY.</p>}@if(formNameDateMismatch){<p class="error" role="alert">Start and end dates must match
+      the years in the academic year name.</p>}
+    <label class="current-choice"><span><strong>Mark as Current Academic Year</strong><small>Automatically sets this
+          session as current and replaces any previous current session.</small></span><input type="checkbox"
+        formControlName="is_current" [attr.disabled]="form.controls.status.value === 'inactive' ? '' : null"></label>
+    @if(invalidCurrentStatus){<span class="error" role="alert">An inactive academic year cannot be current. Clear
+      current status or select Active.</span>}@if(formError()){<p class="error" role="alert">{{formError()}}</p>}
+    @if(editing()) { <div class="calendar-note edit-calendar"><strong>SEMESTER CALENDAR BREAKDOWN</strong>
+      <div class="edit-calendar-grid">
+        <div><span>Odd Semester Window</span>
+          <div class="unavailable-field">Unavailable</div>
+        </div>
+        <div><span>Even Semester Window</span>
+          <div class="unavailable-field">Unavailable</div>
+        </div>
+      </div>
+    </div>
+    <div class="edit-extra-grid">
+      <div><span>Enrolled Batches</span>
+        <div class="unavailable-field">Unavailable</div>
+      </div>
+      <div><span>Academic Calendar Notes</span>
+        <div class="unavailable-field">Unavailable</div>
+      </div>
+    </div> } @else { <div class="calendar-note"><strong>SEMESTER CALENDAR BREAKDOWN</strong>
+      <p>Semester windows and calendar notes are not available in academic year records.</p>
+    </div> }
+    <div class="dialog-actions"><button type="button" (click)="closeForm()"><span class="material-symbols-outlined"
+          aria-hidden="true">close</span><span>Cancel</span></button><button class="save-button" type="submit"
+        [disabled]="!serviceAvailable() || saving() || invalidCurrentStatus"><span class="material-symbols-outlined"
+          aria-hidden="true">check</span><span>{{saving() ? 'Saving...' : serviceAvailable() ? 'Save Academic Year' :
+          'Save unavailable'}}</span></button></div>
+  </form> }
+</dialog>
+<dialog #archiveDialog aria-labelledby="archive-title">
+  <h2 id="archive-title">Archive academic year?</h2>
+  <p>This will mark {{ selected()?.name }} as inactive and remove its current status.</p>@if (formError()) { <p
+    class="error" role="alert">{{ formError() }}</p> }<div class="dialog-actions"><button type="button"
+      (click)="closeArchive()">Cancel</button><button class="archive-button" type="button" [disabled]="saving()"
+      (click)="archive()">{{ saving() ? 'Archiving...' : 'Archive' }}</button></div>
+</dialog>
+
+<dialog #restoreDialog aria-labelledby="restore-title">
+  <h2 id="restore-title">Restore academic year?</h2>
+  <p>Restore {{ selected()?.name }} to active status. It will not be set as the current academic year.</p>@if
+  (formError()) { <p class="error" role="alert">{{ formError() }}</p> }<div class="dialog-actions"><button type="button"
+      [disabled]="saving()" (click)="closeRestore()">Cancel</button><button class="save-button" type="button"
+      [disabled]="saving() || !serviceAvailable()" (click)="restore()">{{ saving() ? 'Restoring...' : 'Restore'
+      }}</button></div>
+</dialog>
+
+<dialog #currentDialog aria-labelledby="current-title">
+  <h2 id="current-title">Change current academic year?</h2>
+  <p>Make {{ currentCandidate()?.name || form.controls.name.value }} the current academic year? The previous current
+    year will be replaced.</p>@if(formError()){<p class="error" role="alert">{{formError()}}</p>}<div
+    class="dialog-actions"><button type="button" [disabled]="saving()" (click)="closeCurrent()">Cancel</button><button
+      type="button" class="save-button" [disabled]="saving()" (click)="confirmCurrent()">{{ saving() ? 'Updating...' :
+      'Confirm' }}</button></div>
+</dialog>

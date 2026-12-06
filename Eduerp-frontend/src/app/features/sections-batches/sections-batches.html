@@ -1,0 +1,1030 @@
+<app-success-toast />
+<nav class="breadcrumb" aria-label="Breadcrumb">Admin Portal / Academic Management / Sections &amp; Batches</nav>
+
+<header class="page-header cohort-hero">
+  <div class="hero-copy">
+    <span class="eyebrow">Academic Management</span>
+    <h1>Sections &amp; Batches</h1>
+    <p>Manage academic cohorts and their batches across programs and semesters.</p>
+    <div class="hero-actions">
+      <button class="primary" type="button" (click)="open()"><span class="material-symbols-outlined"
+          aria-hidden="true">add</span>Add {{ singular }}</button>
+      <button class="export-button" type="button" (click)="exportCsv()" [disabled]="exporting()">
+        <span class="material-symbols-outlined" aria-hidden="true">download</span>{{ exporting() ? 'Exporting…' :
+        'Export CSV' }}
+      </button>
+    </div>
+  </div>
+</header>
+@if (exportMessage()) { <p class="feedback" [class.notice]="exportError()" role="status">{{ exportMessage() }}</p> }
+
+<div class="cohort-controls">
+  <div class="tabs" role="group" aria-label="Record type">
+    <button type="button" [class.selected]="tab() === 'sections'" [attr.aria-pressed]="tab() === 'sections'"
+      [disabled]="bulk.busy()" (click)="setTab('sections')">
+      Sections <span>{{ summaryLoading() ? '…' : summary().sections?.total ?? '—' }}</span>
+    </button>
+    <button type="button" [class.selected]="tab() === 'batches'" [attr.aria-pressed]="tab() === 'batches'"
+      [disabled]="bulk.busy()" (click)="setTab('batches')">
+      Batches <span>{{ summaryLoading() ? '…' : summary().batches?.total ?? '—' }}</span>
+    </button>
+  </div>
+  <div class="program-chips" role="group" aria-label="Filter by program">
+    <button type="button" [attr.aria-pressed]="!courseFilter()" [disabled]="bulk.busy()"
+      (click)="setAcademicFilter('course', '')">All Programs</button>
+    @for (course of courses(); track course.id) {
+    <button type="button" [attr.aria-pressed]="courseFilter() === '' + course.id" [disabled]="bulk.busy()"
+      [title]="course.name" (click)="setAcademicFilter('course', '' + course.id)">{{ course.code || course.name
+      }}</button>
+    }
+  </div>
+</div>
+
+<section class="summary cohort-summary" aria-label="Academic scope summary" [attr.aria-busy]="summaryLoading()">
+  @for (metric of [
+  { label: 'Total ' + (tab() === 'sections' ? 'Sections' : 'Batches'), value: totals()?.total, icon: 'layers' },
+  { label: 'Active ' + (tab() === 'sections' ? 'Sections' : 'Batches'), value: totals()?.active, icon: 'check_circle' },
+  { label: 'Inactive ' + (tab() === 'sections' ? 'Sections' : 'Batches'), value: totals()?.inactive, icon:
+  'pause_circle' },
+  { label: tab() === 'sections' ? 'Linked Batches' : 'Linked Sections', value: totals()?.linked, icon: 'account_tree' }
+  ]; track metric.icon) {
+  <article>
+    <span class="metric-icon material-symbols-outlined" [class.active-metric]="metric.icon === 'check_circle'"
+      aria-hidden="true">{{ metric.icon }}</span>
+    <div><span>{{ metric.label }}</span>
+      <strong>@if (summaryLoading()) { <span class="summary-skeleton" aria-label="Loading"></span> } @else { {{
+        metric.value ?? 'Unavailable' }} }</strong>
+    </div>
+  </article>
+  }
+</section>
+@if (!summaryLoading() && (!summary().sections || !summary().batches)) {
+<p class="notice" role="status">Some totals could not be loaded. <button type="button"
+    (click)="refreshSummary()">Retry</button></p>
+}
+@if (choicesError()) {
+<p class="notice" role="alert">{{ choicesError() }} <button type="button" (click)="loadChoices()">Retry</button></p>
+}
+
+<section class="table-panel cohort-directory" [class.tree-directory]="directoryView() === 'tree'"
+  [class.batches-directory]="tab() === 'batches'"
+  [class.batch-matrix-directory]="tab() === 'batches' && directoryView() === 'matrix'"
+  [class.visual-directory]="directoryView() !== 'tree'" aria-labelledby="directory-title" [attr.aria-busy]="loading()">
+  <div class="panel-heading">
+    <div class="directory-title-group">
+      @if (tab() === 'batches') {
+      <span class="material-symbols-outlined batch-heading-icon" aria-hidden="true">{{ directoryView() === 'bento' ?
+        'grid_view' : 'table_chart' }}</span>
+      }
+      <div>
+        <h2 id="directory-title">{{ tab() === 'sections' ? 'Section Directory' : 'Batch Directory' }}</h2>
+        <p>{{ tab() === 'sections' ? 'Explore academic relationships and enrolled student counts.' : 'Manage academic
+          batches, coordinators and student enrollment.' }}</p>
+      </div>
+    </div>
+    <div class="batch-directory-controls">
+      <div class="view-switch" role="group" aria-label="Directory view">
+        @for (view of views(); track view.key) {
+        <button type="button" [attr.aria-pressed]="directoryView() === view.key" [disabled]="bulk.busy()"
+          (click)="setView(view.key)">
+          <span class="material-symbols-outlined" aria-hidden="true">{{ view.icon }}</span>{{ view.name }}
+        </button>
+        }
+      </div>
+    </div>
+  </div>
+
+  <div class="cohort-filters">
+    <div class="search-row">
+      <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input #term type="search" [value]="search()" [disabled]="bulk.busy()" (input)="search.set(term.value)"
+          (keydown.enter)="applySearch()"
+          [placeholder]="tab() === 'batches' ? 'Search batches by name, code or section…' : 'Search by section name…'"
+          [attr.aria-label]="'Search ' + tab()">
+      </label>
+      <button type="button" class="primary batch-search-submit" [attr.aria-label]="'Search ' + tab()"
+        [disabled]="bulk.busy()" (click)="applySearch()">
+        @if (tab() === 'batches' && directoryView() === 'matrix') {
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        } @else {
+        @if (directoryView() === 'tree') { <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        }Search
+        }
+      </button>
+      @if (tab() === 'batches' && directoryView() === 'matrix') {
+      <label class="batch-quick-filter">Division Type
+        <select #divisionInput [value]="divisionFilter()" [disabled]="bulk.busy()"
+          (change)="divisionFilter.set(divisionInput.value); apply()">
+          <option value="">All Divisions</option>
+          @for (type of divisionTypes; track type.value) { <option [value]="type.value">{{ type.label }}</option> }
+        </select>
+      </label>
+      <label class="batch-quick-filter">Status
+        <select #batchStatus [value]="status()" [disabled]="bulk.busy()"
+          (change)="status.set(batchStatus.value); apply()">
+          <option value="">All Statuses</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </select>
+      </label>
+      <button type="button" class="batch-filter-toggle" aria-label="More filters"
+        [attr.aria-expanded]="batchFiltersOpen()" (click)="batchFiltersOpen.update(open => !open)">
+        <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+      </button>
+      }
+    </div>
+    <div class="toolbar"
+      [class.batch-filters-closed]="tab() === 'batches' && directoryView() === 'matrix' && !batchFiltersOpen()">
+      <label><ng-container
+          *ngTemplateOutlet="filterLabel; context: { $implicit: 'Status', icon: 'monitor_heart' }" /><select
+          #statusInput [value]="status()" [disabled]="bulk.busy()" (change)="status.set(statusInput.value); apply()">
+          <option value="">All statuses</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </select></label>
+      <label><ng-container
+          *ngTemplateOutlet="filterLabel; context: { $implicit: 'Course / program', icon: 'school' }" /><select
+          #courseInput [value]="courseFilter()" [disabled]="bulk.busy()"
+          (change)="setAcademicFilter('course', courseInput.value)">
+          <option value="">All programs</option>@for (course of courses(); track course.id) { <option
+            [value]="course.id">{{ course.name }}</option> }
+        </select></label>
+      <label><ng-container
+          *ngTemplateOutlet="filterLabel; context: { $implicit: 'Academic year', icon: 'calendar_today' }" /><select
+          #yearInput [value]="yearFilter()" [disabled]="bulk.busy()"
+          (change)="setAcademicFilter('year', yearInput.value)">
+          <option value="">All years</option>@for (year of years(); track year.id) { <option [value]="year.id">{{
+            year.name }}</option> }
+        </select></label>
+      <label><ng-container *ngTemplateOutlet="filterLabel; context: { $implicit: 'Semester', icon: 'stacks' }" /><select
+          #semesterInput [value]="semesterFilter()" [disabled]="bulk.busy()"
+          (change)="setAcademicFilter('semester', semesterInput.value)">
+          <option value="">All semesters</option>@for (semester of filterSemesters(); track semester.id) { <option
+            [value]="semester.id">{{ semester.name }}</option> }
+        </select></label>
+      <div class="toolbar-secondary">
+        @if (tab() === 'batches') {
+        <label>Division Type<select #divisionInput [value]="divisionFilter()" [disabled]="bulk.busy()"
+            (change)="divisionFilter.set(divisionInput.value); apply()">
+            <option value="">All Divisions</option>
+            @for (type of divisionTypes; track type.value) { <option [value]="type.value">{{ type.label }}</option> }
+          </select></label>
+        <label>Parent section<select #parentInput [value]="parentFilter()" [disabled]="bulk.busy()"
+            (change)="parentFilter.set(parentInput.value); apply()">
+            <option value="">All sections</option>@for (section of filterParents(); track section.id) { <option
+              [value]="section.id">{{ section.name }} · {{ section.course_name }} · {{ section.academic_year_name }}
+            </option> }
+          </select></label>
+        }
+        <label><ng-container
+            *ngTemplateOutlet="filterLabel; context: { $implicit: 'Sort by', icon: 'swap_vert' }" /><select #sortInput
+            [value]="sort()" [disabled]="bulk.busy()" (change)="sort.set($any(sortInput.value)); apply()">
+            <option value="name">Name (A–Z)</option>
+            <option value="created_at">Recently created</option>
+            <option value="updated_at">Recently updated</option>
+          </select></label>
+        <button class="clear-filters" type="button" [disabled]="bulk.busy()" (click)="clear()">
+          <span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>Clear Filters
+        </button>
+      </div>
+    </div>
+  </div>
+
+  @if (directoryView() === 'bento' && items().length && !loading()) {
+  <div class="bulk-toolbar" role="group" aria-label="Bulk actions">
+    <label><input type="checkbox" [checked]="bulk.ids().length === items().length" [disabled]="bulk.busy()"
+        (change)="$any($event.target).checked ? bulk.all(items()) : bulk.clear()"> Select page</label>
+    <span>{{ bulk.ids().length }} selected</span>
+    <button type="button" [disabled]="bulk.busy() || !bulk.eligible(items(), 'archive').length"
+      (click)="runBulk('archive')">Deactivate selected</button>
+    <button type="button" [disabled]="bulk.busy() || !bulk.eligible(items(), 'restore').length"
+      (click)="runBulk('restore')">Activate selected</button>
+  </div>
+  }
+  @if (bulk.report()) { <p class="feedback" role="status">{{ bulk.report() }}</p> }
+
+  @if (loading()) {
+  <p class="directory-state" role="status">Loading {{ tab() }}…</p>
+  } @else if (error()) {
+  <div class="directory-state" role="alert">
+    <p>{{ error() }}</p><button type="button" (click)="load()">Retry</button>
+  </div>
+  } @else if (!items().length) {
+  <div class="directory-state"><span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>
+    <h3>No {{ tab() }} found</h3>
+    <p>Change your filters or create a {{ singular.toLowerCase() }}.</p>
+    <button class="primary" type="button" (click)="open()">Add {{ singular }}</button>
+  </div>
+  } @else {
+  @switch (directoryView()) {
+  @case ('matrix') {
+  @if (tab() === 'batches') {
+  <div class="table-scroll batch-matrix">
+    <table aria-label="Batch directory">
+      <thead>
+        <tr>
+          <th scope="col"><button class="matrix-sort" type="button" [disabled]="bulk.busy()"
+              (click)="sort.set('name'); apply()">Batch Name / Code <span class="material-symbols-outlined"
+                aria-hidden="true">swap_vert</span></button></th>
+          <th scope="col">Academic Hierarchy</th>
+          <th scope="col">Division Type</th>
+          <th scope="col">Coordinator</th>
+          <th scope="col">Enrollment</th>
+          <th scope="col">Status</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of items(); track item.id) {
+        @if ('section_id' in item) {
+        <tr>
+          <td>
+            <div class="batch-matrix-identity">
+              <span class="material-symbols-outlined" aria-hidden="true">school</span>
+              <div class="batch-matrix-stack"><strong>{{ item.name }}</strong><small class="batch-code">Code: {{
+                  item.batch_code ?? 'Not set' }}</small></div>
+            </div>
+          </td>
+          <td>
+            <div class="batch-matrix-stack batch-hierarchy">
+              <span><span class="material-symbols-outlined" aria-hidden="true">stacks</span>{{ item.course_name ??
+                'Unavailable' }}</span>
+              <span><span class="material-symbols-outlined" aria-hidden="true">account_balance</span>{{ relation(item)
+                }} · {{ semesterLabel(item, true).replace('Sem-', 'Sem ') }}</span>
+              <span><span class="material-symbols-outlined" aria-hidden="true">calendar_today</span>{{
+                item.academic_year_name ?? 'Unavailable' }}</span>
+            </div>
+          </td>
+          <td><strong class="batch-division" [attr.data-division]="item.division_type"
+              [class.batch-division-unset]="!item.division_type">@if (!item.division_type) { <span
+                aria-hidden="true">—</span> } {{ divisionLabel(item.division_type) }}</strong></td>
+          <td>
+            <div class="batch-coordinator">
+              <span class="material-symbols-outlined" aria-hidden="true">person</span>
+              <div class="batch-matrix-stack"><strong>{{ item.coordinator_name ?? 'Unassigned' }}</strong>
+                @if (item.coordinator_code) { <small>{{ item.coordinator_code }}</small> }
+              </div>
+            </div>
+          </td>
+          <td>
+            <div class="batch-matrix-stack batch-enrollment">
+              @if (item.max_capacity && item.enrolled_students != null) {
+              @let percent = enrollmentPercent(+item.enrolled_students, item.max_capacity);
+              <strong><span class="material-symbols-outlined" aria-hidden="true">group</span>{{ item.enrolled_students
+                }} / {{ item.max_capacity }}</strong>
+              <div class="batch-capacity" [attr.data-division]="item.division_type">
+                <progress [value]="+item.enrolled_students" [max]="item.max_capacity"
+                  [attr.aria-label]="'Enrollment for ' + item.name"></progress><small>{{ percent }}%</small>
+              </div>
+              } @else {
+              <strong><span class="material-symbols-outlined" aria-hidden="true">group</span>{{ item.enrolled_students
+                ?? 'Unavailable' }} @if (item.enrolled_students != null) { {{ +item.enrolled_students === 1 ? 'Student'
+                : 'Students' }} }</strong>
+              <small>Capacity: {{ item.max_capacity ?? 'Not set' }}</small>
+              }
+            </div>
+          </td>
+          <td><ng-container *ngTemplateOutlet="recordStatus; context: { $implicit: item }" /></td>
+          <td>
+            <div class="batch-matrix-actions">
+              <button type="button" [attr.aria-label]="'View details for ' + item.name" (click)="open(item, true)"><span
+                  class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+              <button type="button" [attr.aria-label]="'Edit ' + item.name" [disabled]="bulk.busy()"
+                (click)="open(item)"><span class="material-symbols-outlined"
+                  aria-hidden="true">edit_square</span></button>
+              <button type="button" [attr.aria-label]="'More actions for ' + item.name"
+                [attr.popovertarget]="'batch-matrix-actions-' + item.id" [disabled]="bulk.busy()"><span
+                  class="material-symbols-outlined" aria-hidden="true">more_vert</span></button>
+              <div class="batch-matrix-popover" popover [id]="'batch-matrix-actions-' + item.id" #batchActions>
+                <button type="button" [disabled]="bulk.busy()"
+                  (click)="batchActions.hidePopover(); confirm(item, item.status === 'active' ? 'archive' : 'restore')">{{
+                  item.status === 'active' ? 'Deactivate' : 'Activate' }}</button>
+              </div>
+            </div>
+          </td>
+        </tr>
+        }
+        }
+      </tbody>
+    </table>
+  </div>
+  } @else {
+  <div class="table-scroll batch-matrix section-matrix">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col"><button class="matrix-sort" type="button" [disabled]="bulk.busy()"
+              [attr.aria-label]="'Sort ' + tab() + ' by name'" (click)="sort.set('name'); apply()">
+              Section <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span>
+            </button></th>
+          <th scope="col">Course</th>
+          <th scope="col">Coordinator</th>
+          <th scope="col">Enrollment</th>
+          <th class="matrix-linked-column" scope="col">Linked Batches</th>
+          <th scope="col">Status</th>
+          <th class="section-actions-column" scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of items(); track item.id) {
+        @if (!('section_id' in item)) {
+        <tr>
+          <td>
+            <div class="section-matrix-stack">
+              <strong>{{ item.name }}</strong>
+              <small class="section-matrix-code" [attr.title]="item.section_code">{{ item.section_code ?? 'Code not set' }}</small>
+            </div>
+          </td>
+          <td>
+            <div class="section-matrix-stack">
+              <strong>{{ item.course_name ?? 'Unavailable' }}</strong>
+              <div class="section-matrix-term">
+                <small><span class="material-symbols-outlined" aria-hidden="true">account_balance</span>{{ semesterLabel(item) }}</small>
+                <small><span class="material-symbols-outlined" aria-hidden="true">calendar_today</span>{{ item.academic_year_name ?? 'Unavailable' }}</small>
+              </div>
+            </div>
+          </td>
+          <td>{{ item.coordinator_name ?? 'Unassigned' }}</td>
+          <td>
+            <div class="section-matrix-stack">
+              <strong class="section-matrix-count">{{ item.enrolled_students ?? 'Unavailable' }}@if (item.max_capacity != null) { / {{ item.max_capacity }} }</strong>
+              @if (item.max_capacity == null) {
+              <small>Capacity not set</small>
+              } @else if (item.enrolled_students != null) {
+              <div class="section-matrix-progress">
+                <progress [value]="+item.enrolled_students" [max]="item.max_capacity"
+                  [attr.aria-label]="'Enrollment for ' + item.name"></progress>
+                <span>{{ enrollmentPercent(+item.enrolled_students, item.max_capacity) }}%</span>
+              </div>
+              }
+            </div>
+          </td>
+          <td class="matrix-linked-column">@if (+relation(item) > 0) {
+            <button class="linked-count" type="button" (click)="showBatches(item.id)"
+              [attr.aria-label]="'View batches for ' + item.name">{{ relation(item) }}</button>
+            } @else { <span class="matrix-relation">{{ relation(item) }}</span> }
+          </td>
+          <td><ng-container *ngTemplateOutlet="recordStatus; context: { $implicit: item }" /></td>
+          <td class="section-actions-column">
+            <div class="batch-matrix-actions">
+              <button type="button" title="View details" [attr.aria-label]="'View details for ' + item.name"
+                (click)="open(item, true)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+              <button type="button" title="Edit" [attr.aria-label]="'Edit ' + item.name" [disabled]="bulk.busy()"
+                (click)="open(item)"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
+              <button type="button" title="More actions" [attr.aria-label]="'More actions for ' + item.name"
+                [attr.popovertarget]="'section-matrix-actions-' + item.id" [disabled]="bulk.busy()">
+                <span class="material-symbols-outlined" aria-hidden="true">more_vert</span>
+              </button>
+              <div class="batch-matrix-popover section-matrix-popover" popover [id]="'section-matrix-actions-' + item.id" #sectionActions>
+                <button type="button" [disabled]="bulk.busy()"
+                  (click)="sectionActions.hidePopover(); confirm(item, item.status === 'active' ? 'archive' : 'restore')">
+                  {{ item.status === 'active' ? 'Deactivate' : 'Activate' }}
+                </button>
+              </div>
+            </div>
+          </td>
+        </tr>
+        }
+        }
+      </tbody>
+    </table>
+  </div>
+  }
+  }
+  @case ('bento') {
+  <div class="bento-grid">
+    @for (item of items(); track item.id) {
+    <article class="cohort-card batch-bento-card">
+      <header class="batch-bento-header">
+        <span class="material-symbols-outlined batch-bento-emblem" aria-hidden="true">school</span>
+        <div class="batch-bento-title">
+          <h3>{{ item.name }}</h3>
+          <span class="batch-code">Code: {{ ('section_id' in item ? item.batch_code : item.section_code) ?? 'Not set'
+            }}</span>
+        </div>
+        <ng-container *ngTemplateOutlet="recordStatus; context: { $implicit: item }" />
+        <details class="tree-menu batch-bento-menu" #batchMenu
+          (keydown.escape)="batchMenu.open = false; batchTrigger.focus(); $event.stopPropagation()">
+          <summary #batchTrigger [attr.aria-label]="'Actions for ' + item.name">
+            <span class="material-symbols-outlined" aria-hidden="true">more_vert</span>
+          </summary>
+          <div class="tree-menu-panel">
+            <label>
+              <input type="checkbox" [checked]="bulk.selected(item.id)" [disabled]="bulk.busy()"
+                [attr.aria-label]="'Select ' + item.name" (change)="bulk.toggle(item.id)">
+              Select {{ singular.toLowerCase() }}
+            </label>
+            <div (click)="batchMenu.open = false">
+              <ng-container *ngTemplateOutlet="recordActions; context: { $implicit: item, showLabels: true }" />
+            </div>
+          </div>
+        </details>
+      </header>
+      <div class="batch-bento-body">
+        @if ('section_id' in item) {
+        <div class="batch-matrix-stack batch-hierarchy">
+          <span><span class="material-symbols-outlined" aria-hidden="true">stacks</span>{{ item.course_name ??
+            'Unavailable' }}</span>
+          <span><span class="material-symbols-outlined" aria-hidden="true">account_balance</span>{{ relation(item) }} ·
+            {{ semesterLabel(item, true).replace('Sem-', 'Sem ') }}</span>
+          <span><span class="material-symbols-outlined" aria-hidden="true">calendar_today</span>{{
+            item.academic_year_name ?? 'Unavailable' }}</span>
+        </div>
+        <div class="batch-bento-details">
+          <span class="batch-division" [attr.data-division]="item.division_type">
+            <span class="material-symbols-outlined" aria-hidden="true">menu_book</span>{{
+            divisionLabel(item.division_type) }}
+          </span>
+          <span><span class="material-symbols-outlined" aria-hidden="true">person</span>{{ item.coordinator_name ??
+            'Unassigned' }}</span>
+          <div class="batch-bento-enrollment">
+            <span class="material-symbols-outlined" aria-hidden="true">group</span>
+            <div>
+              <strong>{{ item.enrolled_students ?? 'Unavailable' }} / {{ item.max_capacity ?? 'Not set' }}</strong>
+              <div class="batch-capacity" [attr.data-division]="item.division_type">
+                @if (item.max_capacity && item.enrolled_students != null) {
+                <progress [value]="+item.enrolled_students" [max]="item.max_capacity"
+                  [attr.aria-label]="'Enrollment for ' + item.name"></progress>
+                <span>{{ enrollmentPercent(+item.enrolled_students, item.max_capacity) }}%</span>
+                } @else {
+                <span class="batch-bento-empty-progress" aria-hidden="true"></span>
+                <span>{{ item.enrolled_students != null && +item.enrolled_students === 0 ? '0%' : '—' }}</span>
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+        } @else {
+        <ng-container *ngTemplateOutlet="sectionHierarchy; context: { $implicit: item }" />
+        <div class="batch-bento-details">
+          <span><span class="material-symbols-outlined" aria-hidden="true">person</span>{{ item.coordinator_name ??
+            'Unassigned' }}</span>
+          <span><span class="material-symbols-outlined" aria-hidden="true">stacks</span>{{ relation(item) }} linked {{
+            +relation(item) === 1 ? 'batch' : 'batches' }}</span>
+          <div class="batch-bento-enrollment">
+            <span class="material-symbols-outlined" aria-hidden="true">group</span>
+            <div><ng-container *ngTemplateOutlet="sectionEnrollment; context: { $implicit: item }" /></div>
+          </div>
+        </div>
+        }
+      </div>
+    </article>
+    }
+  </div>
+  }
+  @case ('tree') {
+  <div class="cohort-tree">
+    @if (tab() === 'sections') {
+    @for (item of items(); track item.id) {
+    @let expanded = expandedParents().has(item.id);
+    <article class="tree-node" [class.tree-expanded]="expanded">
+      <ng-container *ngTemplateOutlet="cohortParent; context: {
+                  $implicit: item, section: item, name: item.name, sectionId: item.id, expanded
+                }" />
+      <div class="tree-children" [id]="'sections-branch-' + item.id" [class.branch-open]="expanded"
+        [attr.inert]="expanded ? null : ''">
+        <div class="tree-branch-clip">
+          <ng-container *ngTemplateOutlet="treeBranchHeading; context: { sectionId: item.id, record: item }" />
+          @if (branches()[item.id]; as branch) {
+          <div class="tree-branch-content">
+            @if (branch.loading) {
+            <div class="branch-state" role="status"><span class="material-symbols-outlined"
+                aria-hidden="true">hourglass_empty</span>Loading batches…</div>
+            } @else if (branch.error) {
+            <div class="branch-state" role="alert"><span class="material-symbols-outlined"
+                aria-hidden="true">error_outline</span>
+              {{ branch.error }} <button type="button" (click)="loadBranch(item.id, branch.page)">Retry</button>
+            </div>
+            } @else if (!branch.rows.length) {
+            <div class="branch-state branch-empty">
+              <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>
+              <strong>No linked batches</strong>
+            </div>
+            } @else {
+            <ng-container *ngTemplateOutlet="batchChildren; context: { $implicit: branch.rows }" />
+            @if (branch.pages > 1) {
+            <div class="branch-pagination">
+              <button type="button" [disabled]="branch.page <= 1"
+                (click)="loadBranch(item.id, branch.page - 1)">Previous batches</button>
+              <span>{{ branch.page }} of {{ branch.pages }}</span>
+              <button type="button" [disabled]="branch.page >= branch.pages"
+                (click)="loadBranch(item.id, branch.page + 1)">Next batches</button>
+            </div>
+            }
+            }
+          </div>
+          }
+        </div>
+      </div>
+    </article>
+    }
+    }
+  </div>
+  }
+  }
+  }
+  @let batchMatrix = tab() === 'batches' && directoryView() === 'matrix';
+  <div class="table-footer" [class.batch-matrix-footer]="batchMatrix">
+    <span>@if (loading()) { Loading records… } @else if (total() === null) { Record count unavailable } @else if
+      (total()) {
+      Showing {{ (page() - 1) * 10 + 1 }}–{{ (page() - 1) * 10 + items().length }} of {{ total() }} {{ tab() ===
+      'batches' ? (total() === 1 ? 'batch' : 'batches') : 'records' }}
+      } @else { 0 records }</span>
+    <div>
+      <button type="button" aria-label="Previous page" [disabled]="loading() || bulk.busy() || page() <= 1"
+        (click)="changePage(-1)">@if (batchMatrix) { <span class="material-symbols-outlined"
+          aria-hidden="true">chevron_left</span> } @else { Previous }</button>
+      <span [class.batch-current-page]="batchMatrix" [attr.aria-label]="'Page ' + page() + ' of ' + (pages() || 1)">{{
+        batchMatrix ? page() : 'Page ' + page() + ' of ' + (pages() || 1) }}</span>
+      <button type="button" aria-label="Next page" [disabled]="loading() || bulk.busy() || page() >= pages()"
+        (click)="changePage(1)">@if (batchMatrix) { <span class="material-symbols-outlined"
+          aria-hidden="true">chevron_right</span> } @else { Next }</button>
+    </div>
+  </div>
+</section>
+
+<ng-template #filterLabel let-label let-icon="icon">
+  @if (directoryView() === 'tree') {
+  <span class="tree-filter-label"><span class="material-symbols-outlined" aria-hidden="true">{{ icon }}</span>{{ label
+    }}</span>
+  } @else { {{ label }} }
+</ng-template>
+
+<ng-template #recordStatus let-item>
+  <span class="badge" [class.active]="item.status === 'active'">{{ item.status === 'active' ? 'Active' : 'Inactive'
+    }}</span>
+</ng-template>
+
+<ng-template #recordActions let-item let-showStatusIcon="showStatusIcon" let-showLabels="showLabels">
+  <div class="record-actions">
+    <button type="button" title="View Details" [attr.aria-label]="'View details for ' + item.name"
+      (click)="open(item, true)">
+      <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+      @if (showLabels) { View }
+    </button>
+    <button type="button" title="Edit" [attr.aria-label]="'Edit ' + item.name" [disabled]="bulk.busy()"
+      (click)="open(item)">
+      <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+      @if (showLabels) { Edit }
+    </button>
+    <button type="button" [class.deactivate-action]="item.status === 'active'" [disabled]="bulk.busy()"
+      (click)="confirm(item, item.status === 'active' ? 'archive' : 'restore')">
+      @if (showStatusIcon && item.status === 'active') {
+      <span class="material-symbols-outlined" aria-hidden="true">power_settings_new</span>
+      }
+      {{ item.status === 'active' ? 'Deactivate' : 'Activate' }}
+    </button>
+  </div>
+</ng-template>
+
+<ng-template #cohortParent let-item let-section="section" let-name="name" let-sectionId="sectionId"
+  let-expanded="expanded">
+  <div class="tree-parent">
+    <button class="branch-toggle" type="button" [attr.aria-expanded]="expanded"
+      [attr.aria-controls]="tab() + '-branch-' + sectionId"
+      [attr.aria-label]="(expanded ? 'Collapse batches for ' : 'Expand batches for ') + (name ?? 'section')"
+      (click)="toggleBranch(sectionId)">
+      <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+    </button>
+    <span class="tree-section-icon material-symbols-outlined" aria-hidden="true">stacks</span>
+    <div class="tree-identity">
+      <h3>{{ name ?? 'Section unavailable' }}</h3>
+      <small class="tree-section-code">{{ section?.section_code ?? 'Code not set' }}</small>
+      <p class="tree-metadata">
+        <span><span class="material-symbols-outlined" aria-hidden="true">school</span>{{ item.course_name ?? 'Course
+          unavailable' }}</span>
+        <span><span class="material-symbols-outlined" aria-hidden="true">account_balance</span>{{ semesterLabel(item) }}</span>
+        <span><span class="material-symbols-outlined" aria-hidden="true">calendar_today</span>{{
+          item.academic_year_name ?? 'Unavailable' }}</span>
+        <span><span class="material-symbols-outlined" aria-hidden="true">person</span>{{ section?.coordinator_name ??
+          'Unassigned' }}</span>
+      </p>
+    </div>
+    <div class="tree-counters">
+      <div class="tree-enrollment">
+        @let enrolled = section?.enrolled_students;
+        @let capacity = section?.max_capacity;
+        <small>Enrollment</small>
+        <strong>{{ enrolled ?? 'Unavailable' }}@if (capacity != null) { / {{ capacity }} }</strong>
+        @if (capacity == null) {
+        <small>Capacity not set</small>
+        } @else if (enrolled != null) {
+        <div class="tree-progress">
+          <progress [value]="+enrolled" [max]="capacity" [attr.aria-label]="'Enrollment for ' + name"></progress>
+          <span>{{ enrollmentPercent(+enrolled, capacity) }}%</span>
+        </div>
+        }
+      </div>
+      <span class="tree-counter"><span class="material-symbols-outlined" aria-hidden="true">account_tree</span>
+        <span><strong>{{ section?.linked_batches ?? '—' }}</strong><small>{{ section?.linked_batches === 1 ? 'Linked
+            Batch' : 'Linked Batches' }}</small></span>
+      </span>
+    </div>
+    <div class="tree-actions">
+      @if (section) {
+      <ng-container *ngTemplateOutlet="recordStatus; context: { $implicit: section }" />
+      }
+      @if (section) {
+      <details class="tree-menu" #sectionMenu
+        (keydown.escape)="sectionMenu.open = false; menuTrigger.focus(); $event.stopPropagation()">
+        <summary #menuTrigger [attr.aria-label]="'Actions for ' + name">
+          <span class="material-symbols-outlined" aria-hidden="true">more_vert</span>
+        </summary>
+        <div class="tree-menu-panel" (click)="sectionMenu.open = false">
+          <ng-container *ngTemplateOutlet="recordActions; context: { $implicit: section }" />
+        </div>
+      </details>
+      }
+    </div>
+  </div>
+</ng-template>
+
+<ng-template #treeBranchHeading let-sectionId="sectionId" let-record="record">
+  <div class="tree-branch-heading">
+    <span class="material-symbols-outlined" aria-hidden="true">account_tree</span>
+    <strong>Linked Batches@if (record.linked_batches != null) { ({{ record.linked_batches }}) }</strong>
+    @if (record.can_add_batch) {
+    <button class="add-batch" type="button" (click)="open(undefined, false, sectionId)">
+      <span class="material-symbols-outlined" aria-hidden="true">add</span>Add Batch
+    </button>
+    }
+  </div>
+</ng-template>
+
+<ng-template #batchChildren let-batches>
+  <ul class="branch-list">
+    @for (batch of batches; track batch.id) {
+    <li class="tree-batch">
+      <span class="tree-batch-icon material-symbols-outlined" aria-hidden="true">groups</span>
+      <div class="batch-name">
+        <strong>{{ batch.name }}</strong>
+        <dl class="tree-batch-metadata">
+          <ng-container *ngTemplateOutlet="batchMetadata; context: { $implicit: batch }" />
+          <div>
+            <dt>Enrollment</dt>
+            <dd>{{ batch.enrolled_students ?? 'Unavailable' }}</dd>
+          </div>
+        </dl>
+      </div>
+      <div class="tree-actions">
+        <ng-container *ngTemplateOutlet="recordStatus; context: { $implicit: batch }" />
+        <ng-container *ngTemplateOutlet="recordActions; context: { $implicit: batch, showStatusIcon: true }" />
+      </div>
+    </li>
+    }
+  </ul>
+</ng-template>
+
+<ng-template #batchMetadata let-batch>
+  <div>
+    <dt>Batch Code</dt>
+    <dd>{{ batch.batch_code ?? 'Not set' }}</dd>
+  </div>
+  <div>
+    <dt>Division Type</dt>
+    <dd>{{ divisionLabel(batch.division_type) }}</dd>
+  </div>
+  <div>
+    <dt>Faculty Coordinator</dt>
+    <dd>{{ batch.coordinator_name ?? 'Unassigned' }}</dd>
+  </div>
+  <div>
+    <dt>Maximum Capacity</dt>
+    <dd>{{ batch.max_capacity ?? 'Not set' }}</dd>
+  </div>
+</ng-template>
+
+<ng-template #sectionHierarchy let-section>
+  <div class="batch-matrix-stack batch-hierarchy">
+    <span><span class="material-symbols-outlined" aria-hidden="true">stacks</span>{{ section.course_name ??
+      'Unavailable' }}</span>
+    <span><span class="material-symbols-outlined" aria-hidden="true">account_balance</span>{{ semesterLabel(section)
+      }}</span>
+    <span><span class="material-symbols-outlined" aria-hidden="true">calendar_today</span>{{ section.academic_year_name
+      ?? 'Unavailable' }}</span>
+  </div>
+</ng-template>
+
+<ng-template #sectionEnrollment let-section>
+  <strong [attr.aria-label]="'Enrollment / Maximum capacity'">{{ section.enrolled_students ?? 'Unavailable' }} / {{
+    section.max_capacity ?? 'Not set' }}</strong>
+  @if (section.max_capacity && section.enrolled_students != null) {
+  <div class="batch-capacity">
+    <progress [value]="+section.enrolled_students" [max]="section.max_capacity"
+      [attr.aria-label]="'Enrollment for ' + section.name"></progress>
+    <span>{{ enrollmentPercent(+section.enrolled_students, section.max_capacity) }}%</span>
+  </div>
+  }
+</ng-template>
+
+<dialog #formDialog [class.erp-record-editor]="mode() !== 'view'" aria-labelledby="record-dialog-title"
+  [class.batch-view-dialog]="mode() === 'view' && recordTab() === 'batches'"
+  [class.section-view-dialog]="mode() === 'view' && recordTab() === 'sections'"
+  [class.section-edit-dialog]="mode() !== 'view' && recordTab() === 'sections'"
+  [attr.aria-describedby]="mode() !== 'view' && recordTab() === 'sections' ? 'section-form-description' : null"
+  [class.batch-form-dialog]="mode() !== 'view' && recordTab() === 'batches'"
+  [class.batch-add-dialog]="mode() === 'add' && recordTab() === 'batches'"
+  (cancel)="saving() && $event.preventDefault()">
+  @let editingBatch = mode() === 'edit' && recordTab() === 'batches';
+  @let addingBatch = mode() === 'add' && recordTab() === 'batches';
+  @let batchForm = addingBatch || editingBatch;
+  @if (mode() === 'view' && recordTab() === 'batches') {
+  <header class="batch-view-header">
+    <div>
+      <h2 id="record-dialog-title">{{ selected()?.name ?? 'Batch details' }}</h2>
+      <p>View Batch</p>
+    </div>
+    <button type="button" aria-label="Close batch details" (click)="close()">
+      <span class="material-symbols-outlined" aria-hidden="true">close</span>
+    </button>
+  </header>
+  } @else if (mode() === 'view') {
+  <header class="batch-view-header">
+    <div>
+      <h2 id="record-dialog-title">{{ selected()?.name ?? 'Section details' }}</h2>
+      <p>View Section</p>
+    </div>
+    <button type="button" aria-label="Close section details" (click)="close()">
+      <span class="material-symbols-outlined" aria-hidden="true">close</span>
+    </button>
+  </header>
+  } @else if (batchForm) {
+  <header class="batch-view-header erp-editor-heading">
+    <span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">groups</span>
+    <div>
+      <h2 id="record-dialog-title">{{ addingBatch ? 'Add New Batch' : 'Edit Batch — ' + selected()?.name }}</h2>
+      <p>{{ addingBatch ? 'Create a student group within a section.' : 'Update the batch details and parent section.' }}
+      </p>
+    </div>
+    <button type="button" [attr.aria-label]="addingBatch ? 'Close Add Batch' : 'Close Edit Batch'" [disabled]="saving()"
+      (click)="close()">
+      <span class="material-symbols-outlined" aria-hidden="true">close</span>
+    </button>
+  </header>
+  } @else {
+  <header class="batch-view-header erp-editor-heading">
+    <span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">stacks</span>
+    <div>
+      <h2 id="record-dialog-title">{{ mode() === 'edit' ? 'Edit Section' : 'Add Section' }}</h2>
+      <p id="section-form-description">Set the section code, academic details, coordinator, and capacity.</p>
+      @if (selected(); as section) { <p>{{ section.name }}</p> }
+    </div>
+    <button type="button" aria-label="Close section form" [disabled]="saving()" (click)="close()">
+      <span class="material-symbols-outlined" aria-hidden="true">close</span>
+    </button>
+  </header>
+  }
+  @if (mode() === 'view') {
+  @if (selected(); as item) {
+  @if (recordTab() === 'batches') {
+  <div class="batch-view-body">
+    <dl class="batch-view-fields">
+      <div>
+        <dt>Parent Section</dt>
+        <dd>{{ relation(item) }}</dd>
+      </div>
+      <div>
+        <dt>Course / Program</dt>
+        <dd>{{ item.course_name ?? 'Unavailable' }}</dd>
+      </div>
+      <div>
+        <dt>Semester</dt>
+        <dd>{{ semesterLabel(item) }}</dd>
+      </div>
+      <div>
+        <dt>Academic Year</dt>
+        <dd>{{ item.academic_year_name ?? 'Unavailable' }}</dd>
+      </div>
+      <ng-container *ngTemplateOutlet="batchMetadata; context: { $implicit: item }" />
+    </dl>
+    <div class="batch-view-roster">
+      <span class="material-symbols-outlined" aria-hidden="true">group</span>
+      <dl>
+        <dt>Enrolled Students</dt>
+        <dd>{{ item.enrolled_students ?? 'Unavailable' }}</dd>
+      </dl>
+      <ng-container *ngTemplateOutlet="recordStatus; context: { $implicit: item }" />
+    </div>
+  </div>
+  } @else {
+  <div class="batch-view-body">
+    <dl class="batch-view-fields">
+      <div>
+        <dt>Course / program</dt>
+        <dd>{{ item.course_name ?? 'Unavailable' }}</dd>
+      </div>
+      <div>
+        <dt>Semester</dt>
+        <dd>{{ semesterLabel(item) }}</dd>
+      </div>
+      <div>
+        <dt>Academic year</dt>
+        <dd>{{ item.academic_year_name ?? 'Unavailable' }}</dd>
+      </div>
+      <div>
+        <dt>Linked batches</dt>
+        <dd>{{ relation(item) }}</dd>
+      </div>
+      <div>
+        <dt>Section code</dt>
+        <dd>{{ selectedSection()?.section_code ?? 'Not set' }}</dd>
+      </div>
+      <div>
+        <dt>Section coordinator</dt>
+        <dd>{{ item.coordinator_name ?? 'Unassigned' }}</dd>
+      </div>
+      <div>
+        <dt>Maximum capacity</dt>
+        <dd>{{ item.max_capacity ?? 'Not set' }}</dd>
+      </div>
+    </dl>
+    <div class="batch-view-roster">
+      <span class="material-symbols-outlined" aria-hidden="true">group</span>
+      <dl>
+        <dt>Enrolled students</dt>
+        <dd>{{ item.enrolled_students ?? 'Unavailable' }}</dd>
+      </dl>
+      <ng-container *ngTemplateOutlet="recordStatus; context: { $implicit: item }" />
+    </div>
+  </div>
+  }
+  }
+  <footer><button type="button" (click)="close()">Close</button></footer>
+  } @else {
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <fieldset [disabled]="saving() || choicesLoading()">
+      <label><span class="erp-field-label">{{ batchForm ? 'Batch Name' : 'Section Name' }} <span class="erp-required" aria-hidden="true">*</span></span>
+        <span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">badge</span><input formControlName="name" maxlength="100" required
+          [attr.placeholder]="batchForm ? 'e.g. Practical Batch 1' : 'e.g. Section A'"
+          [attr.aria-describedby]="batchForm && showBatchNameError() ? 'batch-name-error' : null"></span>
+        @if (batchForm && showBatchNameError()) {
+        <small id="batch-name-error" class="batch-field-error">Enter a batch name.</small>
+        }
+      </label>
+      @if (!batchForm && form.controls.name.touched && form.controls.name.invalid) {
+      <span class="form-error">Enter a name of up to 100 characters.</span>
+      }
+      @if (batchForm) {
+      <label><span class="erp-field-label">Batch Code @if (addingBatch) { <span class="erp-required" aria-hidden="true">*</span> }</span>
+        <span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">tag</span><input formControlName="batch_code" maxlength="40" [required]="addingBatch" placeholder="e.g. MCA-A-B1"></span>
+      </label>
+      }
+      @if (recordTab() === 'sections') {
+      <label><span class="erp-field-label">Section Code <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">tag</span><input placeholder="e.g. MCA-A" formControlName="section_code" maxlength="40" aria-required="true"></span></label>
+      <label><span class="erp-field-label">Course / program <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">school</span><select formControlName="course_id" (change)="changeSectionCourse()" required>
+          <option [ngValue]="0">Select course</option>
+          @for (course of courses(); track course.id) { @if (course.status === 'active') { <option
+            [ngValue]="course.id">{{ course.name }}</option> } }
+        </select></span></label>
+      <label><span class="erp-field-label">Academic year <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">date_range</span><select formControlName="academic_year_id" required>
+          <option [ngValue]="0">Select academic year</option>
+          @for (year of years(); track year.id) { @if (year.status === 'active') { <option [ngValue]="year.id">{{
+            year.name }}</option> } }
+        </select></span></label>
+      <label><span class="erp-field-label">Semester <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">calendar_view_month</span><select formControlName="semester_id" required>
+          <option [ngValue]="0">Select semester</option>
+          @for (semester of semesters(); track semester.id) {
+          @if (semester.status === 'active' && semester.course_id === form.controls.course_id.value) {
+          <option [ngValue]="semester.id">{{ semester.name }}</option>
+          }
+          }
+        </select></span></label>
+      <div class="section-coordinator-field">
+        <label>Search eligible faculty
+          <span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">search</span><input type="search" #coordinatorSearch [value]="sectionCoordinatorSearch()"
+            [disabled]="!form.controls.course_id.value || sectionCoordinatorsLoading()"
+            (input)="sectionCoordinatorSearch.set(coordinatorSearch.value)" placeholder="Name or faculty code"></span>
+        </label>
+        <label>Section Coordinator (Optional)
+          <span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">person</span><select formControlName="coordinator_faculty_id"
+            [attr.disabled]="!form.controls.course_id.value || sectionCoordinatorsLoading() ? '' : null">
+            <option [ngValue]="0">{{ sectionCoordinatorsLoading() ? 'Loading faculty…' : 'Unassigned' }}</option>
+            @for (member of filteredSectionCoordinators(); track member.id) {
+            <option [ngValue]="member.id">{{ member.full_name }} · {{ member.faculty_code }}</option>
+            }
+          </select></span>
+        </label>
+        @if (sectionCoordinatorError()) {
+        <span role="alert">{{ sectionCoordinatorError() }}</span>
+        <button type="button" (click)="loadSectionCoordinators()">Retry</button>
+        } @else if (sectionCoordinatorSearch() && !filteredSectionCoordinators().length) {
+        <small role="status">No matching faculty.</small>
+        }
+      </div>
+      <label>Maximum Capacity (Optional)
+        <span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">groups</span><input placeholder="e.g. 40" type="number" formControlName="max_capacity" min="1" max="4294967295" step="1"></span>
+      </label>
+      } @else {
+      <label><span class="erp-field-label">Parent Section <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">account_tree</span><select formControlName="section_id">
+          <option [ngValue]="0">Select section</option>
+          @for (section of sectionChoices(); track section.id) {
+          @if (section.can_add_batch) { <option [ngValue]="section.id">{{ section.name }} · {{ section.course_name }} ·
+            {{ section.semester_name }} · {{ section.academic_year_name }}</option> }
+          }
+        </select></span></label>
+      <label><span class="erp-field-label">Batch Division Type @if (addingBatch) { <span class="erp-required" aria-hidden="true">*</span> }</span>
+        <span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">category</span><select formControlName="division_type" [required]="addingBatch">
+          <option value="">Select division type</option>
+          @for (type of divisionTypes; track type.value) {
+          <option [value]="type.value">{{ type.label }}</option>
+          }
+        </select></span>
+      </label>
+      @if (batchForm) {
+      <div class="batch-edit-hierarchy">
+        <span><span class="material-symbols-outlined" aria-hidden="true">account_tree</span>Inherited Academic
+          Structure</span>
+        @if (batchParent(); as parent) {
+        <dl>
+          <div>
+            <dt>Course / Program</dt>
+            <dd>{{ parent.course_name ?? 'Unavailable' }}</dd>
+          </div>
+          <div>
+            <dt>Academic Year</dt>
+            <dd>{{ parent.academic_year_name ?? 'Unavailable' }}</dd>
+          </div>
+          <div>
+            <dt>Semester</dt>
+            <dd>{{ semesterLabel(parent) }}</dd>
+          </div>
+        </dl>
+        <p>Automatically inherited from the selected section.</p>
+        } @else {
+        <p>Select a parent section to see its academic details.</p>
+        }
+      </div>
+      }
+      <label>Faculty Coordinator (Optional)
+        <span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">person</span><select formControlName="coordinator_faculty_id">
+          <option [ngValue]="0">{{ facultyLoading() ? 'Loading faculty…' : 'Select faculty' }}</option>
+          @if (form.controls.coordinator_faculty_id.value &&
+          !facultyChoiceIds().has(form.controls.coordinator_faculty_id.value)) {
+          <option [ngValue]="form.controls.coordinator_faculty_id.value">{{ currentCoordinatorName() }}</option>
+          }
+          @for (member of facultyChoices(); track member.id) {
+          <option [ngValue]="member.id">{{ member.full_name }}</option>
+          }
+        </select></span>
+      </label>
+      <label>Maximum Capacity (Optional)
+        <span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">groups</span><input type="number" formControlName="max_capacity" min="1" max="4294967295" step="1" placeholder="e.g. 30"></span>
+      </label>
+      @if (facultyError()) {
+      <div class="batch-faculty-notice">
+        <span role="status">{{ facultyError() }}</span>
+        <button type="button" (click)="loadFacultyChoices()">Retry</button>
+      </div>
+      }
+      }
+      @if (mode() === 'add' || recordTab() === 'sections') {
+      <label [class.batch-add-status]="addingBatch">Status<span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">toggle_on</span><select
+          formControlName="status">
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </select></span></label>
+      }
+      @if (recordTab() === 'sections') {
+      <dl class="batch-view-fields section-form-counts">
+        <div>
+          <dt><span class="material-symbols-outlined erp-read-icon" aria-hidden="true">groups</span> Enrolled Students</dt>
+          <dd>{{ selectedSection()?.enrolled_students ?? (mode() === 'add' ? 0 : 'Unavailable') }}</dd>
+        </div>
+        <div>
+          <dt><span class="material-symbols-outlined erp-read-icon" aria-hidden="true">account_tree</span> Linked Batches</dt>
+          <dd>{{ selectedSection()?.linked_batches ?? (mode() === 'add' ? 0 : 'Unavailable') }}</dd>
+        </div>
+      </dl>
+      }
+      @if (batchForm) {
+      <div class="batch-add-roster">
+        <span class="material-symbols-outlined" aria-hidden="true">group</span>
+        <div><strong>Enrolled Students</strong>
+          <p>Calculated from student records.</p>
+        </div>
+        <span class="number">{{ addingBatch ? 0 : selected()?.enrolled_students ?? 'Unavailable' }}</span>
+      </div>
+      }
+    </fieldset>
+    @if (choicesLoading()) { <p role="status">Loading selection options…</p> }
+    @if (choicesError()) { <p role="alert">{{ choicesError() }} <button type="button"
+        (click)="loadChoices()">Retry</button></p> }
+    @if (formError()) { <p class="form-error" role="alert">{{ formError() }}</p> }
+    <footer><button type="button" [disabled]="saving()" (click)="close()"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Cancel</span></button>
+      <button class="primary" type="submit" [disabled]="saving() || choicesLoading() || !!choicesError()"><span class="material-symbols-outlined" aria-hidden="true">check</span><span>{{ saving() ?
+        'Saving…' : batchForm ? 'Save Batch' : 'Save' }}</span></button>
+    </footer>
+  </form>
+  }
+</dialog>
+
+<dialog #confirmDialog aria-labelledby="cohort-confirm-title" (cancel)="saving() && $event.preventDefault()">
+  <h2 id="cohort-confirm-title">{{ action() === 'archive' ? 'Deactivate' : 'Activate' }} {{ recordLabel }}?</h2>
+  <p>{{ selected()?.name }}</p>
+  @if (formError()) { <p class="form-error" role="alert">{{ formError() }}</p> }
+  <footer><button type="button" [disabled]="saving()" (click)="closeConfirm()">Cancel</button>
+    <button type="button" [class.destructive]="action() === 'archive'" [class.primary]="action() === 'restore'"
+      [disabled]="saving()" (click)="perform()">{{ saving() ? 'Working…' : action() === 'archive' ? 'Deactivate' :
+      'Activate' }}</button>
+  </footer>
+</dialog>

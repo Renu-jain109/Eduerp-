@@ -1,0 +1,12 @@
+﻿import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Timetable } from './timetable';
+import { TimetableEntry } from '../../core/services/timetable.service';
+describe('Timetable',()=>{let component:Timetable;let http:HttpTestingController;
+ beforeEach(()=>{TestBed.configureTestingModule({imports:[Timetable],providers:[provideHttpClient(),provideHttpClientTesting()]});http=TestBed.inject(HttpTestingController);component=TestBed.createComponent(Timetable).componentInstance;http.expectOne(r=>r.url.endsWith('/timetable')).flush({success:true,data:[]});http.expectOne(r=>r.url.endsWith('/subject-allocations')).flush({success:true,data:[],pagination:{page:1,totalPages:0}});});
+ afterEach(()=>http.verify());
+ it('shows zero totals for an empty successful week',()=>{expect(component.visibleSessions().length).toBe(0);expect(component.count('theory')).toBe(0);expect(component.hours()).toBe(0);});
+ it('filters faculty and calculates workload from visible sessions',()=>{component.view.set('faculty');component.items.set([{id:1,faculty_id:2,weekday:1,start_time:'09:00',end_time:'10:30',session_type:'theory',effective_from:null,effective_to:null},{id:2,faculty_id:3,weekday:1,start_time:'09:00',end_time:'10:00',session_type:'practical',effective_from:null,effective_to:null}] as TimetableEntry[]);expect(component.visibleSessions().length).toBe(0);component.filterFaculty.set('2');expect(component.visibleSessions().length).toBe(1);expect(component.hours()).toBe(1.5);expect(component.count('theory')).toBe(1);});
+ it('keeps multiple sessions in the same time slot',()=>{component.items.set([{id:1,weekday:1,start_time:'09:00',end_time:'10:00',effective_from:null,effective_to:null},{id:2,weekday:1,start_time:'09:00',end_time:'10:00',effective_from:null,effective_to:null}] as TimetableEntry[]);expect(component.slots(1,'09:00 – 10:00').length).toBe(2);});
+});

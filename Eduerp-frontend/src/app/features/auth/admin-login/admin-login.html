@@ -1,0 +1,28 @@
+﻿<main class="admin-page">
+  <div class="admin-layout">
+    <section class="security-section" aria-labelledby="security-heading">
+      <span class="eyebrow"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.2 8 11 4.6-1.8 8-6 8-11V5l-8-3Zm-1 4h2v6h-2V6Zm0 8h2v2h-2v-2Z"/></svg> EduERP Secure Administration</span>
+      <h1 id="security-heading">Administrative Security<br>Architecture</h1>
+      <p class="intro">Institutional access is protected through secure authentication, role-based authorization, and session management.</p>
+      <div class="security-list">
+        <article class="security-card"><span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="8" cy="12" r="4"/><path d="M12 12h9m-3 0v3m-3-3v2"/></svg></span><div><h2>Secure Password Verification</h2><p>Administrator credentials are verified against securely hashed passwords using bcrypt.</p></div></article>
+        <article class="security-card"><span class="feature-icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.2 8 11 4.6-1.8 8-6 8-11V5l-8-3Zm-1 14-3-3 1.4-1.4 1.6 1.6 4-4L16.4 11 11 16Z"/></svg></span><div><h2>Role-Based Access Control</h2><p>Administrative access is restricted to authorized institutional administrators.</p></div></article>
+        <article class="security-card"><span class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg></span><div><h2>Secure Session Management</h2><p>JWT-based sessions with server-side validation and session revocation.</p></div></article>
+        <article class="security-card"><span class="feature-icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.2 8 11 4.6-1.8 8-6 8-11V5l-8-3Zm-1 5h2v4h4v2h-4v4h-2v-4H7v-2h4V7Z"/></svg></span><div><h2>Controlled Account Provisioning</h2><p>Administrator accounts are provisioned securely. Public self-registration is disabled.</p></div></article>
+      </div>
+      <p class="security-note"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.2 8 11 4.6-1.8 8-6 8-11V5l-8-3Z"/></svg> Authorized institutional access only</p>
+    </section>
+    <section class="login-card" aria-labelledby="login-heading">
+      <div class="card-heading"><div><span class="card-badge"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 2.5 2 3.2-.2.8 3.1 2.7 1.8-1 3.1 1 3.1-2.7 1.8-.8 3.1-3.2-.2L12 22l-2.5-2-3.2.2-.8-3.1-2.7-1.8 1-3.1-1-3.1 2.7-1.8.8-3.1 3.2.2L12 2Zm-1 13 5-5-1.4-1.4-3.6 3.6-1.6-1.6L8 12l3 3Z"/></svg> SECURE ADMIN PORTAL</span><h2 id="login-heading">Admin Portal</h2><p>Authorized institutional administrators only.</p></div><span class="brand-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 10 12 4l10 6-10 6L2 10Zm4 2.5V18l6 3 6-3v-5.5M22 10v7"/></svg></span></div>
+      <form [formGroup]="form" (ngSubmit)="signIn()" novalidate>
+        <label for="admin-identifier">ADMINISTRATOR EMAIL</label><div class="input-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><input id="admin-identifier" type="text" formControlName="identifier" placeholder="Enter administrator email" autocomplete="username" /></div>
+        @if (form.controls.identifier.touched && form.controls.identifier.invalid) { <span class="error">Enter your administrator email or ID.</span> }
+        <label for="admin-password">PASSWORD</label><div class="input-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg><input id="admin-password" [type]="showPassword() ? 'text' : 'password'" formControlName="password" placeholder="Enter your password" autocomplete="current-password" /><button class="eye" type="button" (click)="showPassword.set(!showPassword())" [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg></button></div>
+        @if (form.controls.password.touched && form.controls.password.invalid) { <span class="error">Enter your password.</span> }
+        @if (message()) { <p class="error" role="alert">{{ message() }}</p> }
+        <button class="submit" type="submit" [disabled]="loading()"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.2 8 11 4.6-1.8 8-6 8-11V5l-8-3Z"/></svg>{{ loading() ? 'Signing in...' : 'Sign In to Admin Portal' }}</button>
+      </form>
+      <div class="card-footer"><span>Public admin self-registration is disabled.</span><a routerLink="/login">&#8592; &nbsp;Back to Academic Portals</a></div>
+    </section>
+  </div>
+</main>

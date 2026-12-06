@@ -1,0 +1,311 @@
+<app-success-toast></app-success-toast>
+<nav class="breadcrumb" aria-label="Breadcrumb">Admin Portal / Academic Management / Courses & Programs</nav>
+<header class="page-header program-hero course-header">
+  <div class="structure-heading">
+    <span class="course-hero-icon" aria-hidden="true"><svg class="course-book-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M20 22H6.5A2.5 2.5 0 0 1 4 19.5V4.5A2.5 2.5 0 0 1 6.5 2H20v20Z" />
+      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+    </svg></span>
+    <div><span class="eyebrow">ACADEMIC MANAGEMENT</span>
+      <h1>Courses & Programs</h1>
+      <p>Manage institutional academic structure.</p>
+    </div>
+  </div><button class="primary" type="button" (click)="open()">+ Add Course</button>
+</header>
+@if(error()){<p class="notice" role="alert">{{error()}} <button type="button" (click)="load()">Retry</button></p>}
+<section class="summary course-summary" aria-label="Courses &amp; Programs summary" [attr.aria-busy]="summaryLoading()">
+  <article><span class="course-metric-icon" aria-hidden="true"><svg class="course-book-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M20 22H6.5A2.5 2.5 0 0 1 4 19.5V4.5A2.5 2.5 0 0 1 6.5 2H20v20Z" />
+      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+    </svg></span>
+    <span>Total Courses &amp; Programs</span><strong>@if(summaryLoading() && totals().all === null){<span
+        class="summary-skeleton" role="status" aria-label="Loading total"></span>}@else{ {{totals().all ??
+      'Unavailable'}} }</strong></article>
+  <article><span class="course-metric-icon metric-active material-symbols-outlined" aria-hidden="true">task_alt</span>
+    <span>Active</span><strong>@if(summaryLoading() && totals().active === null){<span class="summary-skeleton"
+        role="status" aria-label="Loading active total"></span>}@else{ {{totals().active ?? 'Unavailable'}} }</strong>
+  </article>
+  <article><span class="course-metric-icon material-symbols-outlined" aria-hidden="true">inventory_2</span>
+    <span>Inactive</span><strong>@if(summaryLoading() && totals().inactive === null){<span
+        class="summary-skeleton" role="status" aria-label="Loading inactive total"></span>}@else{ {{totals().inactive ??
+      'Unavailable'}} }</strong></article>
+</section>
+@if(summaryError()){<p class="notice" role="status">Some summary data could not be refreshed. <button type="button"
+    (click)="refreshSummary()">Retry</button></p>}
+<section class="table-panel course-directory program-directory" [class.curriculum-directory]="directoryView() === 'curriculum'">
+  <div class="panel-heading">
+    <div>
+      <h2>Courses & Programs Directory</h2>
+      <p>Search and manage your institution's records.</p>
+    </div>
+    <div class="view-switch" role="group" aria-label="Course view">@for(view of courseViews;track
+      view){<button type="button" [class.selected]="directoryView() === view"
+        [attr.aria-pressed]="directoryView() === view" (click)="directoryView.set(view);bulk.clear()"><span
+          class="material-symbols-outlined" aria-hidden="true">{{view === 'list' ? 'view_list' : view === 'grid' ? 'grid_view' :
+          'monitoring'}}</span>{{view === 'list' ? 'List View' : view === 'grid' ? 'Grid View' : 'Curriculum View'}}</button>}</div>
+  </div>
+  @if(directoryView() === 'grid'){<div class="bulk-toolbar" role="group" aria-label="Bulk actions"><label><input
+        type="checkbox" [checked]="items().length > 0 && bulk.ids().length === items().length"
+        [disabled]="bulk.busy() || !items().length"
+        (change)="$any($event.target).checked ? bulk.all(items()) : bulk.clear()"> Select
+      all</label><span>{{bulk.ids().length}} selected</span><button type="button"
+      [disabled]="bulk.busy() || !bulk.ids().length" (click)="bulk.clear()">Clear selection</button><button
+      type="button" [disabled]="bulk.busy() || !bulk.eligible(items(),'archive').length"
+      (click)="runBulk('archive')">Bulk Archive</button><button type="button"
+      [disabled]="bulk.busy() || !bulk.eligible(items(),'restore').length" (click)="runBulk('restore')">Bulk
+      Restore</button>@if(bulk.busy()){<span role="status">Processing...</span>}</div>}@if(bulk.report()){<p
+    class="bulk-report" role="status">{{bulk.report()}}</p>}
+  <div class="toolbar course-filters"><label class="search"><span class="sr-only">Search Courses & Programs</span>
+      <span class="material-symbols-outlined course-search-icon" aria-hidden="true">search</span><input #searchInput
+        type="search" placeholder="Search by course name or code..." [value]="search()"
+        (input)="search.set(searchInput.value);bulk.clear()" (keydown.enter)="apply()"></label><button class="primary"
+      type="button" (click)="apply()">Search</button><label>Status<select #statusInput [value]="status()"
+        (change)="status.set(statusInput.value);apply()">
+        <option value="">All statuses</option>
+        <option value="active">Active</option>
+        <option value="inactive">Inactive</option>
+      </select></label><label class="course-department-filter">Department<select #parentInput [value]="parent()"
+        (change)="parent.set(parentInput.value);apply()">
+        <option value="">All departments</option>@for(item of parents();track item.id){<option [value]="item.id">{{item.name}}
+        </option>}
+      </select></label><label>Sort by<select #sortInput [value]="sort()" (change)="sort.set(sortInput.value);apply()">
+        <option value="name">Course name</option>
+        <option value="code">Code</option>
+        <option value="created_at">Created date</option>
+      </select></label><button class="reset-button" type="button" (click)="clearFilters()">
+        <span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>Clear Filters
+      </button></div>
+  @if(directoryView() === 'list'){<div class="table-scroll">
+    <table class="course-list-table">
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Course / Program</th>
+          <th>Department &amp; Degree</th>
+          <th>Semesters</th>
+          <th>Credits</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>@if(loading()){<tr>
+          <td colspan="7" class="empty">Loading records...</td>
+        </tr>}@else if(error()){<tr>
+          <td colspan="7" class="empty">Records are unavailable.</td>
+        </tr>}@else if(!items().length){<tr>
+          <td colspan="7"><div class="erp-empty-state"><span class="erp-empty-icon material-symbols-outlined" aria-hidden="true">add_box</span><strong>No courses found</strong><p>Create a record or change your filters.</p><button type="button" class="erp-empty-button" (click)="open()">+ Add Course</button></div></td>
+        </tr>}@else{@for(item of items();track item.id){<tr class="record-row">
+          <td data-label="Code"><span class="course-list-code">{{item.code}}</span></td>
+          <td data-label="Course / Program">
+            <strong>{{item.name}}</strong>
+            <small>{{item.duration_years}} {{item.duration_years === 1 ? 'year' : 'years'}} • {{item.total_semesters}} {{item.total_semesters === 1 ? 'semester' : 'semesters'}}</small>
+          </td>
+          <td data-label="Department & Degree">
+            <strong>{{parentName(item.department_id)}}</strong>
+            <small>{{item.degree_type === 'bachelor' ? 'Undergraduate (UG)' : item.degree_type === 'master' ? 'Postgraduate (PG)' : item.degree_type === 'phd' ? 'PhD' : item.degree_type}}</small>
+          </td>
+          <td data-label="Semesters" class="course-list-number">{{item.total_semesters}} Sem</td>
+          <td data-label="Credits" class="course-list-number">{{item.credits == null ? '—' : item.credits + ' Cr'}}</td>
+          <td data-label="Status"><span class="badge" [class.active]="item.status === 'active'">{{item.status === 'active' ? 'Active' : 'Inactive'}}</span>
+          </td>
+          <td data-label="Actions">
+            <div class="actions"><button type="button" title="View" [attr.aria-label]="'View '+item.name"
+                (click)="open(item,true)"><span class="material-symbols-outlined">visibility</span></button><button
+                type="button" class="edit" title="Edit" [attr.aria-label]="'Edit '+item.name" (click)="open(item)"><span
+                  class="material-symbols-outlined">edit_square</span></button>@if(item.status === 'active'){<button
+                type="button" class="archive course-list-status-action" [attr.aria-label]="'Deactivate '+item.name"
+                (click)="confirm(item,'archive')">Deactivate</button>}@else{<button type="button" class="restore course-list-status-action"
+                [attr.aria-label]="'Restore '+item.name" (click)="confirm(item,'restore')">Restore</button>}</div>
+          </td>
+        </tr>}}</tbody>
+    </table>
+  </div>}@else if(loading()){<div class="empty">Loading records...</div>}@else if(error()){<div class="empty">Records
+    are unavailable.</div>}@else if(!items().length){<div class="erp-empty-state"><span class="erp-empty-icon material-symbols-outlined" aria-hidden="true">add_box</span><strong>No courses found</strong><p>Create a record or change your filters.</p><button type="button" class="erp-empty-button" (click)="open()">+ Add Course</button></div>}@else if(directoryView()
+  === 'curriculum'){
+    <div class="course-curriculum">
+      @for(group of curriculumGroups();track group.departmentId){
+        <section class="curriculum-group">
+          <div class="curriculum-group-heading">
+            <h3>{{parentName(group.departmentId)}}</h3>
+            <span>{{group.courses.length}} {{group.courses.length === 1 ? 'Course' : 'Courses'}}
+              • {{group.semesters}} Semesters • {{group.credits ?? '—'}} Credits</span>
+          </div>
+          @for(item of group.courses;track item.id){
+            <div class="curriculum-course">
+              <span class="course-list-code">{{item.code}}</span>
+              <div class="curriculum-course-name">
+                <strong>{{item.name}}</strong>
+                <span>{{item.degree_type === 'bachelor' ? 'Undergraduate (UG)' : item.degree_type === 'master' ? 'Postgraduate (PG)' : item.degree_type === 'phd' ? 'PhD' : item.degree_type}}</span>
+              </div>
+              <span class="curriculum-course-metrics">{{item.total_semesters}} Sem<span class="course-grid-separator" aria-hidden="true">•</span>{{item.credits ?? '—'}} Cr</span>
+              <button type="button" [attr.aria-label]="'View ' + item.name" (click)="open(item,true)">View</button>
+            </div>
+          }
+        </section>
+      }
+    </div>
+  }@else{
+    <div class="course-grid">
+      @for(item of items();track item.id){
+        <article class="course-grid-card">
+          <div class="course-grid-header">
+            <label class="bulk-check">
+              <span class="sr-only">Select {{item.name}}</span>
+              <input type="checkbox" [checked]="bulk.selected(item.id)" [disabled]="bulk.busy()" (change)="bulk.toggle(item.id)">
+            </label>
+            <span class="course-list-code">{{item.code}}</span>
+            <span class="badge" [class.active]="item.status === 'active'">{{item.status === 'active' ? 'Active' : 'Inactive'}}</span>
+          </div>
+          <h3>{{item.name}}</h3>
+          <p>{{parentName(item.department_id)}}<span class="course-grid-separator" aria-hidden="true">•</span>{{item.degree_type === 'bachelor' ? 'Undergraduate (UG)' : item.degree_type === 'master' ? 'Postgraduate (PG)' : item.degree_type === 'phd' ? 'PhD' : item.degree_type}}</p>
+          <div class="course-grid-metrics">
+            <span>{{item.duration_years}} {{item.duration_years === 1 ? 'Yr' : 'Yrs'}}</span>
+            <span>{{item.total_semesters}} Sem</span>
+            <span>{{item.credits ?? '—'}} Credits</span>
+          </div>
+          <div class="actions">
+            <button type="button" title="View" [attr.aria-label]="'View ' + item.name" (click)="open(item,true)">
+              <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+            </button>
+            <button type="button" class="edit" title="Edit" [attr.aria-label]="'Edit ' + item.name" (click)="open(item)">
+              <span class="material-symbols-outlined" aria-hidden="true">edit_square</span>
+            </button>
+            @if(item.status === 'active'){
+              <button type="button" class="archive course-list-status-action" [attr.aria-label]="'Deactivate ' + item.name"
+                (click)="confirm(item,'archive')">Deactivate</button>
+            }@else{
+              <button type="button" class="restore course-list-status-action" [attr.aria-label]="'Activate ' + item.name"
+                (click)="confirm(item,'restore')">Activate</button>
+            }
+          </div>
+        </article>
+      }
+    </div>
+  }
+  @if(parentError()){<p class="notice" role="alert">{{parentError()}} <button type="button"
+      (click)="loadParents()">Retry</button></p>}
+  <div class="table-footer"><span>{{total() === null ? 'Matching count unavailable' : total() + ' matching
+      record(s)'}}</span>
+    <div><button type="button" [disabled]="loading() || page() <= 1"
+        (click)="changePage(-1)">Previous</button><span>Page {{page()}} of {{pages() || 1}}</span><button type="button"
+        [disabled]="loading() || page() >= pages()" (click)="changePage(1)">Next</button></div>
+  </div>
+</section>
+<dialog #formDialog [class.erp-record-editor]="mode() !== 'view'" class="course-dialog" [class.course-editor]="mode() !== 'view'"
+  [class.course-editor-edit]="mode() === 'edit'" [class.course-view]="mode() === 'view'" aria-labelledby="course-dialog-title">
+  <header class="erp-editor-heading">
+    @if (mode() !== 'view') { <span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">school</span> }
+    <div>
+      @if(mode() === 'view'){<span class="course-list-code">{{selected()?.code}}</span>}
+      <h2 id="course-dialog-title">{{mode() === 'view' ? selected()?.name : mode() === 'edit' ? 'Edit Course — ' + selected()?.code : 'Add Course / Program'}}</h2>
+      @if(mode() === 'edit'){
+        <p>Update course details, department, degree, duration, and semesters.</p>
+      }@else if(mode() === 'add'){
+        <p>Enter the course code, name, department, degree, duration, and semesters.</p>
+      }
+    </div>
+    <button type="button" (click)="closeForm()" aria-label="Close">&times;</button>
+  </header>@if(mode() === 'view'){
+    @if(selected(); as course){
+      <dl class="course-view-details">
+        <div><dt>Department</dt><dd>{{parentName(course.department_id)}}</dd></div>
+        <div><dt>Degree Level</dt><dd>{{course.degree_type === 'bachelor' ? 'Undergraduate (UG)' : course.degree_type === 'master' ? 'Postgraduate (PG)' : course.degree_type === 'phd' ? 'PhD' : course.degree_type}}</dd></div>
+        <div><dt>Duration</dt><dd class="course-list-number">{{course.duration_years}} {{course.duration_years === 1 ? 'Year' : 'Years'}}</dd></div>
+        <div><dt>Semesters &amp; Credits</dt><dd class="course-list-number">{{course.total_semesters}} Sem • {{course.credits ?? '—'}} Cr</dd></div>
+        <div class="course-view-status">
+          <dt>Status</dt><dd><span class="badge" [class.active]="course.status === 'active'">{{course.status === 'active' ? 'Active' : 'Inactive'}}</span></dd>
+        </div>
+        <div class="course-view-overview">
+          <dt>Program Overview</dt><dd>{{course.description || 'No description provided.'}}</dd>
+        </div>
+        @if(directoryView() === 'curriculum'){
+          <div class="course-view-overview">
+            <dt>Curriculum</dt>
+            <dd class="semester-links">
+              <button type="button" (click)="openRelated(course,'semesters')">View Semesters</button>
+              <button type="button" (click)="openRelated(course,'subjects')">View Subjects</button>
+            </dd>
+          </div>
+        }
+      </dl>
+      <footer>
+        <button type="button" (click)="open(course)">Edit</button>
+        <button type="button" class="course-view-status-action"
+          (click)="closeForm(); confirm(course, course.status === 'active' ? 'archive' : 'restore')">{{course.status === 'active' ? 'Deactivate' : 'Restore'}}</button>
+        <button type="button" class="primary" (click)="closeForm()">Done</button>
+      </footer>
+    }
+  }@else{
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <div class="course-editor-body">
+      <fieldset [disabled]="saving()">
+        <label><span class="erp-field-label">Course Code <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">tag</span><input formControlName="code" maxlength="20" placeholder="e.g. MCA" required></span></label>
+        @if(mode() === 'add'){
+          <label>Status<span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">toggle_on</span><select formControlName="status">
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select></span></label>
+        }@else{
+          <label>Status<span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">toggle_on</span><input type="text" [value]="selected()?.status === 'active' ? 'Active' : 'Inactive'"
+            readonly title="Use Deactivate or Restore to change status"></span></label>
+        }
+        <label class="course-editor-full"><span class="erp-field-label">Course / Program Name <span class="erp-required" aria-hidden="true">*</span></span>
+          <span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">badge</span><input formControlName="name" maxlength="100" placeholder="e.g. Master of Computer Applications" required></span>
+        </label>
+        <label><span class="erp-field-label">Department <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">account_balance</span><select formControlName="department_id" aria-required="true">
+          <option [ngValue]="0">Select department</option>
+          @for(item of parents();track item.id){<option [ngValue]="item.id">{{item.name}}</option>}
+        </select></span></label>
+        <label><span class="erp-field-label">Degree <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">school</span><select formControlName="degree_type" aria-required="true">
+          <option value="">Select degree</option>
+          <option value="bachelor">Bachelor (UG)</option>
+          <option value="master">Master (PG)</option>
+          <option value="phd">PhD</option>
+        </select></span></label>
+        <div class="course-editor-full course-editor-metrics">
+          <label><span class="erp-field-label">Duration (Years) <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">schedule</span><input placeholder="e.g. 3" type="number" min="1" formControlName="duration_years" aria-required="true"></span></label>
+          <label><span class="erp-field-label">Semesters <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">calendar_view_month</span><input placeholder="e.g. 6" type="number" min="1" formControlName="total_semesters" aria-required="true"></span></label>
+          <label>Credits<span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">layers</span><input placeholder="Enter credits" type="number" min="1" max="2147483647" step="1" formControlName="credits"></span></label>
+        </div>
+        <label class="course-editor-full">Overview / Notes
+          <span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">description</span><textarea rows="2" formControlName="description" placeholder="Brief summary of program structure and focus..."></textarea></span>
+        </label>
+      </fieldset>
+      @if(formError()){<p class="form-error" role="alert">{{formError()}}</p>}
+    </div>
+    <footer>
+      <button type="button" (click)="closeForm()"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Cancel</span></button>
+      <button type="submit" class="primary" [disabled]="saving()"><span class="material-symbols-outlined" aria-hidden="true">check</span><span>{{saving() ? 'Saving...' : mode() === 'edit' ? 'Save Changes' : 'Save Course'}}</span></button>
+    </footer>
+  </form>}
+</dialog>
+<dialog #confirmDialog class="course-confirm" [attr.aria-label]="action() + ' Course'">
+  <h2>{{ action() === 'archive' ? 'Archive' : 'Restore' }} Course?</h2>
+  <p>{{ action() === 'archive' ? 'Deactivate' : 'Reactivate' }} {{ selected()?.name }}?</p>@if (formError()) { <p
+    class="form-error" role="alert">{{ formError() }}</p> }<footer><button type="button" [disabled]="saving()"
+      (click)="closeConfirm()">Cancel</button><button type="button" [class.destructive]="action() === 'archive'"
+      [class.primary]="action() === 'restore'" [disabled]="saving()" (click)="perform()">{{ saving() ? 'Working...' :
+      action() === 'archive' ? 'Archive' : 'Restore' }}</button></footer>
+</dialog>
+<dialog #relatedDialog class="related-dialog" aria-labelledby="related-title">
+  <header>
+    <div>
+      <h2 id="related-title">{{relatedTitle()}}</h2>
+      <p>Related to {{relatedOwner()}}</p>
+    </div><button type="button" aria-label="Close" (click)="closeRelated()">&times;</button>
+  </header>@if(relatedLoading()){<div class="related-state" role="status">Loading {{relatedTitle().toLowerCase()}}...
+  </div>}@else if(relatedError()){<div class="related-state" role="alert">{{relatedError()}} <button type="button"
+      (click)="loadRelated()">Retry</button></div>}@else if(!relatedItems().length){<div class="related-state">No
+    related {{relatedTitle().toLowerCase()}} found.</div>}@else{<div class="related-list">@for(row of
+    relatedItems();track row.id){<article><span class="material-symbols-outlined" aria-hidden="true">school</span>
+      <div><strong>{{row.name || row.full_name || 'Unnamed record'}}</strong>@if(row.code ||
+        row.faculty_code){<small>{{row.code || row.faculty_code}}</small>}</div>@if(row.semester_number !=
+      null){<small>Semester {{row.semester_number}}</small>}@if(row.status){<span class="badge"
+        [class.active]="row.status === 'active'">{{row.status}}</span>}
+    </article>}</div>}<footer><span>{{relatedTotal()}} record(s) &middot; Page {{relatedPage()}} of {{relatedPages() ||
+      1}}</span><button type="button" [disabled]="relatedLoading() || relatedPage() <= 1"
+      (click)="moveRelated(-1)">Previous</button><button type="button"
+      [disabled]="relatedLoading() || relatedPage() >= relatedPages()" (click)="moveRelated(1)">Next</button><button
+      type="button" (click)="closeRelated()">Close</button></footer>
+</dialog>

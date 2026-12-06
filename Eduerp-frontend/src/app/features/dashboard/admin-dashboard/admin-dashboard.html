@@ -1,0 +1,235 @@
+﻿<main class="dashboard">
+  <div class="page-heading">
+    <div>
+      <h1>Dashboard</h1>
+      <p>Home / Dashboard</p>
+    </div><span class="date-chip">{{ currentDateLabel }}</span>
+  </div>
+  <div class="top-grid">
+    <section class="hero"><img class="campus" src="images/Purple University Building with Trees.png" alt="">
+      <div class="hero-content"><span class="badge">✦ &nbsp; ADMINISTRATOR WORKSPACE</span>
+        <h2>Welcome, {{ adminName }}</h2>
+        <p>Oversee academics, administration, and institutional operations in one unified command center.</p>
+      </div>
+      <div class="hero-action">
+        <button (click)="navigate('notices', true)">
+          <span class="material-symbols-outlined" aria-hidden="true">campaign</span>
+          Quick Notice
+        </button>
+
+        <small class="hero-year">
+          <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>
+          Academic Year: {{ yearLabel }}
+        </small>
+      </div>
+    </section>
+    <section class="card session">
+      <div class="section-heading">
+        <h2>Session Context</h2><span class="status" [class.offline]="error()">{{ loading() ? 'Checking' : error() ?
+          'Unavailable' : 'Dashboard connected' }}</span>
+      </div>
+      <div class="date-box"><span>▦</span>
+        <div><small>Current Date</small><strong>{{ currentDateLabel }}</strong></div>
+      </div><label for="year">Academic Year</label><select id="year" [ngModel]="selectedYearId()"
+        (ngModelChange)="onYearChange($event)" [disabled]="yearsLoading() || yearsError() || !academicYears.length">
+        <option value="">{{ yearsLoading() ? 'Loading years…' : yearsError() ? 'Years unavailable' : 'Select a year' }}
+        </option>
+        <option *ngFor="let year of academicYears" [value]="year.id">{{ year.label }}</option>
+      </select><button *ngIf="yearsError()" class="link" (click)="loadYears()">Retry years</button>
+    </section>
+  </div>
+  <div class="error" *ngIf="error()">Dashboard data could not be loaded. <button class="link"
+      (click)="loadOverview()">Retry</button></div>
+  <section class="kpis" [class.loading]="loading()" aria-label="Summary">
+    <article class="card kpi"><span class="icon">♙</span>
+      <div>
+        <h3>Total Students</h3><strong>{{ data()?.yearOverview?.students ?? (selectedYearId() ? null :
+          data()?.counts?.students?.value) ?? '—' }}</strong>
+        <p>{{ selectedYearId() ? 'Enrolled in ' + yearLabel : 'Institution-wide' }}</p>
+      </div>
+    </article>
+    <article class="card kpi"><span class="icon">♧</span>
+      <div>
+        <h3>Total Faculty</h3><strong>{{ data()?.counts?.faculty?.value ?? '—' }}</strong>
+        <p>Institution-wide faculty</p>
+      </div>
+    </article>
+    <article class="card kpi"><span class="icon">▥</span>
+      <div>
+        <h3>Departments</h3><strong>{{ data()?.counts?.departments?.value ?? '—' }}</strong>
+        <p>Active departments</p>
+      </div>
+    </article>
+    <article class="card kpi"><span class="icon">▤</span>
+      <div>
+        <h3>Courses</h3><strong>{{ data()?.counts?.courses?.value ?? '—' }}</strong>
+        <p>Active courses</p>
+      </div>
+    </article>
+    <article class="card kpi"><span class="icon">▧</span>
+      <div>
+        <h3>Fees Collection</h3><strong>—</strong>
+        <p>Data unavailable</p>
+      </div>
+    </article>
+  </section>
+  <div class="analysis-grid" [class.loading]="loading()">
+    <section class="card trend">
+      <div class="section-heading">
+        <div>
+          <h2><span class="icon">⌁</span> Enrollment Trend</h2>
+          <p>Monthly admissions for {{ yearLabel }}</p>
+        </div><span class="chip" *ngIf="trend.length">Peak: {{ maxTrend | number }}</span>
+      </div>
+      <div class="chart" *ngIf="trend.length; else noTrend" aria-label="Monthly admissions chart">
+        <div class="axis-labels" aria-hidden="true"><span>{{ maxTrend | number }}</span><span>{{ maxTrend * 0.75 |
+            number:'1.0-0' }}</span><span>{{ maxTrend * 0.5 | number:'1.0-0' }}</span><span>{{ maxTrend * 0.25 |
+            number:'1.0-0' }}</span><span>0</span></div><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img"
+          aria-label="Monthly admission counts">
+          <defs>
+            <linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#8b5cf6" stop-opacity=".35" />
+              <stop offset="100%" stop-color="#8b5cf6" stop-opacity=".03" />
+            </linearGradient>
+          </defs>
+          <line *ngFor="let y of [15, 32.5, 50, 67.5, 85]" x1="6" [attr.y1]="y" x2="94" [attr.y2]="y"
+            class="grid-line" />
+          <polygon [attr.points]="chartArea" fill="url(#trendFill)" />
+          <polyline [attr.points]="chartLine" class="chart-line" />
+          <circle *ngFor="let point of chartPoints" [attr.cx]="point.x" [attr.cy]="point.y" r="1" class="chart-point">
+            <title>{{ point.month }}: {{ point.total }} admissions</title>
+          </circle>
+        </svg>
+        <div class="chart-labels"><span *ngFor="let point of trend">{{ point.month }}</span></div>
+      </div><ng-template #noTrend>
+        <div class="empty-state"><span class="material-symbols-outlined">show_chart</span><strong>{{
+            extras().enrollmentTrend?.available ? 'No enrollment data yet' : 'Enrollment data unavailable' }}</strong>
+          <p>{{ extras().enrollmentTrend?.available ? 'Admissions for this academic year will appear here.' : 'Select an
+            academic year to view admissions.' }}</p>
+        </div>
+      </ng-template>
+    </section>
+    <div class="stack">
+      <section class="card distribution">
+        <div class="section-heading">
+          <div>
+            <h2><span class="icon">◉</span> User Distribution</h2>
+            <p>Accounts by role</p>
+          </div>
+        </div>
+        <div class="distribution-body" *ngIf="extras().userDistribution?.available; else noUsers">
+          <div class="donut" [style.background]="totalUsers ? 'conic-gradient(' + donut + ')' : '#ede9fe'">
+            <div><strong>{{ totalUsers | number }}</strong><small>Total Users</small></div>
+          </div>
+          <div class="legend"><button *ngFor="let role of roles"
+              (click)="selectedRole.set(selectedRole() === role.role ? '' : role.role)"
+              [class.selected]="selectedRole() === role.role"><span [style.background]="role.color"></span>{{ role.label
+              }} <b>{{ role.total | number }} · {{ (totalUsers ? role.total / totalUsers * 100 : 0) | number:'1.1-1'
+                }}%</b></button></div>
+        </div><ng-template #noUsers>
+          <p class="empty">User account data unavailable.</p>
+        </ng-template>
+      </section>
+      <section class="card performance">
+        <div class="section-heading">
+          <div>
+            <h2><span class="icon">▥</span> Academic Performance</h2>
+            <p>Published examination results</p>
+          </div>
+        </div>
+        <div class="empty-state compact"><span class="material-symbols-outlined">bar_chart</span><strong>Performance
+            data unavailable</strong>
+          <p>Pass rates will appear when published results can be aggregated.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+  <div class="operations-grid">
+    <section class="card">
+      <div class="section-heading">
+        <div>
+          <h2><span class="icon">ϟ</span> Quick Actions</h2>
+          <p>Perform common administrative tasks</p>
+        </div>
+      </div>
+      <div class="actions"><button *ngFor="let action of actions" [disabled]="!action.path"
+          [title]="!action.path ? 'Reporting is unavailable' : ''"
+          (click)="navigate(action.path, action.path !== 'examinations')"><span class="material-symbols-outlined"
+            aria-hidden="true">{{ action.icon }}</span>{{ action.label }}</button></div>
+    </section>
+    <section class="card">
+      <div class="section-heading">
+        <div>
+          <h2><span class="icon">▦</span> Today's Schedule</h2>
+          <p>Scheduled examinations today</p>
+        </div><button class="link" (click)="navigate('examinations')">View All →</button>
+      </div>
+      <div class="list-row schedule-row" *ngFor="let exam of todayExams"><b>{{ exam.start_time.slice(0,5)
+          }}</b><strong>{{ exam.title }}</strong><span>{{ exam.room || 'Location unavailable' }}</span></div>
+      <div class="empty-state compact" *ngIf="!todayExams.length"><span class="material-symbols-outlined"
+          aria-hidden="true">event_available</span>
+        <p>{{ extras().upcomingExams?.available ? 'No examinations scheduled today.' : 'Schedule data unavailable.' }}
+        </p>
+      </div>
+    </section>
+  </div>
+  <div class="bottom-grid">
+    <section class="card">
+      <div class="section-heading">
+        <div>
+          <h2><span class="icon">◷</span> Recent Activities</h2>
+          <p>Latest actions in your institution</p>
+        </div><button class="link" (click)="navigate('activity-history')">View All →</button>
+      </div>
+      <div class="list-row activity-row" *ngFor="let item of data()?.recentActivities?.value"><span
+          class="row-icon material-symbols-outlined" aria-hidden="true">history</span>
+        <div><strong>{{ item.action }}</strong>
+          <p>{{ item.description || item.entity_label || item.module }}</p><small>by {{ item.performer_name || 'System'
+            }}</small>
+        </div><small>{{ formatDate(item.created_at) }}</small>
+      </div>
+      <p class="empty" *ngIf="!data()?.recentActivities?.value?.length">{{ data()?.recentActivities?.available ? 'No
+        recent activities.' : 'Activity history unavailable.' }}</p>
+    </section>
+    <section class="card">
+      <div class="section-heading">
+        <div>
+          <h2><span class="icon">♧</span> Notices &amp; Announcements</h2>
+          <p>Latest updates for the institution</p>
+        </div><button class="link" (click)="navigate('notices', true)">+ New Notice</button>
+      </div>
+      <div class="list-row notice-row" *ngFor="let notice of data()?.recentNotices?.value"><span class="date-block">{{
+          formatDate(notice.publish_date) }}</span>
+        <div><strong>{{ notice.title }}</strong>
+          <p>{{ $any(notice).description }}</p><small>Audience: {{ notice.audience }}</small>
+        </div>
+      </div>
+      <div class="empty-state compact" *ngIf="!data()?.recentNotices?.value?.length"><span
+          class="material-symbols-outlined" aria-hidden="true">campaign</span>
+        <p>{{ data()?.recentNotices?.available ? 'No published notices.' : 'Notices unavailable.' }}</p>
+      </div>
+    </section>
+    <section class="card">
+      <div class="section-heading">
+        <div>
+          <h2><span class="icon">▦</span> Upcoming Events</h2>
+          <p>Next seven days</p>
+        </div><button class="link" (click)="navigate('examinations')">View Exams →</button>
+      </div>
+      <div class="filters"><button *ngFor="let filter of ['All','Exam','Event','Academic']"
+          [class.active]="eventFilter() === filter" (click)="eventFilter.set(filter)">{{ filter }}</button></div>
+      <ng-container *ngIf="eventFilter() === 'All' || eventFilter() === 'Exam'">
+        <div class="list-row event-row" *ngFor="let exam of exams"><b>{{ formatDate(exam.exam_date) }}</b>
+          <div><strong>{{ exam.title }}</strong>
+            <p>Exam · {{ exam.room || 'Location unavailable' }}</p>
+          </div>
+        </div>
+      </ng-container>
+      <div class="empty-state compact" *ngIf="!exams.length || (eventFilter() !== 'All' && eventFilter() !== 'Exam')">
+        <span class="material-symbols-outlined" aria-hidden="true">event_busy</span>
+        <p>{{ eventFilter() === 'Event' || eventFilter() === 'Academic' ? 'Academic calendar data unavailable.' :
+          extras().upcomingExams?.available ? 'No upcoming examinations.' : 'Event data unavailable.' }}</p>
+      </div><small class="note">General events and academic calendar unavailable.</small>
+    </section>
+  </div>
+</main>
