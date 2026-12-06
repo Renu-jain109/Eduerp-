@@ -1,0 +1,23 @@
+CREATE TABLE IF NOT EXISTS students (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  identity_id BIGINT UNSIGNED NOT NULL UNIQUE,
+  student_id VARCHAR(30) NOT NULL UNIQUE,
+  department_id BIGINT UNSIGNED NOT NULL,
+  course_id BIGINT UNSIGNED NOT NULL,
+  academic_year_id BIGINT UNSIGNED NOT NULL,
+  semester_id BIGINT UNSIGNED NOT NULL,
+  section_id BIGINT UNSIGNED NULL,
+  batch_id BIGINT UNSIGNED NULL,
+  admission_date DATE NOT NULL,
+  enrollment_status ENUM('enrolled','graduated','withdrawn','suspended') NOT NULL DEFAULT 'enrolled',
+  status ENUM('active','inactive') NOT NULL DEFAULT 'active',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_student_identity FOREIGN KEY (identity_id) REFERENCES institutional_identities(id),
+  CONSTRAINT fk_student_dept FOREIGN KEY (department_id) REFERENCES departments(id),
+  CONSTRAINT fk_student_course FOREIGN KEY (course_id) REFERENCES courses(id),
+  CONSTRAINT fk_student_ay FOREIGN KEY (academic_year_id) REFERENCES academic_years(id),
+  CONSTRAINT fk_student_semester FOREIGN KEY (semester_id) REFERENCES semesters(id),
+  CONSTRAINT fk_student_section FOREIGN KEY (section_id) REFERENCES sections(id),
+  CONSTRAINT fk_student_batch FOREIGN KEY (batch_id) REFERENCES batches(id)
+) ENGINE=InnoDB;

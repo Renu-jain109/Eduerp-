@@ -1,0 +1,9 @@
+--- a/src/app.js
++++ b/src/app.js
+@@ -24,5 +24,6 @@
+ app.use('/api/courses', require('./routes/course.routes'));
+ app.use('/api/semesters', require('./routes/semester.routes'));
++app.use('/api/attendance', require('./routes/attendance.routes'));
+ app.use('/api/students', require('./routes/student.routes'));
+ app.use('/api/parents', require('./routes/parent.routes'));
+ app.use('/api/user-accounts', require('./routes/userAccount.routes'));

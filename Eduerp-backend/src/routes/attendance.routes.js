@@ -1,0 +1,16 @@
+const router=require('express').Router(),{body,param,query}=require('express-validator'),c=require('../controllers/attendance.controller'),{authenticate,authorize}=require('../middleware/session');
+router.use(authenticate);
+const page=[query('page').optional().isInt({min:1}).toInt(),query('limit').optional().isInt({min:1,max:100}).toInt()];
+const filters=[...page,...['academic_year_id','course_id','semester_id','section_id','allocation_id'].map(key=>query(key).optional().isInt({min:1}).toInt()),query('status').optional().isIn(['active','archived']),query('date').optional().isISO8601({strict:true}).matches(/^\d{4}-\d{2}-\d{2}$/),query('search').optional().isString().trim().isLength({max:100}),query('sortBy').optional().isIn(['date','subject','course']),query('sortOrder').optional().isIn(['asc','desc'])];
+const records=[body('records').isArray({min:1,max:1000}),body('records.*.student_id').isInt({min:1}).toInt(),body('records.*.status').isIn(['present','absent','late','excused'])];
+const id=[param('id').isInt({min:1}).toInt()];
+router.get('/allocations',authorize('admin','faculty'),filters,c.allocations);
+router.get('/roster',authorize('admin','faculty'),[query('allocation_id').isInt({min:1}).toInt()],c.roster);
+router.get('/summary',authorize('admin','faculty','student','parent'),filters,c.summary);
+router.get('/report',authorize('admin','faculty','student','parent'),[...page,...['academic_year_id','department_id','course_id','semester_id'].map(key=>query(key).isInt({min:1}).toInt()),...['section_id','batch_id','subject_id'].map(key=>query(key).optional().isInt({min:1}).toInt()),...['date_from','date_to'].map(key=>query(key).optional().isISO8601({strict:true}).matches(/^\d{4}-\d{2}-\d{2}$/)),query('date_to').optional().custom((v,{req})=>!req.query.date_from||v>=req.query.date_from)],c.report);
+router.get('/sessions',authorize('admin','faculty','student','parent'),filters,c.list);
+router.get('/sessions/:id',authorize('admin','faculty','student','parent'),id,c.get);
+router.post('/sessions',authorize('admin','faculty'),[body('allocation_id').isInt({min:1}).toInt(),body('session_date').isISO8601({strict:true}).matches(/^\d{4}-\d{2}-\d{2}$/),...records],c.save);
+router.patch('/sessions/:id',authorize('admin','faculty'),[...id,...records],c.save);
+router.post('/sessions/:id/:action',authorize('admin'),[...id,param('action').isIn(['archive','restore'])],c.setStatus);
+module.exports=router;

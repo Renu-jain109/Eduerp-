@@ -1,0 +1,33 @@
+{
+  "verdict": "CHANGES_REQUESTED",
+  "findings": [
+    {
+      "id": "B1",
+      "title": "TypeScript build fails: `UserAccounts` not imported in app.routes.ts",
+      "file": "Eduerp-frontend/src/app/app.routes.ts",
+      "line": 39,
+      "evidence": "tsc -p tsconfig.app.json --noEmit exits 1: 'error TS2304: Cannot find name UserAccounts'. The route entry at line 39 uses UserAccounts but no import { UserAccounts } from './features/user-accounts/user-accounts' exists in the file.",
+      "consequence": "The entire Angular frontend build fails. No module in the project can compile.",
+      "correction": "Add `import { UserAccounts } from './features/user-accounts/user-accounts';` to app.routes.ts."
+    },
+    {
+      "id": "B2",
+      "title": "`computed()` not used; violates stated frontend pattern requirement",
+      "file": "Eduerp-frontend/src/app/features/students/students.ts",
+      "line": 1,
+      "evidence": "students.ts imports only `signal` from @angular/core. `computed` is absent from the import and is never called. The requirement explicitly lists `computed()` as a required API alongside signal(), matching academic-years.ts which uses `computed(() => ...)` for `hasUnsafeDates`.",
+      "consequence": "Implementation contract for the frontend component is not met.",
+      "correction": "Import `computed` and declare at least one reactive derived value. Example: `readonly hasActiveStudents = computed(() => this.items().some(s => s.status === 'active'));`"
+    },
+    {
+      "id": "B3",
+      "title": "Direct modification of shared app.routes.ts and app.js violates parallel-development coordination constraint",
+      "file": "Eduerp-frontend/src/app/app.routes.ts",
+      "line": 7,
+      "evidence": "app.routes.ts lines 7 and 37 contain students-specific import and route entry added directly. app.js contains the students route registration as a direct addition. The requirement states shared files must not be directly modified; exact integration patches must be provided for coordinated merging.",
+      "consequence": "Direct edits to shared files will conflict with concurrent additions by other agents (Codex owns Departments/Courses/Semesters routes; Antigravity owns Sections/Subjects/Faculty routes).",
+      "correction": "Revert the students-specific lines from app.routes.ts and app.js and supply integration patches in a separate integration-patches.md file."
+    }
+  ],
+  "reviewDoc": "D:\\Eduerp-New\\Eduerp-backend\\.agents\\tasks\\people-management\\students-review.md"
+}

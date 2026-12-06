@@ -1,0 +1,14 @@
+const express = require('express');
+const router = express.Router();
+const controller = require('../controllers/semester.controller');
+const validator = require('../validators/semester.validator');
+const { authenticate, authorize } = require('../middleware/session');
+router.use(authenticate, authorize('admin'));
+router.get('/', validator.list, controller.list);
+router.get('/summary', controller.summary);
+router.get('/:id', validator.id, controller.getById);
+router.post('/', validator.create, controller.create);
+router.patch('/:id', validator.update, controller.update);
+router.delete('/:id', validator.id, controller.archive);
+router.post('/:id/restore', validator.id, controller.restore);
+module.exports = router;

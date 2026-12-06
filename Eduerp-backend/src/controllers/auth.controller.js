@@ -1,0 +1,49 @@
+﻿const bcrypt = require('bcryptjs');
+const crypto = require('node:crypto');
+const model = require('../models/auth.model');
+const session = require('../middleware/session');
+const roles = ['admin', 'student', 'faculty', 'parent'];
+const dummyHash = '$2b$12$C6UzMDM.H6dfI/f/IKcEe.9nCUs8X13Kp0OIYK8yOb3o8k9i0GBCi';
+
+function validString(value, min, max) { return typeof value === 'string' && value.length >= min && value.length <= max; }
+function validRequest(body, activation) {
+  return body && roles.includes(body.role) && (!activation || body.role !== 'admin') &&
+    validString(body.identifier, 1, 254) && body.identifier.trim().length > 0 &&
+    validString(body.password, activation ? 12 : 1, 72) && Buffer.byteLength(body.password, 'utf8') <= 72 &&
+    (!activation || (typeof body.activationCode === 'string' && /^[a-fA-F0-9]{64}$/.test(body.activationCode)));
+}
+async function login(req, res, next) {
+  if (!validRequest(req.body, false)) return res.status(400).json({ success: false, message: 'Invalid request.' });
+  try {
+    const user = await model.findLogin(req.body.role, req.body.identifier.trim());
+    const valid = await bcrypt.compare(req.body.password, user?.password_hash || dummyHash);
+    if (!user || !valid || user.user_status !== 'active' || !user.activated_at || user.identity_status !== 'active') {
+      return res.status(401).json({ success: false, message: 'Invalid credentials or account unavailable.' });
+    }
+    if (!await session.create(user, res)) return res.status(401).json({ success: false, message: 'Invalid credentials or account unavailable.' });
+    return res.json({ success: true, user: { id: user.id, name: user.full_name, role: user.role } });
+  } catch (error) { next(error); }
+}
+async function activate(req, res, next) {
+  if (!validRequest(req.body, true)) return res.status(400).json({ success: false, message: 'Invalid request. A 12-character password and activation code are required.' });
+  try {
+    const hash = crypto.createHash('sha256').update(req.body.activationCode.toLowerCase()).digest('hex');
+    const passwordHash = await bcrypt.hash(req.body.password, 12);
+    const activated = await model.activate(req.body.role, req.body.identifier.trim(), hash, passwordHash);
+    if (!activated) return res.status(400).json({ success: false, message: 'Activation details are invalid, expired, or already used.' });
+    return res.status(201).json({ success: true, message: 'Account activated successfully. Please sign in.' });
+  } catch (error) { next(error); }
+}
+module.exports = { login, activate };
+
+async function issueCode(req, res, next) {
+  const { role, identifier, activationCode } = req.body || {};
+  if (!['student','faculty','parent'].includes(role) || !validString(identifier,1,254) || !identifier.trim() || typeof activationCode !== 'string' || !/^[a-fA-F0-9]{64}$/.test(activationCode)) return res.status(400).json({ success: false, message: 'Invalid request.' });
+  try {
+    const hash = crypto.createHash('sha256').update(activationCode.toLowerCase()).digest('hex');
+    const issued = await model.issueCode(role, identifier.trim(), hash);
+    res.set('Cache-Control', 'no-store');
+    return issued ? res.status(201).json({ success: true, message: 'Activation code registered for 15 minutes. Deliver it through a verified secure channel.' }) : res.status(400).json({ success: false, message: 'Identity is ineligible or code is invalid.' });
+  } catch (error) { next(error); }
+}
+module.exports.issueCode = issueCode;

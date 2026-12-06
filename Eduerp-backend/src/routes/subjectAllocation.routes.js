@@ -1,0 +1,18 @@
+const router=require('express').Router(),{body,param,query}=require('express-validator'),controller=require('../controllers/subjectAllocation.controller'),{authenticate,authorize}=require('../middleware/session');
+router.use(authenticate,authorize('admin'));
+const id=[param('id').isInt({min:1})];
+const fields=['faculty_id','course_subject_id','section_id'];
+const required=fields.map(key=>body(key).isInt({min:1}).toInt());
+const optional=fields.map(key=>body(key).optional().isInt({min:1}).toInt());
+const batch=body('batch_id').optional({nullable:true}).isInt({min:1}).toInt();
+const list=[query('page').optional().isInt({min:1}).toInt(),query('limit').optional().isInt({min:1,max:100}).toInt(),query('search').optional().isString().trim().isLength({max:100}),query('status').optional().isIn(['active','inactive']),query('sortBy').optional().isIn(['faculty','subject','course','created_at']),query('sortOrder').optional().isIn(['asc','desc']),...['department_id','academic_year_id','course_id','semester_id','section_id','faculty_id'].map(key=>query(key).optional().isInt({min:1}).toInt())];
+router.get('/summary',controller.summary);
+router.get('/eligible-faculty',[query('page').optional().isInt({min:1}).toInt(),query('limit').optional().isInt({min:1,max:100}).toInt()],controller.faculty);
+router.get('/eligible-mappings',[query('course_id').isInt({min:1}).toInt(),query('semester_id').isInt({min:1}).toInt(),query('page').optional().isInt({min:1}).toInt(),query('limit').optional().isInt({min:1,max:100}).toInt()],controller.mappings);
+router.get('/',list,controller.list);
+router.get('/:id',id,controller.get);
+router.post('/',[...required,batch],controller.save);
+router.patch('/:id',[...id,...optional,batch],controller.save);
+router.post('/:id/archive',id,controller.status);
+router.post('/:id/restore',id,controller.status);
+module.exports=router;

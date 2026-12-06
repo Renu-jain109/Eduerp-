@@ -1,0 +1,24 @@
+﻿# Authentication phase 1 setup
+
+Run `database/migrations/001_create_roles.sql` in MySQL Workbench with `eduerp_db` selected. It creates the required tables and seeds four roles; it does not provision accounts. The application database user needs SELECT, INSERT and UPDATE on these tables. An administrator may grant those privileges with:
+
+```sql
+GRANT SELECT, INSERT, UPDATE ON eduerp_db.* TO 'eduerp_user'@'localhost';
+```
+
+Change the MySQL account/host if the configured account differs. Do not grant DDL privileges to the application account just to run the migration. The migration uses `IF NOT EXISTS`; if a table already exists, inspect its schema before proceeding, as this script does not alter existing tables.
+
+Institutional administrators must provision trusted identity records in `institutional_identities`, and verified parent/student links in `parent_student_relationships`. Each identity must use the corresponding role ID from `roles`. A parent link must point from a parent identity to an active student identity and have a verified_at value. Account eligibility, contact details, and relationship verification must be established outside this API through institutional procedures. Admin accounts must be provisioned separately by a trusted administrator; the public activation endpoint never activates admin accounts.
+
+For activation, a trusted operator must generate a cryptographically random 32-byte token (64 hexadecimal characters), store only its SHA-256 hash in `activation_codes` with a short UTC expiry and the identity ID, and deliver the raw token privately to the person's independently verified contact. No token issuance or delivery endpoint is provided. Never put tokens or passwords in logs or source control. Multiple outstanding codes are invalidated when an account is activated. An identifier alone is not proof of ownership. Use HTTPS and a shared, durable rate limiter before deploying beyond a single development process.
+
+`POST /api/auth/login`: `{ "role": "student", "identifier": "STU-001", "password": "..." }`. Roles: student, faculty, parent, admin. The response confirms credential verification only; no session or token is created. `POST /api/auth/activate`: `{ "role": "student", "identifier": "STU-001", "activationCode": "<64 hexadecimal characters>", "password": "<at least 12 characters>" }`. For parents, identifier is the provisioned parent email or mobile, and a verified relationship is required. Passwords are limited to 72 UTF-8 bytes by bcrypt. The current UI does not collect an activation code and is not connected to these APIs.
+
+
+# Phase 2 session setup and manual testing
+
+Run `database/migrations/002_auth_sessions.sql` with a schema-authorized account. The application account needs SELECT, INSERT and UPDATE access to `auth_sessions`. Set a high-entropy JWT_SECRET of at least 32 bytes in the backend .env and restart the backend. Keep `.env` private. In production set NODE_ENV=production, use HTTPS and set FRONTEND_ORIGIN to the exact trusted frontend origin. Cookies are HttpOnly, SameSite=Strict, Secure in production, expire after one hour, and are backed by revocable database sessions. State-changing requests must include the configured Origin. Remember Me is not implemented.
+
+For local manual tests, run `node scripts/provision-test-user.js student`, `node scripts/provision-test-user.js faculty`, or `node scripts/provision-test-user.js admin` in an interactive backend terminal. Enter a unique password when prompted; input is not echoed. Note the printed non-sensitive test identifier. For a parent, run `node scripts/provision-test-user.js parent <test-student-identifier>` using an active test student created by the script. Use the printed parent email as the login identifier. The script creates activated test-only accounts, retains records, and does not write passwords to files. Never use this helper for real accounts or share its database credentials. Admin sign-in is at `/admin/login`; other roles use their portal routes.
+
+For activation tests, an authorized administrator must independently generate a 32-byte random code as 64 lowercase hex characters in a secure client. With an authenticated admin cookie and the trusted Origin, submit it over HTTPS to POST `/api/auth/activation-codes` with `{role, identifier, activationCode}`; the server stores only its SHA-256 hash and returns no code. The code expires after 15 minutes. The administrator must deliver it through an independently verified secure channel; no delivery service is implemented. The client must not log or persist the code. This endpoint relies on the trusted administrator/client to generate cryptographically random codes; format validation alone cannot establish entropy. Existing eligible institution identities and a verified parent-student link are required.

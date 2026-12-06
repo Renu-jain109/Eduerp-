@@ -1,0 +1,24 @@
+require('dotenv').config();
+
+const app = require('./app');
+const db = require('./config/db');
+
+const PORT = process.env.PORT || 3000;
+
+async function startServer() {
+    try {
+        require('./middleware/session').secret();
+        await db.query('SELECT 1');
+        try { await db.query('SELECT id FROM auth_sessions LIMIT 0'); } catch (e) { console.warn('auth_sessions table not present, continuing'); }
+        console.log('MySQL connected successfully');
+
+        app.listen(PORT, () => {
+            console.log(`EduERP server running on http://localhost:${PORT}`);
+        });
+    } catch (error) {
+        console.error('Database connection failed:', error.message);
+        process.exit(1);
+    }
+}
+
+startServer();

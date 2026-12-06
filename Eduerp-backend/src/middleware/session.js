@@ -1,0 +1,52 @@
+﻿const jwt = require('jsonwebtoken');
+const db = require('../config/db');
+const crypto = require('node:crypto');
+const cookieName = 'eduerp_session';
+function secret() {
+  const value = process.env.JWT_SECRET;
+  if (!value || Buffer.byteLength(value) < 32) throw new Error('JWT_SECRET must contain at least 32 bytes');
+  return value;
+}
+function options() { return { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/' }; }
+async function create(user, res) {
+  const id = crypto.randomBytes(32).toString('hex');
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.execute(`SELECT u.id FROM users u JOIN institutional_identities i ON i.id=u.identity_id JOIN roles r ON r.id=i.role_id WHERE u.id=? AND u.status='active' AND u.activated_at IS NOT NULL AND i.status='active' AND r.name=? FOR UPDATE`, [user.id, user.role]);
+    if (rows.length !== 1) { await connection.rollback(); return false; }
+    const token = jwt.sign({ role: user.role, jti: id }, secret(), { subject: String(user.id), expiresIn: '1h', algorithm: 'HS256' });
+    await connection.execute('INSERT INTO auth_sessions (id, user_id, expires_at) VALUES (?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 HOUR))', [id, user.id]);
+    await connection.commit();
+    res.cookie(cookieName, token, { ...options(), maxAge: 3600000 });
+    return true;
+  } catch (error) { await connection.rollback(); throw error; } finally { connection.release(); }
+}
+async function authenticate(req, res, next) {
+  try {
+    const cookie = (req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith(cookieName + '='));
+    if (!cookie) return res.status(401).json({ success: false, message: 'Authentication required.' });
+    const payload = jwt.verify(cookie.slice(cookieName.length + 1), secret(), { algorithms: ['HS256'] });
+    if (typeof payload.sub !== 'string' || !/^\d+$/.test(payload.sub) || typeof payload.jti !== 'string' || !/^[a-f0-9]{64}$/.test(payload.jti)) throw new Error('Invalid token');
+    const [rows] = await db.execute(`SELECT u.id, i.full_name, r.name AS role FROM auth_sessions s
+      JOIN users u ON u.id = s.user_id JOIN institutional_identities i ON i.id = u.identity_id
+      JOIN roles r ON r.id = i.role_id WHERE s.id = ? AND s.user_id = ? AND s.revoked_at IS NULL
+      AND s.expires_at > UTC_TIMESTAMP() AND u.status = 'active' AND u.activated_at IS NOT NULL AND i.status = 'active' AND r.name = ?`, [payload.jti, payload.sub, payload.role]);
+    if (rows.length !== 1) return res.status(401).json({ success: false, message: 'Session unavailable.' });
+    req.auth = { id: rows[0].id, name: rows[0].full_name, role: rows[0].role, sessionId: payload.jti };
+    next();
+  } catch (err) {
+    if (err.name === 'JsonWebTokenError' || err.name === 'TokenExpiredError' || err.message === 'Invalid token') return res.status(401).json({ success: false, message: 'Invalid session.' });
+    next(err);
+  }
+}
+function authorize(...roles) { return (req, res, next) => roles.includes(req.auth.role) ? next() : res.status(403).json({ success: false, message: 'Forbidden.' }); }
+// Resolve HOD responsibility on each request so assignment changes take effect immediately.
+function authorizeDepartmentHod(paramName = 'departmentId') { return async (req, res, next) => {
+  if (req.auth?.role !== 'faculty') return res.status(403).json({ success: false, message: 'Forbidden.' });
+  const departmentId = req.params[paramName];
+  if (!/^[1-9]\d*$/.test(String(departmentId))) return res.status(400).json({ success: false, message: 'Invalid department.' });
+  try { const [rows] = await db.execute("SELECT d.id FROM departments d JOIN faculty f ON f.id=d.hod_faculty_id JOIN users u ON u.identity_id=f.identity_id JOIN institutional_identities i ON i.id=f.identity_id WHERE i.status='active' AND d.id=? AND u.id=? AND d.status='active' AND f.status='active' AND f.employment_status='active'", [departmentId, req.auth.id]); if (!rows.length) return res.status(403).json({ success: false, message: 'Forbidden.' }); req.hodDepartmentId = Number(departmentId); return next(); } catch (error) { return next(error); }
+}; }
+async function logout(req, res, next) { try { await db.execute('UPDATE auth_sessions SET revoked_at = UTC_TIMESTAMP() WHERE id = ? AND user_id = ?', [req.auth.sessionId, req.auth.id]); res.clearCookie(cookieName, options()); res.json({ success: true, message: 'Signed out.' }); } catch (err) { next(err); } }
+module.exports = { create, authenticate, authorize, authorizeDepartmentHod, logout, secret };
