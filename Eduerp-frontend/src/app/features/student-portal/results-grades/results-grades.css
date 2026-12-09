@@ -1,0 +1,71 @@
+:host { display: block; color: #1b2945; font-family: inherit; }
+* { box-sizing: border-box; }
+
+.results { max-width: 1100px; margin: 0 auto; }
+
+/* Hero */
+.hero { margin-bottom: 24px; }
+.hero h1 { font-size: 22px; margin: 0 0 4px; color: #101c36; }
+.hero p { font-size: 13px; color: #7183a0; margin: 0; }
+
+/* State messages */
+.state-msg { text-align: center; padding: 48px 20px; color: #64748b; font-size: 14px; }
+.state-msg.error { color: #dc2626; }
+.retry-btn { display: block; margin: 0 auto 24px; padding: 9px 20px; border: 1px solid #ddd6fe; background: #ede9fe; color: #5b21b6; border-radius: 10px; font-weight: 700; font-size: 13px; cursor: pointer; }
+
+/* CGPA banner */
+.cgpa-banner { display: flex; align-items: center; gap: 20px; padding: 18px 24px; background: linear-gradient(105deg, #f5f0ff, #ede9fe); border: 1px solid #ddd6fe; border-radius: 16px; margin-bottom: 24px; }
+.cgpa-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #6d28d9; }
+.cgpa-value { font-size: 32px; font-weight: 800; color: #3b0764; }
+.cgpa-credits { font-size: 12px; color: #7c3aed; margin-left: auto; text-align: right; }
+
+/* Empty state */
+.empty-state { display: grid; place-items: center; gap: 8px; padding: 56px 20px; text-align: center; color: #64748b; }
+.empty-state .icon { font-size: 36px; }
+.empty-state strong { font-size: 15px; color: #334155; }
+.empty-state p { margin: 0; font-size: 13px; max-width: 340px; }
+
+/* Semester card */
+.sem-card { border: 1px solid #e6defa; border-radius: 16px; background: #fff; overflow: hidden; margin-bottom: 20px; }
+.sem-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; background: linear-gradient(105deg, #fff 60%, #f5f0ff); flex-wrap: wrap; }
+.sem-header h2 { margin: 0 0 2px; font-size: 16px; color: #3b0764; }
+.sem-meta { font-size: 12px; color: #7183a0; margin: 0; }
+.sem-summary { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.sgpa-block, .credits-block { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.sgpa-block span, .credits-block span { font-size: 10px; font-weight: 700; text-transform: uppercase; color: #7c3aed; letter-spacing: .05em; }
+.sgpa-block strong { font-size: 22px; color: #3b0764; }
+.credits-block strong { font-size: 14px; font-weight: 700; color: #334155; }
+
+/* Status chip */
+.status-chip { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; background: #f1f5f9; color: #52617a; }
+.status-chip[data-status="published"] { background: #d1fae5; color: #065f46; }
+.status-chip[data-status="locked"] { background: #e5e7eb; color: #374151; }
+.status-chip[data-status="approved"] { background: #dbeafe; color: #1d4ed8; }
+.status-chip[data-status="draft"] { background: #fef9c3; color: #854d0e; }
+
+/* Table */
+.table-scroll { overflow-x: auto; }
+.table-scroll table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; min-width: 680px; }
+.table-scroll th { background: #f7f5fd; color: #52617a; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; padding: 10px 14px; border-bottom: 1px solid #edf0f7; white-space: nowrap; }
+.table-scroll td { padding: 11px 14px; border-bottom: 1px solid #f1f5f9; color: #334155; }
+.table-scroll tr:last-child td { border-bottom: 0; }
+.mono { font-family: monospace; font-size: 12px; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.grade { font-weight: 800; color: #4c1d95; text-align: center; }
+.row-fail td { background: #fff8f8; }
+.row-supp td { background: #fdf8ff; }
+
+/* Result chip */
+.result-chip { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: 11px; font-weight: 700; background: #f1f5f9; color: #52617a; }
+.result-chip[data-result="pass"] { background: #d1fae5; color: #065f46; }
+.result-chip[data-result="fail"] { background: #fee2e2; color: #991b1b; }
+.result-chip[data-result="absent"] { background: #fef3c7; color: #92400e; }
+.result-chip[data-result="supplementary"] { background: #ede9fe; color: #5b21b6; }
+.result-chip[data-result="incomplete"] { background: #f1f5f9; color: #64748b; }
+
+@media (max-width: 600px) {
+  .sem-header { flex-direction: column; align-items: flex-start; }
+  .sem-summary { gap: 12px; }
+  .cgpa-banner { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .cgpa-credits { margin-left: 0; text-align: left; }
+}

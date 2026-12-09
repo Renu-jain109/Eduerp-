@@ -1,1 +1,27 @@
-<p>notifications works!</p>
+<section>
+  <h1>Notifications</h1>
+  @if (failed()) {
+    <p role="alert">Could not load your notifications. Refresh the page to try again.</p>
+  } @else if (events(); as notifications) {
+    <ul>
+      @for (notification of notifications; track notification.type) {
+        <li>
+          <strong>{{ notification.type === 'admission' ? 'Admission completed' : 'Account activated' }}</strong>
+          <p>{{ notification.type === 'admission' ? 'Your student record is available in EduERP.' : 'You can sign in to use the Student Portal.' }}</p>
+          <time [attr.datetime]="notification.occurred_at">{{ notification.occurred_at | date:'medium' }}</time>
+        </li>
+      } @empty {
+        <li>No admission or account notifications.</li>
+      }
+    </ul>
+  } @else {
+    <p role="status">Loading notifications…</p>
+  }
+  <h2>Announcements</h2>
+  @if (announcementError()) { <p role="alert">Could not load announcements.</p> }
+  @else {
+    @for (notice of announcements(); track notice.id) {
+      <article><strong>{{ notice.title }}</strong><p>{{ notice.description }}</p><span>{{ notice.publish_date }} @if (announcementReadTracking()) { · {{ notice.read_at ? 'Read' : 'Unread' }} }</span></article>
+    } @empty { <p>No announcements are available.</p> }
+  }
+</section>

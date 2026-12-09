@@ -10,6 +10,33 @@
 .portal-header h1 { margin: 4px 0; font-size: clamp(30px, 3.2vw, 46px); line-height: 1.15; letter-spacing: -.04em; }
 .portal-header h1 span { color: var(--primary); }
 .portal-header p { max-width: 720px; margin: 4px 0 0; color: var(--text-secondary); font-size: 14px; line-height: 1.7; }
+.admissions-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+.admissions-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.admissions-links a:hover {
+  border-color: var(--primary);
+  text-decoration: underline;
+}
+.admissions-links a:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
 .portal-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
 .portal-card { position: relative; display: flex; flex-direction: column; min-height: 350px; padding: 34px; overflow: hidden; color: var(--text-primary); text-decoration: none; border: 1px solid var(--border); border-radius: 22px; background: var(--surface); box-shadow: 0 12px 32px rgba(15,23,42,.05); transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
 .portal-card::before { content: ''; position: absolute; inset: 0 0 auto; height: 5px; background: var(--primary-gradient); }

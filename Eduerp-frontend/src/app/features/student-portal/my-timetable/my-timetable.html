@@ -1,1 +1,23 @@
-<p>my-timetable works!</p>
+<section aria-labelledby="timetable-heading">
+  <h1 id="timetable-heading">My Timetable</h1>
+  <div>
+    <button type="button" (click)="move(-1)">Previous week</button>
+    <span>{{ week() | date:'d MMM y' }} – {{ day(6) | date:'d MMM y' }}</span>
+    <button type="button" (click)="move(1)">Next week</button>
+  </div>
+  @if (loading()) { <p role="status">Loading timetable...</p> }
+  @else if (error()) { <p role="alert">{{ error() }} <button type="button" (click)="load()">Retry</button></p> }
+  @else {
+    @for (index of [0, 1, 2, 3, 4, 5, 6]; track index) {
+      <section>
+        <h2>{{ day(index) | date:'EEEE, d MMM' }}</h2>
+        @for (entry of sessions(index); track entry.id) {
+          <article>
+            <strong>{{ entry.start_time }} – {{ entry.end_time }} · {{ entry.subject_name }}</strong>
+            <p>{{ entry.session_type }} · {{ entry.faculty_name }} · {{ entry.course_name }} · {{ entry.section_name }}{{ entry.batch_name ? ' / ' + entry.batch_name : '' }} · {{ entry.room }}</p>
+          </article>
+        } @empty { <p>No classes scheduled.</p> }
+      </section>
+    }
+  }
+</section>

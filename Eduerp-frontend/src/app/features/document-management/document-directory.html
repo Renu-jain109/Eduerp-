@@ -1,0 +1,339 @@
+@if (overview()) {
+@if (manage()) { <p class="document-breadcrumb">Admin Portal <span>/</span> Student Services <span>/</span>
+  <strong>Document Management</strong></p> }
+<header class="document-hero" [class.admin-hero]="manage()">
+  <div class="document-hero-content">
+    <div class="document-hero-icon"><span class="material-symbols-outlined" aria-hidden="true">folder_managed</span>
+    </div>
+    <div class="document-hero-text">
+      @if (manage()) { <span class="document-category">STUDENT SERVICES</span> }
+      <h1>{{ manage() ? 'Document Management' : 'My Documents' }}</h1>
+      <p>{{ manage() ? 'Upload, organize, verify and manage institutional documents.' : 'View and download your verified
+        documents.' }}</p>
+    </div>
+  </div>
+</header>
+}
+@if (manage() && overview()) {
+<section class="document-metrics" aria-label="Document summary">
+  <article class="document-metric"><span
+      class="material-symbols-outlined document-metric-icon data-purple">description</span>
+    <div class="document-metric-body"><span>Total Documents</span><strong>{{ counts() ? counts()!.pending_verification +
+        counts()!.verified + counts()!.rejected + counts()!.archived : '—' }}</strong><small>All records including
+        archived</small></div>
+  </article>
+  <article class="document-metric"><span
+      class="material-symbols-outlined document-metric-icon data-orange">hourglass_top</span>
+    <div class="document-metric-body"><span>Pending Verification</span><strong>{{ counts()?.pending_verification ?? '—'
+        }}</strong><small>Awaiting admin review</small></div>
+  </article>
+  <article class="document-metric"><span
+      class="material-symbols-outlined document-metric-icon data-green">check_circle</span>
+    <div class="document-metric-body"><span>Verified Documents</span><strong>{{ counts()?.verified ?? '—'
+        }}</strong><small>Approved records</small></div>
+  </article>
+  <article class="document-metric"><span class="material-symbols-outlined document-metric-icon data-red">cancel</span>
+    <div class="document-metric-body"><span>Rejected Documents</span><strong>{{ counts()?.rejected ?? '—'
+        }}</strong><small>Need re-upload</small></div>
+  </article>
+</section>
+}
+<section class="document-panel" [class.admin-panel]="manage() && overview()">
+  <div class="document-heading">
+    <div class="document-heading-text">
+      <h2>Document Directory</h2>
+      <p>Search, filter and manage {{ manage() ? 'institutional documents' : 'your documents' }}.</p>
+    </div>
+    @if (manage()) { <button type="button" class="document-button document-primary" [attr.aria-expanded]="uploadOpen()"
+      (click)="toggleUpload()"><span class="material-symbols-outlined">upload</span> Upload Document <span
+        class="material-symbols-outlined" [class.document-flip]="uploadOpen()">expand_more</span></button> }
+  </div>
+  <form class="document-controls" (submit)="$event.preventDefault(); load()">
+    <label class="document-search">Search
+      <div class="document-search-input"><span class="material-symbols-outlined">search</span>
+        <input type="search" placeholder="Filename, owner or ID" maxlength="140" [value]="search()"
+          (input)="search.set($any($event.target).value)">
+      </div>
+    </label>
+    <label>Category <select [value]="category()" (change)="category.set($any($event.target).value); load()">
+        <option value="">All categories</option>
+        @for (item of categories; track item[0]) { <option [value]="item[0]">{{ item[1] }}</option> }
+      </select></label>
+    @if (manage()) {
+    <label>Status <select [value]="status()" (change)="status.set($any($event.target).value); load()">
+        <option value="">Active documents</option>
+        @for (item of statuses; track item) { <option [value]="item">{{ label(item) }}</option> }
+      </select></label>
+    @if (!owner() && !initialOwner()) {
+    <label>Owner type <select [value]="ownerFilterType()" (change)="ownerFilterType.set($any($event.target).value)">
+        <option value="student">Student</option>
+        <option value="application">Admission Applicant</option>
+        <option value="identity">Institutional identity</option>
+        <option value="draft">Admission Draft</option>
+      </select></label>
+    <label>Owner ID <input placeholder="Enter ID" [value]="ownerFilterId()"
+        (input)="ownerFilterId.set($any($event.target).value)"></label>
+    }
+    }
+    <div class="document-filter-actions">
+      <button type="submit" class="document-button"><span class="material-symbols-outlined">search</span>
+        Search</button>
+      <button type="button" class="document-button document-clear" (click)="clearFilters()"><span
+          class="material-symbols-outlined">filter_alt_off</span> Clear</button>
+    </div>
+  </form>
+
+  @if (manage()) {
+  <details #uploadPanel class="document-upload" [open]="uploadOpen()" (toggle)="uploadOpen.set(uploadPanel.open)">
+    <summary>Upload a document</summary>
+    <div class="document-controls">
+      @if (!owner()) {
+      <label>Owner type <select [value]="uploadOwnerType()" (change)="changeUploadOwner($any($event.target).value)">
+          <option value="student">Student</option>
+          <option value="application">Admission Applicant</option>
+          <option value="identity">Faculty, Parent or institutional identity</option>
+          <option value="draft">Admission Draft</option>
+        </select></label>
+      @if (uploadOwnerType(); as kind) {
+        @if (kind === 'draft') {
+          <label>Admission draft ID <input [value]="uploadOwnerId()" (input)="uploadOwnerId.set($any($event.target).value)"></label>
+        } @else {
+          <app-document-owner-picker [kind]="kind" label="Find owner" [id]="uploadOwnerId()"
+            [disabled]="busy()" (idChange)="uploadOwnerId.set($event)" />
+        }
+      }
+      }
+      <label>Category <select [value]="uploadCategory()" (change)="uploadCategory.set($any($event.target).value)">
+          @for (item of categories; track item[0]) { <option [value]="item[0]">{{ item[1] }}</option> }
+        </select></label>
+    </div>
+    <ng-container *ngTemplateOutlet="filePicker; context: { replacement: false }" />
+    <button class="document-button document-primary document-file-submit" type="button"
+      [disabled]="busy() || !uploadFile() || !uploadOwnerId().trim()" (click)="upload(uploadFile() ?? undefined)">Upload file</button>
+    @if (!owner()) {
+    <button class="document-button" type="button" [disabled]="busy()" (click)="createDraft()">Create admission
+      draft</button>
+    @if (draftId()) { <p class="document-draft-note">Draft ID for the import file <strong class="document-id">{{
+        draftId() }}</strong></p> }
+    }
+  </details>
+  }
+  @if (error() && !selected()) { <p role="alert" class="document-error"><span
+      class="material-symbols-outlined">error</span> {{ error() }}</p> }
+  @if (loading()) {
+  <div class="document-table document-loading" role="status">
+    <p>Loading documents…</p>
+  </div>
+  } @else {
+  <div class="document-table" tabindex="0" role="region" aria-label="Document results">
+    <table>
+      <thead>
+        <tr>
+          <th><button type="button" class="document-sort" (click)="toggleSort('filename')">Document <span
+                class="material-symbols-outlined">{{ sortIcon('filename') }}</span></button></th>
+          <th><button type="button" class="document-sort" (click)="toggleSort('category')">Category <span
+                class="material-symbols-outlined">{{ sortIcon('category') }}</span></button></th>
+          <th><button type="button" class="document-sort" (click)="toggleSort('owner')">Owner <span
+                class="material-symbols-outlined">{{ sortIcon('owner') }}</span></button></th>
+          <th><button type="button" class="document-sort" (click)="toggleSort('uploaded_at')">Uploaded <span
+                class="material-symbols-outlined">{{ sortIcon('uploaded_at') }}</span></button></th>
+          <th><button type="button" class="document-sort" (click)="toggleSort('size')">Size <span
+                class="material-symbols-outlined">{{ sortIcon('size') }}</span></button></th>
+          <th><button type="button" class="document-sort" (click)="toggleSort('status')">Status <span
+                class="material-symbols-outlined">{{ sortIcon('status') }}</span></button></th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (doc of documents(); track doc.id) {
+        <tr>
+          <td>
+            <div class="document-name"><span class="material-symbols-outlined document-file-icon"
+                aria-hidden="true">description</span>
+              <div><strong>{{ doc.original_filename }}</strong><small>{{ types[doc.category] }}</small></div>
+            </div>
+          </td>
+          <td><span class="document-category-pill">{{ types[doc.category] }}</span></td>
+          <td>{{ doc.owner_name || (doc.draft_id ? 'Admission Draft' : 'Institutional record') }}
+            @if (doc.student_number || doc.application_number) { <small>{{ doc.student_number || doc.application_number
+              }}</small> }
+          </td>
+          <td class="document-number">{{ doc.uploaded_at | date:'mediumDate' }}</td>
+          <td class="document-number">{{ sizeLabel(doc.byte_size) }}</td>
+          <td><span class="document-pill" [attr.data-status]="doc.status">{{ label(doc.status) }}</span></td>
+          <td class="document-actions">
+            <a class="document-icon-button" [href]="url(doc.id, true)" target="_blank" rel="noopener"
+              aria-label="Preview document in a new tab" title="Preview document in a new tab"><span
+                class="material-symbols-outlined" aria-hidden="true">visibility</span></a>
+            <a class="document-icon-button" [href]="url(doc.id, false)" aria-label="Download document"
+              title="Download document"><span class="material-symbols-outlined" aria-hidden="true">download</span></a>
+            @if (manage()) { <button type="button" class="document-button document-review-btn"
+              (click)="open(doc)">Review</button> }
+          </td>
+        </tr>
+        } @empty {
+        <tr>
+          <td colspan="7" class="document-empty"><span class="material-symbols-outlined">folder_open</span><strong>No
+              documents found</strong><small>No documents match the current filters.</small></td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <nav class="document-pagination" aria-label="Document pages">
+    <span>Showing {{ documents().length }} of {{ total() }} documents</span>
+    <div>
+      <button type="button" class="document-button" [disabled]="page() <= 1" (click)="load(page()-1)">Previous</button>
+      <span class="document-page">{{ page() }} / {{ totalPages() }}</span>
+      <button type="button" class="document-button" [disabled]="page() >= totalPages()"
+        (click)="load(page()+1)">Next</button>
+    </div>
+  </nav>
+  }
+</section>
+<dialog #detailsDialog class="erp-record-editor document-dialog" aria-labelledby="document-review-title"
+  (close)="selected.set(null)">
+  <header class="erp-editor-heading">
+    <span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">description</span>
+    <div>
+      <h2 id="document-review-title">Review Document</h2>
+      <p>{{ selected()?.original_filename }}</p>
+    </div>
+    <button type="button" aria-label="Close" (click)="close()"><span class="material-symbols-outlined"
+        aria-hidden="true">close</span></button>
+  </header>
+  @if (selected(); as doc) {
+  <div class="document-modal-body">
+    <section class="document-overview">
+      <span class="material-symbols-outlined document-overview-icon" aria-hidden="true">description</span>
+      <div class="document-overview-content">
+        <h3>{{ types[doc.category] }}</h3>
+        <p>{{ doc.original_filename }}</p>
+        <small>Uploaded {{ doc.uploaded_at | date:'medium' }} · {{ sizeLabel(doc.byte_size) }}</small>
+      </div>
+      <span class="document-pill" [attr.data-status]="doc.status">{{ label(doc.status) }}</span>
+    </section>
+    @if (error()) { <p role="alert" class="document-error"><span class="material-symbols-outlined">error</span> {{
+      error() }}</p> }
+    @if (doc.rejection_reason) { <p class="document-rejection-note"><span class="material-symbols-outlined">info</span>
+      {{ doc.rejection_reason }}</p> }
+    @if (doc.status === 'pending_verification') {
+    <section class="document-modal-section">
+      <h4>Verification decision</h4>
+      <label class="document-field-label">Rejection reason <textarea maxlength="500"
+          placeholder="Explain why this document was rejected (required to reject)." [value]="rejection()"
+          (input)="rejection.set($any($event.target).value)"></textarea></label>
+      <div class="document-controls document-modal-actions">
+        <button type="button" class="document-button document-primary" [disabled]="busy()"
+          (click)="review(doc,'verify')"><span class="material-symbols-outlined">task_alt</span> Verify</button>
+        <button type="button" class="document-button document-danger" [disabled]="busy() || !rejection().trim()"
+          (click)="confirmAction('reject')"><span class="material-symbols-outlined">block</span> Reject</button>
+      </div>
+    </section>
+    }
+    @if (doc.status === 'verified') {
+    <section class="document-modal-section">
+      <h4>Access permissions</h4>
+      <div class="document-controls document-modal-actions">
+        @if (doc.student_id) { <label class="document-checkbox"><input type="checkbox" [checked]="parentAccess()"
+            (change)="parentAccess.set($any($event.target).checked)"> Share with verified linked parents</label> }
+        <app-document-owner-picker kind="faculty" label="Authorized faculty" [id]="facultyAccess()"
+          [disabled]="busy()" (idChange)="facultyAccess.set($event)" />
+        <button type="button" class="document-button document-primary" [disabled]="busy()"
+          (click)="saveAccess(doc)"><span class="material-symbols-outlined">save</span> Save access</button>
+      </div>
+    </section>
+    }
+    @if (doc.status !== 'archived') {
+    <section class="document-modal-section">
+      <h4>Replace file</h4>
+      <ng-container *ngTemplateOutlet="filePicker; context: { replacement: true }" />
+      <button type="button" class="document-button document-file-submit" [disabled]="busy() || !replacementFile()"
+        (click)="confirmAction('replace')">Replace file</button>
+    </section>
+    <section class="document-modal-section">
+        <h4>Archive document</h4>
+        <button type="button" class="document-button document-danger" [disabled]="busy()"
+          (click)="confirmAction('archive')"><span class="material-symbols-outlined">archive</span> Archive</button>
+    </section>
+    }
+    @if (doc.status === 'archived' && manage()) {
+    <section class="document-modal-section">
+      <h4>Restore</h4>
+      @if (canRestore(doc)) {
+        <p class="document-muted">Restore this archived document back into the active directory with its recorded
+          status.</p>
+        <div class="document-controls document-modal-actions">
+          <button type="button" class="document-button document-primary" [disabled]="busy()"
+            (click)="confirmAction('restore')"><span class="material-symbols-outlined">unarchive</span> Restore
+            Document</button>
+        </div>
+      } @else {
+        <p class="document-muted">An active replacement exists for this document. Archive the replacement before
+          restoring this version.</p>
+      }
+    </section>
+    }
+    @if (history(); as record) {
+    <section class="document-modal-section">
+      <h4>Replacement History</h4>
+      @for (version of previousVersions(); track version.id) {
+      <p class="document-history-row">{{ version.original_filename }} · {{ label(version.status) }} · {{
+        version.uploaded_at | date:'medium' }}</p>
+      } @empty { <p class="document-history-row document-muted">No earlier versions for this document.</p> }
+      <h4>Audit History</h4>
+      @for (event of record.activity; track event.id) {
+      <p class="document-history-row">{{ event.description }} · {{ event.performer_name }} · {{ event.created_at |
+        date:'medium' }}</p>
+      } @empty { <p class="document-history-row document-muted">No audit events are available for this document.</p> }
+    </section>
+    }
+  </div>
+  <footer class="document-dialog-footer"><button class="document-button" type="button" (click)="close()"><span
+        class="material-symbols-outlined">check</span> Done</button></footer>
+  }
+</dialog>
+<ng-template #filePicker let-replacement="replacement">
+  <div class="document-file-picker">
+    <div aria-live="polite">
+      @if ((replacement ? replacementFile() : uploadFile()); as file) {
+        <strong>{{ file.name }}</strong><small>{{ sizeLabel(file.size) }}</small>
+      } @else { <strong>No file selected</strong> }
+      <small>{{ (replacement ? selected()?.category : uploadCategory()) === 'photograph' ? 'JPG, JPEG or PNG' : 'PDF, JPG, JPEG or PNG' }} · Up to 10 MB</small>
+      <small>{{ replacement ? 'Replacement starts after confirmation.' : 'Select Upload file to submit.' }}</small>
+    </div>
+    <input #picker type="file" hidden [accept]="(replacement ? selected()?.category : uploadCategory()) === 'photograph' ? '.jpg,.jpeg,.png' : fileAccept"
+      [disabled]="busy()" (change)="selectFile(picker, replacement)">
+    <button type="button" class="document-button" [disabled]="busy()" (click)="picker.click()">Choose file</button>
+    @if ((replacement ? replacementFileError() : uploadFileError()); as message) {
+      <p class="document-error" role="alert">{{ message }}</p>
+    }
+  </div>
+</ng-template>
+
+<dialog #confirmDialog class="document-confirm-dialog" aria-labelledby="document-confirm-title">
+  <header class="document-confirm-heading">
+    <span class="material-symbols-outlined" aria-hidden="true">{{ confirmation() === 'restore' ? 'unarchive' : 'description' }}</span>
+    <div>
+      <h2 id="document-confirm-title">{{ confirmation() === 'restore' ? 'Restore' : confirmation() === 'archive' ? 'Archive' : confirmation() === 'replace' ? 'Replace' : 'Reject' }} document?</h2>
+      <p>{{ selected()?.original_filename }}</p>
+    </div>
+  </header>
+  <div class="document-confirm-body">
+    <p>
+      @switch (confirmation()) {
+        @case ('restore') { The document will rejoin the active directory with its recorded status. }
+        @case ('archive') { The document will be removed from the active directory. }
+        @case ('replace') { The current file will be archived and the replacement will need verification. }
+        @case ('reject') { The document will be marked rejected with the reason you entered. }
+      }
+    </p>
+    @if (error()) { <p role="alert" class="document-error"><span class="material-symbols-outlined">error</span> {{ error() }}</p> }
+  </div>
+  <footer class="document-confirm-footer">
+    <button type="button" (click)="confirmation.set(null); confirmDialog.close()">Cancel</button>
+    <button type="button" class="document-button document-primary" [disabled]="busy()" (click)="applyConfirmation()">
+      {{ busy() ? 'Working…' : 'Confirm' }}
+    </button>
+  </footer>
+</dialog>

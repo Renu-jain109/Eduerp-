@@ -1,0 +1,305 @@
+﻿<main class="assessment">
+  <header class="hero">
+    <div>
+      <h1>Internal Assessments</h1>
+      <p>Manage assessment configurations, component weightages and approved marks.</p>
+    </div>
+    <button type="button" class="primary" (click)="open(createDialog)" [disabled]="loading() || loadingChoices()">
+      <mat-icon>add</mat-icon> New configuration
+    </button>
+  </header>
+
+  @if (feedback()) { <p class="feedback" role="status">{{ feedback() }}</p> }
+  @if (choicesError()) { <p class="error" role="alert">{{ choicesError() }}</p> }
+
+  <section class="panel" aria-labelledby="configurations">
+    <div class="section-heading">
+      <h2 id="configurations">Configurations</h2>
+      @if (page(); as result) {
+        <span class="total">{{ result.pagination.total | number }} matching configurations</span>
+      }
+    </div>
+    <div class="fields">
+      <label>Academic year
+        <select [(ngModel)]="year" (ngModelChange)="changeYear()"
+                [disabled]="loading() || loadingChoices() || loadingDetail() || loadingScores()">
+          <option [ngValue]="null">All academic years</option>
+          @for (item of years(); track item.id) { <option [ngValue]="item.id">{{ item.name }}</option> }
+        </select>
+      </label>
+      <label>Teaching allocation
+        <select [(ngModel)]="allocation" (ngModelChange)="changeAllocation()"
+                [disabled]="!year || loading() || loadingChoices() || loadingDetail() || loadingScores()">
+          <option [ngValue]="null">{{ loadingChoices() ? 'Loading allocations…' : 'All allocations' }}</option>
+          @for (item of allocations(); track item.id) {
+            <option [ngValue]="item.id">{{ item.subject_name }} · {{ item.course_name }} · {{ item.semester_name }} · {{ item.section_name }}{{ item.batch_name ? ' · ' + item.batch_name : '' }} · {{ item.faculty_name }}</option>
+          }
+        </select>
+      </label>
+      <label>Search this page
+        <input type="search" [(ngModel)]="search" placeholder="Configuration title">
+      </label>
+    </div>
+    @if (loading()) {
+      <p role="status">Loading configurations…</p>
+    } @else if (listError()) {
+      <p class="error" role="alert">{{ listError() }}</p>
+      <button type="button" (click)="loadPage()">Retry</button>
+    } @else if (page(); as result) {
+      @if (visibleConfigs.length) {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Assessment configurations">
+          <table>
+            <thead><tr><th scope="col">Configuration</th><th scope="col">Academic year</th><th scope="col">Components</th><th scope="col">Target weightage</th><th scope="col">Status</th></tr></thead>
+            <tbody>
+              @for (config of visibleConfigs; track config.id) {
+                <tr [class.selected]="selected()?.id === config.id">
+                  <th scope="row"><button type="button" class="link" (click)="select(config)"
+                    [disabled]="loadingDetail() || loadingScores()" [attr.aria-pressed]="selected()?.id === config.id">{{ config.title }}</button></th>
+                  <td>{{ config.academic_year_name }}</td>
+                  <td>{{ config.component_count }}</td>
+                  <td>{{ config.total_weightage | number }}%</td>
+                  <td><span class="badge">{{ config.status | titlecase }}</span></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p>{{ search.trim() ? 'No configuration titles match on this page.' : 'No configurations match these filters.' }}</p>
+      }
+      @if (result.pagination.totalPages > 1) {
+        <nav class="actions" aria-label="Configuration pages">
+          <button type="button" (click)="loadPage(result.pagination.page - 1)" [disabled]="result.pagination.page <= 1">Previous</button>
+          <span>Page {{ result.pagination.page }} of {{ result.pagination.totalPages }}</span>
+          <button type="button" (click)="loadPage(result.pagination.page + 1)" [disabled]="result.pagination.page >= result.pagination.totalPages">Next</button>
+        </nav>
+      }
+    }
+  </section>
+
+  @if (selected(); as config) {
+    <section class="panel" aria-labelledby="components">
+      <div class="section-heading">
+        <div>
+          <h2 id="components">{{ config.title }}</h2>
+          <p>{{ config.academic_year_name }} · Allocation {{ config.subject_allocation_id }}</p>
+        </div>
+        <span class="badge">{{ config.status | titlecase }}</span>
+      </div>
+      @if (loadingDetail()) {
+        <p role="status">Loading components…</p>
+      } @else if (detailError()) {
+        <p class="error" role="alert">{{ detailError() }}</p>
+        <button type="button" [disabled]="loadingScores()" (click)="select(config)">Retry details</button>
+      } @else if (detail(); as record) {
+        @if (record.description) { <p>{{ record.description }}</p> }
+        <h3>Components</h3>
+        <p>Configured weightage {{ componentWeight | number }}% · Target {{ record.total_weightage | number }}%</p>
+        @if (componentWeight !== +record.total_weightage && record.components.length) {
+          <p class="notice">Review the difference between configured and target weightage before publishing.</p>
+        }
+        @if (record.components.length) {
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Assessment components">
+            <table>
+              <thead><tr><th scope="col">Component</th><th scope="col">Type</th><th scope="col">Maximum</th><th scope="col">Pass mark</th><th scope="col">Weightage</th></tr></thead>
+              <tbody>
+                @for (item of record.components; track item.id) {
+                  <tr>
+                    <th scope="row"><button type="button" class="link" (click)="loadRoster(item.id)" [disabled]="rosterLoading()">{{ item.name }}</button>{{ item.is_optional ? ' (optional)' : '' }}</th>
+                    <td>{{ item.component_type.replace('_', ' ') | titlecase }}</td>
+                    <td>{{ item.max_marks | number }}</td>
+                    <td>{{ item.passing_marks | number }}</td>
+                    <td>{{ item.weightage | number }}%</td>
+                    @if (record.status === 'draft') { <td><button type="button" (click)="editComponent(item, componentDialog)">Edit</button></td> }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p>No components have been configured.</p>
+        }
+        @if (record.status === 'draft' && !loadingScores()) {
+          <div class="actions">
+            <button type="button" (click)="editConfig(editConfigDialog)">Edit configuration</button>
+            <button type="button" (click)="editComponent(null, componentDialog)">Add component</button>
+            <button type="button" class="primary" [disabled]="!record.components.length"
+                    (click)="confirmation = 'publish'; open(confirmDialog)">Publish configuration</button>
+          </div>
+        }
+      }
+      @if (rosterComponent()) {
+        <h3>Student marks</h3>
+        @if (submissionError()) { <p class="error" role="alert">{{ submissionError() }}</p> }
+        @if (submission(); as workflow) {
+          <p>Submission status · {{ workflow.status | titlecase }}</p>
+          @for (event of workflow.history; track event.id) {
+            <p>{{ event.action | titlecase }} · {{ event.actor }} · {{ event.created_at }} @if (event.reason) { · {{ event.reason }} }</p>
+          }
+        }
+        @if (rosterLoading()) { <p role="status">Loading students…</p> }
+        @else if (rosterError()) { <p class="error" role="alert">{{ rosterError() }}</p> }
+        @else if (roster(); as students) {
+          @if (students.length) {
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Student marks">
+              <table>
+                <thead><tr><th scope="col">Student</th><th scope="col">Enrollment</th><th scope="col">Marks</th><th scope="col">Status</th><th scope="col">Review</th><th scope="col">Action</th></tr></thead>
+                <tbody>@for (student of students; track student.studentId) {
+                  <tr><th scope="row">{{ student.studentName }}</th><td>{{ student.enrollmentNumber }}</td><td>{{ (student.marksObtained | number) ?? '—' }}</td><td>{{ student.status ?? 'Not entered' }}</td><td>{{ student.approvedAt ? 'Approved' : student.markId ? 'Draft' : 'Not entered' }}</td><td><button type="button" (click)="editMark(student, markDialog)" [disabled]="saving() || !submission() || (!student.approvedAt && (config.status === 'locked' || submission()?.status === 'submitted' || submission()?.status === 'approved'))">{{ student.approvedAt ? 'Correct' : 'Enter marks' }}</button> @if (student.markId) { <button type="button" (click)="showHistory(student, historyDialog)">History</button> }</td></tr>
+                }</tbody>
+              </table>
+            </div>
+            <div class="actions">
+              <button type="button" (click)="submissionAction = 'submit'; open(submissionDialog)" [disabled]="saving() || config.status === 'locked' || (submission()?.status !== 'draft' && submission()?.status !== 'rejected')">Submit marks</button>
+              <button type="button" (click)="submissionAction = 'reject'; rejectionReason = ''; open(submissionDialog)" [disabled]="saving() || config.status === 'locked' || submission()?.status !== 'submitted'">Reject</button>
+              <button type="button" (click)="open(approveDialog)" [disabled]="saving() || config.status === 'locked' || submission()?.status !== 'submitted'">Approve component marks</button>
+            </div>
+          } @else { <p>No enrolled students match this teaching allocation.</p> }
+        }
+      }
+      @if (config.status === 'published' && !loadingDetail() && !loadingScores()) {
+        <div class="actions">
+          <button type="button" (click)="confirmation = 'lock'; open(confirmDialog)">Lock configuration</button>
+        </div>
+      }
+    </section>
+
+    <section class="panel" aria-labelledby="approved">
+      <h2 id="approved">Approved marks</h2>
+      @if (loadingScores()) {
+        <p role="status">Loading approved marks…</p>
+      } @else if (scoresError()) {
+        <p class="error" role="alert">{{ scoresError() }}</p>
+        <button type="button" [disabled]="loadingDetail()" (click)="select(config)">Retry marks</button>
+      } @else if (scores(); as records) {
+        @for (score of records; track score.studentId) {
+          <details>
+            <summary>Student {{ score.studentId }} · Weighted score {{ score.totalWeightedScore | number:'1.0-2' }} / {{ score.maxPossibleScore | number }}</summary>
+            <div class="table-scroll" tabindex="0" role="region" [attr.aria-label]="'Approved marks for student ' + score.studentId">
+              <table>
+                <thead><tr><th scope="col">Component</th><th scope="col">Marks</th><th scope="col">Maximum</th><th scope="col">Weightage</th></tr></thead>
+                <tbody>
+                  @for (item of score.componentBreakdown; track item.componentId) {
+                    <tr><th scope="row">{{ item.componentName }}</th><td>{{ (item.marksObtained | number) ?? '—' }}</td><td>{{ item.maxMarks | number }}</td><td>{{ item.weightage | number }}%</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </details>
+        } @empty {
+          <p>No approved marks are available for this allocation and academic year.</p>
+        }
+      }
+    </section>
+  }
+</main>
+
+<dialog #markDialog aria-labelledby="mark-title" (cancel)="saving() && $event.preventDefault()">
+  <h2 id="mark-title">{{ markStudent?.approvedAt ? 'Correct marks' : 'Enter marks' }}</h2>
+  <p>{{ markStudent?.studentName }}</p>
+  <label>Status <select [(ngModel)]="markStatus"><option value="present">Present</option><option value="absent">Absent</option><option value="exempted">Exempted</option></select></label>
+  @if (markStatus === 'present') { <label>Marks obtained <input type="number" min="0" step="0.01" [(ngModel)]="markValue"></label> }
+  @if (markStudent?.approvedAt) { <label>Correction reason <textarea [(ngModel)]="markReason" maxlength="500"></textarea></label> }
+  @if (actionError()) { <p class="error" role="alert">{{ actionError() }}</p> }
+  <div class="actions"><button type="button" (click)="markDialog.close()" [disabled]="saving()">Cancel</button><button type="button" class="primary" (click)="saveMark(markDialog)" [disabled]="saving()">Save</button></div>
+</dialog>
+
+<dialog #editConfigDialog aria-labelledby="edit-config-title" (cancel)="saving() && $event.preventDefault()">
+  <form #editConfigForm="ngForm" (ngSubmit)="saveConfig(editConfigForm, editConfigDialog)">
+    <h2 id="edit-config-title">Edit configuration</h2>
+    <label>Title <input name="title" [(ngModel)]="title" maxlength="150" required></label>
+    <label>Description <textarea name="description" [(ngModel)]="description"></textarea></label>
+    <label>Target weightage (%) <input name="targetWeight" type="number" [(ngModel)]="targetWeight" min="0.01" max="100" step="0.01" required></label>
+    @if (actionError()) { <p class="error" role="alert">{{ actionError() }}</p> }
+    <div class="actions"><button type="button" (click)="editConfigDialog.close()" [disabled]="saving()">Cancel</button><button class="primary" [disabled]="saving() || editConfigForm.invalid">Save</button></div>
+  </form>
+</dialog>
+
+<dialog #approveDialog aria-labelledby="approve-title" (cancel)="saving() && $event.preventDefault()">
+  <h2 id="approve-title">Approve component marks?</h2>
+  <p>Approved marks can require an audited correction to change.</p>
+  @if (actionError()) { <p class="error" role="alert">{{ actionError() }}</p> }
+  <div class="actions"><button type="button" (click)="approveDialog.close()" [disabled]="saving()">Cancel</button><button type="button" class="primary" (click)="approve(approveDialog)" [disabled]="saving()">Approve</button></div>
+</dialog>
+
+<dialog #submissionDialog aria-labelledby="submission-title" (cancel)="saving() && $event.preventDefault()">
+  <h2 id="submission-title">{{ submissionAction === 'submit' ? 'Submit marks for review?' : 'Reject submission?' }}</h2>
+  @if (submissionAction === 'reject') { <label>Reason <textarea [(ngModel)]="rejectionReason" maxlength="500"></textarea></label> }
+  @if (actionError()) { <p class="error" role="alert">{{ actionError() }}</p> }
+  <div class="actions"><button type="button" (click)="submissionDialog.close()" [disabled]="saving()">Cancel</button><button type="button" class="primary" (click)="changeSubmission(submissionDialog)" [disabled]="saving()">Confirm</button></div>
+</dialog>
+
+<dialog #historyDialog aria-labelledby="history-title">
+  <h2 id="history-title">Correction history</h2>
+  <p>{{ markStudent?.studentName }}</p>
+  @if (historyLoading()) { <p role="status">Loading history…</p> }
+  @else if (actionError()) { <p class="error" role="alert">{{ actionError() }}</p> }
+  @else if (history(); as entries) {
+    @for (entry of entries; track entry.id) {
+      <p>{{ entry.changed_at }} · {{ entry.changed_by ?? 'Unknown user' }}</p>
+      <p>{{ entry.old_marks ?? '—' }} ({{ entry.old_status }}) → {{ entry.new_marks ?? '—' }} ({{ entry.new_status }}) · {{ entry.reason }}</p>
+    } @empty { <p>No corrections recorded.</p> }
+  }
+  <div class="actions"><button type="button" (click)="historyDialog.close()">Close</button></div>
+</dialog>
+
+<dialog #createDialog aria-labelledby="create-title" (cancel)="saving() && $event.preventDefault()">
+  <form #createForm="ngForm" (ngSubmit)="create(createForm, createDialog)">
+    <h2 id="create-title">New configuration</h2>
+    @if (!year || !allocation) {
+      <p class="notice">Select an academic year and an active teaching allocation in the configuration filters.</p>
+    } @else {
+      @for (item of allocations(); track item.id) {
+        @if (item.id === allocation) {
+          <p>{{ item.academic_year_name }} · {{ item.subject_name }} · {{ item.section_name }}</p>
+          @if (item.status !== 'active') { <p class="notice">Select an active teaching allocation.</p> }
+        }
+      }
+    }
+    <label>Title <input name="title" [(ngModel)]="title" maxlength="150" required></label>
+    <label>Description <textarea name="description" [(ngModel)]="description" rows="3"></textarea></label>
+    <label>Target weightage (%) <input name="targetWeight" type="number" [(ngModel)]="targetWeight" min="0.01" max="100" step="0.01" required></label>
+    @if (actionError()) { <p class="error" role="alert">{{ actionError() }}</p> }
+    <div class="actions">
+      <button type="button" (click)="createDialog.close()" [disabled]="saving()">Cancel</button>
+      <button class="primary" [disabled]="saving() || createForm.invalid || !title.trim() || !canCreate">{{ saving() ? 'Creating…' : 'Create draft' }}</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog #componentDialog aria-labelledby="component-title" (cancel)="saving() && $event.preventDefault()">
+  <form #componentForm="ngForm" (ngSubmit)="add(componentForm, componentDialog)">
+    <h2 id="component-title">Add component</h2>
+    <label>Name <input name="name" [(ngModel)]="componentName" maxlength="100" required></label>
+    <label>Type
+      <select name="componentType" [(ngModel)]="componentType">
+        @for (type of types; track type) { <option [ngValue]="type">{{ type.replace('_', ' ') | titlecase }}</option> }
+      </select>
+    </label>
+    <div class="fields">
+      <label>Maximum marks <input name="max" type="number" [(ngModel)]="maximum" min="0.01" max="9999.99" step="0.01" required></label>
+      <label>Passing marks <input name="pass" type="number" [(ngModel)]="passing" min="0" step="0.01"></label>
+      <label>Weightage (%) <input name="weight" type="number" [(ngModel)]="weight" min="0.01" max="100" step="0.01" required></label>
+    </div>
+    <label class="check"><input name="optional" type="checkbox" [(ngModel)]="optional"> Optional component</label>
+    @if (componentProblem) { <p class="error" role="alert">{{ componentProblem }}</p> }
+    @if (actionError()) { <p class="error" role="alert">{{ actionError() }}</p> }
+    <div class="actions">
+      <button type="button" (click)="componentDialog.close()" [disabled]="saving()">Cancel</button>
+      <button class="primary" [disabled]="saving() || componentForm.invalid || !!componentProblem || !componentName.trim()">{{ saving() ? 'Saving…' : 'Add component' }}</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog #confirmDialog aria-labelledby="confirm-title" (cancel)="saving() && $event.preventDefault()">
+  <h2 id="confirm-title">{{ confirmation | titlecase }} configuration?</h2>
+  <p>{{ confirmation === 'publish'
+    ? 'Approved marks under this configuration can become visible to students.'
+    : 'Locking closes ordinary marks entry. The server requires approved marks for every component.' }}</p>
+  @if (actionError()) { <p class="error" role="alert">{{ actionError() }}</p> }
+  <div class="actions">
+    <button type="button" (click)="confirmDialog.close()" [disabled]="saving()">Cancel</button>
+    <button type="button" class="primary" (click)="confirm(confirmDialog)" [disabled]="saving()">{{ saving() ? 'Saving…' : (confirmation | titlecase) }}</button>
+  </div>
+</dialog>
+

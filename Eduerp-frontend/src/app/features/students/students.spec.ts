@@ -16,14 +16,17 @@ describe('Students', () => {
     list: ReturnType<typeof vi.fn>; listDepartments: ReturnType<typeof vi.fn>;
     listCourses: ReturnType<typeof vi.fn>; listAcademicYears: ReturnType<typeof vi.fn>;
     listSemesters: ReturnType<typeof vi.fn>; listSections: ReturnType<typeof vi.fn>;
-    listBatches: ReturnType<typeof vi.fn>;
+    listBatches: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn>;
+    admissionOptions: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
     service = {
       list: vi.fn(() => of({ success: true, data: [], pagination: { page: 1, limit: 10, total: 0, totalPages: 0 } })),
       listDepartments: vi.fn(empty), listCourses: vi.fn(empty), listAcademicYears: vi.fn(empty),
-      listSemesters: vi.fn(empty), listSections: vi.fn(empty), listBatches: vi.fn(empty)
+      listSemesters: vi.fn(empty), listSections: vi.fn(empty), listBatches: vi.fn(empty),
+      get: vi.fn(empty), update: vi.fn(() => of({ success: false, message: 'Test response' })),
+      admissionOptions: vi.fn(() => of({ success: true, data: { personal_details_available: true, curricula: [] } }))
     };
     await TestBed.configureTestingModule({ imports: [Students], providers: [provideRouter([]), { provide: StudentService, useValue: service }] }).compileComponents();
     component = TestBed.createComponent(Students).componentInstance;
@@ -80,9 +83,9 @@ describe('Students', () => {
     expect(component.search()).toBe(''); expect(component.filterDept()).toBeNull();
     expect(component.filterCourse()).toBeNull(); expect(component.filterAcademicYear()).toBeNull();
     expect(component.filterEnrollmentStatus()).toBe(''); expect(component.filterStatus()).toBe('');
-    expect(component.sort()).toBe('created_at'); expect(component.page()).toBe(1);
+    expect(component.sort()).toBe('admission_date'); expect(component.page()).toBe(1);
     expect(service.listCourses).toHaveBeenLastCalledWith(undefined);
-    expect(service.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, sortBy: 'created_at', department_id: undefined, course_id: undefined }));
+    expect(service.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, sortBy: 'admission_date', department_id: undefined, course_id: undefined }));
   });
 
   it('does not carry a previous student ID into the add form', () => {
@@ -92,6 +95,25 @@ describe('Students', () => {
     component.openForm();
     expect(component.editing()).toBeNull();
     expect('student_id' in component.form.controls).toBe(false);
+  });
+
+  it('updates personal details without resubmitting enrollment placement or status', () => {
+    component.editing.set({ id: 41, enrollment_status: 'withdrawn' } as Student);
+    component.serviceAvailable.set(true);
+    component.admissionStep.set(4);
+    component.form.patchValue({
+      full_name: 'Student', email: 'student@example.test', department_id: '13', course_id: '9',
+      academic_year_id: '15', semester_id: '11', admission_date: '2026-06-04',
+      enrollment_status: 'enrolled',
+    }, { emitEvent: false });
+    component.save();
+    expect(service.update).toHaveBeenCalledOnce();
+    const [, payload] = service.update.mock.calls[0];
+    expect(payload.full_name).toBe('Student');
+    expect(payload).not.toHaveProperty('enrollment_status');
+    expect(payload).not.toHaveProperty('course_id');
+    expect(payload).not.toHaveProperty('academic_year_id');
+    expect(payload).not.toHaveProperty('semester_id');
   });
 });
 

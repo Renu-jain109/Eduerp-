@@ -1,5 +1,6 @@
 // Student Portal Controller - Student-specific data retrieval
 const db = require('../config/db');
+const StudentProgram = require('../models/studentProgram.model');
 
 /**
  * Get student's enrolled subjects for current semester
@@ -238,4 +239,85 @@ async function getMyNotices(req, res) {
   }
 }
 
-module.exports = { getMySubjects, getMyCurriculum, getAcademicCalendar, getMyNotices };
+async function getMyProgram(req, res, next) {
+  try {
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ success: true, data: await StudentProgram.get(req.auth.id) });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function downloadCurriculum(req, res, next) {
+  try {
+    res.set('Cache-Control', 'private, no-store');
+    const record = await StudentProgram.get(req.auth.id);
+
+    if (!record?.curriculumVersion) {
+      return res.status(404).json({
+        success: false,
+        message: 'No published curriculum is available for your enrollment.'
+      });
+    }
+
+    const version = record.curriculumVersion;
+    const lines = [
+      record.program.title,
+      `${version.title} (v${version.number})`,
+      `Required credits: ${record.credits.total}`
+    ];
+
+    for (const semester of record.semesters) {
+      if (!semester.subjects.length) continue;
+
+      lines.push('', semester.title);
+
+      for (const subject of semester.subjects) {
+        lines.push(`${subject.code} · ${subject.name} (${subject.credits} credits, ${subject.classification})`);
+
+        for (const unit of subject.syllabus ?? []) {
+          lines.push(`  ${unit.title} (${unit.hours} hours)`);
+          if (unit.description) lines.push(`  ${unit.description}`);
+        }
+      }
+    }
+
+    res.attachment('published-curriculum.txt')
+      .type('text/plain')
+      .send(lines.join('\n') + '\n');
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function notifications(req, res, next) {
+  res.set('Cache-Control', 'private, no-store');
+
+  try {
+    const [[student]] = await db.execute(
+      `SELECT s.created_at AS admitted_at, u.activated_at
+       FROM users u
+       JOIN students s ON s.identity_id = u.identity_id
+       WHERE u.id = ?`,
+      [req.auth.id]
+    );
+
+    const events = [];
+
+    if (student?.admitted_at) {
+      events.push({ type: 'admission', occurred_at: student.admitted_at });
+    }
+
+    if (student?.activated_at) {
+      events.push({ type: 'activation', occurred_at: student.activated_at });
+    }
+
+    events.sort((a, b) => new Date(b.occurred_at) - new Date(a.occurred_at));
+
+    res.json({ success: true, data: events });
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = { getMySubjects, getMyCurriculum, getAcademicCalendar, getMyNotices, getMyProgram, downloadCurriculum, notifications };

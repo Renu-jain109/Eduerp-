@@ -18,7 +18,7 @@ interface Page<T>{success:boolean;data:T[];pagination:{page:number;limit:number;
   get(id:number){return this.http.get<{success:boolean;data:AttendanceSession}>(`${this.url}/sessions/${id}`,{withCredentials:true});}
   roster(id:number){return this.http.get<{success:boolean;data:RosterStudent[]}>(`${this.url}/roster`,{params:this.params({allocation_id:id}),withCredentials:true});}
   allocations(query:Record<string,string|number>){const get=(page:number)=>this.http.get<Page<TeachingAllocation>>(`${this.url}/allocations`,{params:this.params({...query,page,limit:100}),withCredentials:true});return get(1).pipe(expand(r=>r.pagination.page<r.pagination.totalPages?get(r.pagination.page+1):EMPTY),reduce((all:TeachingAllocation[],r)=>all.concat(r.data),[]));}
-  create(allocation_id:number,session_date:string,records:{student_id:number;status:AttendanceStatus}[]){return this.http.post<{success:boolean;data:AttendanceSession}>(`${this.url}/sessions`,{allocation_id,session_date,records},{withCredentials:true});}
-  update(id:number,records:{student_id:number;status:AttendanceStatus}[]){return this.http.patch<{success:boolean;data:AttendanceSession}>(`${this.url}/sessions/${id}`,{records},{withCredentials:true});}
+  create(allocation_id:number,session_date:string,records:{student_id:number;status:AttendanceStatus}[],timetable_entry_id?:number){return this.http.post<{success:boolean;data:AttendanceSession}>(`${this.url}/sessions`,{allocation_id,session_date,records,...(timetable_entry_id ? {timetable_entry_id} : {})},{withCredentials:true});}
+  update(id:number,records:{student_id:number;status:AttendanceStatus}[],reason:string){return this.http.patch<{success:boolean;data:AttendanceSession}>(`${this.url}/sessions/${id}`,{records,reason},{withCredentials:true});}
   setStatus(id:number,action:'archive'|'restore'){return this.http.post<{success:boolean;message:string}>(`${this.url}/sessions/${id}/${action}`,null,{withCredentials:true});}
 }

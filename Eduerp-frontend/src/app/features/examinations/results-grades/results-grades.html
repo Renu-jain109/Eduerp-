@@ -1,28 +1,299 @@
-﻿<nav class="breadcrumb">Admin Portal <span>›</span> Academic Operations <span>›</span> <strong>Results &amp; Grades</strong></nav>
-<header class="hero">
-  <div class="hero-title"><span class="hero-icon material-symbols-outlined">analytics</span><div><h1>Results &amp; Grades <span class="scale-badge">10-Point CBCS Grading</span></h1><p>Review examination results, grade sheets, and publication status.</p></div></div>
-  <div class="hero-actions"><button type="button" class="secondary" (click)="openGradeScale()"><span class="material-symbols-outlined">format_list_bulleted</span> Grade Scale</button><button type="button" class="primary" (click)="openCreate()"><span class="material-symbols-outlined">add</span> Enter Student Result</button></div>
-</header>
-<section class="summaries" aria-label="Results summary">
-  <article><div><span>Total Results</span><strong>—</strong><small>Results service unavailable</small></div><span class="metric-icon material-symbols-outlined">description</span></article>
-  <article><div><span>Draft Results</span><strong>—</strong><small>Results service unavailable</small></div><span class="metric-icon amber material-symbols-outlined">edit_document</span></article>
-  <article><div><span>Published Results</span><strong>—</strong><small>Results service unavailable</small></div><span class="metric-icon green material-symbols-outlined">verified</span></article>
-</section>
-<section class="directory"><div class="directory-header"><div><h2>Results &amp; Grades Directory</h2><p>Review examination results and publication status.</p></div><div class="view-switch" role="group" aria-label="Directory view"><button type="button" [class.active]="view()==='list'" (click)="view.set('list')">List View</button><button type="button" [class.active]="view()==='grid'" (click)="view.set('grid')">Grid View</button><button type="button" [class.active]="view()==='matrix'" (click)="view.set('matrix')">Matrix View</button></div></div><div class="empty"><span class="material-symbols-outlined">description</span><strong>Results are unavailable</strong><p>Results will appear when the service is connected.</p></div></section>
+﻿<app-success-toast />
 
-<dialog #editDialog class="result-dialog" aria-labelledby="result-dialog-title">
-  <header class="dialog-header"><span class="dialog-icon">+</span><div><h2 id="result-dialog-title">Enter Student Result</h2><p>Marks automatically compute Grade &amp; Grade Point on the active CBCS scale</p></div><button type="button" class="close" aria-label="Close" (click)="editDialog.close()">&times;</button></header>
-  <form [formGroup]="editForm" class="result-form">
-    <div class="form-grid"><label class="span-two">Student Name <em>*</em><input formControlName="student" placeholder="e.g., Siddharth Kulkarni"></label><label>Roll / Seat Number <em>*</em><input formControlName="roll" placeholder="E.G., MCA25-401"></label>
-      <label>Course / Programme<select formControlName="course"><option value="">Select course</option></select></label><label>Semester<select formControlName="semester"><option value="">Select semester</option></select></label><label>Examination<select formControlName="examination"><option value="">Select examination</option></select></label>
-      <label class="span-two">Subject Name &amp; Code <em>*</em><input formControlName="subject" placeholder="e.g., Distributed Systems &amp; Cloud (MCA-402)"></label><label>Subject Credits<input type="number" formControlName="credits" placeholder="—"></label>
-      <label>Marks Obtained <em>*</em><input type="number" formControlName="marks" placeholder="—"></label><label>Maximum Marks<input type="number" formControlName="maxMarks" placeholder="—"></label><label>Publication Status<select formControlName="status"><option value="draft">Draft</option></select></label>
+<nav class="breadcrumb">Admin Portal <span>›</span> Academic Operations <span>›</span> <strong>Results &amp; Grades</strong></nav>
+
+<header class="hero">
+  <div class="hero-title">
+    <span class="hero-icon material-symbols-outlined">analytics</span>
+    <div>
+      <h1>Results &amp; Grades <span class="scale-badge">10-Point CBCS Grading</span></h1>
+      <p>Generate, approve, publish and lock semester results.</p>
     </div>
-    <div class="grade-preview"><div><strong>Auto-calculated grade preview</strong><p>Grade calculation is unavailable until the grading service is connected.</p></div><div class="grade-value"><span>Grade</span><b>—</b></div><div class="grade-value"><span>Grade Point</span><b>—</b></div></div>
-    <div class="dialog-actions"><button type="button" class="neutral" (click)="editDialog.close()">Cancel</button><button type="button" class="primary" disabled title="Results service is not available">Save Result Record</button></div>
-  </form>
+  </div>
+  <div class="hero-actions">
+    <button type="button" class="secondary" (click)="openScaleDialog()">
+      <span class="material-symbols-outlined">format_list_bulleted</span> Grade Scale
+    </button>
+  </div>
+</header>
+
+<!-- Filters -->
+<section class="filter-bar" aria-label="Results filter">
+  <label>Academic Year
+    <select [(ngModel)]="selectedYearId">
+      <option value="">— Select year —</option>
+      @for (y of years(); track y.id) {
+        <option [value]="y.id">{{ y.name }}</option>
+      }
+    </select>
+  </label>
+  <label>Course
+    <select [(ngModel)]="selectedCourseId" (change)="onCourseChange()">
+      <option value="">— Select course —</option>
+      @for (c of courses(); track c.id) {
+        <option [value]="c.id">{{ c.name }}</option>
+      }
+    </select>
+  </label>
+  <label>Semester
+    <select [(ngModel)]="selectedSemesterId">
+      <option value="">— Select semester —</option>
+      @for (s of semesters(); track s.id) {
+        <option [value]="s.id">{{ s.name }}</option>
+      }
+    </select>
+  </label>
+  <div class="filter-actions">
+    <button type="button" class="secondary" (click)="loadReport()" [disabled]="loadingReport()">
+      <span class="material-symbols-outlined">search</span>
+      {{ loadingReport() ? 'Loading…' : 'Load Report' }}
+    </button>
+    <button type="button" class="primary" (click)="generateBulk()" [disabled]="generatingBulk()">
+      <span class="material-symbols-outlined">auto_fix_high</span>
+      {{ generatingBulk() ? 'Generating…' : 'Generate All' }}
+    </button>
+    <button type="button" class="publish-btn" (click)="publishBulk()" [disabled]="generatingBulk()">
+      <span class="material-symbols-outlined">verified</span>
+      Publish Approved
+    </button>
+  </div>
+</section>
+
+@if (actionError()) {
+  <p class="page-error" role="alert">{{ actionError() }}</p>
+}
+
+@if (bulkResults().length) {
+  <section class="bulk-summary" aria-label="Bulk generation summary">
+    <strong>Bulk generation result</strong>
+    <ul>
+      @for (r of bulkResults(); track r.studentId) {
+        <li [class.error-row]="r.error">
+          Student #{{ r.studentId }} —
+          @if (r.error) { <span class="err">{{ r.error }}</span> }
+          @else { Result #{{ r.semesterResultId }} generated }
+        </li>
+      }
+    </ul>
+  </section>
+}
+
+<!-- Summary cards -->
+<section class="summaries" aria-label="Results summary">
+  <article>
+    <div>
+      <span>Total Results</span>
+      <strong>{{ reportLoaded() ? totalResults : '—' }}</strong>
+      <small>{{ reportLoaded() ? 'Loaded' : 'Load report to view' }}</small>
+    </div>
+    <span class="metric-icon material-symbols-outlined">description</span>
+  </article>
+  <article>
+    <div>
+      <span>Draft Results</span>
+      <strong>{{ reportLoaded() ? draftCount : '—' }}</strong>
+      <small>Pending approval</small>
+    </div>
+    <span class="metric-icon amber material-symbols-outlined">edit_document</span>
+  </article>
+  <article>
+    <div>
+      <span>Published</span>
+      <strong>{{ reportLoaded() ? publishedCount : '—' }}</strong>
+      <small>Visible to students</small>
+    </div>
+    <span class="metric-icon green material-symbols-outlined">verified</span>
+  </article>
+</section>
+
+<!-- Report table -->
+<section class="directory">
+  <div class="directory-header">
+    <div>
+      <h2>Results Directory</h2>
+      <p>Approve, publish, lock or view full transcripts per student.</p>
+    </div>
+  </div>
+
+  @if (reportError()) {
+    <div class="empty">
+      <span class="material-symbols-outlined">error</span>
+      <strong>{{ reportError() }}</strong>
+      <button type="button" class="secondary retry-btn" (click)="loadReport()">Retry</button>
+    </div>
+  } @else if (loadingReport()) {
+    <div class="empty">
+      <span class="material-symbols-outlined spin">progress_activity</span>
+      <strong>Loading results…</strong>
+    </div>
+  } @else if (!reportLoaded()) {
+    <div class="empty">
+      <span class="material-symbols-outlined">analytics</span>
+      <strong>Select a semester and load the report</strong>
+      <p>Results will appear here once you apply filters above.</p>
+    </div>
+  } @else if (!reportRows().length) {
+    <div class="empty">
+      <span class="material-symbols-outlined">description</span>
+      <strong>No results found</strong>
+      <p>No semester results exist for the selected filters. Use Generate All to create them.</p>
+    </div>
+  } @else {
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Student</th>
+            <th>Enrolment No.</th>
+            <th>SGPA</th>
+            <th>Credits Earned</th>
+            <th>Pass / Fail / Absent</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of reportRows(); track row.semester_result_id) {
+            <tr>
+              <td>{{ row.student_name }}</td>
+              <td class="mono">{{ row.enrollment_no }}</td>
+              <td class="numeric">{{ row.sgpa !== null ? (row.sgpa | number:'1.2-2') : '—' }}</td>
+              <td class="numeric">{{ row.total_credits_earned | number:'1.0-1' }} / {{ row.total_credits_registered | number:'1.0-1' }}</td>
+              <td class="counts">
+                <span class="badge pass">{{ row.pass_count }} P</span>
+                <span class="badge fail">{{ row.fail_count }} F</span>
+                <span class="badge absent">{{ row.absent_count }} A</span>
+              </td>
+              <td><span class="status-chip" [attr.data-status]="row.status">{{ statusLabel(row.status) }}</span></td>
+              <td class="actions-cell">
+                @if (row.status === 'draft' || row.status === 'under_review') {
+                  <button type="button" class="act-btn approve"
+                    [disabled]="actioning() === row.semester_result_id"
+                    (click)="approveResult(row.semester_result_id)">
+                    {{ actioning() === row.semester_result_id ? '…' : 'Approve' }}
+                  </button>
+                }
+                @if (row.status === 'approved') {
+                  <button type="button" class="act-btn publish"
+                    [disabled]="actioning() === row.semester_result_id"
+                    (click)="publishResult(row.semester_result_id)">
+                    {{ actioning() === row.semester_result_id ? '…' : 'Publish' }}
+                  </button>
+                }
+                @if (row.status === 'published') {
+                  <button type="button" class="act-btn lock"
+                    [disabled]="actioning() === row.semester_result_id"
+                    (click)="lockResult(row.semester_result_id)">
+                    {{ actioning() === row.semester_result_id ? '…' : 'Lock' }}
+                  </button>
+                }
+                <button type="button" class="act-btn view" (click)="openTranscript(row)">Transcript</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
+
+<!-- Transcript dialog -->
+<dialog #transcriptDialog class="transcript-dialog" aria-labelledby="transcript-title">
+  <header class="dialog-header">
+    <span class="dialog-icon material-symbols-outlined">school</span>
+    <div>
+      <h2 id="transcript-title">Student Transcript</h2>
+      <p>{{ transcriptStudentName }}</p>
+    </div>
+    <button type="button" class="close" aria-label="Close" (click)="transcriptDialog.close()">&times;</button>
+  </header>
+  <div class="transcript-body">
+    @if (loadingTranscript()) {
+      <p class="loading-msg">Loading transcript…</p>
+    } @else if (transcriptError()) {
+      <p class="error-msg" role="alert">{{ transcriptError() }}</p>
+    } @else if (transcript(); as t) {
+      @if (t.cgpa) {
+        <div class="cgpa-bar">
+          <span>Cumulative GPA</span>
+          <strong>{{ t.cgpa.cgpa !== null ? (t.cgpa.cgpa | number:'1.2-2') : '—' }}</strong>
+          <span class="cgpa-credits">{{ t.cgpa.total_credits_earned | number:'1.0-1' }} / {{ t.cgpa.total_credits_registered | number:'1.0-1' }} credits</span>
+        </div>
+      }
+      @for (sem of t.semesters; track sem.id) {
+        <details open class="sem-block">
+          <summary>
+            {{ sem.academic_year_name }} · {{ sem.semester_name }}
+            @if (sem.sgpa !== null) { · SGPA {{ sem.sgpa | number:'1.2-2' }} }
+            <span class="status-chip sm" [attr.data-status]="sem.status">{{ statusLabel(sem.status) }}</span>
+          </summary>
+          <div class="table-scroll inner">
+            <table>
+              <thead>
+                <tr><th>Subject</th><th>Code</th><th>Credits</th><th>%</th><th>Grade</th><th>GP</th><th>Earned</th><th>Result</th></tr>
+              </thead>
+              <tbody>
+                @for (sg of sem.subjects; track sg.id) {
+                  <tr>
+                    <td>{{ sg.subject_name }}</td>
+                    <td class="mono">{{ sg.subject_code }}</td>
+                    <td class="numeric">{{ sg.credits }}</td>
+                    <td class="numeric">{{ sg.percentage !== null ? (sg.percentage | number:'1.1-1') + '%' : '—' }}</td>
+                    <td class="grade">{{ sg.grade_letter ?? '—' }}</td>
+                    <td class="numeric">{{ sg.grade_points !== null ? (sg.grade_points | number:'1.1-1') : '—' }}</td>
+                    <td class="numeric">{{ sg.credits_earned }}</td>
+                    <td><span class="status-chip sm" [attr.data-result]="sg.result_status">{{ resultLabel(sg.result_status) }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </details>
+      } @empty {
+        <p class="empty-msg">No published semester results found.</p>
+      }
+    }
+  </div>
+  <div class="dialog-footer">
+    <button type="button" class="primary" (click)="transcriptDialog.close()">Close</button>
+  </div>
 </dialog>
-<dialog #gradeScaleDialog class="scale-dialog" aria-labelledby="scale-title">
-  <header class="dialog-header"><div><h2 id="scale-title">10-Point CBCS Grading Scale</h2><p>Reference thresholds for grade &amp; SGPA/CGPA calculation</p></div><button type="button" class="close" aria-label="Close" (click)="gradeScaleDialog.close()">&times;</button></header>
-  <div class="scale-body"><div class="table-wrap"><table><thead><tr><th>Grade</th><th>Marks % Range</th><th>Grade Point</th><th>Classification</th></tr></thead><tbody><tr *ngFor="let item of scale"><td class="grade">{{item.grade}}</td><td>{{item.range}}</td><td class="points">{{item.point}}</td><td>{{item.classification}}</td></tr></tbody></table></div><p class="scale-note">Reference only; the institution’s active grading scale is not connected.</p><div class="scale-footer"><button type="button" class="primary" (click)="gradeScaleDialog.close()">Done</button></div></div>
+
+<!-- Grade scale dialog -->
+<dialog #scaleDialog class="scale-dialog" aria-labelledby="scale-title">
+  <header class="dialog-header">
+    <div>
+      <h2 id="scale-title">Active Grading Scales</h2>
+      <p>Configured CBCS grade bands and point thresholds</p>
+    </div>
+    <button type="button" class="close" aria-label="Close" (click)="scaleDialog.close()">&times;</button>
+  </header>
+  <div class="scale-body">
+    @if (loadingScales()) {
+      <p>Loading scales…</p>
+    } @else {
+      @for (scale of scales(); track scale.id) {
+        <h3>{{ scale.name }} @if (scale.is_default) { <span class="default-badge">Default</span> }</h3>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Grade</th><th>Min %</th><th>Max %</th><th>Grade Points</th><th>Pass?</th></tr></thead>
+            <tbody>
+              @for (band of scale.bands; track band.id) {
+                <tr>
+                  <td class="grade">{{ band.grade_letter }}</td>
+                  <td class="numeric">{{ band.min_percentage }}</td>
+                  <td class="numeric">{{ band.max_percentage }}</td>
+                  <td class="numeric">{{ band.grade_points }}</td>
+                  <td>{{ band.is_pass ? 'Yes' : 'No' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @empty {
+        <p>No grading scales configured.</p>
+      }
+    }
+    <div class="scale-footer"><button type="button" class="primary" (click)="scaleDialog.close()">Done</button></div>
+  </div>
 </dialog>

@@ -89,10 +89,64 @@ export interface AcademicCalendarResponse {
   };
 }
 
+export interface ProgramSubject {
+  id: number;
+  code: string;
+  name: string;
+  credits: number;
+  type: 'theory' | 'practical' | 'theory_practical';
+  classification: 'core' | 'elective';
+}
+
+export interface ProgramSemester {
+  id: number;
+  title: string;
+  number: number | null;
+  startDate: string | null;
+  endDate: string | null;
+  status: 'current' | 'completed' | null;
+  completedAt: string | null;
+  subjects: ProgramSubject[];
+}
+
+export interface StudentProgram {
+  program: {
+    code: string;
+    title: string;
+    type: 'bachelor' | 'master' | 'phd';
+    durationYears: number;
+    totalSemesters: number;
+    department: string;
+    status: 'enrolled' | 'graduated';
+    description: string | null;
+  };
+  enrollment: {
+    number: string;
+    enrollmentDate: string;
+    academicYear: string;
+    section: string | null;
+    batch: string | null;
+  };
+  credits: {
+    total: number | null;
+    earned: number | null;
+    remaining: number | null;
+    cgpa: number | null;
+  };
+  progress: { percentage: number | null };
+  currentSemester: ProgramSemester | null;
+  semesters: ProgramSemester[];
+  curriculumVersion: { title: string; number: number } | null;
+  outcomes: string[];
+  documents: { id: 'curriculum'; title: string }[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class StudentPortalService {
   private readonly http = inject(HttpClient);
   private readonly url = `${API_BASE_URL}/student-portal`;
+  private readonly programUrl = `${this.url}/my-program`;
+  readonly curriculumUrl = `${this.programUrl}/curriculum`;
 
   /**
    * Get authenticated student's enrolled subjects for current semester
@@ -107,6 +161,13 @@ export class StudentPortalService {
   getMyCurriculum() {
     return this.http.get<MyCurriculumResponse>(`${this.url}/my-curriculum`, { withCredentials: true });
   }
+
+  getMyProgram() {
+  return this.http.get<{ success: boolean; data: StudentProgram | null }>(
+    this.programUrl,
+    { withCredentials: true }
+  );
+}
 
   /**
    * Get academic calendar for the student's enrollment

@@ -1,6 +1,6 @@
 ﻿import { Component, computed, ElementRef, HostListener, inject, signal, viewChild, DestroyRef } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { DOCUMENT, NgTemplateOutlet, TitleCasePipe } from '@angular/common';
+import { DOCUMENT, DatePipe, NgTemplateOutlet, TitleCasePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Observable, Subject, catchError, distinctUntilChanged, filter, map, of, startWith, switchMap, timer } from 'rxjs';
@@ -8,6 +8,7 @@ import { API_BASE_URL } from '../../core/api-config';
 import { AcademicYearService } from '../../core/services/academic-year.service';
 import { DashboardService, DashboardYear } from '../../core/services/dashboard.service';
 import { AuthService, Role } from '../../core/services/auth.service';
+import { authGuard } from '../../core/guards/auth.guard';
 
 interface NavItem { label: string; icon: string; path?: string; available?: boolean; }
 interface NavSection { label: string; items: NavItem[]; }
@@ -20,61 +21,127 @@ const searchModules = {
 interface SearchRecord { id: number; name: string; code: string | null; }
 interface SearchGroup { module: keyof typeof searchModules; records: SearchRecord[]; }
 interface SearchState { loading: boolean; groups: SearchGroup[]; error?: string; }
+interface NotificationItem { id: string; category: string; title: string; message: string; created_at: string; read_at: string | null; navigation_path: string | null; }
 
 const overview: NavItem = { label: 'Dashboard', icon: 'dashboard', available: true };
 
 const navigation: Record<Role, NavSection[]> = {
   admin: [
     { label: 'OVERVIEW', items: [{ ...overview, icon: 'home', path: '/admin/dashboard' }, { label: 'Recent Activity', icon: 'history', path: '/admin/activity-history' }] },
-    { label: 'ACADEMIC MANAGEMENT', items: [ { label: 'Academic Years', icon: 'event', path: '/admin/academic-years' }, { label: 'Departments', icon: 'account_balance', path: '/admin/departments' }, { label: 'Courses & Programs', icon: 'menu_book', path: '/admin/courses' }, { label: 'Semesters', icon: 'date_range', path: '/admin/semesters' }, { label: 'Sections & Batches', icon: 'groups', path: '/admin/sections-batches' }, { label: 'Subjects', icon: 'library_books', path: '/admin/subjects' }, { label: 'Subject Allocation', icon: 'assignment_ind', path: '/admin/subject-allocation' }, { label: 'Academic Calendar', icon: 'calendar_month', path: '/admin/academic-calendar' } ] },
-    { label: 'PEOPLE MANAGEMENT', items: [ { label: 'Students & Admissions', icon: 'school', path: '/admin/students' }, { label: 'Faculty', icon: 'badge', path: '/admin/faculty' }, { label: 'Designations', icon: 'work', path: '/admin/designations' }, { label: 'Parents', icon: 'family_restroom', path: '/admin/parents' }, { label: 'User Accounts', icon: 'manage_accounts', path: '/admin/user-accounts' }, { label: 'Roles & Permissions', icon: 'admin_panel_settings', path: '/admin/roles-permissions' } ] },
-    { label: 'ACADEMIC OPERATIONS', items: [ { label: 'Attendance', icon: 'fact_check', path: '/admin/attendance' }, { label: 'Examinations', icon: 'quiz', path: '/admin/examinations' }, { label: 'Results & Grades', icon: 'grade', path: '/admin/results-grades' }, { label: 'Assignments', icon: 'assignment', path: '/admin/assignments' }, { label: 'Timetable', icon: 'calendar_month', path: '/admin/timetable' } ] },
-    { label: 'FEES & FINANCE', items: [ { label: 'Fee Structure', icon: 'receipt_long', path: '/admin/fee-structure' }, { label: 'Fee Collection', icon: 'payments', path: '/admin/fee-collection' }, { label: 'Payment History & Receipts', icon: 'receipt', path: '/admin/payment-history' } ] },
-    { label: 'COMMUNICATION', items: [ { label: 'Notices & Announcements', icon: 'campaign', path: '/admin/notices' }, { label: 'Notifications', icon: 'notifications', path: '/admin/notifications' } ] },
-    { label: 'ANALYTICS & REPORTS', items: [ { label: 'Student Performance', icon: 'monitoring', path: '/admin/student-performance' }, { label: 'Attendance Analytics', icon: 'bar_chart', path: '/admin/attendance-analytics' }, { label: 'Examination Reports', icon: 'summarize', path: '/admin/examination-reports' }, { label: 'Fee Reports', icon: 'description', path: '/admin/fee-reports' }, { label: 'Faculty Reports', icon: 'contact_page', path: '/admin/faculty-reports' } ] },
-    { label: 'SYSTEM & SECURITY', items: [ { label: 'System Settings', icon: 'settings', path: '/admin/system-settings' }, { label: 'Audit Logs', icon: 'security', path: '/admin/audit-logs' } ] }
+    { label: 'ACADEMIC MANAGEMENT', items: [{ label: 'Academic Years', icon: 'event', path: '/admin/academic-years' }, { label: 'Departments', icon: 'account_balance', path: '/admin/departments' }, { label: 'Courses & Programs', icon: 'menu_book', path: '/admin/courses' }, { label: 'Semesters', icon: 'date_range', path: '/admin/semesters' }, { label: 'Sections & Batches', icon: 'groups', path: '/admin/sections-batches' }, { label: 'Subjects', icon: 'library_books', path: '/admin/subjects' }, { label: 'Curriculum Management', icon: 'account_tree', path: '/admin/curriculum-management' }, { label: 'Subject Allocation', icon: 'assignment_ind', path: '/admin/subject-allocation' }, { label: 'Academic Calendar', icon: 'calendar_month', path: '/admin/academic-calendar' }, { label: 'Academic Progression', icon: 'trending_up', path: '/admin/academic-progression' }] },
+    {
+      label: 'PEOPLE MANAGEMENT',
+      items: [
+        { label: 'Students & Admissions', icon: 'school', path: '/admin/students' },
+        { label: 'Faculty', icon: 'badge', path: '/admin/faculty' },
+        { label: 'Designations', icon: 'work', path: '/admin/designations' },
+        { label: 'Parents', icon: 'family_restroom', path: '/admin/parents' },
+        { label: 'User Accounts', icon: 'manage_accounts', path: '/admin/user-accounts' },
+        { label: 'Mentor Allocation', icon: 'supervisor_account', path: '/admin/mentor-allocation' },
+        { label: 'Faculty Responsibilities', icon: 'assignment_ind', path: '/admin/faculty-responsibilities' },
+      ],
+    },
+    {
+      label: 'ACADEMIC OPERATIONS',
+      items: [
+        { label: 'Attendance', icon: 'fact_check', path: '/admin/attendance' },
+        { label: 'Examinations', icon: 'quiz', path: '/admin/examinations' },
+        { label: 'Results & Grades', icon: 'grade', path: '/admin/results-grades' },
+        { label: 'Assignments', icon: 'assignment', path: '/admin/assignments' },
+        { label: 'Timetable', icon: 'calendar_month', path: '/admin/timetable' },
+        { label: 'Study Materials', icon: 'menu_book', path: '/admin/study-materials' },
+        { label: 'Internal Assessments', icon: 'quiz', path: '/admin/internal-assessments' },
+      ],
+    },
+    {
+      label: 'STUDENT SERVICES',
+      items: [
+        { label: 'Student Mentoring', icon: 'psychology', path: '/admin/student-mentoring' },
+        { label: 'Academic Requests', icon: 'request_page', path: '/admin/academic-requests' },
+        { label: 'Document Management', icon: 'folder_managed', path: '/admin/document-management' },
+      ],
+    },
+    { label: 'FEES & FINANCE', items: [{ label: 'Fee Structure', icon: 'receipt_long', path: '/admin/fee-structure' }, { label: 'Fee Collection', icon: 'payments', path: '/admin/fee-collection' }, { label: 'Payment History & Receipts', icon: 'receipt', path: '/admin/payment-history' }] },
+    {
+      label: 'COMMUNICATION',
+      items: [
+        { label: 'Notices & Announcements', icon: 'campaign', path: '/admin/notices' },
+        { label: 'Notifications', icon: 'notifications', path: '/admin/notifications' },
+        { label: 'Messages', icon: 'forum', path: '/admin/messages' },
+      ],
+    },
+    {
+      label: 'ANALYTICS & REPORTS',
+      items: [
+        { label: 'Student Performance', icon: 'monitoring', path: '/admin/student-performance' },
+        { label: 'Attendance Analytics', icon: 'bar_chart', path: '/admin/attendance-analytics' },
+        { label: 'Examination Reports', icon: 'summarize', path: '/admin/examination-reports' },
+        { label: 'Fee Reports', icon: 'description', path: '/admin/fee-reports' },
+        { label: 'Faculty Reports', icon: 'contact_page', path: '/admin/faculty-reports' },
+        { label: 'Admission Reports', icon: 'assessment', path: '/admin/admission-reports' },
+      ],
+    },
+    {
+      label: 'SYSTEM & SECURITY',
+      items: [
+        { label: 'System Settings', icon: 'settings', path: '/admin/system-settings' },
+        { label: 'Audit Logs', icon: 'security', path: '/admin/audit-logs' },
+        { label: 'Session Management', icon: 'devices', path: '/admin/session-management' },
+        { label: 'Roles & Permissions', icon: 'admin_panel_settings', path: '/admin/roles-permissions' },
+      ],
+    },
   ],
   faculty: [
     { label: 'OVERVIEW', items: [overview] },
-    { label: 'ACADEMICS', items: [ { label: 'My Subjects', icon: 'library_books', path: '/faculty/my-subjects', available: true }, { label: 'My Classes', icon: 'co_present' }, { label: 'Students', icon: 'school' }, { label: 'Attendance', icon: 'fact_check' }, { label: 'Timetable', icon: 'calendar_month' }, { label: 'Examinations', icon: 'quiz' }, { label: 'Assignments', icon: 'assignment' }, { label: 'Notices', icon: 'campaign' } ] }
+    { label: 'ACADEMICS', items: [{ label: 'My Subjects', icon: 'library_books', path: '/faculty/my-subjects', available: true }, { label: 'My Classes', icon: 'co_present' }, { label: 'Students', icon: 'school', path: '/faculty/students', available: true }, { label: 'Attendance', icon: 'fact_check' }, { label: 'Timetable', icon: 'calendar_month', path: '/faculty/timetable', available: true }, { label: 'Examinations', icon: 'quiz' }, { label: 'Assignments', icon: 'assignment' }, { label: 'Notices', icon: 'campaign', path: '/faculty/notices', available: true }, { label: 'Notifications', icon: 'notifications', path: '/faculty/notifications', available: true }, { label: 'Shared Documents', icon: 'folder', path: '/faculty/shared-documents', available: true }] }
   ],
   student: [
     { label: 'OVERVIEW', items: [{ ...overview, icon: 'dashboard', path: '/student/dashboard', available: true }] },
-    { label: 'MY ACADEMICS', items: [
-      { label: 'My Program', icon: 'school', path: '/student/my-program', available: true },
-      { label: 'My Subjects', icon: 'library_books', path: '/student/my-subjects', available: true },
-      { label: 'My Timetable', icon: 'calendar_month', path: '/student/my-timetable', available: true },
-      { label: 'My Attendance', icon: 'fact_check', path: '/student/my-attendance', available: true },
-      { label: 'Academic Calendar', icon: 'event', path: '/student/academic-calendar', available: true }
-    ] },
-    { label: 'LEARNING & ASSESSMENT', items: [
-      { label: 'Study Materials', icon: 'menu_book', path: '/student/study-materials', available: true },
-      { label: 'Assignments', icon: 'assignment', path: '/student/assignments', available: true },
-      { label: 'Internal Assessments', icon: 'quiz', path: '/student/internal-assessments', available: true },
-      { label: 'Examinations', icon: 'school', path: '/student/examinations', available: true },
-      { label: 'Results & Grades', icon: 'grade', path: '/student/results-grades', available: true }
-    ] },
-    { label: 'FEES & FINANCE', items: [
-      { label: 'My Fees', icon: 'payments', path: '/student/my-fees', available: true },
-      { label: 'Payment History', icon: 'receipt_long', path: '/student/payment-history', available: true }
-    ] },
-    { label: 'STUDENT SERVICES', items: [
-      { label: 'Academic Requests', icon: 'request_page', path: '/student/academic-requests', available: true },
-      { label: 'Mentoring & Guidance', icon: 'psychology', path: '/student/mentoring-guidance', available: true },
-      { label: 'My Documents', icon: 'folder', path: '/student/my-documents', available: true },
-      { label: 'Help & Support', icon: 'support_agent', path: '/student/help-support', available: true }
-    ] },
-    { label: 'COMMUNICATION', items: [
-      { label: 'Notices & Announcements', icon: 'campaign', path: '/student/notices', available: true },
-      { label: 'Notifications', icon: 'notifications', path: '/student/notifications', available: true }
-    ] }
+    {
+      label: 'MY ACADEMICS', items: [
+        { label: 'My Program', icon: 'school', path: '/student/my-program', available: true },
+        { label: 'My Subjects', icon: 'library_books', path: '/student/my-subjects', available: true },
+        { label: 'My Timetable', icon: 'calendar_month', path: '/student/my-timetable', available: true },
+        { label: 'My Attendance', icon: 'fact_check', path: '/student/my-attendance', available: true },
+      { label: 'Academic Calendar', icon: 'event', path: '/student/academic-calendar', available: true },
+      ]
+    },
+    {
+      label: 'LEARNING & ASSESSMENT', items: [
+        { label: 'Study Materials', icon: 'menu_book', path: '/student/study-materials', available: true },
+        { label: 'Assignments', icon: 'assignment', path: '/student/assignments', available: true },
+        { label: 'Internal Assessments', icon: 'quiz', path: '/student/internal-assessments', available: true },
+        { label: 'Examinations', icon: 'school', path: '/student/examinations', available: true },
+        { label: 'Results & Grades', icon: 'grade', path: '/student/results-grades', available: true }
+      ]
+    },
+    {
+      label: 'FEES & FINANCE', items: [
+        { label: 'My Fees', icon: 'payments', path: '/student/my-fees', available: true },
+        { label: 'Payment History', icon: 'receipt_long', path: '/student/payment-history', available: true }
+      ]
+    },
+    {
+      label: 'STUDENT SERVICES', items: [
+        { label: 'Academic Requests', icon: 'request_page', path: '/student/academic-requests', available: true },
+        { label: 'Mentoring & Guidance', icon: 'psychology', path: '/student/mentoring-guidance', available: true },
+        { label: 'My Documents', icon: 'folder', path: '/student/my-documents', available: true },
+        { label: 'Help & Support', icon: 'support_agent', path: '/student/help-support', available: true }
+      ]
+    },
+    {
+      label: 'COMMUNICATION', items: [
+        { label: 'Notices & Announcements', icon: 'campaign', path: '/student/notices', available: true },
+        { label: 'Notifications', icon: 'notifications', path: '/student/notifications', available: true }
+      ]
+    }
   ],
-  parent: [ { label: 'OVERVIEW', items: [overview] }, { label: 'MY FAMILY', items: [ { label: 'My Children', icon: 'family_restroom' }, { label: 'Attendance', icon: 'fact_check' }, { label: 'Academic Performance', icon: 'monitoring' }, { label: 'Fees', icon: 'payments' }, { label: 'Notices', icon: 'campaign' } ] } ]
+  parent: [{ label: 'OVERVIEW', items: [overview] }, { label: 'MY FAMILY', items: [{ label: 'My Children', icon: 'family_restroom', path: '/parent/children', available: true }, { label: 'Attendance', icon: 'fact_check' }, { label: 'Academic Performance', icon: 'monitoring' }, { label: 'Fees', icon: 'payments' }, { label: 'Notices', icon: 'campaign', path: '/parent/notices', available: true }, { label: 'Notifications', icon: 'notifications', path: '/parent/notifications', available: true }, { label: 'Shared Documents', icon: 'folder', path: '/parent/shared-documents', available: true }] }]
 };
 
 @Component({
   selector: 'app-dashboard-layout',
-  imports: [NgTemplateOutlet, TitleCasePipe, RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [NgTemplateOutlet, TitleCasePipe, DatePipe, RouterOutlet, RouterLink, RouterLinkActive],
   templateUrl: './dashboard-layout.html',
   styleUrl: './dashboard-layout.css'
 })
@@ -104,13 +171,13 @@ export class DashboardLayout {
       this.profileOpen.set(false);
       const currentUrl = this.router.url.split('?')[0];
       let section: NavSection | undefined;
-      
+
       if (this.role() === 'admin') {
         section = navigation.admin.find(group => group.items.some(item => item.path === currentUrl));
       } else if (this.role() === 'student') {
         section = navigation.student.find(group => group.items.some(item => item.path === currentUrl));
       }
-      
+
       if (section) this.expandedGroups.update(current => new Set([...current, section!.label]));
     });
   }
@@ -154,6 +221,61 @@ export class DashboardLayout {
 
   readonly notificationsOpen = signal(false);
   readonly navbarNotificationsOpen = signal(false);
+  // Header notification bell: unread count + recent notifications from the shared /notifications API.
+  readonly navbarNotificationItems = signal<NotificationItem[]>([]);
+  readonly navbarNotificationUnread = signal(0);
+  readonly navbarNotificationLoading = signal(false);
+  readonly navbarNotificationError = signal('');
+  private navbarNotificationLoaded = false;
+
+  loadNavbarNotifications(): void {
+    if (this.navbarNotificationLoading()) return;
+    this.navbarNotificationLoading.set(true);
+    this.http.get<{ success: boolean; data: NotificationItem[]; total: number; unread_count: number }>(`${API_BASE_URL}/notifications`, {
+      params: { page: 1, limit: 6 }, withCredentials: true,
+    }).subscribe({
+      next: r => {
+        this.navbarNotificationItems.set(Array.isArray(r.data) ? r.data : []);
+        this.navbarNotificationUnread.set(r.unread_count ?? 0);
+        this.navbarNotificationError.set('');
+        this.navbarNotificationLoading.set(false);
+        this.navbarNotificationLoaded = true;
+      },
+      error: () => {
+        this.navbarNotificationLoading.set(false);
+        this.navbarNotificationError.set('Notifications are unavailable right now.');
+        this.navbarNotificationLoaded = true;
+      },
+    });
+  }
+
+  markNavbarNotification(item: NotificationItem, event: Event): void {
+    event.stopPropagation();
+    if (item.read_at) return;
+    const [kind, id] = item.id.split(':');
+    this.http.post(`${API_BASE_URL}/notifications/${kind}/${id}/read`, null, { withCredentials: true }).subscribe({
+      next: () => { item.read_at = new Date().toISOString(); this.navbarNotificationUnread.update(v => Math.max(0, v - 1)); },
+      error: () => this.navbarNotificationError.set('Could not update notification.'),
+    });
+  }
+
+  markNavbarAllRead(event: Event): void {
+    event.stopPropagation();
+    this.http.post(`${API_BASE_URL}/notifications/read-all`, null, { withCredentials: true }).subscribe({
+      next: () => { this.navbarNotificationItems.update(items => items.map(item => ({ ...item, read_at: item.read_at ?? new Date().toISOString() }))); this.navbarNotificationUnread.set(0); },
+      error: () => this.navbarNotificationError.set('Could not update notifications.'),
+    });
+  }
+
+  navbarNotificationPath(path: string | null): string | null {
+    return path && /^\/(admin|faculty|student|parent)\/[a-z0-9/-]+$/.test(path) ? path : null;
+  }
+
+  openRecordPath(path: string): void {
+    if (!this.navbarNotificationPath(path)) return;
+    void this.router.navigateByUrl(path);
+    this.navbarNotificationsOpen.set(false);
+  }
   readonly yearsOpen = signal(false);
   readonly years = signal<DashboardYear[]>([]);
   readonly yearsLoading = signal(false);
@@ -351,6 +473,7 @@ export class DashboardLayout {
     this.closeNavbarPanels();
     this.notificationsOpen.set(false);
     state.set(open);
+    if (panel === 'notifications' && open) this.loadNavbarNotifications();
   }
 
   @HostListener('document:click', ['$event.target'])

@@ -37,8 +37,20 @@ async function createConfig(data, auth) {
   const c = await db.getConnection();
   try {
     await c.beginTransaction();
-    // Verify ownership
-    await assertFacultyOwnsAllocation(c, data.subject_allocation_id, auth.id);
+    if (auth.role === 'faculty') {
+      await assertFacultyOwnsAllocation(c, data.subject_allocation_id, auth.id);
+    } else if (auth.role !== 'admin') {
+      throw fail(403, 'Forbidden.');
+    }
+    const [[allocation]] = await c.execute(
+      `SELECT sa.id FROM subject_allocations sa
+       JOIN course_subjects cs ON cs.id = sa.course_subject_id
+       JOIN sections sec ON sec.id = sa.section_id
+       WHERE sa.id = ? AND sa.status = 'active' AND sec.academic_year_id = ?
+         AND sec.course_id = cs.course_id AND sec.semester_id = cs.semester_id`,
+      [data.subject_allocation_id, data.academic_year_id]
+    );
+    if (!allocation) throw fail(400, 'The allocation does not match the academic year.');
 
     const [result] = await c.execute(
       `INSERT INTO internal_assessment_configs
@@ -113,6 +125,55 @@ async function addComponent(configId, data, auth) {
   }
 }
 
+async function updateConfig(configId, data, auth) {
+  const c = await db.getConnection();
+  try {
+    await c.beginTransaction();
+    const [[cfg]] = await c.execute('SELECT id, created_by, status, subject_allocation_id FROM internal_assessment_configs WHERE id = ? FOR UPDATE', [configId]);
+    if (!cfg) throw fail(404, 'Assessment config not found.');
+    if (auth.role !== 'admin') {
+      if (cfg.created_by !== auth.id) throw fail(403, 'Forbidden.');
+      await assertFacultyOwnsAllocation(c, cfg.subject_allocation_id, auth.id);
+    }
+    if (cfg.status !== 'draft') throw fail(409, 'Only draft configurations can be edited.');
+    await c.execute('UPDATE internal_assessment_configs SET title = ?, description = ?, total_weightage = ? WHERE id = ?',
+      [data.title, data.description || null, data.total_weightage, configId]);
+    await c.commit();
+  } catch (e) { await c.rollback(); throw e; } finally { c.release(); }
+}
+
+async function updateComponent(componentId, data, auth) {
+  const c = await db.getConnection();
+  try {
+    await c.beginTransaction();
+    const [[row]] = await c.execute(
+      `SELECT ac.id, ac.config_id, iac.created_by, iac.status, iac.subject_allocation_id
+       FROM assessment_components ac JOIN internal_assessment_configs iac ON iac.id = ac.config_id
+       WHERE ac.id = ? FOR UPDATE`, [componentId]);
+    if (!row) throw fail(404, 'Component not found.');
+    if (auth.role !== 'admin') {
+      if (row.created_by !== auth.id) throw fail(403, 'Forbidden.');
+      await assertFacultyOwnsAllocation(c, row.subject_allocation_id, auth.id);
+    }
+    if (row.status !== 'draft') throw fail(409, 'Only draft components can be edited.');
+    const [[existing]] = await c.execute('SELECT COUNT(*) AS count FROM assessment_marks WHERE component_id = ?', [componentId]);
+    if (Number(existing.count)) throw fail(409, 'A component with recorded marks cannot be edited.');
+    const [[total]] = await c.execute('SELECT COALESCE(SUM(weightage), 0) AS weight FROM assessment_components WHERE config_id = ? AND id <> ?', [row.config_id, componentId]);
+    if (Number(total.weight) + Number(data.weightage) > 100) throw fail(400, 'Component weightage exceeds 100%.');
+    if (Number(data.passing_marks || 0) > Number(data.max_marks)) throw fail(400, 'Passing marks exceed maximum marks.');
+    await c.execute(
+      `UPDATE assessment_components SET name = ?, component_type = ?, max_marks = ?, weightage = ?,
+       passing_marks = ?, is_optional = ?, sequence = ? WHERE id = ?`,
+      [data.name, data.component_type, data.max_marks, data.weightage, data.passing_marks || 0,
+        data.is_optional ? 1 : 0, data.sequence || 1, componentId]);
+    await c.commit();
+  } catch (e) {
+    await c.rollback();
+    if (e.code === 'ER_DUP_ENTRY') throw fail(409, 'Component name already exists in this config.');
+    throw e;
+  } finally { c.release(); }
+}
+
 async function publishConfig(configId, auth) {
   const c = await db.getConnection();
   try {
@@ -152,9 +213,10 @@ async function getConfig(configId, auth) {
   // admin sees all
 
   const [[config]] = await db.execute(
-    `SELECT iac.*, sa.subject_id, sa.faculty_id, ay.name AS academic_year_name
+    `SELECT iac.*, cs.subject_id, sa.faculty_id, ay.name AS academic_year_name
      FROM internal_assessment_configs iac
      JOIN subject_allocations sa ON sa.id = iac.subject_allocation_id
+     JOIN course_subjects cs ON cs.id = sa.course_subject_id
      JOIN academic_years ay ON ay.id = iac.academic_year_id
      WHERE iac.id = ? ${statusFilter}`,
     params
@@ -218,17 +280,52 @@ async function listConfigs(query, auth) {
 // Marks entry
 // ---------------------------------------------------------------------------
 
+async function getComponentRoster(componentId, auth) {
+  const [[component]] = await db.execute(
+    `SELECT ac.id, iac.subject_allocation_id, iac.academic_year_id
+     FROM assessment_components ac
+     JOIN internal_assessment_configs iac ON iac.id = ac.config_id
+     WHERE ac.id = ?`,
+    [componentId]
+  );
+  if (!component) throw fail(404, 'Assessment component not found.');
+  if (auth.role === 'faculty') {
+    await assertFacultyOwnsAllocation(db, component.subject_allocation_id, auth.id);
+  } else if (auth.role !== 'admin') {
+    throw fail(403, 'Forbidden.');
+  }
+  const [rows] = await db.execute(
+    `SELECT st.id AS studentId, st.student_id AS enrollmentNumber, ii.full_name AS studentName,
+            am.id AS markId, am.marks_obtained AS marksObtained, am.status,
+            am.remarks, am.approved_at AS approvedAt, am.locked_at AS lockedAt
+     FROM subject_allocations sa
+     JOIN course_subjects cs ON cs.id = sa.course_subject_id
+     JOIN sections sec ON sec.id = sa.section_id
+     JOIN students st ON st.section_id = sa.section_id
+       AND st.course_id = cs.course_id AND st.semester_id = cs.semester_id
+       AND st.academic_year_id = sec.academic_year_id
+       AND (sa.batch_id IS NULL OR st.batch_id = sa.batch_id)
+     JOIN institutional_identities ii ON ii.id = st.identity_id
+     LEFT JOIN assessment_marks am ON am.student_id = st.id AND am.component_id = ?
+     WHERE sa.id = ? AND st.academic_year_id = ?
+       AND st.status = 'active' AND st.enrollment_status = 'enrolled' AND ii.status = 'active'
+     ORDER BY ii.full_name, st.id`,
+    [componentId, component.subject_allocation_id, component.academic_year_id]
+  );
+  return rows;
+}
+
 async function _enterMarksCore(componentId, marksArray, auth, conn) {
   // Verify component exists and check ownership
   const [[component]] = await conn.execute(
     `SELECT ac.*, iac.created_by AS config_created_by, iac.status AS config_status,
             iac.subject_allocation_id, iac.academic_year_id,
-            sa.subject_id,
-            (SELECT s.course_id FROM subjects s WHERE s.id = sa.subject_id) AS course_id
+            cs.subject_id, cs.course_id
      FROM assessment_components ac
      JOIN internal_assessment_configs iac ON iac.id = ac.config_id
      JOIN subject_allocations sa ON sa.id = iac.subject_allocation_id
-     WHERE ac.id = ?`,
+     JOIN course_subjects cs ON cs.id = sa.course_subject_id
+     WHERE ac.id = ? FOR UPDATE`,
     [componentId]
   );
   if (!component) throw fail(404, 'Assessment component not found.');
@@ -246,6 +343,10 @@ async function _enterMarksCore(componentId, marksArray, auth, conn) {
   if (component.config_status === 'locked') {
     throw fail(409, 'Cannot enter marks for a locked assessment config.');
   }
+  const [[submission]] = await conn.execute('SELECT status FROM assessment_component_submissions WHERE component_id = ?', [componentId]);
+  if (submission && ['submitted', 'approved'].includes(submission.status)) {
+    throw fail(409, 'Submitted or approved marks cannot be edited.');
+  }
 
   if (marksArray.length > 500) throw fail(400, 'Cannot submit more than 500 marks at once.');
 
@@ -262,22 +363,30 @@ async function _enterMarksCore(componentId, marksArray, auth, conn) {
     // Verify student enrollment in the subject's academic context
     const [[enrolled]] = await conn.execute(
       `SELECT st.id FROM students st
+       JOIN institutional_identities ii ON ii.id = st.identity_id
+       JOIN subject_allocations sa ON sa.id = ?
+       JOIN course_subjects cs ON cs.id = sa.course_subject_id
+       JOIN sections sec ON sec.id = sa.section_id
        WHERE st.id = ?
-         AND st.academic_year_id = ?
+         AND st.academic_year_id = ? AND sec.academic_year_id = st.academic_year_id
+         AND st.course_id = cs.course_id AND st.semester_id = cs.semester_id
+         AND st.section_id = sa.section_id
+         AND (sa.batch_id IS NULL OR st.batch_id = sa.batch_id)
          AND st.status = 'active'
-         AND st.enrollment_status = 'enrolled'`,
-      [entry.studentId, component.academic_year_id]
+         AND st.enrollment_status = 'enrolled' AND ii.status = 'active'`,
+      [component.subject_allocation_id, entry.studentId, component.academic_year_id]
     );
     if (!enrolled) {
       throw fail(400, `Student ${entry.studentId} is not enrolled in academic year ${component.academic_year_id}.`);
     }
 
     const [[existing]] = await conn.execute(
-      'SELECT id FROM assessment_marks WHERE component_id = ? AND student_id = ?',
+      'SELECT id, approved_at, locked_at FROM assessment_marks WHERE component_id = ? AND student_id = ? FOR UPDATE',
       [componentId, entry.studentId]
     );
 
     if (existing) {
+      if (existing.approved_at || existing.locked_at) throw fail(409, 'Approved marks require an authorised correction.');
       await conn.execute(
         `UPDATE assessment_marks
          SET marks_obtained = ?, status = ?, remarks = ?, entered_by = ?, entered_at = NOW(),
@@ -349,20 +458,72 @@ async function bulkEnterMarks(componentId, marksArray, auth) {
 
 async function approveMarks(componentId, auth) {
   if (auth.role !== 'admin') throw fail(403, 'Only admins can approve marks.');
+  return changeSubmission(componentId, auth, 'approved');
+}
 
+async function getSubmission(componentId, auth) {
   const [[component]] = await db.execute(
-    'SELECT id FROM assessment_components WHERE id = ?',
-    [componentId]
-  );
+    `SELECT ac.id, iac.subject_allocation_id FROM assessment_components ac
+     JOIN internal_assessment_configs iac ON iac.id = ac.config_id WHERE ac.id = ?`, [componentId]);
   if (!component) throw fail(404, 'Assessment component not found.');
+  if (auth.role === 'faculty') await assertFacultyOwnsAllocation(db, component.subject_allocation_id, auth.id);
+  else if (auth.role !== 'admin') throw fail(403, 'Forbidden.');
+  const [[state]] = await db.execute('SELECT status, submitted_by, submitted_at, reviewed_by, reviewed_at FROM assessment_component_submissions WHERE component_id = ?', [componentId]);
+  const [history] = await db.execute(
+    `SELECT h.id, h.action, h.reason, h.created_at, ii.full_name AS actor
+     FROM assessment_submission_history h JOIN users u ON u.id = h.actor_id
+     JOIN institutional_identities ii ON ii.id = u.identity_id
+     WHERE h.component_id = ? ORDER BY h.id DESC`, [componentId]);
+  return { status: state?.status || 'draft', submission: state || null, history };
+}
 
-  const [result] = await db.execute(
-    `UPDATE assessment_marks
-     SET approved_by = ?, approved_at = NOW(), locked_at = NOW()
-     WHERE component_id = ?`,
-    [auth.id, componentId]
-  );
-  return { affectedRows: result.affectedRows };
+async function changeSubmission(componentId, auth, action, reason) {
+  if (!['submitted', 'rejected', 'approved'].includes(action)) throw fail(400, 'Invalid submission action.');
+  if (!['admin', 'faculty'].includes(auth.role)) throw fail(403, 'Forbidden.');
+  if (action !== 'submitted' && auth.role !== 'admin') throw fail(403, 'Only admins can review submissions.');
+  if (action === 'rejected' && !reason?.trim()) throw fail(400, 'A rejection reason is required.');
+  const c = await db.getConnection();
+  try {
+    await c.beginTransaction();
+    const [[component]] = await c.execute(
+      `SELECT ac.id, iac.status, iac.subject_allocation_id FROM assessment_components ac
+       JOIN internal_assessment_configs iac ON iac.id = ac.config_id WHERE ac.id = ? FOR UPDATE`, [componentId]);
+    if (!component) throw fail(404, 'Assessment component not found.');
+    if (component.status === 'locked') throw fail(409, 'Configuration is locked.');
+    if (action === 'submitted' && auth.role === 'faculty') await assertFacultyOwnsAllocation(c, component.subject_allocation_id, auth.id);
+    else if (action === 'submitted' && auth.role !== 'admin') throw fail(403, 'Forbidden.');
+    const [[state]] = await c.execute('SELECT status FROM assessment_component_submissions WHERE component_id = ? FOR UPDATE', [componentId]);
+    const status = state?.status || 'draft';
+    if (action === 'submitted' && !['draft', 'rejected'].includes(status)) throw fail(409, 'Marks cannot be submitted in the current state.');
+    if (action !== 'submitted' && status !== 'submitted') throw fail(409, 'Only submitted marks can be reviewed.');
+    let affectedRows = 0;
+    if (action === 'submitted') {
+      const [[count]] = await c.execute('SELECT COUNT(*) AS count FROM assessment_marks WHERE component_id = ? AND approved_at IS NULL AND locked_at IS NULL', [componentId]);
+      if (!Number(count.count)) throw fail(409, 'Enter draft marks before submitting.');
+      await c.execute(`INSERT INTO assessment_component_submissions (component_id, status, submitted_by, submitted_at, reviewed_by, reviewed_at)
+        VALUES (?, 'submitted', ?, NOW(), NULL, NULL) ON DUPLICATE KEY UPDATE status = 'submitted', submitted_by = VALUES(submitted_by), submitted_at = VALUES(submitted_at), reviewed_by = NULL, reviewed_at = NULL`, [componentId, auth.id]);
+    } else {
+      if (action === 'approved') {
+        const [result] = await c.execute(`UPDATE assessment_marks SET approved_by = ?, approved_at = NOW(), locked_at = NOW()
+          WHERE component_id = ? AND approved_at IS NULL AND locked_at IS NULL`, [auth.id, componentId]);
+        affectedRows = result.affectedRows;
+        if (!affectedRows) throw fail(409, 'No draft marks are available for approval.');
+      }
+      await c.execute('UPDATE assessment_component_submissions SET status = ?, reviewed_by = ?, reviewed_at = NOW() WHERE component_id = ?', [action, auth.id, componentId]);
+    }
+    await c.execute('INSERT INTO assessment_submission_history (component_id, action, actor_id, reason) VALUES (?, ?, ?, ?)', [componentId, action, auth.id, action === 'rejected' ? reason.trim() : null]);
+    await c.commit();
+    return { affectedRows };
+  } catch (error) { await c.rollback(); throw error; } finally { c.release(); }
+}
+
+async function getAuthorizedApprovedScores(subjectAllocationId, academicYearId, auth) {
+  if (auth.role === 'faculty') {
+    await assertFacultyOwnsAllocation(db, subjectAllocationId, auth.id);
+  } else if (auth.role !== 'admin') {
+    throw fail(403, 'Forbidden.');
+  }
+  return getApprovedScores(subjectAllocationId, academicYearId);
 }
 
 async function lockConfig(configId, auth) {
@@ -419,10 +580,17 @@ async function correctMark(markId, { marksObtained, status, reason }, auth) {
     await c.beginTransaction();
 
     const [[old]] = await c.execute(
-      'SELECT id, marks_obtained, status AS mark_status FROM assessment_marks WHERE id = ? FOR UPDATE',
+      `SELECT am.id, am.marks_obtained, am.status AS mark_status, am.approved_at,
+              am.locked_at, ac.max_marks
+       FROM assessment_marks am JOIN assessment_components ac ON ac.id = am.component_id
+       WHERE am.id = ? FOR UPDATE`,
       [markId]
     );
     if (!old) throw fail(404, 'Mark record not found.');
+    if (!old.approved_at || !old.locked_at) throw fail(409, 'Only approved marks can be corrected.');
+    if (marksObtained != null && Number(marksObtained) > Number(old.max_marks)) {
+      throw fail(400, 'Marks obtained exceed the component maximum.');
+    }
 
     // Insert correction log
     await c.execute(
@@ -433,7 +601,7 @@ async function correctMark(markId, { marksObtained, status, reason }, auth) {
         markId,
         auth.id,
         old.marks_obtained,
-        marksObtained != null ? marksObtained : old.marks_obtained,
+        marksObtained !== undefined ? marksObtained : old.marks_obtained,
         old.mark_status,
         status || old.mark_status,
         reason.trim(),
@@ -446,7 +614,7 @@ async function correctMark(markId, { marksObtained, status, reason }, auth) {
        SET marks_obtained = ?, status = ?, entered_by = ?, entered_at = NOW()
        WHERE id = ?`,
       [
-        marksObtained != null ? marksObtained : old.marks_obtained,
+        marksObtained !== undefined ? marksObtained : old.marks_obtained,
         status || old.mark_status,
         auth.id,
         markId,
@@ -460,6 +628,22 @@ async function correctMark(markId, { marksObtained, status, reason }, auth) {
   } finally {
     c.release();
   }
+}
+
+async function getCorrectionHistory(markId, auth) {
+  if (auth.role !== 'admin') throw fail(403, 'Only admins can view correction history.');
+  const [[mark]] = await db.execute('SELECT id FROM assessment_marks WHERE id = ?', [markId]);
+  if (!mark) throw fail(404, 'Mark record not found.');
+  const [rows] = await db.execute(
+    `SELECT c.id, c.old_marks, c.new_marks, c.old_status, c.new_status, c.reason,
+            c.changed_at, ii.full_name AS changed_by
+     FROM assessment_marks_corrections c
+     LEFT JOIN users u ON u.id = c.changed_by
+     LEFT JOIN institutional_identities ii ON ii.id = u.identity_id
+     WHERE c.marks_id = ? ORDER BY c.changed_at DESC, c.id DESC`,
+    [markId]
+  );
+  return rows;
 }
 
 // ---------------------------------------------------------------------------
@@ -553,10 +737,15 @@ async function getStudentScores(studentId, auth) {
        ac.max_marks AS maxMarks,
        ac.weightage AS weightage,
        iac.subject_allocation_id AS subjectAllocationId,
-       iac.academic_year_id AS academicYearId
+       iac.academic_year_id AS academicYearId,
+       sub.name AS subjectName, sub.code AS subjectCode, ay.name AS academicYearName
      FROM assessment_marks am
      JOIN assessment_components ac ON ac.id = am.component_id
      JOIN internal_assessment_configs iac ON iac.id = ac.config_id
+     JOIN subject_allocations sa ON sa.id = iac.subject_allocation_id
+     JOIN course_subjects cs ON cs.id = sa.course_subject_id
+     JOIN subjects sub ON sub.id = cs.subject_id
+     JOIN academic_years ay ON ay.id = iac.academic_year_id
      WHERE am.student_id = ?
        AND iac.status IN ('published', 'locked')
        AND am.locked_at IS NOT NULL`,
@@ -572,6 +761,9 @@ async function getStudentScores(studentId, auth) {
         studentId: row.studentId,
         subjectAllocationId: row.subjectAllocationId,
         academicYearId: row.academicYearId,
+        academicYearName: row.academicYearName,
+        subjectName: row.subjectName,
+        subjectCode: row.subjectCode,
         totalWeightedScore: 0,
         maxPossibleScore: 0,
         componentBreakdown: [],
@@ -598,7 +790,13 @@ async function getStudentScores(studentId, auth) {
 // ---------------------------------------------------------------------------
 
 module.exports = {
+  getComponentRoster,
+  getSubmission,
+  getAuthorizedApprovedScores,
+  changeSubmission,
   createConfig,
+  updateConfig,
+  updateComponent,
   addComponent,
   publishConfig,
   getConfig,
@@ -608,6 +806,7 @@ module.exports = {
   approveMarks,
   lockConfig,
   correctMark,
+  getCorrectionHistory,
   getStudentScores,
 };
 

@@ -188,6 +188,12 @@
             {{x.subject_name}} · {{x.faculty_name}}{{x.batch_name ? ' · '+x.batch_name : ''}}</option>}
         </select></label>
       <label>Attendance date *<input type="date" formControlName="session_date"></label>
+      @if (!editing()) {
+        <label>Scheduled class <select formControlName="timetable_entry_id"><option value="">No linked schedule</option>@for (entry of timetableOptions(); track entry.id) { <option [value]="entry.id">{{ entry.start_time }} – {{ entry.end_time }} · {{ entry.room }}</option> }</select></label>
+        @if (timetableLoading()) { <p role="status">Loading scheduled classes...</p> }
+        @if (timetableError()) { <p role="alert">{{ timetableError() }}</p> }
+      }
+      @if (editing()) { <label>Correction reason *<input type="text" formControlName="reason" maxlength="500"></label> }
     </fieldset>
     @if(choicesLoading()){<p role="status">Loading academic choices…</p>}@if(rosterLoading()){<p role="status">Loading
       eligible students…</p>}

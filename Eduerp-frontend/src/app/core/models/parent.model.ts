@@ -1,7 +1,10 @@
+export type ParentRelationshipType = 'father' | 'mother' | 'guardian' | 'other';
+
 export interface ParentInput {
   full_name: string;
   email?: string | null;
   mobile?: string | null;
+  relationship_type?: ParentRelationshipType | null;
   student_identity_ids?: number[];
 }
 export interface Parent {
@@ -11,6 +14,7 @@ export interface Parent {
   full_name: string;
   email?: string | null;
   mobile?: string | null;
+  relationship_type?: ParentRelationshipType | null;
   status: 'active' | 'inactive';
   linked_students: number;
   created_at: string;

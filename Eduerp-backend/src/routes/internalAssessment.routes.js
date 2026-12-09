@@ -54,6 +54,20 @@ router.post(
   controller.addComponent
 );
 
+router.patch('/configs/:configId', authorize('admin', 'faculty'), configId,
+  body('title').trim().notEmpty().isLength({ max: 150 }),
+  body('description').optional({ nullable: true }).isString().trim(),
+  body('total_weightage').isFloat({ gt: 0, max: 100 }).toFloat(), validate, controller.updateConfig);
+
+router.patch('/components/:componentId', authorize('admin', 'faculty'), componentId,
+  body('name').trim().notEmpty().isLength({ max: 100 }),
+  body('component_type').isIn(['quiz', 'class_test', 'assignment', 'practical', 'other']),
+  body('max_marks').isFloat({ gt: 0, max: 9999.99 }).toFloat(),
+  body('weightage').isFloat({ gt: 0, max: 100 }).toFloat(),
+  body('passing_marks').optional().isFloat({ min: 0 }).toFloat(),
+  body('is_optional').optional().isBoolean().toBoolean(),
+  body('sequence').optional().isInt({ min: 1 }).toInt(), validate, controller.updateComponent);
+
 router.post(
   '/configs/:configId/publish',
   authorize('admin', 'faculty'),
@@ -106,6 +120,19 @@ router.post(
   controller.enterMarks
 );
 
+router.get(
+  '/components/:componentId/marks',
+  authorize('faculty', 'admin'),
+  componentId,
+  validate,
+  controller.getComponentRoster
+);
+
+router.get('/components/:componentId/submission', authorize('admin', 'faculty'), componentId, validate, controller.getSubmission);
+router.post('/components/:componentId/submit', authorize('admin', 'faculty'), componentId, validate, controller.submitMarks);
+router.post('/components/:componentId/reject', authorize('admin'), componentId,
+  body('reason').trim().notEmpty().isLength({ max: 500 }), validate, controller.rejectMarks);
+
 router.post(
   '/components/:componentId/marks/bulk',
   authorize('faculty', 'admin'),
@@ -141,5 +168,7 @@ router.patch(
   validate,
   controller.correctMark
 );
+
+router.get('/marks/:markId/corrections', authorize('admin'), markId, validate, controller.getCorrectionHistory);
 
 module.exports = router;

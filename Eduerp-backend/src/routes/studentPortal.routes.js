@@ -7,6 +7,9 @@ const { query } = require('express-validator');
 
 // All routes require student authentication
 router.use(authenticate, authorize('student'));
+router.get('/notifications', controller.notifications);
+router.get('/my-program/curriculum', controller.downloadCurriculum);
+router.get('/my-program', controller.getMyProgram);
 
 // Get my subjects for current semester
 router.get('/my-subjects', controller.getMySubjects);

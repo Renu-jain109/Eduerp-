@@ -1,0 +1,396 @@
+﻿<app-success-toast></app-success-toast>
+<nav class="academic-breadcrumb" aria-label="Breadcrumb">Admin Portal › Academic Management › <strong>Academic Progression</strong></nav>
+<header class="progression-hero">
+  <div class="hero-copy">
+    <span class="hero-icon material-symbols-outlined" aria-hidden="true">school</span>
+    <div><span class="academic-kicker">ACADEMIC MANAGEMENT</span>
+      <h1>Academic Progression</h1><p>Manage student promotion, semester advancement, backlogs and graduation eligibility.</p>
+    </div>
+  </div>
+</header>
+<div class="progression-dashboard">
+<div class="progression-main">
+<section class="academic-summary progression-metrics" aria-label="Progression summary" [attr.aria-busy]="loading()">
+  @for (metric of [{label:'Eligible for Progression',value:summary()?.eligible,icon:'groups',tone:'violet',hint:'Students eligible now'}, {label:'Pending Review',value:summary()?.pending,icon:'hourglass_top',tone:'amber',hint:'Enrolled students requiring review'}, {label:'With Backlogs',value:summary()?.backlog,icon:'warning',tone:'rose',hint:'Students with recorded backlogs'}, {label:'Completed Progression',value:summary()?.completed,icon:'workspace_premium',tone:'green',hint:'Recorded promotions'}]; track metric.label) {
+    <article [attr.data-tone]="metric.tone"><span class="material-symbols-outlined" aria-hidden="true">{{ metric.icon }}</span><div><span>{{ metric.label }}</span>
+      <strong>{{ loading() && !summary() ? '…' : error() ? '—' : metric.value ?? '—' }}</strong><small>{{ metric.hint }}</small></div></article>
+  }
+</section>
+<div class="academic-switch progression-tabs" role="group" aria-label="Progression view">
+  <button type="button" [attr.aria-pressed]="view() === 'matrix'" (click)="view.set('matrix')"><span class="material-symbols-outlined" aria-hidden="true">groups</span>Student Progression</button>
+  <button type="button" [attr.aria-pressed]="view() === 'workflow'" (click)="view.set('workflow')"><span class="material-symbols-outlined" aria-hidden="true">account_tree</span>Promotion Workflow</button>
+  <button type="button" [attr.aria-pressed]="view() === 'history'" (click)="view.set('history')"><span class="material-symbols-outlined" aria-hidden="true">history</span>Academic History</button>
+  <button type="button" [attr.aria-pressed]="view() === 'policies'" (click)="viewPolicies()"><span class="material-symbols-outlined" aria-hidden="true">policy</span>Policies &amp; Rules</button>
+</div>
+@if (view() !== 'policies') {
+<section class="academic-panel progression-directory" aria-labelledby="progression-title">
+  <header class="academic-heading matrix-heading"><div><h2 id="progression-title">{{ view() === 'history' ? 'Academic History' : view() === 'workflow' ? 'Promotion Workflow' : 'Student Progression Matrix' }}</h2>
+    <p>{{ view() === 'history' ? 'Review verified enrollment periods and recorded progression events for each student.' : view() === 'workflow' ? 'Select students, inspect eligibility and preview a destination before confirmation.' : 'Evaluate eligibility, view progress and manage student advancement.' }}</p></div>
+    <div class="matrix-actions"><span>{{ total() }} matching students</span>
+      @if (view() === 'matrix') { <button type="button" class="primary process-button" [disabled]="!selected().length" (click)="openWorkflow('promote')"><span class="material-symbols-outlined" aria-hidden="true">add</span>Process Progression</button> }
+    </div>
+  </header>
+@if (view() !== 'workflow' || workflowStep() === 1) {
+<div class="academic-tools">
+    <form class="academic-search" (ngSubmit)="load()">
+      <label><span class="material-symbols-outlined" aria-hidden="true">search</span><input type="search" name="search" aria-label="Search students" placeholder="Search by student name or enrollment number" [(ngModel)]="filters.search"></label>
+      <button type="submit" class="primary">Search</button>
+    </form>
+    <div class="academic-fields">
+      <label>Program<select [(ngModel)]="filters.course_id" (ngModelChange)="filters.semester_id = 0; filters.section_id = 0; load()"><option [ngValue]="0">All programs</option>
+        @for (item of choices()?.courses; track item.id) { <option [ngValue]="item.id">{{ item.name }}</option> }
+      </select></label>
+      <label>Academic year<select [(ngModel)]="filters.academic_year_id" (ngModelChange)="filters.section_id = 0; load()"><option [ngValue]="0">All years</option>
+        @for (item of choices()?.years; track item.id) { <option [ngValue]="item.id">{{ item.name }}</option> }
+      </select></label>
+      <label>Semester<select [(ngModel)]="filters.semester_id" (ngModelChange)="filters.section_id = 0; load()"><option [ngValue]="0">All semesters</option>
+        @for (item of choices()?.semesters; track item.id) { @if (!filters.course_id || item.course_id === filters.course_id) { <option [ngValue]="item.id">{{ item.name }}</option> } }
+      </select></label>
+      <label>Section<select [(ngModel)]="filters.section_id" (ngModelChange)="load()"><option [ngValue]="0">All sections</option>
+        @for (item of choices()?.sections; track item.id) {
+          @if ((!filters.course_id || item.course_id === filters.course_id) && (!filters.academic_year_id || item.academic_year_id === filters.academic_year_id) && (!filters.semester_id || item.semester_id === filters.semester_id)) {
+            <option [ngValue]="item.id">{{ item.name }}</option>
+          }
+        }
+      </select></label>
+      <label>Progression status<select [(ngModel)]="filters.progression_status" (ngModelChange)="load()"><option value="">All statuses</option>
+        @for (status of directoryStatuses; track status) { <option [value]="status">{{ status === 'backlog' ? 'Has backlogs' : status[0].toUpperCase() + status.slice(1) }}</option> }
+      </select></label>
+      <label>Sort by<select [(ngModel)]="filters.sort" (ngModelChange)="load()"><option value="name">Student name</option><option value="enrollment">Enrollment</option><option value="program">Program</option></select></label>
+      <button type="button" class="filter-reset" (click)="clear()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>Clear Filters</button>
+    </div>
+  </div>
+}
+  @if (view() === 'workflow') {
+    <ol class="workflow-stepper" aria-label="Promotion workflow stages">
+      @for (step of [{label:'Select Students',icon:'groups'}, {label:'Evaluate Eligibility',icon:'fact_check'}, {label:'Configure Destination',icon:'calendar_month'}, {label:'Preview Progression',icon:'preview'}, {label:'Review & Confirm',icon:'verified_user'}]; track step.label; let index = $index) {
+        <li [class.active]="workflowStep() === index + 1" [class.complete]="workflowStep() > index + 1" [attr.aria-current]="workflowStep() === index + 1 ? 'step' : null">
+          <span class="material-symbols-outlined" aria-hidden="true">{{ workflowStep() > index + 1 ? 'check' : step.icon }}</span><strong>{{ step.label }}</strong>
+        </li>
+      }
+    </ol>
+  }
+  @if (choiceError()) { <p class="academic-notice" role="alert">{{ choiceError() }} <button type="button" (click)="loadChoices()">Retry</button></p> }
+  @if (loading()) { <p class="academic-state" role="status">Loading student progression…</p> }
+  @else if (error()) { <p class="academic-state" role="alert">{{ error() }} <button type="button" (click)="load(page())">Retry</button></p> }
+  @else if (!rows().length) { <div class="progression-empty" role="status"><span class="material-symbols-outlined" aria-hidden="true">person_search</span><h3>No matching student records</h3><p>Try a different name, enrollment number or filter combination.</p><button type="button" (click)="clear()">Clear filters</button></div> }
+  @else {
+    @if (view() === 'matrix') {
+      <div class="progression-toolbar">
+        <label class="academic-check"><input #all type="checkbox" [checked]="selected().length === rows().length"
+          [indeterminate]="selected().length > 0 && selected().length < rows().length" (change)="selectPage(all.checked)">Select page</label>
+        <span>{{ selected().length }} selected</span>
+        <button type="button" class="primary" [disabled]="!selected().length" (click)="openWorkflow('promote')">Preview Bulk Promotion</button>
+      </div>
+    }
+    @if (view() === 'workflow') {
+      <div class="workflow-body">
+        @if (workflowStep() === 1) {
+          <div class="workflow-intro"><span class="material-symbols-outlined" aria-hidden="true">how_to_reg</span><div><h3>Select students</h3><p>Choose students on this page. A shared destination must be in the same program.</p></div><strong>{{ selected().length }} selected</strong></div>
+          <div class="academic-table workflow-selection" tabindex="0" aria-label="Students available for progression"><table>
+            <thead><tr><th scope="col"><input #allWorkflow type="checkbox" aria-label="Select all students on this page" [checked]="selected().length === rows().length" [indeterminate]="selected().length > 0 && selected().length < rows().length" (change)="selectPage(allWorkflow.checked)"></th><th scope="col">Student</th><th scope="col">Program &amp; semester</th><th scope="col">Credits</th><th scope="col">Backlogs</th><th scope="col">Eligibility</th><th scope="col">Details</th></tr></thead>
+            <tbody>@for (row of rows(); track row.id) { <tr>
+              <td><input #workflowChoice type="checkbox" [attr.aria-label]="'Select ' + row.name" [checked]="selected().includes(row.id)" (change)="select(row.id, workflowChoice.checked)"></td>
+              <td><strong>{{ row.name }}</strong><small>{{ row.enrollment }}</small></td><td>{{ row.course_name }}<small>{{ row.semester }}</small></td>
+              <td>{{ row.eligibility.earned_credits ?? '—' }} / {{ row.eligibility.required_credits ?? '—' }}</td><td>{{ row.eligibility.backlogs ?? '—' }}</td>
+              <td><span class="academic-badge" [attr.data-state]="row.eligibility.eligible ? 'eligible' : 'blocked'">{{ row.eligibility.eligible ? 'Eligible' : 'Review needed' }}</span></td>
+              <td><button type="button" class="view-student" [attr.aria-label]="'Review ' + row.name" (click)="openStudent(row.id)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span>Review</button></td>
+            </tr> }</tbody>
+          </table></div>
+          @if (dialogError()) { <p class="academic-notice" role="alert">{{ dialogError() }}</p> }
+          <div class="workflow-footer"><button type="button" class="primary" [disabled]="!selected().length" (click)="beginWorkflow()">Evaluate selected students <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button></div>
+        } @else if (workflowStep() === 2) {
+          <div class="workflow-intro"><span class="material-symbols-outlined" aria-hidden="true">fact_check</span><div><h3>Evaluate eligibility</h3><p>Current eligibility uses published results, the pinned curriculum and the active policy.</p></div></div>
+          <div class="workflow-evaluation">@for (row of candidates; track row.id) {
+            <article><div class="workflow-person"><span class="student-initial" aria-hidden="true">{{ row.name.charAt(0) }}</span><div><strong>{{ row.name }}</strong><small>{{ row.enrollment }} · {{ row.course_name }} · {{ row.semester }}</small></div><span class="academic-badge" [attr.data-state]="row.eligibility.eligible ? 'eligible' : 'blocked'">{{ row.eligibility.eligible ? 'Eligible' : 'Review needed' }}</span></div>
+              <div class="workflow-facts"><span>Earned credits <strong>{{ row.eligibility.earned_credits ?? 'Unavailable' }}</strong></span><span>Required credits <strong>{{ row.eligibility.required_credits ?? 'Unavailable' }}</strong></span><span>Backlogs <strong>{{ row.eligibility.backlogs ?? 'Unavailable' }}</strong></span></div>
+              @for (reason of row.eligibility.reasons; track $index) { <p class="workflow-reason"><span class="material-symbols-outlined" aria-hidden="true">info</span>{{ reason }}</p> }
+              <button type="button" class="view-student" (click)="openStudent(row.id)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span>View academic evidence</button>
+            </article>
+          }</div>
+          <div class="workflow-footer"><button type="button" (click)="workflowStep.set(1)">Back to selection</button><button type="button" class="primary" (click)="workflowStep.set(3)">Configure destination <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button></div>
+        } @else if (workflowStep() === 3) {
+          <div class="workflow-intro"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span><div><h3>Configure destination</h3><p>Choose the proposed academic placement. The server validates it against each student's published policy and curriculum.</p></div></div>
+          <div class="workflow-destination academic-fields">
+            <label>Target academic year<select [(ngModel)]="targetYear" (ngModelChange)="targetSection = null; targetBatch = null; clearPreview()"><option [ngValue]="null">Select year</option>@for (item of choices()?.years; track item.id) { @if (item.status === 'active') { <option [ngValue]="item.id">{{ item.name }}</option> } }</select></label>
+            <label>Target semester<select [(ngModel)]="targetSemester" (ngModelChange)="targetSection = null; targetBatch = null; clearPreview()"><option [ngValue]="null">Select semester</option>@for (item of choices()?.semesters; track item.id) { @if (item.status === 'active' && item.course_id === candidates[0]?.course_id) { <option [ngValue]="item.id">{{ item.name }}</option> } }</select></label>
+            <label>Destination section<select [(ngModel)]="targetSection" (ngModelChange)="targetBatch = null; clearPreview()" [disabled]="!targetYear || !targetSemester"><option [ngValue]="null">Select section</option>@for (item of choices()?.sections; track item.id) { @if (item.status === 'active' && item.course_id === candidates[0]?.course_id && item.academic_year_id === targetYear && item.semester_id === targetSemester) { <option [ngValue]="item.id">{{ item.name }}</option> } }</select></label>
+            <label>Destination batch<select [(ngModel)]="targetBatch" (ngModelChange)="clearPreview()" [disabled]="!targetSection"><option [ngValue]="null">No batch</option>@for (item of choices()?.batches; track item.id) { @if (item.status === 'active' && item.section_id === targetSection) { <option [ngValue]="item.id">{{ item.name }}</option> } }</select></label>
+          </div>
+          @if (dialogError()) { <p class="academic-notice" role="alert">{{ dialogError() }}</p> }
+          <div class="workflow-footer"><button type="button" (click)="workflowStep.set(2)">Back to eligibility</button><button type="button" class="primary" [disabled]="busy() || !targetSection" (click)="preview()">Preview progression <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button></div>
+        } @else if (workflowStep() === 4) {
+          <div class="workflow-intro"><span class="material-symbols-outlined" aria-hidden="true">preview</span><div><h3>Preview progression</h3><p>Proposed placement: {{ destinationLabel() }}. Nothing has been committed.</p></div></div>
+          <div class="workflow-preview">@for (result of previewRows(); track result.student_id) {
+            <article><div><strong>{{ candidateName(result.student_id) }}</strong><span class="academic-badge" [attr.data-state]="result.eligible ? 'eligible' : 'blocked'">{{ result.eligible ? 'Ready' : 'Blocked' }}</span></div><p>Earned credits {{ result.earned_credits ?? 'Unavailable' }} · Backlogs {{ result.backlogs ?? 'Unavailable' }}</p>
+              @for (reason of result.reasons; track $index) { <p class="workflow-reason"><span class="material-symbols-outlined" aria-hidden="true">warning</span>{{ reason }}</p> }
+            </article>
+          } @empty { <p class="academic-state">No preview results were returned.</p> }</div>
+          @if (dialogError()) { <p class="academic-notice" role="alert">{{ dialogError() }}</p> }
+          <div class="workflow-footer"><button type="button" (click)="workflowStep.set(3); clearPreview()">Change destination</button><button type="button" class="primary" [disabled]="!reviewedIntent" (click)="workflowStep.set(5)">Review &amp; Confirm <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button></div>
+        } @else {
+          <div class="workflow-intro"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span><div><h3>Review &amp; Confirm</h3><p>{{ candidates.length }} student{{ candidates.length === 1 ? '' : 's' }} · {{ destinationLabel() }}. The server checks eligibility again when you commit.</p></div></div>
+          <div class="workflow-review">@for (result of previewRows(); track result.student_id) { <div><strong>{{ candidateName(result.student_id) }}</strong><span class="academic-badge" data-state="eligible">Ready</span></div> }</div>
+          <label class="academic-check progression-confirm"><input type="checkbox" [(ngModel)]="reviewConfirmed">I have reviewed this progression preview and confirm the proposed academic placement.</label>
+          @if (dialogError()) { <p class="academic-notice" role="alert">{{ dialogError() }}</p> }
+          <div class="workflow-footer"><button type="button" (click)="reviewConfirmed = false; workflowStep.set(4)">Back to preview</button><button type="button" class="primary" [disabled]="busy() || !canCommit()" (click)="commit()">Confirm promotion</button></div>
+        }
+      </div>
+      <section class="workflow-timeline" aria-label="Progression timeline"><h3>Progression Timeline</h3><ol class="progression-steps">
+        <li><span class="material-symbols-outlined" aria-hidden="true">assignment_turned_in</span><div><strong>Result Publication</strong><small>Only finalized, published examination results count.</small></div></li>
+        <li><span class="material-symbols-outlined" aria-hidden="true">rule</span><div><strong>Eligibility Processing</strong><small>Review policy, credits and backlogs.</small></div></li>
+        <li><span class="material-symbols-outlined" aria-hidden="true">task_alt</span><div><strong>Promotion Approval</strong><small>Preview and explicitly confirm the placement.</small></div></li>
+        <li><span class="material-symbols-outlined" aria-hidden="true">update</span><div><strong>Academic Update</strong><small>Record the new period and preserve history.</small></div></li>
+      </ol></section>
+    } @else if (view() === 'history') {
+      <div class="history-directory-intro"><span class="material-symbols-outlined" aria-hidden="true">history_edu</span><p>Open a student timeline to review recorded enrollment periods, previous semesters, pinned curriculum versions and progression events.</p></div>
+      <div class="academic-table history-directory" tabindex="0" aria-label="Academic history directory"><table>
+        <thead><tr><th scope="col">Student</th><th scope="col">Enrollment No.</th><th scope="col">Program</th><th scope="col">Current period</th><th scope="col">Curriculum</th><th scope="col">Recorded promotions</th><th scope="col">History</th></tr></thead>
+        <tbody>@for (row of rows(); track row.id) { <tr>
+          <td><span class="student-initial" aria-hidden="true">{{ row.name.charAt(0) }}</span><strong>{{ row.name }}</strong></td><td>{{ row.enrollment }}</td><td>{{ row.course_name }}</td>
+          <td>{{ row.semester }}<small>{{ row.academic_year }} · {{ row.section_name || 'Unassigned' }}</small></td>
+          <td>{{ row.eligibility.curriculum_id ? 'Version #' + row.eligibility.curriculum_id : 'Unbound' }}</td><td>{{ row.completed }}</td>
+          <td><button type="button" class="view-student" [attr.aria-label]="'View history for ' + row.name" (click)="openStudent(row.id)"><span class="material-symbols-outlined" aria-hidden="true">history</span>View timeline</button></td>
+        </tr> }</tbody>
+      </table></div>
+    } @else {
+      <div class="academic-table"><table>
+        <thead><tr><th scope="col"><input #allRows type="checkbox" aria-label="Select page" [checked]="selected().length === rows().length" [indeterminate]="selected().length > 0 && selected().length < rows().length" (change)="selectPage(allRows.checked)"></th><th scope="col">Enrollment No.</th><th scope="col">Student Name</th><th scope="col">Program</th>
+          <th scope="col">Academic Year</th><th scope="col">Current Semester</th><th scope="col">Section</th><th scope="col">Curriculum</th>
+          <th scope="col">Credits</th><th scope="col">Backlogs</th><th scope="col">Next Semester</th><th scope="col">Eligibility</th>
+          <th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+        <tbody>@for (row of rows(); track row.id) {
+          <tr><td><input #check type="checkbox" [attr.aria-label]="'Select ' + row.name" [checked]="selected().includes(row.id)" (change)="select(row.id, check.checked)"></td>
+            <td>{{ row.enrollment }}</td><td><span class="student-initial" aria-hidden="true">{{ row.name.charAt(0) }}</span><strong>{{ row.name }}</strong></td><td>{{ row.course_name }}</td>
+            <td>{{ row.academic_year || '—' }}</td><td><span class="term-chip">{{ row.semester || '—' }}</span></td><td>{{ row.section_name || 'Unassigned' }}</td>
+            <td>{{ row.eligibility.curriculum_id ? 'Version #' + row.eligibility.curriculum_id : 'Unbound' }}</td>
+            <td>{{ row.eligibility.earned_credits ?? '—' }} / {{ row.eligibility.required_credits ?? '—' }}</td>
+            <td>{{ row.eligibility.backlogs ?? '—' }}</td><td><span class="term-chip">{{ nextSemester(row) }}</span></td>
+            <td><span class="academic-badge" [attr.data-state]="row.eligibility.eligible ? 'eligible' : 'blocked'">{{ row.enrollment_status === 'graduated' ? 'Graduated' : row.eligibility.eligible ? 'Eligible' : row.eligibility.backlogs ? 'Backlog (' + row.eligibility.backlogs + ')' : 'Blocked' }}</span></td>
+            <td><span class="academic-badge" [attr.data-state]="row.eligibility.eligible || row.enrollment_status === 'graduated' ? 'eligible' : 'blocked'">{{ row.enrollment_status === 'graduated' ? 'Completed' : row.eligibility.eligible ? (row.eligibility.action === 'graduate' ? 'Ready for Graduation' : 'Ready for Promotion') : 'Requires Action' }}</span></td>
+            <td><button class="view-student" type="button" [attr.aria-label]="'View ' + row.name" (click)="openStudent(row.id)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span>Details</button></td></tr>
+        }</tbody>
+      </table></div>
+    }
+  }
+  @if (view() !== 'workflow' || workflowStep() === 1) { <footer class="academic-footer"><span>{{ error() ? 'Matching count unavailable' : total() + ' matching students' }}</span>
+    <div><button type="button" [disabled]="loading() || page() <= 1" (click)="load(page() - 1)">Previous</button>
+      <span>Page {{ page() }} of {{ pages() || 1 }}</span><button type="button" [disabled]="loading() || page() >= pages()" (click)="load(page() + 1)">Next</button></div>
+  </footer> }
+</section>
+}
+
+@if (view() === 'policies') {
+<section class="academic-panel progression-policy-panel" aria-labelledby="policy-title">
+  <header><div><h2 id="policy-title">Progression Policies</h2><p>Enter approved institutional rules for each program.</p></div>
+    <span class="material-symbols-outlined" aria-hidden="true">verified_user</span></header>
+  @if (choiceError()) { <p class="academic-notice" role="alert">{{ choiceError() }} <button type="button" (click)="loadChoices()">Retry</button></p> }
+  <form (ngSubmit)="savePolicy()" #policyForm="ngForm">
+    <fieldset class="policy-fieldset" [disabled]="busy()">
+      <section class="policy-group" aria-labelledby="policy-basic-title"><header><span class="material-symbols-outlined" aria-hidden="true">description</span><div><h3 id="policy-basic-title">Basic Policy Information</h3><p>Name this policy and choose the program it applies to.</p></div></header><div class="academic-fields">
+        <label>Program<select name="policyProgram" [(ngModel)]="policyDraft.course_id" (ngModelChange)="policyDraft.rollover_after_semesters = []; rolloverConfirmed = false; loadPolicies()">
+          <option [ngValue]="0">Select program</option>@for (item of choices()?.courses; track item.id) { @if (item.status === 'active') { <option [ngValue]="item.id">{{ item.name }}</option> } }
+        </select></label>
+        <label>Policy name<input required maxlength="150" name="policyName" placeholder="Enter policy title" [(ngModel)]="policyDraft.title"></label>
+      </div></section>
+      <section class="policy-group" aria-labelledby="policy-exam-title"><header><span class="material-symbols-outlined" aria-hidden="true">fact_check</span><div><h3 id="policy-exam-title">Examination &amp; Result Rules</h3><p>Specify which published results the policy evaluates.</p></div></header><div class="academic-fields">
+        <label>Qualifying examination<select required name="primaryExam" [(ngModel)]="policyDraft.qualifying_exam_type">
+          <option value="">Select exam type</option><option value="mid_semester">Mid-semester</option><option value="end_semester">End-semester</option><option value="practical">Practical</option>
+        </select></label>
+        <label>Multiple published results<select required name="resolution" [(ngModel)]="policyDraft.result_resolution">
+          <option value="">Select rule</option><option value="latest">Use latest result</option><option value="highest_percentage">Use highest percentage</option>
+        </select></label>
+        <label>Supplementary results<select required name="supplementary" [(ngModel)]="policyDraft.supplementary_mode">
+          <option value="">Select rule</option><option value="ignore">Track without substituting</option><option value="allow_passing">Accept a later passing supplementary in the same academic period</option>
+        </select></label>
+      </div></section>
+      <section class="policy-group" aria-labelledby="policy-criteria-title"><header><span class="material-symbols-outlined" aria-hidden="true">rule</span><div><h3 id="policy-criteria-title">Promotion &amp; Graduation Criteria</h3><p>Enter only the institution's approved backlog limits.</p></div></header><div class="academic-fields">
+        <label>Promotion backlog limit<input required type="number" min="0" name="promotionLimit" [(ngModel)]="policyDraft.max_promotion_backlogs" placeholder="Approved limit"></label>
+        <label>Graduation backlog limit<input required type="number" min="0" name="graduationLimit" [(ngModel)]="policyDraft.max_graduation_backlogs" placeholder="Approved limit"></label>
+      </div></section>
+      <section class="policy-group policy-rollover" aria-labelledby="policy-rollover-title"><header><span class="material-symbols-outlined" aria-hidden="true">event_repeat</span><div><h3 id="policy-rollover-title">Academic Year Rollover</h3><p>Select the semester boundaries where the next academic year must begin.</p></div></header>
+        @if (!policyDraft.course_id) { <p class="policy-helper">Select a program to see its applicable semester boundaries.</p> }
+        @else if (!rolloverTerms().length) { <p class="policy-helper">This program has no intermediate semester boundaries available for rollover.</p> }
+        @for (term of rolloverTerms(); track term) {
+          <label class="academic-check rollover-option"><input #rollover type="checkbox" [checked]="policyDraft.rollover_after_semesters.includes(term)"
+            (change)="changeRollover(term, rollover.checked); rolloverConfirmed = false">Advance academic year after semester {{ term }}</label>
+        }
+        <label class="academic-check rollover-confirm"><input type="checkbox" name="rolloverConfirmed" [(ngModel)]="rolloverConfirmed">
+          I confirm the selected rollover semesters reflect the approved policy.</label>
+      </section>
+    </fieldset>
+    @if (policyError()) { <p class="academic-notice" role="alert">{{ policyError() }}</p> }
+    <footer class="policy-form-footer"><p>Saving creates a draft. Publishing requires a separate confirmation.</p><button type="submit" class="primary" [disabled]="busy() || !policyDraft.course_id || !rolloverConfirmed || policyForm.invalid"><span class="material-symbols-outlined" aria-hidden="true">save</span>Save Policy Draft</button></footer>
+  </form>
+  <section class="policy-directory" aria-labelledby="policy-versions-title"><header><span class="material-symbols-outlined" aria-hidden="true">folder_open</span><div><h3 id="policy-versions-title">Policy Versions Directory</h3><p>Review draft, published and archived versions for the selected program.</p></div></header>
+    @if (policyLoading()) { <p class="academic-state" role="status">Loading policies…</p> }
+    @else if (policyLoadError()) { <p class="academic-notice" role="alert">{{ policyLoadError() }} <button type="button" (click)="loadPolicies()">Retry</button></p> }
+    @else {
+      @if (policies().length) { <div class="academic-table policy-table" tabindex="0" aria-label="Progression policy versions"><table>
+        <thead><tr><th scope="col">Policy Name</th><th scope="col">Program</th><th scope="col">Version</th><th scope="col">Promotion Backlog Limit</th><th scope="col">Graduation Backlog Limit</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+        <tbody>@for (row of policies(); track row.id) { <tr><td><strong>{{ row.title }}</strong></td><td>{{ row.course_name }}</td><td>v{{ row.version_number }}</td><td>{{ row.max_promotion_backlogs }}</td><td>{{ row.max_graduation_backlogs }}</td><td><span class="academic-badge" [attr.data-state]="row.status">{{ row.status }}</span></td>
+          <td><div class="policy-actions"><button type="button" [attr.aria-label]="'Copy rules from ' + row.title" (click)="copyPolicy(row)" [disabled]="busy()"><span class="material-symbols-outlined" aria-hidden="true">content_copy</span>Copy Rules</button>
+            @if (row.status === 'draft') { <button type="button" [attr.aria-label]="'Publish ' + row.title" (click)="confirmPolicy(row)" [disabled]="busy()"><span class="material-symbols-outlined" aria-hidden="true">publish</span>Publish</button> }</div></td></tr> }</tbody>
+      </table></div> }
+      @else { <div class="progression-empty"><span class="material-symbols-outlined" aria-hidden="true">policy</span><h3>No policy versions found</h3><p>Choose another program or create an approved policy draft above.</p></div> }
+    }
+  </section>
+</section>
+}
+</div>
+@if (view() === 'matrix') {
+<aside class="progression-sidebar" aria-label="Progression activity and shortcuts">
+  <section class="rail-card overview">
+    <h2>Progression Overview</h2>
+    <div class="overview-content">
+      @let hasPageResults = rows().length > 0 && !error() && !loading();
+      <div class="radial" [style.--eligible]="(hasPageResults ? pageEligibility() : 0) + '%'">
+        <div><strong>{{ hasPageResults ? pageEligibility() + '%' : '—' }}</strong>
+          <small>{{ hasPageResults ? 'Eligible' : 'No data' }}</small>
+          @if (hasPageResults) { <small>This page</small> }
+        </div>
+      </div>
+      <dl><div><dt><i></i>Eligible</dt><dd>{{ summary()?.eligible ?? '—' }}</dd></div>
+        <div><dt><i></i>Pending Review</dt><dd>{{ summary()?.pending ?? '—' }}</dd></div>
+        <div><dt><i></i>Backlogs</dt><dd>{{ summary()?.backlog ?? '—' }}</dd></div>
+        <div><dt><i></i>Completed</dt><dd>{{ summary()?.completed ?? '—' }}</dd></div></dl>
+    </div>
+  </section>
+  <section class="rail-card progression-alerts">
+    <h2><span class="material-symbols-outlined" aria-hidden="true">notifications</span>Alerts &amp; Notifications</h2>
+    @if (summary(); as data) {
+      @if (data.backlog) { <button type="button" (click)="filters.progression_status = 'backlog'; load()">{{ data.backlog }} students with backlogs <span aria-hidden="true">›</span></button> }
+      @if (data.pending) { <button type="button" (click)="filters.progression_status = 'pending'; load()">{{ data.pending }} students pending review <span aria-hidden="true">›</span></button> }
+      @if (!data.backlog && !data.pending) { <p>No progression alerts for these filters.</p> }
+    } @else { <p>{{ error() ? 'Progression alerts are unavailable.' : 'Waiting for progression data.' }}</p> }
+  </section>
+  <section class="rail-card">
+    <h2>Quick Actions</h2>
+    <div class="progression-quick">
+      <button type="button" [disabled]="selected().length !== 1" (click)="openWorkflow('promote')"><span class="material-symbols-outlined" aria-hidden="true">person</span>Individual Promotion</button>
+      <button type="button" [disabled]="!selected().length" (click)="openWorkflow('promote')"><span class="material-symbols-outlined" aria-hidden="true">groups</span>Bulk Promotion</button>
+      <button type="button" [disabled]="selected().length !== 1" (click)="openStudent(selected()[0])"><span class="material-symbols-outlined" aria-hidden="true">fact_check</span>Check Eligibility</button>
+      <button type="button" [disabled]="selected().length !== 1" (click)="openWorkflow('graduate')"><span class="material-symbols-outlined" aria-hidden="true">school</span>Graduation Eligibility</button>
+    </div>
+  </section>
+</aside>
+}
+</div>
+<dialog #studentDialog class="academic-dialog" aria-labelledby="student-title" (cancel)="busy() && $event.preventDefault()">
+  <header><div><h2 id="student-title">{{ student()?.name ?? 'Student progression' }}</h2>
+    @if (student(); as data) { <p>{{ data.enrollment }} · {{ data.course_name }} · {{ data.semester }}</p> }</div>
+    <button type="button" aria-label="Close" (click)="studentDialog.close()" [disabled]="busy()">×</button></header>
+  @if (detailError()) { <p class="academic-notice" role="alert">{{ detailError() }}</p> }
+  @if (student(); as data) {
+    @if (!data.eligibility.source_period_id && data.enrollment_status === 'enrolled' && data.status === 'active') {
+      <section class="academic-editor-section"><h3>Bind the current enrollment</h3>
+        <p>Choose the approved version for this student’s placement. Prior enrollment periods require verified history.</p>
+        <div class="academic-fields"><label>Published curriculum<select [(ngModel)]="binding"><option [ngValue]="0">Select version</option>
+          @for (item of data.versions; track item.id) { <option [ngValue]="item.id">{{ item.title }} · {{ item.academic_year }} · v{{ item.version_number }}</option> }
+        </select></label><button type="button" (click)="bind()" [disabled]="busy() || !binding">Bind Curriculum</button></div>
+      </section>
+    }
+    @if (data.electives.groups.length) {
+      <section class="academic-editor-section"><h3>Elective selections</h3>
+        @for (group of data.electives.groups; track group.id) {
+          <p><strong>{{ group.title }}</strong> · select {{ group.min_choices }}–{{ group.max_choices }}</p>
+          @for (item of data.electives.subjects; track item.mapping_id) {
+            @if (item.elective_group_id === group.id) {
+              <label class="academic-check"><input #elective type="checkbox" [checked]="electiveIds.includes(item.mapping_id)" (change)="selectElective(item.mapping_id, elective.checked)">{{ item.subject_code }} · {{ item.subject_name }}</label>
+            }
+          }
+        }
+        <button type="button" (click)="saveElectives()" [disabled]="busy() || data.enrollment_status !== 'enrolled'">Record Electives</button>
+      </section>
+    }
+    <section class="academic-editor-section"><h3>Eligibility</h3>
+      <p>Recorded earned credits {{ data.eligibility.earned_credits ?? 'Unavailable' }} · Required {{ data.eligibility.required_credits ?? 'Unavailable' }} · Known backlogs {{ data.eligibility.backlogs ?? 'Unavailable' }}</p>
+      @if (data.eligibility.eligible) { <p>Eligible for {{ data.eligibility.action === 'graduate' ? 'graduation' : 'semester promotion' }}.</p> }
+      @for (reason of data.eligibility.reasons; track $index) { <p class="academic-notice">{{ reason }}</p> }
+      @for (item of data.eligibility.subjects; track $index) {
+        <details class="progression-evidence"><summary>{{ item.subject_code }} · {{ item.subject_name }} · {{ item.state }}</summary>
+          <p>Semester {{ item.semester }} · {{ item.credits }} credits</p>
+          @for (attempt of item.supplementary; track attempt.mark_id) { <p>Supplementary result · {{ attempt.exam_date | date:'d MMM y' }} · {{ attempt.state }}</p> }
+          @empty { <p>No published supplementary results for this enrollment.</p> }
+        </details>
+      }
+    </section>
+    <section class="academic-editor-section history-detail"><h3>Academic history timeline</h3><p>Recorded enrollment periods and progression events, newest first.</p>
+      <ol class="history-timeline">@for (item of historyTimeline(); track item.key) {
+        <li><span class="material-symbols-outlined" aria-hidden="true">{{ item.icon }}</span><div><time>{{ item.date | date:'d MMM y, HH:mm' }}</time><strong>{{ item.title }}</strong><p>{{ item.detail }}</p>
+          @if (item.end) { <small>Period closed {{ item.end | date:'d MMM y' }}</small> }
+          @else if (item.key.startsWith('period-')) { <small>Current enrollment period</small> }
+        </div></li>
+      } @empty { <li class="history-empty">No verified enrollment periods or progression events have been recorded.</li> }</ol>
+    </section>
+    <section class="academic-editor-section"><h3>Supplementary examination schedule</h3>
+      @for (exam of data.supplementarySchedule; track exam.id) {
+        <p><strong>{{ exam.subject_code }} · {{ exam.subject_name }}</strong> · {{ exam.title }} ·
+          {{ exam.exam_date | date:'d MMM y' }} at {{ exam.start_time }} · {{ exam.status }}</p>
+      } @empty { <p>No supplementary examinations are scheduled for the recorded enrollments.</p> }
+    </section>
+    <footer>
+      @if (data.eligibility.source_period_id && data.enrollment_status === 'enrolled' && data.status === 'active') {
+        <button type="button" (click)="openWorkflow('reassign', data)">Reassign Section or Batch</button>
+        <button type="button" class="primary" (click)="openWorkflow(data.eligibility.action, data)">
+          {{ data.eligibility.action === 'graduate' ? 'Preview Graduation' : 'Preview Promotion' }}
+        </button>
+      }
+    </footer>
+  } @else if (!detailError()) { <p role="status">Loading student record…</p> }
+</dialog>
+
+<dialog #workflow class="academic-dialog" aria-labelledby="workflow-title" (cancel)="busy() && $event.preventDefault()">
+  <header><div><h2 id="workflow-title">{{ action === 'graduate' ? 'Graduation' : action === 'reassign' ? 'Reassign placement' : 'Semester promotion' }}</h2>
+    <p>{{ candidates.length }} selected · Confirm the preview to commit changes together.</p></div>
+    <button type="button" aria-label="Close" (click)="workflow.close()" [disabled]="busy()">×</button></header>
+  @if (action !== 'graduate') {
+    <div class="academic-fields">
+      <label>Target academic year<select [(ngModel)]="targetYear" (ngModelChange)="targetSection = null; targetBatch = null; clearPreview()" [disabled]="busy()"><option [ngValue]="null">Select academic year</option>
+        @for (item of choices()?.years; track item.id) { @if (item.status === 'active') { <option [ngValue]="item.id">{{ item.name }}</option> } }
+      </select></label>
+      <label>Target semester<select [(ngModel)]="targetSemester" (ngModelChange)="targetSection = null; targetBatch = null; clearPreview()" [disabled]="busy()"><option [ngValue]="null">Select semester</option>
+        @for (item of choices()?.semesters; track item.id) { @if (item.status === 'active' && item.course_id === candidates[0]?.course_id) { <option [ngValue]="item.id">{{ item.name }}</option> } }
+      </select></label>
+      <label>Destination section<select [(ngModel)]="targetSection" (ngModelChange)="targetBatch = null; clearPreview()" [disabled]="busy() || !targetYear || !targetSemester"><option [ngValue]="null">Select section</option>
+        @for (item of choices()?.sections; track item.id) {
+          @if (item.status === 'active' && item.course_id === candidates[0]?.course_id && item.academic_year_id === targetYear && item.semester_id === targetSemester) {
+            <option [ngValue]="item.id">{{ item.name }} · {{ choiceName('semesters', item.semester_id) }} · {{ choiceName('years', item.academic_year_id) }}</option>
+          }
+        }
+      </select></label>
+      <label>Destination batch<select [(ngModel)]="targetBatch" (ngModelChange)="clearPreview()" [disabled]="busy() || !targetSection"><option [ngValue]="null">No batch</option>
+        @for (item of choices()?.batches; track item.id) { @if (item.status === 'active' && item.section_id === targetSection) { <option [ngValue]="item.id">{{ item.name }}</option> } }
+      </select></label>
+    </div>
+  }
+  @if (previewRows(); as results) {
+    <section class="academic-editor-section"><h3>Validation preview</h3>
+      <p>These results are from the current published records. The server checks them again when you confirm.</p>
+      @for (result of results; track result.student_id) {
+        <div class="progression-evidence"><strong>{{ candidateName(result.student_id) }}</strong>
+          <span class="academic-badge" [attr.data-state]="result.eligible ? 'eligible' : 'blocked'">{{ result.eligible ? 'Ready' : 'Blocked' }}</span>
+          <p>Earned credits: {{ result.earned_credits ?? 'Unavailable' }} · Backlogs: {{ result.backlogs ?? 'Unavailable' }}</p>
+          @for (reason of result.reasons; track $index) { <p>{{ reason }}</p> }
+        </div>
+      }
+      @if (reviewedIntent) { <label class="academic-check progression-confirm"><input type="checkbox" [(ngModel)]="reviewConfirmed">I have reviewed the preview and confirm this {{ action === 'graduate' ? 'graduation' : action === 'reassign' ? 'reassignment' : 'promotion' }}.</label> }
+    </section>
+  }
+  @if (dialogError()) { <p class="academic-notice" role="alert">{{ dialogError() }}</p> }
+  <footer><button type="button" (click)="workflow.close()" [disabled]="busy()">Cancel</button>
+    <button type="button" (click)="preview()" [disabled]="busy() || (action !== 'graduate' && !targetSection)">Preview</button>
+    <button type="button" class="primary" (click)="commit()" [disabled]="busy() || !canCommit()">Confirm {{ action === 'graduate' ? 'Graduation' : action === 'reassign' ? 'Reassignment' : 'Promotion' }}</button>
+  </footer>
+</dialog>
+
+
+
+<dialog #policyConfirmation class="academic-dialog compact-dialog" aria-labelledby="publish-policy-title" (cancel)="busy() && $event.preventDefault()">
+  <header><h2 id="publish-policy-title">Publish progression policy?</h2></header>
+  <p>Publish {{ policyToPublish?.title }} for {{ policyToPublish?.course_name }}. This replaces the active policy for future progression decisions.</p>
+  @if (policyError()) { <p class="academic-notice" role="alert">{{ policyError() }}</p> }
+  <footer><button type="button" (click)="policyConfirmation.close()" [disabled]="busy()">Cancel</button>
+    <button type="button" class="primary" (click)="publishPolicy()" [disabled]="busy()">Publish Policy</button></footer>
+</dialog>
+

@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="Notifications illustration">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7f2ff"/>
+      <stop offset=".55" stop-color="#efe3fc"/>
+      <stop offset="1" stop-color="#e2ccfa"/>
+    </linearGradient>
+    <linearGradient id="bell" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a855f7"/>
+      <stop offset="1" stop-color="#6d28d9"/>
+    </linearGradient>
+    <linearGradient id="laptop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#ede7fa"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#4c1d95" flood-opacity=".16"/>
+    </filter>
+  </defs>
+  <rect width="1200" height="300" fill="url(#bg)"/>
+  <g opacity=".14" stroke="#8b5cf6" stroke-width="2" fill="none">
+    <circle cx="220" cy="60" r="26"/>
+    <circle cx="1060" cy="230" r="34"/>
+    <circle cx="640" cy="30" r="18"/>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="820" y="130" width="280" height="120" rx="12" fill="url(#laptop)" stroke="#c4b5fd"/>
+    <rect x="838" y="148" width="244" height="84" rx="8" fill="#fff" stroke="#e2ccfa"/>
+    <rect x="786" y="250" width="348" height="16" rx="8" fill="#c9b3f4"/>
+    <rect x="852" y="162" width="90" height="9" rx="4" fill="#ddd0fb"/>
+    <rect x="852" y="180" width="150" height="9" rx="4" fill="#efe8fc"/>
+    <rect x="852" y="198" width="120" height="9" rx="4" fill="#efe8fc"/>
+    <circle cx="1010" cy="208" r="14" fill="url(#bell)"/>
+  </g>
+  <g filter="url(#soft)">
+    <path d="M600 60c-44 0-72 32-72 76v46l-22 30h188l-22-30v-46c0-44-28-76-72-76z" fill="url(#bell)"/>
+    <path d="M570 224a32 32 0 0 0 60 0z" fill="#5b21b6"/>
+    <circle cx="600" cy="52" r="12" fill="#7c3aed"/>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="330" y="96" width="132" height="64" rx="14" fill="#fff" stroke="#d8c8f5"/>
+    <path d="M366 160l-12 22 26-22z" fill="#fff" stroke="#d8c8f5"/>
+    <rect x="348" y="114" width="70" height="8" rx="4" fill="#e5d9fb"/>
+    <rect x="348" y="130" width="94" height="8" rx="4" fill="#efe8fc"/>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="716" y="70" width="120" height="56" rx="14" fill="#8b5cf6"/>
+    <rect x="734" y="86" width="60" height="8" rx="4" fill="#ffffff90"/>
+    <rect x="734" y="102" width="84" height="8" rx="4" fill="#ffffff60"/>
+  </g>
+  <g>
+    <circle cx="676" cy="56" r="22" fill="#ef4444"/>
+    <text x="676" y="63" text-anchor="middle" font-family="Poppins, sans-serif" font-size="17" font-weight="700" fill="#fff">3</text>
+  </g>
+</svg>

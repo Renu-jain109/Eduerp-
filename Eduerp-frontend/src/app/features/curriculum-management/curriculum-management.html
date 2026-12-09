@@ -1,0 +1,531 @@
+<app-success-toast></app-success-toast>
+<nav class="academic-breadcrumb" aria-label="Breadcrumb">
+  Admin Portal / Academic Management /
+  @if (editing()) { <button class="breadcrumb-link" type="button" (click)="closeBuilder()" [disabled]="busy()">Curriculum Management</button> / {{ editId ? 'Edit Draft' : 'Create Curriculum' }} }
+  @else { Curriculum Management }
+</nav>
+
+@if (!editing()) {
+  <header class="academic-hero">
+    <div class="hero-copy">
+      <span class="hero-icon material-symbols-outlined" aria-hidden="true">menu_book</span>
+      <div><span class="academic-kicker">Academic Management</span><h1>Curriculum Management</h1>
+        <p>Design, organize, and publish program curricula with subjects, credits, electives, and prerequisites.</p></div>
+    </div>
+    <img src="images/curriculum-management-hero.png" alt="">
+    <button class="primary" type="button" (click)="openDraft()" [disabled]="!choices()">+ Create Curriculum</button>
+  </header>
+
+  <section class="academic-summary" aria-label="Curriculum summary" [attr.aria-busy]="loading()">
+    @for (metric of [{ label:'Total Curricula', value:summary()?.total, icon:'layers', tone:'total' }, { label:'Drafts', value:summary()?.draft, icon:'description', tone:'draft' }, { label:'Published', value:summary()?.published, icon:'verified', tone:'published' }, { label:'Archived', value:summary()?.archived, icon:'inventory_2', tone:'archived' }]; track metric.tone) {
+      <article [attr.data-tone]="metric.tone"><span class="material-symbols-outlined" aria-hidden="true">{{ metric.icon }}</span>
+        <div><span>{{ metric.label }}</span><strong>{{ loading() ? '…' : error() ? '—' : metric.value ?? '—' }}</strong></div>
+      </article>
+    }
+  </section>
+
+  <nav class="curriculum-nav" aria-label="Curriculum sections">
+    @for (item of sections; track item.id) {
+      <button type="button" [attr.aria-pressed]="section() === item.id" (click)="selectSection(item.id)">
+        <span class="material-symbols-outlined" aria-hidden="true">{{ item.icon }}</span>{{ item.label }}
+      </button>
+    }
+  </nav>
+
+  @if (choiceError()) { <p class="academic-notice" role="alert">{{ choiceError() }} <button type="button" (click)="loadChoices()">Retry</button></p> }
+
+  @if (section() === 'directory') {
+    <section class="academic-panel directory" aria-labelledby="directory-title" [attr.aria-busy]="loading()">
+      <header class="academic-heading">
+        <div><h2 #directoryTitle id="directory-title" tabindex="-1">Curriculum Directory</h2><p>View, manage, and track all program curricula and versions.</p></div>
+        <div class="academic-switch" role="group" aria-label="Curriculum view">
+          @for (item of views; track item.id) {
+            <button type="button" [attr.aria-pressed]="view() === item.id" (click)="view.set(item.id)">
+              <span class="material-symbols-outlined" aria-hidden="true">{{ item.icon }}</span>{{ item.label }}
+            </button>
+          }
+        </div>
+      </header>
+      <form class="academic-tools" (ngSubmit)="load()">
+        <div class="academic-search">
+          <label><span class="material-symbols-outlined" aria-hidden="true">search</span><input name="search" type="search" maxlength="100" aria-label="Search curricula" placeholder="Search by curriculum title, program, or program code" [(ngModel)]="filters.search"></label>
+          <button class="primary" type="submit">Search</button>
+        </div>
+        <div class="academic-fields directory-filters">
+          <label>Program<select name="course" [(ngModel)]="filters.course_id" (ngModelChange)="filters.semester_id = 0; load()">
+            <option [ngValue]="0">All programs</option>
+            @for (item of choices()?.courses; track item.id) { <option [ngValue]="item.id">{{ item.name }}</option> }
+          </select></label>
+          <label>Academic Year<select name="year" [(ngModel)]="filters.academic_year_id" (ngModelChange)="load()">
+            <option [ngValue]="0">All years</option>
+            @for (item of choices()?.years; track item.id) { <option [ngValue]="item.id">{{ item.name }}</option> }
+          </select></label>
+          <label>Version<input name="version" type="number" min="1" step="1" placeholder="All versions" [(ngModel)]="versionNumber" (change)="load()"></label>
+          <label>Status<select name="status" [(ngModel)]="filters.status" (ngModelChange)="load()">
+            <option value="">All statuses</option><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option>
+          </select></label>
+          <button type="button" class="filter-reset" (click)="clear()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>Clear Filters</button>
+          <details class="additional-filters">
+            <summary>More filters</summary>
+            <div class="academic-fields">
+              <label>Semester<select name="semester" [(ngModel)]="filters.semester_id" (ngModelChange)="load()">
+                <option [ngValue]="0">All semesters</option>
+                @for (item of choices()?.semesters; track item.id) {
+                  @if (!filters.course_id || item.course_id === filters.course_id) { <option [ngValue]="item.id">{{ item.name }}</option> }
+                }
+              </select></label>
+              <label>Sort by<select name="sort" [(ngModel)]="filters.sort" (ngModelChange)="load()">
+                <option value="recent">Recently updated</option><option value="title">Curriculum name</option><option value="program">Program</option>
+              </select></label>
+            </div>
+          </details>
+        </div>
+      </form>
+
+      @if (loading()) { <p class="academic-state" role="status">Loading curriculum versions…</p> }
+      @else if (error()) { <div class="academic-state" role="alert"><strong>Curricula unavailable</strong><p>{{ error() }}</p><button type="button" (click)="load(page())">Retry</button></div> }
+      @else if (!rows().length) {
+        <div class="academic-state"><span class="empty-icon material-symbols-outlined" aria-hidden="true">menu_book</span>
+          <strong>No curricula found</strong><p>Change your filters or create a curriculum draft.</p>
+          <button class="primary" type="button" (click)="openDraft()" [disabled]="!choices()">+ Create Curriculum</button>
+        </div>
+      } @else if (view() === 'list') {
+        <div class="academic-table" tabindex="0" aria-label="Curriculum directory table"><table>
+          <thead><tr><th scope="col">#</th><th scope="col">Curriculum</th><th scope="col">Program</th><th scope="col">Academic Year</th><th scope="col">Version</th><th scope="col">Semesters</th><th scope="col">Credits</th><th scope="col">Status</th><th scope="col">Last Updated</th><th scope="col">Actions</th></tr></thead>
+          <tbody>
+            @for (row of rows(); track row.id; let index = $index) {
+              <tr>
+                <td>{{ (page() - 1) * pageSize() + index + 1 }}</td>
+                <td><div class="curriculum-name"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span><strong>{{ row.title }}</strong></div></td>
+                <td><span class="program-chip">{{ row.course_name }}</span></td><td>{{ row.academic_year }}</td>
+                <td>V{{ row.version_number }}</td><td>{{ row.program_semester_count ?? row.total_semesters ?? '—' }}</td>
+                <td>{{ row.required_credits }}</td><td><span class="academic-badge" [attr.data-state]="row.status">{{ row.status }}</span></td>
+                <td>@if (row.updated_at) { {{ row.updated_at | date:'dd MMM y' }}<small class="updated-time">{{ row.updated_at | date:'shortTime' }}</small> } @else { — }</td>
+                <td><div class="row-actions">
+                  <button type="button" title="View" [attr.aria-label]="'View ' + row.title" (click)="openDetail(row.id)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+                  @if (row.status === 'draft') { <button type="button" title="Edit draft" [attr.aria-label]="'Edit ' + row.title" (click)="openDetail(row.id, 'edit')"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button> }
+                  <button type="button" title="Copy to new draft" [attr.aria-label]="'Copy ' + row.title + ' to a new draft'" (click)="openDetail(row.id, 'copy')"><span class="material-symbols-outlined" aria-hidden="true">content_copy</span></button>
+                  @if (row.status === 'archived') { <button type="button" title="Restore" [attr.aria-label]="'Restore ' + row.title" (click)="ask(row, 'restore')"><span class="material-symbols-outlined" aria-hidden="true">restore_from_trash</span></button> }
+                </div></td>
+              </tr>
+            }
+          </tbody>
+        </table></div>
+      } @else if (view() === 'matrix') {
+        <div class="academic-table" tabindex="0" aria-label="Mapped subjects by semester"><table>
+          <thead><tr><th scope="col">Curriculum</th><th scope="col">Version</th>
+            @for (number of matrixTerms(); track number) { <th scope="col">Sem {{ number }}</th> }
+            <th scope="col">Required credits</th><th scope="col">Actions</th></tr></thead>
+          <tbody>@for (row of rows(); track row.id) {
+            <tr><td><strong>{{ row.title }}</strong><small class="updated-time">{{ row.course_name }} · {{ row.academic_year }}</small></td><td>V{{ row.version_number }}</td>
+              @for (number of matrixTerms(); track number) { <td>{{ termSubjectCount(row, number) ?? '—' }}</td> }
+              <td>{{ row.required_credits }}</td><td><button type="button" (click)="openDetail(row.id)">View</button></td></tr>
+          }</tbody>
+        </table></div>
+        <p class="matrix-note">{{ matrixTerms().length ? 'Semester columns show mapped subject counts.' : 'No semester mappings are available for these versions.' }}</p>
+      } @else {
+        <div class="academic-cards curriculum-roadmaps">
+          @for (row of rows(); track row.id) {
+            <article class="roadmap-card">
+              <div class="roadmap-card-header">
+                <span class="roadmap-icon material-symbols-outlined" aria-hidden="true">auto_stories</span>
+                <div class="roadmap-title"><h3>{{ row.title }}</h3><p>{{ row.course_name }} · {{ row.academic_year }}</p></div>
+                <span class="academic-badge" [attr.data-state]="row.status">{{ row.status }}</span>
+              </div>
+              <div class="roadmap-meta"><span><span class="material-symbols-outlined" aria-hidden="true">layers</span> Version {{ row.version_number }}</span>
+                <span><span class="material-symbols-outlined" aria-hidden="true">workspace_premium</span> {{ row.required_credits }} required credits</span></div>
+              <div class="roadmap-terms-heading"><strong>Semester roadmap</strong><span>{{ row.terms?.length || 0 }} mapped</span></div>
+              <ol class="term-roadmap">
+                @for (term of row.terms; track term.semester_number) {
+                  <li><span class="term-number">{{ term.semester_number }}</span><span class="term-description"><strong>{{ term.semester_name }}</strong><small>{{ term.subjects }} {{ term.subjects === 1 ? 'subject' : 'subjects' }}</small></span><span class="material-symbols-outlined term-icon" aria-hidden="true">menu_book</span></li>
+                }
+                @empty { <li class="term-empty">No semesters mapped</li> }
+              </ol>
+              <footer class="roadmap-actions">
+                <button type="button" (click)="openDetail(row.id)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span> View Curriculum</button>
+                @if (row.status === 'archived') { <button type="button" (click)="ask(row, 'restore')"><span class="material-symbols-outlined" aria-hidden="true">restore_from_trash</span> Restore</button> }
+              </footer>
+            </article>
+          }
+        </div>
+      }
+
+      @if (!loading() && !error()) {
+        <footer class="academic-footer">
+          <span>{{ total() ? 'Showing ' + ((page() - 1) * pageSize() + 1) + ' – ' + ((page() - 1) * pageSize() + rows().length) + ' of ' + total() + ' curricula' : '0 curricula' }}</span>
+          <div>
+            <label class="page-size">Rows per page <select [ngModel]="pageSize()" (ngModelChange)="pageSize.set($event); load()">
+              <option [ngValue]="5">5</option><option [ngValue]="10">10</option><option [ngValue]="20">20</option>
+            </select></label>
+            @if (pages()) {
+              <nav class="page-buttons" aria-label="Curriculum pages">
+                <button type="button" [disabled]="page() <= 1" (click)="load(page() - 1)" aria-label="Previous page"><span aria-hidden="true">‹</span></button>
+                @for (number of pageNumbers(); track number) {
+                  <button type="button" [class.primary]="number === page()" [attr.aria-current]="number === page() ? 'page' : null" (click)="load(number)">{{ number }}</button>
+                }
+                <button type="button" [disabled]="page() >= pages()" (click)="load(page() + 1)" aria-label="Next page"><span aria-hidden="true">›</span></button>
+              </nav>
+              <span class="sr-only">Page {{ page() }} of {{ pages() }}</span>
+            }
+          </div>
+        </footer>
+      }
+    </section>
+  } @else {
+    <section class="academic-panel" aria-labelledby="workspace-title">
+      <header class="academic-heading"><div><h2 id="workspace-title">{{ sectionLabel() }}</h2>
+        <p>Review the selected curriculum version.</p></div>
+        <label class="version-selector">Curriculum version<select [ngModel]="detailId()" (ngModelChange)="loadDetail($event)">
+          <option [ngValue]="null" disabled>Select a curriculum</option>
+          @if (selectedOutsidePage(); as version) { <option [ngValue]="version.id">{{ version.title }} · V{{ version.version_number }}</option> }
+          @for (row of rows(); track row.id) { <option [ngValue]="row.id">{{ row.title }} · V{{ row.version_number }} · {{ row.academic_year }}</option> }
+        </select></label>
+      </header>
+      <div class="workspace-content">
+        @if (dialogError()) { <p class="academic-notice" role="alert">{{ dialogError() }}
+          @if (!detail() && detailId(); as id) { <button type="button" (click)="loadDetail(id)">Retry</button> }
+        </p> }
+        @if (detail(); as version) {
+          @switch (section()) {
+            @case ('subjects') {
+              @for (term of detailTerms(); track term[0]) {
+                <section class="workspace-card"><h3>{{ term[0] }}</h3>
+                  @for (credits of version.distribution; track credits.semester_id) {
+                    @if (credits.semester_name === term[0]) { <p>{{ credits.min }}–{{ credits.max }} available credits</p> }
+                  }
+                  <ul class="record-list">@for (subject of term[1]; track subject.mapping_id) {
+                    <li><strong>{{ subject.subject_code }} · {{ subject.subject_name }}</strong><span>{{ subject.credits }} credits · {{ subject.classification }}</span></li>
+                  }</ul>
+                </section>
+              } @empty { <div class="builder-empty"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span><strong>No subjects assigned</strong>
+                @if (version.status === 'draft') { <button type="button" (click)="openDraft(version)">Edit Draft</button> }
+              </div> }
+            }
+            @case ('electives') {
+              <ul class="record-list">@for (group of version.groups; track group.code) {
+                <li><strong>{{ group.title }} · {{ group.code }}</strong><span>Select {{ group.min_choices }}–{{ group.max_choices }} subjects</span></li>
+              } @empty { <li><span class="material-symbols-outlined" aria-hidden="true">grid_view</span><span>No elective groups are defined.</span>
+                @if (version.status === 'draft') { <button type="button" (click)="openDraft(version)">Edit Draft</button> }
+              </li> }</ul>
+            }
+            @case ('prerequisites') {
+              <ul class="record-list">@for (edge of version.prerequisites; track edge.mapping_id + ':' + edge.prerequisite_mapping_id) {
+                <li><strong>{{ subjectLabel(edge.mapping_id) }}</strong><span>Requires {{ subjectLabel(edge.prerequisite_mapping_id) }}</span></li>
+              } @empty { <li><span class="material-symbols-outlined" aria-hidden="true">link</span><span>No prerequisites are defined.</span>
+                @if (version.status === 'draft') { <button type="button" (click)="openDraft(version)">Edit Draft</button> }
+              </li> }</ul>
+            }
+            @case ('validation') {
+              <ng-container [ngTemplateOutlet]="validationReview" [ngTemplateOutletContext]="{ $implicit: version }"></ng-container>
+            }
+            @case ('history') {
+              <ng-container [ngTemplateOutlet]="versionHistory" [ngTemplateOutletContext]="{ $implicit: version }"></ng-container>
+            }
+          }
+        } @else if (detailId() && !dialogError()) { <p class="academic-state" role="status">Loading curriculum…</p> }
+        @else if (!dialogError()) { <div class="builder-empty"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span>
+          <strong>Choose a curriculum version to get started</strong><button type="button" (click)="selectSection('directory')">Open Directory</button></div> }
+      </div>
+    </section>
+  }
+}
+
+@if (editing()) {
+<section class="academic-panel curriculum-builder" aria-labelledby="editor-title">
+  <header class="academic-heading">
+    <div><h1 #builderTitle id="editor-title" tabindex="-1">{{ editId ? 'Edit Curriculum Draft' : 'Create Curriculum' }}</h1>
+      <p>Build a curriculum draft from existing program mappings.</p></div>
+    <button type="button" (click)="closeBuilder()" [disabled]="busy()">Back to Directory</button>
+  </header>
+  <dl class="builder-summary" aria-label="Draft summary">
+    <div><dt>Program</dt><dd>{{ programName() }}</dd></div>
+    <div><dt>Academic year</dt><dd>{{ draft.academic_year_id ? yearName(draft.academic_year_id) : 'Not selected' }}</dd></div>
+    <div><dt>Required credits</dt><dd>{{ (draft.required_credits | number:'1.0-1') ?? '—' }}</dd></div>
+    <div><dt>Configured credits</dt><dd>{{ (configuredCredits() | number:'1.0-1') ?? '—' }}</dd></div>
+  </dl>
+  <nav class="builder-tabs" aria-label="Draft sections">
+    @for (step of builderSteps; track step.label; let index = $index) {
+      <button type="button" [attr.aria-current]="builderStep() === index ? 'step' : null" [attr.aria-controls]="'builder-panel-' + index"
+        (click)="goToStep(index)" [disabled]="busy()">
+        <span class="material-symbols-outlined" aria-hidden="true">{{ step.icon }}</span>{{ step.label }}
+      </button>
+    }
+  </nav>
+
+  <form #builderForm="ngForm" (ngSubmit)="builderForm.valid && save()">
+    <fieldset #builderBody [disabled]="busy()">
+      <section id="builder-panel-0" class="academic-editor-section builder-step" [hidden]="builderStep() !== 0" aria-labelledby="builder-heading-0">
+        <ng-container [ngTemplateOutlet]="stepHeading" [ngTemplateOutletContext]="{ index: 0 }"></ng-container>
+        <div class="builder-fields">
+          <label>Program<select name="program" #program="ngModel" [ngModel]="draft.course_id" (ngModelChange)="changeProgram($event, program)" [disabled]="editId !== null">
+            <option [ngValue]="0">Select a program</option>
+            @for (item of choices()?.courses; track item.id) {
+              @if (item.status === 'active' || item.id === draft.course_id) { <option [ngValue]="item.id">{{ item.name }}</option> }
+            }
+          </select></label>
+          <label>Academic year<select name="year" [(ngModel)]="draft.academic_year_id" [disabled]="editId !== null">
+            <option [ngValue]="0">Select a year</option>
+            @for (item of choices()?.years; track item.id) {
+              @if (item.status === 'active' || item.id === draft.academic_year_id) { <option [ngValue]="item.id">{{ item.name }}</option> }
+            }
+          </select></label>
+          <label>Curriculum name<input name="title" required maxlength="150" placeholder="Enter a version title" [(ngModel)]="draft.title"></label>
+          <label>Required program credits<input name="credits" type="number" min="0.1" max="9999999.9" step="0.1" required [(ngModel)]="draft.required_credits"></label>
+        </div>
+      </section>
+
+      <section id="builder-panel-1" class="academic-editor-section builder-step" [hidden]="builderStep() !== 1" aria-labelledby="builder-heading-1">
+        <ng-container [ngTemplateOutlet]="stepHeading" [ngTemplateOutletContext]="{ index: 1 }"></ng-container>
+        @if (!draft.course_id) {
+          <div class="builder-empty"><span class="material-symbols-outlined" aria-hidden="true">school</span><strong>Select a program first</strong>
+            <button type="button" (click)="goToStep(0)">Basic Information</button></div>
+        } @else if (mappingLoading()) { <p role="status">Loading subject mappings…</p> }
+        @else if (mappingError()) { <p class="academic-notice" role="alert">{{ mappingError() }} <button type="button" (click)="loadMappings()">Retry</button></p> }
+        @else if (!builderTerms().length) {
+          <div class="builder-empty"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span><strong>No subjects mapped to this program</strong>
+            <p>Program mappings from Subjects will appear here.</p><button type="button" (click)="loadMappings()">Refresh Mappings</button></div>
+        } @else {
+          <div class="semester-stack">
+            @for (term of builderTerms(); track term.id; let first = $first) {
+              <details class="semester-editor" [open]="first">
+                <summary><strong>{{ term.name }}</strong><span>{{ configuredCredits(term.mappings) | number:'1.0-1' }} configured credits</span></summary>
+                @for (mapping of term.mappings; track mapping.mapping_id) {
+                  @let item = selected(mapping.mapping_id);
+                  <div class="builder-subject">
+                    <label class="academic-check">
+                      <input #membership type="checkbox" [checked]="!!item" [disabled]="!item && (mapping.mapping_status !== 'active' || mapping.subject_status !== 'active' || mapping.semester_status !== 'active')"
+                        (change)="selectMapping(mapping, membership.checked)">
+                      <span><strong>{{ mapping.subject_code }} · {{ mapping.subject_name }}</strong>
+                        <small>{{ mapping.subject_type.replaceAll('_', ' ') }} · {{ mapping.is_elective ? 'Elective' : 'Core' }} @if (item?.group_code) { · {{ item?.group_code }} }</small></span>
+                    </label>
+                    <span class="credit-pill">{{ mapping.credits | number:'1.0-1' }} credits</span>
+                    @if (item) {
+                      <details class="syllabus-editor"><summary>Syllabus units ({{ item.syllabus.length }})</summary>
+                        @for (unit of item.syllabus; track unit; let index = $index) {
+                          <div class="builder-fields">
+                            <label>Unit title<input [name]="'unit-title-' + mapping.mapping_id + '-' + index" required maxlength="300" [(ngModel)]="unit.title"></label>
+                            <label>Lecture hours<input [name]="'unit-hours-' + mapping.mapping_id + '-' + index" type="number" min="0" max="1000" [(ngModel)]="unit.hours"></label>
+                            <label>Content<textarea [name]="'unit-content-' + mapping.mapping_id + '-' + index" maxlength="2000" [(ngModel)]="unit.description"></textarea></label>
+                            <button type="button" (click)="item.syllabus.splice(index, 1)">Remove Unit</button>
+                          </div>
+                        }
+                        <button type="button" [disabled]="item.syllabus.length >= 40" (click)="item.syllabus.push({title:'',hours:null,description:''})">+ Add Unit</button>
+                      </details>
+                    }
+                  </div>
+                }
+              </details>
+            }
+          </div>
+        }
+      </section>
+
+      <section id="builder-panel-2" class="academic-editor-section builder-step" [hidden]="builderStep() !== 2" aria-labelledby="builder-heading-2">
+        <div class="section-title">
+          <ng-container [ngTemplateOutlet]="stepHeading" [ngTemplateOutletContext]="{ index: 2 }"></ng-container>
+          <button type="button" [disabled]="!draft.course_id || draft.groups.length >= 100" (click)="draft.groups.push({code:'',title:'',semester_id:0,min_choices:0,max_choices:1})">+ Add Group</button>
+        </div>
+        @for (group of draft.groups; track group; let index = $index) {
+          <article class="builder-card">
+            <header><h3>{{ group.title || 'New elective group' }}</h3><button type="button" class="danger" (click)="removeGroup(group)">Remove Group</button></header>
+            <div class="builder-fields">
+              <label>Group name<input [name]="'group-title-' + index" required maxlength="100" [(ngModel)]="group.title"></label>
+              <label>Code<input [name]="'group-code-' + index" #groupCode="ngModel" required maxlength="30" pattern="[A-Z0-9_\-]+" [ngModelOptions]="{ updateOn: 'blur' }"
+                [ngModel]="group.code" (ngModelChange)="updateGroup(group, group.semester_id, $event, groupCode)"></label>
+              <label>Semester<select [name]="'group-term-' + index" #groupTerm="ngModel" [ngModel]="group.semester_id" (ngModelChange)="updateGroup(group, $event, group.code, groupTerm)">
+                <option [ngValue]="0">Select semester</option>
+                @for (item of choices()?.semesters; track item.id) {
+                  @if (item.course_id === draft.course_id && (item.status === 'active' || item.id === group.semester_id)) { <option [ngValue]="item.id">{{ item.name }}</option> }
+                }
+              </select></label>
+              <label>Minimum choices<input [name]="'group-min-' + index" type="number" min="0" max="300" required [(ngModel)]="group.min_choices"></label>
+              <label>Maximum choices<input [name]="'group-max-' + index" type="number" min="1" max="300" required [(ngModel)]="group.max_choices"></label>
+            </div>
+            <div class="group-assignments">
+              <h4>Assigned Subjects</h4>
+              @for (mapping of groupMappings(group); track mapping.mapping_id) {
+                @if (selected(mapping.mapping_id); as item) {
+                  <label class="academic-check"><input #assigned type="checkbox" [checked]="!!group.code && item.group_code === group.code" [disabled]="!group.code || (!!item.group_code && item.group_code !== group.code)"
+                    (change)="item.group_code = assigned.checked ? group.code : null">
+                    <span>{{ mapping.subject_code }} · {{ mapping.subject_name }} @if (item.group_code && item.group_code !== group.code) { <small>Assigned to {{ item.group_code }}</small> }</span>
+                  </label>
+                }
+              } @empty { <p>Select a semester and add its elective subjects in Subjects &amp; Credits.</p> }
+            </div>
+          </article>
+        } @empty {
+          <div class="builder-empty"><span class="material-symbols-outlined" aria-hidden="true">grid_view</span>
+            <strong>No elective groups</strong><p>{{ draft.course_id ? 'Add a group when elective choices are part of the curriculum.' : 'Choose a program before adding an elective group.' }}</p></div>
+        }
+      </section>
+
+      <section id="builder-panel-3" class="academic-editor-section builder-step" [hidden]="builderStep() !== 3" aria-labelledby="builder-heading-3">
+        <div class="section-title">
+          <ng-container [ngTemplateOutlet]="stepHeading" [ngTemplateOutletContext]="{ index: 3 }"></ng-container>
+          <button type="button" [disabled]="draft.subjects.length < 2 || draft.prerequisites.length >= 500" (click)="draft.prerequisites.push({mapping_id:0, prerequisite_mapping_id:0})">+ Add Prerequisite</button>
+        </div>
+        @for (edge of draft.prerequisites; track edge; let index = $index) {
+          <div class="builder-card dependency-card">
+            <label>Subject<select [name]="'edge-target-' + index" [ngModel]="edge.mapping_id" (ngModelChange)="changePrerequisiteTarget(edge, $event)">
+              <option [ngValue]="0">Select subject</option>
+              @for (row of mappings(); track row.mapping_id) {
+                @if (selected(row.mapping_id)) { <option [ngValue]="row.mapping_id">{{ row.subject_code }} · {{ row.subject_name }} ({{ row.semester_name }})</option> }
+              }
+            </select></label>
+            <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+            <label>Required prerequisite<select [name]="'edge-source-' + index" [(ngModel)]="edge.prerequisite_mapping_id" [disabled]="!edge.mapping_id">
+              <option [ngValue]="0">Select earlier subject</option>
+              @for (row of prerequisiteOptions(edge); track row.mapping_id) {
+                <option [ngValue]="row.mapping_id">{{ row.subject_code }} · {{ row.subject_name }} ({{ row.semester_name }})</option>
+              }
+            </select></label>
+            <button type="button" class="danger" (click)="draft.prerequisites.splice(index, 1)">Remove</button>
+            @if (edge.mapping_id && !prerequisiteOptions(edge).length) { <p class="dependency-note">No selected subjects are available from an earlier semester.</p> }
+          </div>
+        } @empty {
+          <div class="builder-empty"><span class="material-symbols-outlined" aria-hidden="true">link</span><strong>No prerequisites</strong>
+            <p>Dependencies are optional. Include subjects from different semesters to create one.</p></div>
+        }
+      </section>
+
+      <section id="builder-panel-4" class="academic-editor-section builder-step" [hidden]="builderStep() !== 4" aria-labelledby="builder-heading-4">
+        <ng-container [ngTemplateOutlet]="stepHeading" [ngTemplateOutletContext]="{ index: 4 }"></ng-container>
+        <ul class="review-checks">
+          <li [class.check-pass]="draftHasBasics()" [class.check-warning]="!draftHasBasics()">
+            <strong>{{ draftHasBasics() ? 'Complete' : 'Needs attention' }}</strong><span>Program, academic year, title, and required credits</span>
+          </li>
+          <li [class.check-pass]="draft.subjects.length > 0" [class.check-warning]="!draft.subjects.length">
+            <strong>{{ draft.subjects.length ? 'Configured' : 'Needs attention' }}</strong><span>{{ draft.subjects.length }} subjects selected · {{ draft.groups.length }} elective groups · {{ draft.prerequisites.length }} prerequisites</span>
+          </li>
+          @let credits = configuredCredits();
+          @if (credits !== null && draft.required_credits && credits < draft.required_credits) {
+            <li class="check-warning"><strong>Credit warning</strong><span>Configured credits are below the required credits.</span></li>
+          }
+          @if (draftHasBasics() && builderForm.invalid) {
+            <li class="check-error"><strong>Incomplete fields</strong><span>Review required fields and input limits before saving.</span></li>
+          }
+          <li class="check-pending"><strong>Server validation pending</strong><span>Save the draft, then validate it to see blocking issues and the allowed credit ranges. Configured credits include every selected elective.</span></li>
+        </ul>
+      </section>
+    </fieldset>
+    @if (dialogError()) { <p class="academic-notice" role="alert">{{ dialogError() }}</p> }
+    <footer class="builder-actions">
+      <span>Step {{ builderStep() + 1 }} of {{ builderSteps.length }}</span>
+      <button type="button" (click)="builderStep() ? goToStep(builderStep() - 1) : closeBuilder()" [disabled]="busy()">Back</button>
+      @if (builderStep() < builderSteps.length - 1) { <button type="button" (click)="goToStep(builderStep() + 1)" [disabled]="busy()">Next</button> }
+      <button type="submit" class="primary" [disabled]="busy() || mappingLoading() || !!mappingError() || !draftHasBasics() || builderForm.invalid">{{ busy() ? 'Saving…' : 'Save Draft' }}</button>
+    </footer>
+  </form>
+</section>
+}
+
+<ng-template #stepHeading let-index="index">
+  <div class="builder-step-heading">
+    <span class="material-symbols-outlined" aria-hidden="true">{{ builderSteps[index].icon }}</span>
+    <div><h2 [id]="'builder-heading-' + index" tabindex="-1">{{ builderSteps[index].label }}</h2><p>{{ builderSteps[index].help }}</p></div>
+  </div>
+</ng-template>
+
+<ng-template #versionHistory let-version>
+  <ol class="version-history">
+    @for (row of version.history; track row.id) {
+      <li>
+        <span class="history-marker material-symbols-outlined" aria-hidden="true">history</span>
+        <div><strong>{{ row.title }} · V{{ row.version_number }}</strong>
+          <p>Academic year {{ row.academic_year_id === version.academic_year_id ? version.academic_year : yearName(row.academic_year_id) }}</p>
+          @if (row.published_at) { <p>Published {{ row.published_at | date:'d MMM y, h:mm a' }}</p> }
+          @if (row.archived_at) { <p>Archived {{ row.archived_at | date:'d MMM y, h:mm a' }}</p> }
+        </div>
+        <span class="academic-badge" [attr.data-state]="row.status">{{ row.status }}</span>
+        @if (row.id === version.id) { <small>Selected version</small> }
+        @else { <button type="button" (click)="openDetail(row.id)">View Version</button> }
+      </li>
+    } @empty {
+      <li class="builder-empty"><span class="material-symbols-outlined" aria-hidden="true">history</span><strong>No version history is available</strong></li>
+    }
+  </ol>
+</ng-template>
+
+<ng-template #validationReview let-version>
+  <p class="review-credits"><strong>{{ version.required_credits }} required credits</strong>
+    <span>{{ version.subjects.length }} mapped subjects</span></p>
+  <div class="review-actions">
+    <button type="button" (click)="check(version.id)" [disabled]="validationLoading()">{{ validationLoading() ? 'Validating…' : 'Run Validation' }}</button>
+    @if (version.status === 'draft') {
+      <button type="button" class="primary" [disabled]="!canPublish(version)" (click)="ask(version, 'publish')">Publish</button>
+    }
+  </div>
+  @if (validationLoading()) { <p role="status">Validating curriculum…</p> }
+  @if (validation(); as result) {
+    <ul class="review-checks" aria-label="Server validation results" aria-live="polite">
+      @for (issue of result.issues; track $index) { <li class="check-error"><strong>Blocking issue</strong><span>{{ issue }}</span></li> }
+      @empty { <li class="check-pass"><strong>Validation passed</strong><span>The saved curriculum passed the server checks.</span></li> }
+    </ul>
+    @if (result.distribution.length) {
+      <ul class="record-list" aria-label="Allowed credits by semester">@for (term of result.distribution; track term.semester_id) {
+        <li><strong>{{ term.semester_name }}</strong><span>{{ term.min }}–{{ term.max }} credits</span></li>
+      }</ul>
+    }
+  } @else if (!validationLoading() && version.status === 'draft') {
+    <p class="validation-hint">Run server validation before publishing this draft.</p>
+  }
+</ng-template>
+
+<dialog #details class="academic-dialog curriculum-details-dialog" aria-labelledby="version-title">
+  <header><span class="material-symbols-outlined details-header-icon" aria-hidden="true">menu_book</span><div><span class="details-eyebrow">Curriculum details</span><h2 id="version-title">{{ detail()?.title ?? 'Curriculum details' }}</h2>
+    @if (detail(); as version) { <p>{{ version.course_name }} · {{ version.academic_year }} · Version {{ version.version_number }}</p> }</div>
+    <button type="button" class="details-close" aria-label="Close" (click)="details.close()"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
+  <div class="details-body">
+  @if (dialogError()) { <p class="academic-notice" role="alert">{{ dialogError() }}</p> }
+  @if (detail(); as version) {
+    <div class="details-overview"><span class="academic-badge" [attr.data-state]="version.status">{{ version.status }}</span><span class="details-credit"><span class="material-symbols-outlined" aria-hidden="true">school</span><strong>{{ version.required_credits }}</strong> required credits</span><span class="details-credit"><span class="material-symbols-outlined" aria-hidden="true">auto_stories</span><strong>{{ version.subjects.length }}</strong> subjects</span></div>
+    @for (term of detailTerms(); track term[0]) {
+      <section class="academic-editor-section details-term"><h3><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>{{ term[0] }}</h3>
+        @for (credits of version.distribution; track credits.semester_id) {
+          @if (credits.semester_name === term[0]) { <p>{{ credits.min }}–{{ credits.max }} available credits</p> }
+        }
+        @for (row of term[1]; track row.mapping_id) {
+          <details class="mapping-editor details-subject"><summary><span class="subject-name"><span class="subject-code">{{ row.subject_code }}</span><strong>{{ row.subject_name }}</strong></span><span class="subject-meta"><span>{{ row.credits }} credits</span><span class="subject-classification">{{ row.classification }}</span><span class="material-symbols-outlined details-chevron" aria-hidden="true">expand_more</span></span></summary>
+            <p>{{ row.subject_type.replaceAll('_', ' ') }} @if (row.group_code) { · Group {{ row.group_code }} }</p>
+            @for (edge of version.prerequisites; track edge.prerequisite_mapping_id + ':' + edge.mapping_id) { @if (edge.mapping_id === row.mapping_id) {
+              @for (prior of version.subjects; track prior.mapping_id) { @if (prior.mapping_id === edge.prerequisite_mapping_id) { <p>Requires {{ prior.subject_code }} · {{ prior.subject_name }}</p> } }
+            } }
+            @for (unit of row.syllabus; track $index) { <p><strong>{{ unit.title }}</strong> @if (unit.hours !== null) { · {{ unit.hours }} hours }<br>{{ unit.description }}</p> }
+            @empty { <p>No syllabus units.</p> }
+          </details>
+        }
+      </section>
+    }
+    @if (version.groups.length) {
+      <section class="academic-editor-section"><h3>Elective selection rules</h3>
+        @for (group of version.groups; track group.code) { <p>{{ group.code }} · {{ group.title }} · Select {{ group.min_choices }}–{{ group.max_choices }}</p> }
+      </section>
+    }
+    <section class="academic-editor-section"><h3>Version History</h3>
+      <ng-container [ngTemplateOutlet]="versionHistory" [ngTemplateOutletContext]="{ $implicit: version }"></ng-container>
+    </section>
+    @if (version.status === 'draft') {
+      <section class="academic-editor-section"><h3>Validation &amp; Review</h3>
+        <ng-container [ngTemplateOutlet]="validationReview" [ngTemplateOutletContext]="{ $implicit: version }"></ng-container>
+      </section>
+    }
+  } @else if (!dialogError()) { <p role="status">Loading curriculum…</p> }
+  </div>
+  @if (detail(); as version) {
+    <footer>
+      @if (version.status === 'draft') {
+        <button type="button" (click)="openDraft(version)">Edit Draft</button>
+      } @else { <button type="button" (click)="openDraft(version, true)">Copy to New Draft</button> }
+      @if (version.status !== 'archived') { <button type="button" class="danger" (click)="ask(version, 'archive')">Archive</button> }
+      @else { <button type="button" class="primary" (click)="ask(version, 'restore')">Restore</button> }
+    </footer>
+  }
+</dialog>
+
+<dialog #confirm class="academic-dialog compact-dialog" aria-labelledby="confirm-title" (cancel)="busy() && $event.preventDefault()">
+  <header><h2 id="confirm-title">{{ pending?.action === 'publish' ? 'Publish curriculum?' : pending?.action === 'restore' ? 'Restore curriculum?' : 'Archive curriculum?' }}</h2></header>
+  <p>{{ pending?.action === 'publish' ? 'Publication freezes the approved subjects and rules for this version.' : pending?.action === 'restore' ? 'The curriculum will return to its previous draft or published status after validation.' : 'Existing student bindings retain this curriculum.' }}</p>
+  @if (dialogError()) { <p class="academic-notice" role="alert">{{ dialogError() }}</p> }
+  <footer><button type="button" (click)="confirm.close()" [disabled]="busy()">Cancel</button>
+    <button type="button" class="primary" (click)="transition()" [disabled]="busy()">Confirm</button></footer>
+</dialog>

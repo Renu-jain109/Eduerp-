@@ -1,5 +1,6 @@
 const InternalAssessment = require('../models/internalAssessment.model');
 const ActivityLog = require('../models/activityLog.model');
+const db = require('../config/db');
 
 const audit = (req, action, id, description) =>
   ActivityLog.record({
@@ -34,6 +35,18 @@ exports.addComponent = handle(async (req, res) => {
   res.status(201).json({ success: true, message: 'Component added.', data: { id } });
 });
 
+exports.updateConfig = handle(async (req, res) => {
+  await InternalAssessment.updateConfig(req.params.configId, req.body, req.auth);
+  await audit(req, 'updated', req.params.configId, 'Assessment config updated.');
+  res.json({ success: true, message: 'Assessment config updated.' });
+});
+
+exports.updateComponent = handle(async (req, res) => {
+  await InternalAssessment.updateComponent(req.params.componentId, req.body, req.auth);
+  await audit(req, 'updated', req.params.componentId, 'Assessment component updated.');
+  res.json({ success: true, message: 'Assessment component updated.' });
+});
+
 exports.publishConfig = handle(async (req, res) => {
   await InternalAssessment.publishConfig(req.params.configId, req.auth);
   await audit(req, 'updated', req.params.configId, 'Assessment config published.');
@@ -52,6 +65,24 @@ exports.enterMarks = handle(async (req, res) => {
   const data = await InternalAssessment.enterMarks(req.params.componentId, req.body.marks, req.auth);
   await audit(req, 'created', req.params.componentId, 'Marks entered for component.');
   res.status(201).json({ success: true, data });
+});
+
+exports.getComponentRoster = handle(async (req, res) => {
+  res.json({ success: true, data: await InternalAssessment.getComponentRoster(req.params.componentId, req.auth) });
+});
+
+exports.getSubmission = handle(async (req, res) => {
+  res.json({ success: true, data: await InternalAssessment.getSubmission(req.params.componentId, req.auth) });
+});
+
+exports.submitMarks = handle(async (req, res) => {
+  const data = await InternalAssessment.changeSubmission(req.params.componentId, req.auth, 'submitted');
+  res.json({ success: true, data });
+});
+
+exports.rejectMarks = handle(async (req, res) => {
+  const data = await InternalAssessment.changeSubmission(req.params.componentId, req.auth, 'rejected', req.body.reason);
+  res.json({ success: true, data });
 });
 
 exports.bulkEnterMarks = handle(async (req, res) => {
@@ -78,10 +109,15 @@ exports.correctMark = handle(async (req, res) => {
   res.json({ success: true, message: 'Mark corrected.' });
 });
 
+exports.getCorrectionHistory = handle(async (req, res) => {
+  res.json({ success: true, data: await InternalAssessment.getCorrectionHistory(req.params.markId, req.auth) });
+});
+
 exports.getApprovedScores = handle(async (req, res) => {
-  const data = await InternalAssessment.getApprovedScores(
+  const data = await InternalAssessment.getAuthorizedApprovedScores(
     req.params.subjectAllocationId,
-    req.query.academic_year_id
+    req.query.academic_year_id,
+    req.auth
   );
   res.json({ success: true, data });
 });
@@ -89,7 +125,17 @@ exports.getApprovedScores = handle(async (req, res) => {
 exports.getStudentScores = handle(async (req, res) => {
   // For /scores/me, studentId comes from the auth token (linked via student record)
   // We pass auth.studentId if available, or look it up; model handles the auth check
-  const studentId = req.query.studentId || req.auth.studentId;
+  let studentId = req.query.studentId;
+  if (req.auth.role === 'student') {
+    const [students] = await db.execute(
+      'SELECT st.id FROM students st JOIN users u ON u.identity_id = st.identity_id WHERE u.id = ?',
+      [req.auth.id]
+    );
+    if (students.length !== 1) {
+      return res.status(404).json({ success: false, message: 'Student record unavailable.' });
+    }
+    studentId = students[0].id;
+  }
   if (!studentId) {
     return res.status(400).json({ success: false, message: 'Student ID is required.' });
   }

@@ -1,51 +1,82 @@
-<nav class="breadcrumb" aria-label="Breadcrumb"><span>Admin Portal</span><span aria-hidden="true">/</span><span>People Management</span><span aria-hidden="true">/</span><span aria-current="page">Parents</span></nav>
-<header class="page-header"><div><span class="eyebrow">PEOPLE MANAGEMENT</span><h1>Parents</h1><p>Manage parent profiles and verified student relationships.</p></div><button class="primary" type="button" (click)="openForm()"><span class="material-symbols-outlined" aria-hidden="true">add</span>{{ serviceAvailable() ? 'Add Parent' : 'Preview Parent Form' }}</button></header>
+<nav class="breadcrumb" aria-label="Breadcrumb"><span>Admin Portal</span><span aria-hidden="true">/</span><span>People
+    Management</span><span aria-hidden="true">/</span><span aria-current="page">Parents</span></nav>
+<header class="page-header directory-hero">
+  <img class="parent-hero-art" src="/images/parent-admin-hero-banner.png" alt="" aria-hidden="true">
+  <div class="directory-hero-heading">
+    <span class="directory-hero-icon material-symbols-outlined" aria-hidden="true">family_restroom</span>
+    <div><span class="eyebrow">PEOPLE MANAGEMENT</span>
+      <h1>Parent Management</h1>
+      <p>Manage parent records, link verified children and control account access.</p>
+    </div>
+  </div>
+  <button class="primary" type="button" (click)="openForm()"><span class="material-symbols-outlined"
+      aria-hidden="true">add</span>{{ serviceAvailable() ? 'Add Parent' : 'Preview Parent Form' }}</button>
+</header>
 
-@if (error()) { <section class="notice" role="alert"><span class="material-symbols-outlined" aria-hidden="true">info</span><div><strong>{{ error() }}</strong><p>Search, filters and changes require the parents service.</p><button type="button" (click)="load()">Retry</button></div></section> }
+@if (error()) { <section class="notice" role="alert"><span class="material-symbols-outlined"
+    aria-hidden="true">info</span>
+  <div><strong>{{ error() }}</strong>
+    <p>Search, filters and changes require the parents service.</p><button type="button" (click)="load()">Retry</button>
+  </div>
+</section> }
 <app-success-toast></app-success-toast>
 
 <!-- Summary cards with skeleton loaders (Fix 4) -->
-<section class="summary" aria-label="Parents summary" [attr.aria-busy]="summaryLoading()">
+<section class="summary directory-summary" aria-label="Parents summary" [attr.aria-busy]="summaryLoading()">
   <article>
     <span>Total Parents</span>
     <strong>
-      @if (summaryLoading() && totalParents() === null) { <span class="summary-skeleton" role="status" aria-label="Loading"></span> }
+      @if (summaryLoading() && totalParents() === null) { <span class="summary-skeleton" role="status"
+        aria-label="Loading"></span> }
       @else { {{ totalParents() !== null ? totalParents() : 'Unavailable' }} }
     </strong>
     <small>All registered parents</small>
     <span class="summary-icon material-symbols-outlined" aria-hidden="true">family_restroom</span>
   </article>
   <article>
-    <span>Active Parents</span>
+    <span>Active Accounts</span>
     <strong>
-      @if (summaryLoading() && activeParents() === null) { <span class="summary-skeleton" role="status" aria-label="Loading"></span> }
+      @if (summaryLoading() && activeParents() === null) { <span class="summary-skeleton" role="status"
+        aria-label="Loading"></span> }
       @else { {{ activeParents() !== null ? activeParents() : 'Unavailable' }} }
     </strong>
     <small>Currently active</small>
     <span class="summary-icon material-symbols-outlined" aria-hidden="true">how_to_reg</span>
   </article>
   <article>
-    <span>Linked Students</span>
+    <span>Linked Children</span>
     <strong>
-      @if (summaryLoading() && totalLinkedStudents() === null) { <span class="summary-skeleton" role="status" aria-label="Loading"></span> }
+      @if (summaryLoading() && totalLinkedStudents() === null) { <span class="summary-skeleton" role="status"
+        aria-label="Loading"></span> }
       @else { {{ totalLinkedStudents() !== null ? totalLinkedStudents() : 'Unavailable' }} }
     </strong>
     <small>Verified relationships</small>
     <span class="summary-icon material-symbols-outlined" aria-hidden="true">link</span>
   </article>
 </section>
-@if (summaryError()) { <p class="summary-warning" role="status">Some summary data could not be loaded. <button type="button" (click)="refreshSummary()">Retry</button></p> }
+@if (summaryError()) { <p class="summary-warning" role="status">Some summary data could not be loaded. <button
+    type="button" (click)="refreshSummary()">Retry</button></p> }
 
-<section class="table-panel" aria-labelledby="parents-heading">
-  <div class="panel-heading"><div><span class="directory-kicker">PARENT DIRECTORY</span><h2 id="parents-heading">Parent Directory</h2><p>Review and manage your institution's parent profiles.</p></div></div>
+<section class="table-panel admin-directory" aria-labelledby="parents-heading">
+  <div class="panel-heading">
+    <div><span class="directory-kicker">PARENT DIRECTORY</span>
+      <h2 id="parents-heading">Parent Directory</h2>
+      <p>Review and manage your institution's parent profiles.</p>
+    </div>
+  </div>
   <div class="toolbar">
     <div class="search-group">
-      <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search parents</span><input #searchInput type="search" placeholder="Search by name, ID or email" [value]="search()" [disabled]="!serviceAvailable()" (input)="setSearch(searchInput.value)" (keydown.enter)="applyFilters()"></label>
-      <button class="search-button" type="button" [disabled]="!serviceAvailable()" (click)="applyFilters()">Search</button>
+      <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span
+          class="sr-only">Search parents</span><input #searchInput type="search"
+          placeholder="Search by name, ID or email" [value]="search()" [disabled]="!serviceAvailable()"
+          (input)="setSearch(searchInput.value)" (keydown.enter)="applyFilters()"></label>
+      <button class="search-button" type="button" [disabled]="!serviceAvailable()"
+        (click)="applyFilters()">Search</button>
     </div>
     <!-- Fix 2: default value '' = All Statuses -->
     <label class="filter"><span>Status</span>
-      <select #statusInput [value]="filterStatus()" [disabled]="!serviceAvailable()" (change)="setFilterStatus(statusInput.value)">
+      <select #statusInput [value]="filterStatus()" [disabled]="!serviceAvailable()"
+        (change)="setFilterStatus(statusInput.value)">
         <option value="">All statuses</option>
         <option value="active">Active</option>
         <option value="inactive">Inactive</option>
@@ -60,92 +91,154 @@
     </label>
     <!-- Fix 1: Clear Filters button -->
     @if (hasActiveFilters) {
-      <button class="clear-filters-button" type="button" [disabled]="!serviceAvailable()" (click)="clearFilters()" title="Reset all filters">
-        <span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span> Clear filters
-      </button>
+    <button class="clear-filters-button" type="button" [disabled]="!serviceAvailable()" (click)="clearFilters()"
+      title="Reset all filters">
+      <span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span> Clear filters
+    </button>
     }
   </div>
 
-  <div class="table-scroll"><table><thead><tr><th>Parent ID</th><th>Full Name</th><th>Email</th><th>Mobile</th><th>Status</th><th>Linked Students</th><th class="actions-heading">Actions</th></tr></thead><tbody>
-    @if (loading()) { <tr><td colspan="7"><div class="empty">Loading parents...</div></td></tr> }
-    @else if (!serviceAvailable()) { <tr><td colspan="7"><div class="empty"><span class="material-symbols-outlined" aria-hidden="true">family_restroom</span><strong>Parents unavailable</strong><p>The directory will be available when the service is connected.</p></div></td></tr> }
-    @else if (items().length === 0) { <tr><td colspan="7"><div class="empty"><span class="material-symbols-outlined" aria-hidden="true">family_restroom</span><strong>No parents found</strong><p>Adjust the filters or add a parent.</p></div></td></tr> }
-    @else { @for (parent of items(); track parent.id) {
-      <tr>
-        <td class="parent-id-cell">{{ parent.parent_id }}</td>
-        <td class="parent-name">{{ parent.full_name }}</td>
-        <td>{{ parent.email ?? '—' }}</td>
-        <td>{{ parent.mobile ?? '—' }}</td>
-        <td><span class="badge" [class.active]="parent.status === 'active'" [class.inactive]="parent.status === 'inactive'">{{ parent.status }}</span></td>
-        <td>{{ parent.linked_students }}</td>
-        <td><div class="row-actions">
-          <button class="action view" type="button" (click)="openView(parent)" [attr.aria-label]="'View ' + parent.full_name" title="View parent"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
-          <button class="action edit" type="button" (click)="openForm(parent)" [attr.aria-label]="'Edit ' + parent.full_name" title="Edit parent"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
-          @if (parent.status === 'active') { <button class="action archive" type="button" (click)="confirmArchive(parent)" [attr.aria-label]="'Archive ' + parent.full_name" title="Archive parent"><span class="material-symbols-outlined" aria-hidden="true">archive</span></button> }
-          @else { <button class="action restore" type="button" (click)="confirmRestore(parent)" [attr.aria-label]="'Restore ' + parent.full_name" title="Restore parent"><span class="material-symbols-outlined" aria-hidden="true">unarchive</span></button> }
-        </div></td>
-      </tr>
-    } }
-  </tbody></table></div>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Parent ID</th>
+          <th>Full Name</th>
+          <th>Email</th>
+          <th>Mobile</th>
+          <th>Status</th>
+          <th>Linked Students</th>
+          <th class="actions-heading">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) { <tr>
+          <td colspan="7">
+            <div class="empty">Loading parents...</div>
+          </td>
+        </tr> }
+        @else if (!serviceAvailable()) { <tr>
+          <td colspan="7">
+            <div class="empty"><span class="material-symbols-outlined"
+                aria-hidden="true">family_restroom</span><strong>Parents unavailable</strong>
+              <p>The directory will be available when the service is connected.</p>
+            </div>
+          </td>
+        </tr> }
+        @else if (items().length === 0) { <tr>
+          <td colspan="7">
+            <div class="empty"><span class="material-symbols-outlined"
+                aria-hidden="true">family_restroom</span><strong>No parents found</strong>
+              <p>Adjust the filters or add a parent.</p>
+            </div>
+          </td>
+        </tr> }
+        @else { @for (parent of items(); track parent.id) {
+        <tr>
+          <td class="parent-id-cell">{{ parent.parent_id }}</td>
+          <td class="parent-name">{{ parent.full_name }}</td>
+          <td>{{ parent.email ?? '—' }}</td>
+          <td>{{ parent.mobile ?? '—' }}</td>
+          <td><span class="badge" [class.active]="parent.status === 'active'"
+              [class.inactive]="parent.status === 'inactive'">{{ parent.status }}</span></td>
+          <td>{{ parent.linked_students }}</td>
+          <td>
+            <div class="row-actions">
+              <button class="action view" type="button" (click)="openView(parent)"
+                [attr.aria-label]="'View ' + parent.full_name" title="View parent"><span
+                  class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+              <button class="action edit" type="button" (click)="openForm(parent)"
+                [attr.aria-label]="'Edit ' + parent.full_name" title="Edit parent"><span
+                  class="material-symbols-outlined" aria-hidden="true">edit</span></button>
+              @if (parent.status === 'active') { <button class="action archive" type="button"
+                (click)="confirmArchive(parent)" [attr.aria-label]="'Archive ' + parent.full_name"
+                title="Archive parent"><span class="material-symbols-outlined"
+                  aria-hidden="true">archive</span></button> }
+              @else { <button class="action restore" type="button" (click)="confirmRestore(parent)"
+                [attr.aria-label]="'Restore ' + parent.full_name" title="Restore parent"><span
+                  class="material-symbols-outlined" aria-hidden="true">unarchive</span></button> }
+            </div>
+          </td>
+        </tr>
+        } }
+      </tbody>
+    </table>
+  </div>
   <div class="table-footer">
     <span>{{ total() === null ? 'Pagination unavailable' : total() + ' matching parent(s)' }}</span>
     <div class="pagination">
-      <button type="button" [disabled]="!serviceAvailable() || page() <= 1" (click)="changePage(-1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span> Previous</button>
+      <button type="button" [disabled]="!serviceAvailable() || page() <= 1" (click)="changePage(-1)"><span
+          class="material-symbols-outlined" aria-hidden="true">chevron_left</span> Previous</button>
       <span>{{ total() === null ? '—' : 'Page ' + page() + ' of ' + (totalPages() || 1) }}</span>
-      <button type="button" [disabled]="!serviceAvailable() || page() >= totalPages()" (click)="changePage(1)">Next <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+      <button type="button" [disabled]="!serviceAvailable() || page() >= totalPages()" (click)="changePage(1)">Next
+        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
     </div>
   </div>
 </section>
 
 <!-- ═══ ADD / EDIT DIALOG ═══ -->
-<dialog #parentDialog aria-labelledby="parent-form-title">
+<dialog #parentDialog class="directory-dialog" aria-labelledby="parent-form-title">
   <div class="dialog-heading">
-    <div><h2 id="parent-form-title">{{ editing() ? 'Edit Parent' : 'Add Parent' }}</h2><p>{{ serviceAvailable() ? 'Enter the parent details below.' : 'Preview only. Saving requires the parents service.' }}</p></div>
+    <div>
+      <h2 id="parent-form-title">{{ editing() ? 'Edit Parent' : 'Add Parent' }}</h2>
+      <p>{{ serviceAvailable() ? 'Enter the parent details below.' : 'Preview only. Saving requires the parents
+        service.' }}</p>
+    </div>
     <button type="button" class="dialog-close" aria-label="Close" (click)="closeForm()">&#215;</button>
   </div>
   <form [formGroup]="addEditForm" (ngSubmit)="save()">
     <label for="p-full-name">Full name <span class="req">*</span></label>
     <input id="p-full-name" formControlName="full_name" placeholder="e.g. Jane Doe" autocomplete="off">
-    @if (addEditForm.controls.full_name.touched && addEditForm.controls.full_name.invalid) { <span class="field-error">Full name is required.</span> }
+    @if (addEditForm.controls.full_name.touched && addEditForm.controls.full_name.invalid) { <span
+      class="field-error">Full name is required.</span> }
     <p class="contact-hint">Provide at least one contact: email or mobile.</p>
     <label for="p-email">Email</label>
     <input id="p-email" type="email" formControlName="email" placeholder="jane@example.com" autocomplete="off">
-    @if (addEditForm.controls.email.touched && addEditForm.controls.email.invalid) { <span class="field-error">Enter a valid email address.</span> }
+    @if (addEditForm.controls.email.touched && addEditForm.controls.email.invalid) { <span class="field-error">Enter a
+      valid email address.</span> }
     <label for="p-mobile">Mobile</label>
     <input id="p-mobile" formControlName="mobile" placeholder="+91 98765 43210">
     @if (editing()) {
-      <label for="p-status">Status</label>
-      <select id="p-status" formControlName="status"><option value="active">Active</option><option value="inactive">Inactive</option></select>
+    <label for="p-status">Status</label>
+    <select id="p-status" formControlName="status">
+      <option value="active">Active</option>
+      <option value="inactive">Inactive</option>
+    </select>
     }
     @if (formError()) { <p class="field-error form-error" role="alert">{{ formError() }}</p> }
     <div class="dialog-actions">
       <button type="button" (click)="closeForm()">Cancel</button>
-      <button class="save-button" type="submit" [disabled]="!serviceAvailable() || saving()">{{ saving() ? 'Saving…' : serviceAvailable() ? (editing() ? 'Update Parent' : 'Add Parent') : 'Service unavailable' }}</button>
+      <button class="save-button" type="submit" [disabled]="!serviceAvailable() || saving()">{{ saving() ? 'Saving…' :
+        serviceAvailable() ? (editing() ? 'Update Parent' : 'Add Parent') : 'Service unavailable' }}</button>
     </div>
   </form>
 </dialog>
 
 <!-- ═══ VIEW DIALOG (Fix 3) ═══ -->
-<dialog #viewDialog aria-labelledby="view-parent-title" class="view-dialog">
+<dialog #viewDialog aria-labelledby="view-parent-title" class="view-dialog directory-dialog">
   <button type="button" class="dialog-close view-close" aria-label="Close" (click)="closeView()">&#215;</button>
 
   @if (viewLoading()) {
-    <div class="view-loading"><span class="summary-skeleton view-skeleton" role="status" aria-label="Loading"></span><span class="summary-skeleton view-skeleton" role="status" aria-label="Loading"></span><span class="summary-skeleton view-skeleton-wide" role="status" aria-label="Loading"></span></div>
+  <div class="view-loading"><span class="summary-skeleton view-skeleton" role="status" aria-label="Loading"></span><span
+      class="summary-skeleton view-skeleton" role="status" aria-label="Loading"></span><span
+      class="summary-skeleton view-skeleton-wide" role="status" aria-label="Loading"></span></div>
   } @else if (viewingDetail(); as d) {
-    <!-- Profile header -->
-    <div class="profile-header">
-      <div class="profile-avatar" [attr.aria-label]="d.full_name">{{ initials(d.full_name) }}</div>
-      <div class="profile-meta">
-        <h2 id="view-parent-title" class="profile-name">{{ d.full_name }}</h2>
-        <span class="profile-pid">{{ d.parent_id }}</span>
-      </div>
-      <span class="badge profile-badge" [class.active]="d.status === 'active'" [class.inactive]="d.status === 'inactive'">{{ d.status }}</span>
+  <!-- Profile header -->
+  <div class="profile-header">
+    <div class="profile-avatar" [attr.aria-label]="d.full_name">{{ initials(d.full_name) }}</div>
+    <div class="profile-meta">
+      <h2 id="view-parent-title" class="profile-name">{{ d.full_name }}</h2>
+      <span class="profile-pid">{{ d.parent_id }}</span>
     </div>
+    <span class="badge profile-badge" [class.active]="d.status === 'active'"
+      [class.inactive]="d.status === 'inactive'">{{ d.status }}</span>
+  </div>
 
-    <!-- Contact Information -->
-    <div class="view-body">
+  <!-- Contact Information -->
+  <div class="view-body">
     <section class="detail-section">
-      <h3 class="detail-section-title"><span class="material-symbols-outlined" aria-hidden="true">contact_mail</span> Contact Information</h3>
+      <h3 class="detail-section-title"><span class="material-symbols-outlined" aria-hidden="true">contact_mail</span>
+        Contact Information</h3>
       <dl class="detail-grid">
         <div class="detail-item">
           <dt>Email</dt>
@@ -165,85 +258,109 @@
         Linked Students
         <span class="student-count-badge">{{ d.linked_student_list.length }}</span>
       </h3>
-      <button class="link-student-btn" type="button" (click)="openStudentSelector()" [disabled]="linking()"><span class="material-symbols-outlined" aria-hidden="true">person_add</span> Link Student</button>
+      <button class="link-student-btn" type="button" (click)="openStudentSelector()" [disabled]="linking()"><span
+          class="material-symbols-outlined" aria-hidden="true">person_add</span> Link Student</button>
       @if (d.linked_student_list.length === 0) {
-        <div class="no-students-state">
-          <span class="material-symbols-outlined no-students-icon" aria-hidden="true">person_off</span>
-          <p class="no-students-text">No students linked to this parent yet.</p>
-          <p class="no-students-hint">Use Link Student to add a verified relationship.</p>
-        </div>
+      <div class="no-students-state">
+        <span class="material-symbols-outlined no-students-icon" aria-hidden="true">person_off</span>
+        <p class="no-students-text">No students linked to this parent yet.</p>
+        <p class="no-students-hint">Use Link Student to add a verified relationship.</p>
+      </div>
       } @else {
-        <ul class="linked-list" role="list">
-          @for (s of d.linked_student_list; track s.identity_id) {
-            <li class="linked-item">
-              <div class="linked-avatar" aria-hidden="true">{{ initials(s.full_name) }}</div>
-              <div class="linked-info">
-                <span class="linked-name">{{ s.full_name }}</span>
-                <span class="linked-meta">
-                  @if (s.student_number) { {{ s.student_number }} }
-                  @else if (s.student_institutional_id) { {{ s.student_institutional_id }} }
-                  @if (s.email) { · {{ s.email }} }
-                </span>
-                @if (!s.verified_at) { <span class="field-error">Unverified — find this student below to verify.</span> }
-              </div>
-              <button class="unlink-btn" type="button" [disabled]="unlinkingId() !== null" (click)="confirmUnlink(s)" title="Unlink student" [attr.aria-label]="'Unlink ' + s.full_name">
-                @if (unlinkingId() === s.identity_id) { <span class="material-symbols-outlined" aria-hidden="true">sync</span> } @else { <span class="material-symbols-outlined" aria-hidden="true">link_off</span> }
-              </button>
-            </li>
-          }
-        </ul>
+      <ul class="linked-list" role="list">
+        @for (s of d.linked_student_list; track s.identity_id) {
+        <li class="linked-item">
+          <div class="linked-avatar" aria-hidden="true">{{ initials(s.full_name) }}</div>
+          <div class="linked-info">
+            <span class="linked-name">{{ s.full_name }}</span>
+            <span class="linked-meta">
+              @if (s.student_number) { {{ s.student_number }} }
+              @else if (s.student_institutional_id) { {{ s.student_institutional_id }} }
+              @if (s.email) { · {{ s.email }} }
+            </span>
+            @if (!s.verified_at) { <span class="field-error">Unverified — find this student below to verify.</span> }
+          </div>
+          <button class="unlink-btn" type="button" [disabled]="unlinkingId() !== null" (click)="confirmUnlink(s)"
+            title="Unlink student" [attr.aria-label]="'Unlink ' + s.full_name">
+            @if (unlinkingId() === s.identity_id) { <span class="material-symbols-outlined"
+              aria-hidden="true">sync</span> } @else { <span class="material-symbols-outlined"
+              aria-hidden="true">link_off</span> }
+          </button>
+        </li>
+        }
+      </ul>
       }
       @if (relationshipError()) { <p class="field-error" role="alert">{{ relationshipError() }}</p> }
       @if (showStudentSelector()) {
-        <div class="student-selector">
-          <div class="selector-heading"><strong>Find a student</strong><button type="button" (click)="showStudentSelector.set(false)">Done</button></div>
-          <label class="sr-only" for="link-search">Search students by name or ID</label>
-          <input id="link-search" type="search" placeholder="Search by name or student ID" [value]="studentSearch()" (input)="searchChanged($any($event.target).value)">
-          <label class="verify-choice"><input type="checkbox" [checked]="verificationConfirmed()" (change)="verificationConfirmed.set($any($event.target).checked)"> I have verified this parent–student relationship.</label>
-          @if (studentLoading()) { <p class="selector-note" role="status">Loading students…</p> }
-          @else if (studentResults().length === 0) { <p class="selector-note">No matching active students found.</p> }
-          @else {
-            <ul class="linked-list" role="list">
-              @for (student of studentResults(); track student.id) {
-                <li class="linked-item">
-                  <div class="linked-info"><span class="linked-name">{{ student.full_name }}</span><span class="linked-meta">{{ student.student_id }} · {{ student.course_name }}</span></div>
-                  <button class="link-result" type="button" [disabled]="(isLinked(student.identity_id) && !isUnverified(student.identity_id)) || linking() || !verificationConfirmed()" (click)="linkStudent(student)">{{ isUnverified(student.identity_id) ? 'Verify' : isLinked(student.identity_id) ? 'Linked' : linking() ? 'Saving…' : 'Link' }}</button>
-                </li>
-              }
-            </ul>
-            <div class="selector-pagination"><button type="button" [disabled]="studentPage() <= 1 || studentLoading()" (click)="changeStudentPage(-1)">Previous</button><span>Page {{ studentPage() }} of {{ studentPages() || 1 }}</span><button type="button" [disabled]="studentPage() >= studentPages() || studentLoading()" (click)="changeStudentPage(1)">Next</button></div>
+      <div class="student-selector">
+        <div class="selector-heading"><strong>Find a student</strong><button type="button"
+            (click)="showStudentSelector.set(false)">Done</button></div>
+        <label class="sr-only" for="link-search">Search students by name or ID</label>
+        <input id="link-search" type="search" placeholder="Search by name or student ID" [value]="studentSearch()"
+          (input)="searchChanged($any($event.target).value)">
+        <label class="verify-choice"><input type="checkbox" [checked]="verificationConfirmed()"
+            (change)="verificationConfirmed.set($any($event.target).checked)"> I have verified this parent–student
+          relationship.</label>
+        @if (studentLoading()) { <p class="selector-note" role="status">Loading students…</p> }
+        @else if (studentResults().length === 0) { <p class="selector-note">No matching active students found.</p> }
+        @else {
+        <ul class="linked-list" role="list">
+          @for (student of studentResults(); track student.id) {
+          <li class="linked-item">
+            <div class="linked-info"><span class="linked-name">{{ student.full_name }}</span><span
+                class="linked-meta">{{ student.student_id }} · {{ student.course_name }}</span></div>
+            <button class="link-result" type="button"
+              [disabled]="(isLinked(student.identity_id) && !isUnverified(student.identity_id)) || linking() || !verificationConfirmed()"
+              (click)="linkStudent(student)">{{ isUnverified(student.identity_id) ? 'Verify' :
+              isLinked(student.identity_id) ? 'Linked' : linking() ? 'Saving…' : 'Link' }}</button>
+          </li>
           }
-        </div>
+        </ul>
+        <div class="selector-pagination"><button type="button" [disabled]="studentPage() <= 1 || studentLoading()"
+            (click)="changeStudentPage(-1)">Previous</button><span>Page {{ studentPage() }} of {{ studentPages() || 1
+            }}</span><button type="button" [disabled]="studentPage() >= studentPages() || studentLoading()"
+            (click)="changeStudentPage(1)">Next</button></div>
+        }
+      </div>
       }
     </section>
-    </div><!-- /view-body -->
+  </div><!-- /view-body -->
 
-    <div class="dialog-actions">
-      <button type="button" (click)="openForm(d); closeView()"><span class="material-symbols-outlined" aria-hidden="true" style="font-size:15px;vertical-align:middle">edit</span> Edit</button>
-      <button class="save-button" type="button" (click)="closeView()">Close</button>
-    </div>
+  <div class="dialog-actions">
+    <button type="button" (click)="openForm(d); closeView()"><span class="material-symbols-outlined" aria-hidden="true"
+        style="font-size:15px;vertical-align:middle">edit</span> Edit</button>
+    <button class="save-button" type="button" (click)="closeView()">Close</button>
+  </div>
   }
 </dialog>
 
-<dialog #unlinkDialog aria-labelledby="unlink-title">
+<dialog #unlinkDialog class="directory-dialog" aria-labelledby="unlink-title">
   <h2 id="unlink-title">Unlink student?</h2>
-  <p>Remove the relationship between <strong>{{ viewingDetail()?.full_name }}</strong> and <strong>{{ unlinkTarget()?.full_name }}</strong>? This may affect the parent's access to this student.</p>
+  <p>Remove the relationship between <strong>{{ viewingDetail()?.full_name }}</strong> and <strong>{{
+      unlinkTarget()?.full_name }}</strong>? This may affect the parent's access to this student.</p>
   @if (relationshipError()) { <p class="field-error" role="alert">{{ relationshipError() }}</p> }
-  <div class="dialog-actions"><button type="button" (click)="closeUnlink()" [disabled]="unlinkingId() !== null">Cancel</button><button class="archive-button" type="button" [disabled]="unlinkingId() !== null || !unlinkTarget()" (click)="unlinkStudent(unlinkTarget()!.identity_id)">{{ unlinkingId() !== null ? 'Unlinking…' : 'Unlink Student' }}</button></div>
+  <div class="dialog-actions"><button type="button" (click)="closeUnlink()"
+      [disabled]="unlinkingId() !== null">Cancel</button><button class="archive-button" type="button"
+      [disabled]="unlinkingId() !== null || !unlinkTarget()" (click)="unlinkStudent(unlinkTarget()!.identity_id)">{{
+      unlinkingId() !== null ? 'Unlinking…' : 'Unlink Student' }}</button></div>
 </dialog>
 
 <!-- ═══ ARCHIVE DIALOG ═══ -->
-<dialog #archiveDialog aria-labelledby="archive-title">
+<dialog #archiveDialog class="directory-dialog" aria-labelledby="archive-title">
   <h2 id="archive-title">Archive parent?</h2>
   <p>This will mark <strong>{{ selected()?.full_name }}</strong> as inactive. The record can be restored later.</p>
   @if (formError()) { <p class="field-error form-error" role="alert">{{ formError() }}</p> }
-  <div class="dialog-actions"><button type="button" (click)="closeArchive()">Cancel</button><button class="archive-button" type="button" [disabled]="saving()" (click)="archive()">{{ saving() ? 'Archiving…' : 'Archive' }}</button></div>
+  <div class="dialog-actions"><button type="button" (click)="closeArchive()">Cancel</button><button
+      class="archive-button" type="button" [disabled]="saving()" (click)="archive()">{{ saving() ? 'Archiving…' :
+      'Archive' }}</button></div>
 </dialog>
 
 <!-- ═══ RESTORE DIALOG ═══ -->
-<dialog #restoreDialog aria-labelledby="restore-title">
+<dialog #restoreDialog class="directory-dialog" aria-labelledby="restore-title">
   <h2 id="restore-title">Restore parent?</h2>
   <p>Restore <strong>{{ selected()?.full_name }}</strong> to active status.</p>
   @if (formError()) { <p class="field-error form-error" role="alert">{{ formError() }}</p> }
-  <div class="dialog-actions"><button type="button" (click)="closeRestore()">Cancel</button><button class="save-button" type="button" [disabled]="saving() || !serviceAvailable()" (click)="restore()">{{ saving() ? 'Restoring…' : 'Restore' }}</button></div>
+  <div class="dialog-actions"><button type="button" (click)="closeRestore()">Cancel</button><button class="save-button"
+      type="button" [disabled]="saving() || !serviceAvailable()" (click)="restore()">{{ saving() ? 'Restoring…' :
+      'Restore' }}</button></div>
 </dialog>

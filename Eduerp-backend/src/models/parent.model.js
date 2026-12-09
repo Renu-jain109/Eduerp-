@@ -4,7 +4,7 @@ const db = require('../config/db');
 const SORT_MAP = { name: 'ii.full_name', parent_id: 'p.parent_id', created_at: 'p.created_at' };
 const BASE_SELECT = `
   SELECT p.id, p.parent_id, p.identity_id,
-    ii.full_name, ii.email, ii.mobile, p.status,
+    ii.full_name, ii.email, ii.mobile, p.relationship_type, p.status,
     COALESCE(psr.linked_students, 0) AS linked_students,
     p.created_at, p.updated_at
   FROM parents p
@@ -76,7 +76,7 @@ async function generateParentId(connection) {
 }
 
 async function getRoleId(connection, roleName) {
-  const [rows] = await connection.execute('SELECT id FROM roles WHERE name = ? LIMIT 1', [roleName]);
+  const [rows] = await connection.execute('SELECT id FROM roles WHERE name = ? LIMIT 1 FOR UPDATE', [roleName]);
   if (!rows.length) throw new Error(`Role '${roleName}' not found`);
   return rows[0].id;
 }
@@ -93,11 +93,13 @@ async function create(data) {
     );
     const identityId = identityResult.insertId;
     await connection.execute(
-      'INSERT INTO parents (identity_id, parent_id, status) VALUES (?, ?, ?)',
-      [identityId, parentId, 'active']
+      'INSERT INTO parents (identity_id, parent_id, relationship_type, status) VALUES (?, ?, ?, ?)',
+      [identityId, parentId, data.relationship_type || null, 'active']
     );
     const [parentRows] = await connection.execute('SELECT id FROM parents WHERE identity_id = ?', [identityId]);
     const newParentId = parentRows[0].id;
+    await require('./notification.model').emitIfAvailable(connection,
+      { key:`parent-onboarded:${newParentId}`,category:'family',title:'Parent profile created',message:'Your parent profile has been created.',path:'/parent/children' },[identityId]);
     if (Array.isArray(data.student_identity_ids) && data.student_identity_ids.length > 0) {
       for (const studentIdentityId of data.student_identity_ids) {
         const [eligible] = await connection.execute("SELECT s.identity_id FROM students s JOIN institutional_identities i ON i.id = s.identity_id JOIN roles r ON r.id = i.role_id WHERE s.identity_id = ? AND s.status = 'active' AND i.status = 'active' AND r.name = 'student'", [studentIdentityId]);
@@ -106,6 +108,7 @@ async function create(data) {
           'INSERT INTO parent_student_relationships (parent_identity_id, student_identity_id, verified_at) VALUES (?, ?, UTC_TIMESTAMP())',
           [identityId, studentIdentityId]
         );
+        await notifyVerifiedLink(connection,newParentId,studentIdentityId);
       }
     }
     await connection.commit();
@@ -134,8 +137,17 @@ async function update(id, data) {
         identityParams
       );
     }
+    if (data.relationship_type !== undefined) {
+      await connection.execute('UPDATE parents SET relationship_type = ? WHERE id = ?', [data.relationship_type || null, id]);
+    }
     if (data.status !== undefined) {
+      const [parents] = await connection.execute('SELECT identity_id,status FROM parents WHERE id=? FOR UPDATE', [id]);
+      if (!parents.length) throw Object.assign(new Error('Parent not found.'), { status: 404 });
       await connection.execute('UPDATE parents SET status = ? WHERE id = ?', [data.status, id]);
+      await connection.execute('UPDATE institutional_identities SET status = ? WHERE id = ?', [data.status, parents[0].identity_id]);
+      if (parents[0].status !== data.status) await notifyParentStatus(connection,id,parents[0].identity_id,data.status);
+      if (data.status === 'inactive') await connection.execute(`UPDATE auth_sessions SET revoked_at=UTC_TIMESTAMP()
+        WHERE user_id IN (SELECT id FROM users WHERE identity_id=?) AND revoked_at IS NULL`, [parents[0].identity_id]);
     }
     await connection.commit();
   } catch (err) {
@@ -147,20 +159,44 @@ async function update(id, data) {
 }
 
 async function archive(id) {
-  await db.execute('UPDATE parents SET status = ? WHERE id = ?', ['inactive', id]);
+  return setStatus(id, 'inactive');
 }
 
 async function restore(id) {
-  const [result] = await db.execute(
-    'UPDATE parents SET status = ? WHERE id = ? AND status = ?',
-    ['active', id, 'inactive']
-  );
-  return result.affectedRows;
+  return setStatus(id, 'active');
 }
 
-async function linkStudent(parentId, studentIdentityId, verifyExisting = false) {
+async function setStatus(id, status) {
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [[parent]] = await conn.execute('SELECT identity_id,status FROM parents WHERE id=? FOR UPDATE', [id]);
+    if (!parent || parent.status === status) { await conn.rollback(); return 0; }
+    await conn.execute('UPDATE parents SET status=? WHERE id=?', [status,id]);
+    await conn.execute('UPDATE institutional_identities SET status=? WHERE id=?', [status,parent.identity_id]);
+    await notifyParentStatus(conn,id,parent.identity_id,status);
+    if (status === 'inactive') await conn.execute(`UPDATE auth_sessions SET revoked_at=UTC_TIMESTAMP()
+      WHERE user_id IN (SELECT id FROM users WHERE identity_id=?) AND revoked_at IS NULL`, [parent.identity_id]);
+    await conn.commit();
+    return 1;
+  } catch (error) { await conn.rollback(); throw error; }
+  finally { conn.release(); }
+}
+
+async function notifyParentStatus(executor,id,identityId,status) {
+  await require('./notification.model').emitIfAvailable(executor,
+    {key:`parent-status:${id}:${require('node:crypto').randomUUID()}`,category:'family',title:'Parent profile status updated',
+      message:status==='active'?'Your parent profile has been restored.':'Your parent profile has been deactivated.',path:'/parent/children'},[identityId]);
+}
+
+async function linkStudent(parentId, studentIdentityId, verifyExisting = false, executor = db) {
+  if (executor === db) {
+    const connection = await db.getConnection();
+    try { await connection.beginTransaction(); const result=await linkStudent(parentId,studentIdentityId,verifyExisting,connection); await connection.commit(); return result; }
+    catch(error) { await connection.rollback(); throw error; } finally { connection.release(); }
+  }
   // Verify student exists in institutional_identities with role 'student'
-  const [check] = await db.execute(
+  const [check] = await executor.execute(
     `SELECT ii.id FROM institutional_identities ii
      JOIN roles r ON r.id = ii.role_id
      JOIN students s ON s.identity_id = ii.id
@@ -168,26 +204,42 @@ async function linkStudent(parentId, studentIdentityId, verifyExisting = false) 
     [studentIdentityId]
   );
   if (!check.length) return { valid: false };
-  const [result] = await db.execute(
+  const [result] = await executor.execute(
     `INSERT IGNORE INTO parent_student_relationships (parent_identity_id, student_identity_id, verified_at)
-     SELECT p.identity_id, ?, UTC_TIMESTAMP() FROM parents p WHERE p.id = ?`,
+     SELECT p.identity_id, ?, UTC_TIMESTAMP() FROM parents p JOIN institutional_identities i ON i.id=p.identity_id
+     WHERE p.id = ? AND p.status='active' AND i.status='active'`,
     [studentIdentityId, parentId]
   );
   if (!result.affectedRows && verifyExisting) {
-    const [updated] = await db.execute('UPDATE parent_student_relationships SET verified_at = UTC_TIMESTAMP() WHERE parent_identity_id = (SELECT identity_id FROM parents WHERE id = ?) AND student_identity_id = ? AND verified_at IS NULL', [parentId, studentIdentityId]);
+    const [updated] = await executor.execute(`UPDATE parent_student_relationships SET verified_at = UTC_TIMESTAMP()
+      WHERE parent_identity_id = (SELECT p.identity_id FROM parents p JOIN institutional_identities i ON i.id=p.identity_id
+        WHERE p.id=? AND p.status='active' AND i.status='active')
+        AND student_identity_id = ? AND verified_at IS NULL`, [parentId, studentIdentityId]);
+    if (updated.affectedRows) await notifyVerifiedLink(executor,parentId,studentIdentityId);
     return { valid: true, affectedRows: updated.affectedRows };
   }
+  if (result.affectedRows) await notifyVerifiedLink(executor,parentId,studentIdentityId);
   return { valid: true, affectedRows: result.affectedRows };
 }
 
+async function notifyVerifiedLink(executor,parentId,studentIdentityId) {
+  const [[parent]]=await executor.execute('SELECT identity_id FROM parents WHERE id=?',[parentId]);
+  if (parent) await require('./notification.model').emitIfAvailable(executor,
+    {key:`parent-child-linked:${parentId}:${studentIdentityId}:${require('node:crypto').randomUUID()}`,
+      category:'family',title:'Student link verified',message:'A student has been linked to your parent account.',path:'/parent/children'},[parent.identity_id]);
+}
+
 async function unlinkStudent(parentId, studentIdentityId) {
-  const [result] = await db.execute(
-    `DELETE FROM parent_student_relationships
-     WHERE parent_identity_id = (SELECT identity_id FROM parents WHERE id = ?)
-       AND student_identity_id = ?`,
-    [parentId, studentIdentityId]
-  );
-  return result.affectedRows;
+  const conn=await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [[parent]]=await conn.execute('SELECT identity_id FROM parents WHERE id=? FOR UPDATE',[parentId]);
+    if (!parent) { await conn.rollback(); return 0; }
+    const [result]=await conn.execute('DELETE FROM parent_student_relationships WHERE parent_identity_id=? AND student_identity_id=?',[parent.identity_id,studentIdentityId]);
+    if(result.affectedRows) await require('./notification.model').emitIfAvailable(conn,
+      {key:`parent-child-unlinked:${parentId}:${studentIdentityId}:${require('node:crypto').randomUUID()}`,category:'family',title:'Student link removed',message:'A student link has been removed from your parent account.',path:'/parent/children'},[parent.identity_id]);
+    await conn.commit(); return result.affectedRows;
+  } catch(error) { await conn.rollback(); throw error; } finally { conn.release(); }
 }
 
 async function getSummary() {
@@ -197,11 +249,32 @@ async function getSummary() {
   const [[rel]] = await db.execute(
     'SELECT COUNT(*) AS totalLinkedStudents FROM parent_student_relationships'
   );
+  const [[sessions]] = await db.execute(
+    `SELECT COUNT(*) AS revokedSessions
+     FROM auth_sessions s
+     JOIN users u ON u.id = s.user_id
+     JOIN parents p ON p.identity_id = u.identity_id
+     WHERE s.revoked_at IS NOT NULL`
+  );
   return {
     totalParents: Number(totals.totalParents),
     activeParents: Number(totals.activeParents),
-    totalLinkedStudents: Number(rel.totalLinkedStudents)
+    totalLinkedStudents: Number(rel.totalLinkedStudents),
+    revokedSessions: Number(sessions.revokedSessions)
   };
 }
 
-module.exports = { list, count, getById, create, update, archive, restore, linkStudent, unlinkStudent, getSummary };
+async function children(userId) {
+  const [rows] = await db.execute(`SELECT s.id,s.student_id,i.full_name,c.name AS course_name,
+      ay.name AS academic_year,sem.name AS semester,sec.name AS section
+    FROM users u JOIN parents p ON p.identity_id=u.identity_id AND p.status='active'
+    JOIN parent_student_relationships ps ON ps.parent_identity_id=p.identity_id AND ps.verified_at IS NOT NULL
+    JOIN students s ON s.identity_id=ps.student_identity_id AND s.status='active'
+    JOIN institutional_identities i ON i.id=s.identity_id AND i.status='active'
+    JOIN courses c ON c.id=s.course_id JOIN academic_years ay ON ay.id=s.academic_year_id
+    JOIN semesters sem ON sem.id=s.semester_id LEFT JOIN sections sec ON sec.id=s.section_id
+    WHERE u.id=? ORDER BY i.full_name,s.id`, [userId]);
+  return rows;
+}
+
+module.exports = { list, count, getById, create, update, archive, restore, linkStudent, unlinkStudent, getSummary, children };

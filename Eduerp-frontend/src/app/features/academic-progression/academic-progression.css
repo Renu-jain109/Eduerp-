@@ -1,0 +1,112 @@
+.progression-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px 16px 0; color: var(--muted); font-size: .8rem; }
+.progression-toolbar > button { margin-inline-start: auto; }
+.progression-evidence { margin-block: 7px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; }
+.progression-evidence .academic-badge { margin-inline-start: 6px; }
+.progression-evidence button { margin: 4px 5px 0 0; }
+.progression-evidence summary { cursor: pointer; color: var(--purple); font-weight: 650; }
+.progression-evidence p { margin-top: 5px; }
+td small { display: block; margin-top: 3px; color: var(--muted); }
+
+:host { --line: #e1d9f2; --purple: #6230da; overflow-x: clip; }
+.academic-breadcrumb { margin-bottom: 10px; }
+.academic-breadcrumb strong { color: #5022a8; }
+.progression-dashboard { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 14px; }
+.progression-main, .progression-sidebar { min-width: 0; }
+.progression-hero {
+  display: flex; align-items: center; width: 100%; min-height: 184px;
+  padding: 22px 30px; border: 1px solid #e4d6fa; border-radius: 20px; overflow: hidden;
+  background:
+    linear-gradient(90deg, #f4ebff 5%, #f4ebff 39%, #f4ebff00 72%),
+    url('/images/academic-progression-graduation-hero.jpg') right 38% / auto 118% no-repeat,
+    #f4ebff;
+}
+.progression-hero h1 { font-size: clamp(1.7rem, 2.5vw, 2.3rem); margin: 4px 0 7px; letter-spacing: -.035em; line-height: 1.1; color: #1d1041; }
+.hero-copy { display: flex; align-items: center; gap: 14px; max-width: 57%; }
+.progression-hero .academic-kicker { letter-spacing: .09em; }
+.progression-hero p { max-width: 65ch; font-size: .88rem; color: #493265; }
+.hero-icon { display: grid; place-items: center; flex: 0 0 48px; height: 48px; color: #6d28d9; background: #e9d5ff; border-radius: 13px; font-size: 26px; }
+.progression-dashboard { margin-top: 11px; }
+.progression-metrics { margin-block: 0 14px; gap: 12px; }
+.progression-metrics article { min-height: 104px; gap: 12px; padding: 16px; background: linear-gradient(145deg, #fff 52%, var(--card-tint, #f1e9ff)); box-shadow: 0 4px 14px #381b500b; }
+.progression-metrics article > span { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; font-size: 23px; }
+.progression-metrics article div span { font-size: .8rem; color: #44305f; }
+.progression-metrics strong { font-size: 1.65rem; color: #190e3d; line-height: 1.1; }
+.progression-metrics small { display: block; margin-top: 2px; color: #6c5b82; font-size: .69rem; }
+.progression-metrics [data-tone='amber'] { --card-tint: #fff0dd; }
+.progression-metrics [data-tone='amber'] > span { color: #97500f; background: #fff0d9; }
+.progression-metrics [data-tone='rose'] { --card-tint: #fae3ed; }
+.progression-metrics [data-tone='rose'] > span { color: #b22446; background: #fbe2ed; }
+.progression-metrics [data-tone='green'] { --card-tint: #e2f8f0; }
+.progression-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-block: 0 12px; padding: 4px; background: #f8f4ff; border: 1px solid var(--line); }
+.progression-tabs button { display: inline-flex; justify-content: center; gap: 8px; align-items: center; min-height: 39px; }
+.progression-tabs button[aria-pressed='true'] { background: linear-gradient(110deg, #7b42eb, #592cc7); color: white; }
+.progression-tabs .material-symbols-outlined, .view-student .material-symbols-outlined { font-size: 16px; }
+.progression-directory { margin: 0; background: #fff; box-shadow: 0 6px 20px #381b500b; }
+.progression-directory .academic-tools { gap: 11px; padding: 14px 16px; background: #fcfaff; }
+.progression-directory .academic-fields { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) auto; align-items: end; gap: 9px; }
+.progression-directory .academic-fields label { min-width: 0; }
+.progression-directory .academic-fields :is(label, select), .progression-directory .academic-search input { font-size: .79rem; }
+.progression-directory .academic-fields select { width: 100%; min-height: 36px; padding: 5px 7px; }
+.matrix-heading { background: #fff; padding: 17px 17px 12px; }
+.matrix-heading > div:first-child { position: relative; padding-left: 15px; }
+.matrix-heading > div:first-child::before { content: ''; position: absolute; left: 0; top: 2px; width: 4px; height: 34px; border-radius: 4px; background: #6d28d9; }
+.matrix-heading h2, .rail-card h2 { font-size: 1.05rem; color: #21113f; }
+.matrix-heading p, .matrix-actions { font-size: .8rem; }
+.matrix-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--muted); }
+.progression-directory button { font-size: .78rem; min-height: 34px; }
+.progression-directory .academic-table { margin: 12px 16px 0; border-radius: 10px; }
+.progression-directory table { min-width: 1120px; }
+.progression-directory th, .progression-directory td { padding: 10px 11px; font-size: .77rem; line-height: 1.35; }
+.progression-directory th { background: #f2ebfc; }
+.progression-directory th:last-child, .progression-directory td:last-child { text-align: right; }
+.progression-directory td { color: #302248; }
+.progression-directory td strong { color: #21113f; }
+.progression-directory tr:nth-child(even) { background: #faf7ff; }
+.progression-directory .academic-badge, .term-chip { font-size: .72rem; white-space: nowrap; }
+.progression-directory .academic-footer { padding: 12px 16px; }
+.student-initial { display: inline-grid; place-items: center; width: 28px; height: 28px; margin-right: 6px; border-radius: 8px; color: #5d28bf; background: #eadeff; font-weight: 750; }
+.term-chip { padding: 4px 7px; border-radius: 6px; background: #f0edf6; }
+.view-student { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; white-space: nowrap; border-color: #d9ccf2; }
+.view-student:hover:not(:disabled) { border-color: #a780ed; color: #4f16b8; background: #f4ecff; }
+.progression-sidebar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 12px; }
+.rail-card { min-width: 0; padding: 16px; background: #fbf8ff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 3px 10px #37145b0a; }
+.rail-card h2 { margin-bottom: 10px; }
+.overview { padding: 15px; background: #faf7ff; }
+.overview h2 { margin-bottom: 13px; }
+.overview-content { display: grid; grid-template-columns: minmax(76px, 94px) minmax(0, 1fr); gap: 15px; align-items: center; }
+.radial { aspect-ratio: 1; padding: 8px; border-radius: 50%; background: conic-gradient(#239c72 var(--eligible, 0%), #ebe2ff 0); }
+.radial > div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 100%; border-radius: 50%; background: white; text-align: center; line-height: 1.1; }
+.radial strong { font-size: 1.17rem; }
+.radial small { font-size: .64rem; color: var(--muted); }
+.overview dl { display: grid; gap: 8px; min-width: 0; margin: 0; font-size: .73rem; }
+.overview dl div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 6px; }
+.overview dd { margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.overview i { display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: #239c72; }
+.overview dl div:nth-child(2) i { background: #7943dc; }
+.overview dl div:nth-child(3) i { background: #c77a22; }
+.overview dl div:nth-child(4) i { background: #9b72d7; }
+.progression-steps { list-style: none; padding: 0; margin: 0; }
+.progression-steps li { display: flex; gap: 7px; align-items: start; position: relative; padding: 0 0 11px; }
+.progression-steps li:last-child { padding-bottom: 0; }
+.progression-steps li:not(:last-child)::before { content: ''; position: absolute; inset: 18px auto 0 9px; border-left: 1px solid #daccf2; }
+.progression-steps li > span { z-index: 1; padding: 3px; font-size: 13px; color: #6533ce; background: #e9dfff; border-radius: 50%; }
+.progression-steps strong, .progression-steps small { display: block; font-size: .72rem; }
+.progression-steps small { margin-top: 3px; color: var(--muted); font-size: .66rem; }
+.progression-alerts { background: #fff4f8; }
+.progression-alerts h2 { display: flex; gap: 5px; align-items: center; }
+.progression-alerts h2 span { color: #b52454; font-size: 16px; }
+.progression-alerts button { display: flex; justify-content: space-between; width: 100%; margin: 4px 0; font-size: .71rem; min-height: 29px; text-align: left; }
+.progression-alerts p { font-size: .73rem; }
+.progression-quick { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 7px; }
+.progression-quick button { display: grid; justify-items: center; align-content: center; gap: 5px; min-height: 65px; padding: 7px; font-size: .71rem; line-height: 1.2; background: #fff; border-color: #e2d7f4; }
+.progression-quick button:hover:not(:disabled) { border-color: #ae8bec; background: #f4edff; transform: translateY(-1px); }
+.progression-quick button:disabled { opacity: .48; background: #f7f5fa; }
+.progression-quick .material-symbols-outlined { font-size: 17px; }
+.progression-policy-panel { margin: 0; padding: 17px; box-shadow: 0 6px 20px #381b500b; }
+.progression-policy-panel > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 14px; margin-bottom: 17px; border-bottom: 1px solid var(--line); }
+.progression-policy-panel > header .material-symbols-outlined { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 11px; color: #6d28d9; background: #f0e5ff; }
+.progression-policy-panel .academic-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+.progression-policy-panel .academic-editor-section { margin-top: 18px; }
+.progression-confirm { margin-top: 13px; padding: 11px; border-radius: 10px; color: #3a2166; background: #f5efff; }
+.progression-directory .filter-reset, .process-button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; }
+.progression-directory .filter-reset .material-symbols-outlined, .process-button .material-symbols-outlined { font-size: 18px; }

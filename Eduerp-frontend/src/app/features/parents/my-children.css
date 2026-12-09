@@ -1,0 +1,43 @@
+:host { display: block; min-width: 0; color: #201537; }
+.children-heading {
+  display: flex; align-items: center; gap: 12px; padding: 18px;
+  border: 1px solid #e7def8; border-radius: 16px; background: linear-gradient(110deg, #fff, #e9e0fa);
+}
+.children-heading h1 { margin: 0; font-size: 26px; }
+.children-heading .material-symbols-outlined {
+  display: grid; place-items: center; width: 46px; height: 46px; flex: none;
+  border-radius: 12px; color: #6d28d9; background: #f0e6ff;
+}
+.child-switcher { display: grid; gap: 5px; margin-top: 14px; font-size: 13px; font-weight: 600; }
+.child-switcher select {
+  box-sizing: border-box; width: min(100%, 340px); min-height: 40px; padding: 6px 10px;
+  border: 1px solid #e5dcfa; border-radius: 8px; background: #fff; color: inherit; font: inherit;
+}
+.child-card {
+  min-width: 0; margin-top: 14px; padding: 18px; border: 1px solid #e7dff5; border-radius: 16px;
+  background: #fff; box-shadow: 0 8px 24px #2a16530c; overflow-wrap: anywhere;
+}
+.child-card h2 { margin: 0; font-size: 20px; }
+.child-card header p { margin: 4px 0 0; color: #645779; font-size: 13px; }
+.child-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 8px; margin: 12px 0; }
+.child-details div { min-width: 0; padding: 10px; border: 1px solid #eee7f6; border-radius: 8px; background: #faf7fe; }
+.child-details dt { color: #645779; font-size: 12px; }
+.child-details dd { margin: 4px 0 0; font-size: 14px; font-weight: 600; }
+.child-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.child-actions button {
+  min-height: 40px; padding: 6px 12px; border: 1px solid #e5dcfa; border-radius: 8px;
+  color: #5b21b6; background: #f0e6ff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.child-actions button:disabled { opacity: .55; cursor: default; }
+.child-section { margin-top: 16px; padding-top: 12px; border-top: 1px solid #eee7f6; }
+.child-section h3 { margin: 0 0 8px; font-size: 16px; }
+.child-results { overflow-x: auto; border: 1px solid #eee7f6; border-radius: 8px; }
+.child-results table { width: 100%; min-width: 340px; border-collapse: collapse; font-size: 13px; }
+.child-results :is(th, td) { padding: 10px; text-align: start; }
+.child-results th { background: #f1e9fa; color: #5b288d; }
+.child-results td { border-top: 1px solid #eee7f6; }
+:is(button, select, .child-results):focus-visible { outline: 2px solid #8b5cf6; outline-offset: 2px; }
+@media (max-width: 520px) {
+  .children-heading, .child-card { padding: 12px; }
+  .child-actions button { flex: 1 1 100%; }
+}

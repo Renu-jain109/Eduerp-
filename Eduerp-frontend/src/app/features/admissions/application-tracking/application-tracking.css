@@ -1,0 +1,15 @@
+.result-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.result-heading h2 { margin: 0; }
+.status {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+.status.approved { background: #e7f8ec; color: #186638; }
+.status.rejected { background: #fff0f2; color: #b42335; }
+.notice { margin-top: 20px; }
+.notice p { margin: 0 0 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.notice p:last-child { margin-bottom: 0; }

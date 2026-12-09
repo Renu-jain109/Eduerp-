@@ -1,6 +1,7 @@
 import { Component, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
+import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Allocation, AllocationInput, Choice, SubjectAllocationService } from '../../core/services/subject-allocation.service';
@@ -8,6 +9,9 @@ import { SuccessToastComponent, SuccessToastService } from '../../shared/success
 
 @Component({ selector: 'app-subject-allocation', imports: [ReactiveFormsModule, SuccessToastComponent], templateUrl: './subject-allocation.html', styleUrl: './subject-allocation.css' })
 export class SubjectAllocation {
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly router = inject(Router, { optional: true });
+  readonly facultyFilter = signal('');
   readonly view = signal<'list' | 'grid' | 'card'>('list');
   private readonly service = inject(SubjectAllocationService); private readonly toast = inject(SuccessToastService); private readonly fb = inject(FormBuilder);
   @ViewChild('editor') editor?: ElementRef<HTMLDialogElement>; @ViewChild('details') details?: ElementRef<HTMLDialogElement>; @ViewChild('confirmation') confirmation?: ElementRef<HTMLDialogElement>;
@@ -69,11 +73,35 @@ export class SubjectAllocation {
     }
   }
   private listSeq = 0; private summarySeq = 0; private choiceSeq = 0;
-  constructor() { this.load(); this.refreshSummary(); for (const [key, level] of [['department_id', 'department'], ['academic_year_id', 'year'], ['course_id', 'course'], ['semester_id', 'semester'], ['section_id', 'section']] as const) this.form.controls[key].valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.changed(level)); }
+  constructor() {
+    if (this.route) {
+      this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(params => {
+        const id = Number(params.get('faculty_id'));
+        this.facultyFilter.set(Number.isSafeInteger(id) && id > 0 ? String(id) : '');
+        this.apply();
+      });
+    } else {
+      this.load();
+    }
+    this.refreshSummary();
+    for (const [key, level] of [['department_id', 'department'], ['academic_year_id', 'year'], ['course_id', 'course'], ['semester_id', 'semester'], ['section_id', 'section']] as const) {
+      this.form.controls[key].valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.changed(level));
+    }
+  }
   private message(e: HttpErrorResponse) { return typeof e.error?.message === 'string' ? e.error.message : 'Unable to connect to the allocation service.'; }
-  load() { const seq = ++this.listSeq; this.loading.set(true); this.error.set(''); this.service.list({ page: this.page(), limit: 10, search: this.search().trim(), status: this.status(), sortBy: this.sort(), sortOrder: 'asc' }).subscribe({ next: r => { if (seq !== this.listSeq) return; this.loading.set(false); if (this.page() > r.pagination.totalPages && r.pagination.totalPages > 0) { this.page.set(r.pagination.totalPages); this.load(); return; } this.items.set(r.data); this.total.set(r.pagination.total); this.pages.set(r.pagination.totalPages); }, error: e => { if (seq !== this.listSeq) return; this.loading.set(false); this.items.set([]); this.total.set(null); this.error.set(this.message(e)); } }); }
+  load() { const seq = ++this.listSeq; this.loading.set(true); this.error.set(''); this.service.list({ page: this.page(), limit: 10, faculty_id: this.facultyFilter(), search: this.search().trim(), status: this.status(), sortBy: this.sort(), sortOrder: 'asc' }).subscribe({ next: r => { if (seq !== this.listSeq) return; this.loading.set(false); if (this.page() > r.pagination.totalPages && r.pagination.totalPages > 0) { this.page.set(r.pagination.totalPages); this.load(); return; } this.items.set(r.data); this.total.set(r.pagination.total); this.pages.set(r.pagination.totalPages); }, error: e => { if (seq !== this.listSeq) return; this.loading.set(false); this.items.set([]); this.total.set(null); this.error.set(this.message(e)); } }); }
   refreshSummary() { const seq = ++this.summarySeq; this.summaryLoading.set(true); this.service.summary().subscribe({ next: r => { if (seq === this.summarySeq) { this.summary.set(r.data); this.summaryError.set(false); this.summaryLoading.set(false); } }, error: () => { if (seq === this.summarySeq) { this.summaryError.set(true); this.summaryLoading.set(false); } } }); }
-  apply() { this.page.set(1); this.load(); } clear() { this.search.set(''); this.status.set(''); this.sort.set('created_at'); this.apply(); }
+  apply() { this.page.set(1); this.load(); }
+  clear() {
+    this.search.set('');
+    this.status.set('');
+    this.sort.set('created_at');
+    if (this.facultyFilter() && this.router && this.route) {
+      void this.router.navigate([], { relativeTo: this.route, queryParams: { faculty_id: null }, queryParamsHandling: 'merge' });
+    } else {
+      this.apply();
+    }
+  }
   move(n: number) { const p = this.page() + n; if (p >= 1 && p <= this.pages()) { this.page.set(p); this.load(); } }
   open(item?: Allocation) { this.editing.set(item || null); this.formError.set(''); this.form.reset({ department_id: item ? String(item.department_id) : '', academic_year_id: item ? String(item.academic_year_id) : '', course_id: item ? String(item.course_id) : '', semester_id: item ? String(item.semester_id) : '', section_id: item ? String(item.section_id) : '', course_subject_id: item ? String(item.course_subject_id) : '', batch_id: item?.batch_id ? String(item.batch_id) : '', faculty_id: item ? String(item.faculty_id) : '' }, { emitEvent: false }); this.loadChoices(); this.editor?.nativeElement.showModal(); }
   loadChoices() { const seq = ++this.choiceSeq; const v = this.form.getRawValue(); this.dropdownLoading.set(true); this.formError.set(''); forkJoin({ departments: this.service.all('departments', { status: 'active' }), years: this.service.all('academic-years', { status: 'active' }), faculty: this.service.all('subject-allocations/eligible-faculty'), courses: v.department_id ? this.service.all('courses', { status: 'active', departmentId: v.department_id }) : of([]), semesters: v.course_id ? this.service.all('semesters', { status: 'active', courseId: v.course_id }) : of([]), sections: v.course_id && v.academic_year_id && v.semester_id ? this.service.all('sections', { status: 'active', course_id: v.course_id, academic_year_id: v.academic_year_id, semester_id: v.semester_id }) : of([]), subjects: v.course_id && v.semester_id ? this.service.all('subject-allocations/eligible-mappings', { course_id: v.course_id, semester_id: v.semester_id }) : of([]), batches: v.section_id ? this.service.all('batches', { status: 'active', section_id: v.section_id }) : of([]) }).subscribe({ next: r => { if (seq !== this.choiceSeq) return; this.departments.set(r.departments); this.years.set(r.years); this.faculty.set(r.faculty); this.courses.set(r.courses); this.semesters.set(r.semesters); this.sections.set(r.sections); this.subjects.set(r.subjects); this.batches.set(r.batches); this.dropdownLoading.set(false); }, error: e => { if (seq !== this.choiceSeq) return; this.dropdownLoading.set(false); this.formError.set(this.message(e)); } }); }

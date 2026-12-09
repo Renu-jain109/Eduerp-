@@ -1,7 +1,8 @@
 import { Component } from '@angular/core';
+import { DocumentDirectory } from '../../document-management/document-directory';
 
 @Component({
-  imports: [],
+  imports: [DocumentDirectory],
   selector: 'app-my-documents',
   styleUrl: './my-documents.css',
   templateUrl: './my-documents.html',

@@ -115,13 +115,52 @@
         </button>
         @if (fullscreenError()) { <div class="popover" role="status">{{ fullscreenError() }}</div> }
       </div>
-      <div class="popup-anchor"><button class="icon-button notification" type="button" aria-label="Notifications"
-          title="Notifications" [attr.aria-expanded]="navbarNotificationsOpen()"
+      <div class="popup-anchor notification-anchor"><button class="icon-button notification" type="button"
+          aria-label="Notifications" title="Notifications" [attr.aria-expanded]="navbarNotificationsOpen()"
           (click)="toggleNavbarPanel('notifications')"><span class="material-symbols-outlined"
-            aria-hidden="true">notifications</span></button>@if (navbarNotificationsOpen()) { <div
-          class="popover notice-popover" role="status"><strong>Notifications</strong>
-          <p>Notifications are not available yet.</p>
-        </div> }</div>
+            aria-hidden="true">notifications</span>@if (navbarNotificationUnread()) { <span
+            class="notification-badge" aria-hidden="true">{{ navbarNotificationUnread() > 99 ? '99+' :
+            navbarNotificationUnread() }}</span> }</button>
+        @if (navbarNotificationsOpen()) {
+          <div class="popover notification-popover" role="group" aria-label="Recent notifications">
+            <header>
+              <strong>Notifications</strong>
+              @if (navbarNotificationUnread()) { <span class="notification-count">{{ navbarNotificationUnread() }} unread</span> }
+            </header>
+            @if (navbarNotificationLoading()) {
+              <p role="status">Loading notifications…</p>
+            } @else if (navbarNotificationError()) {
+              <p role="status">{{ navbarNotificationError() }}</p>
+              <button class="navbar-option" type="button" (click)="loadNavbarNotifications()">Retry</button>
+            } @else if (!navbarNotificationItems().length) {
+              <p role="status">No notifications to display.</p>
+            } @else {
+              <div class="notification-list">
+                @for (item of navbarNotificationItems(); track item.id) {
+                  <button class="notification-item" type="button" [class.is-unread]="!item.read_at"
+                    (click)="navbarNotificationPath(item.navigation_path) ? openRecordPath(item.navigation_path!) : null; markNavbarNotification(item, $event)">
+                    <span class="material-symbols-outlined notification-item-icon" aria-hidden="true">{{ item.category === 'notice' ? 'campaign' : 'bolt' }}</span>
+                    <span class="notification-item-copy">
+                      <strong>{{ item.title }}</strong>
+                      <small>{{ item.message }}</small>
+                      <time>{{ item.created_at | date:'MMM d, hh:mm a' }}</time>
+                    </span>
+                    @if (!item.read_at) { <span class="unread-dot" aria-hidden="true"></span> }
+                  </button>
+                }
+              </div>
+              <footer>
+                <button type="button" [disabled]="!navbarNotificationUnread()" (click)="markNavbarAllRead($event)">
+                  <span class="material-symbols-outlined" aria-hidden="true">done_all</span> Mark All as Read
+                </button>
+                <a [routerLink]="'/' + (role() || 'admin') + '/notifications'" (click)="navbarNotificationsOpen.set(false)">
+                  View All Notifications<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                </a>
+              </footer>
+            }
+          </div>
+        }
+      </div>
       <div class="popup-anchor profile-anchor" (keydown.escape)="dismissAdminProfile($event, profileTrigger)">
         <button #profileTrigger class="profile-button" type="button" [attr.aria-expanded]="profileOpen()"
           aria-controls="profile-menu" [attr.aria-label]="'Account menu for ' + auth.user()?.name"

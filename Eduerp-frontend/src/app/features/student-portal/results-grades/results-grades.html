@@ -1,1 +1,105 @@
-<p>results-grades works!</p>
+<main class="results">
+  <header class="hero">
+    <div>
+      <h1>My Results &amp; Grades</h1>
+      <p>Published semester results, subject grades and cumulative GPA.</p>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <p class="state-msg" role="status">Loading your results…</p>
+  } @else if (error()) {
+    <p class="state-msg error" role="alert">{{ error() }}</p>
+    <button type="button" class="retry-btn" (click)="load()">Retry</button>
+  } @else if (transcript(); as t) {
+
+    <!-- CGPA banner -->
+    @if (t.cgpa) {
+      <section class="cgpa-banner" aria-label="Cumulative GPA">
+        <div class="cgpa-label">Cumulative GPA</div>
+        <div class="cgpa-value">{{ t.cgpa.cgpa !== null ? (t.cgpa.cgpa | number:'1.2-2') : '—' }}</div>
+        <div class="cgpa-credits">
+          {{ t.cgpa.total_credits_earned | number:'1.0-1' }} credits earned
+          out of {{ t.cgpa.total_credits_registered | number:'1.0-1' }} registered
+        </div>
+      </section>
+    }
+
+    <!-- Semester results -->
+    @if (!t.semesters.length) {
+      <div class="empty-state">
+        <span class="icon">📋</span>
+        <strong>No published results yet</strong>
+        <p>Your results will appear here once they have been published by the examination office.</p>
+      </div>
+    } @else {
+      @for (sem of t.semesters; track sem.id) {
+        <section class="sem-card" aria-labelledby="sem-{{ sem.id }}">
+          <div class="sem-header">
+            <div>
+              <h2 id="sem-{{ sem.id }}">{{ sem.semester_name }}</h2>
+              <p class="sem-meta">{{ sem.academic_year_name }}</p>
+            </div>
+            <div class="sem-summary">
+              @if (sem.sgpa !== null) {
+                <div class="sgpa-block">
+                  <span>SGPA</span>
+                  <strong>{{ sem.sgpa | number:'1.2-2' }}</strong>
+                </div>
+              }
+              <div class="credits-block">
+                <span>Credits Earned</span>
+                <strong>{{ sem.total_credits_earned | number:'1.0-1' }} / {{ sem.total_credits_registered | number:'1.0-1' }}</strong>
+              </div>
+              <span class="status-chip" [attr.data-status]="sem.status">{{ statusLabel(sem.status) }}</span>
+            </div>
+          </div>
+
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Subject</th>
+                  <th scope="col">Code</th>
+                  <th scope="col">Credits</th>
+                  <th scope="col">Internal</th>
+                  <th scope="col">External</th>
+                  <th scope="col">Total</th>
+                  <th scope="col">%</th>
+                  <th scope="col">Grade</th>
+                  <th scope="col">GP</th>
+                  <th scope="col">Result</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (sg of sem.subjects; track sg.id) {
+                  <tr [class.row-fail]="sg.result_status === 'fail'" [class.row-supp]="sg.result_status === 'supplementary'">
+                    <td>{{ sg.subject_name }}</td>
+                    <td class="mono">{{ sg.subject_code }}</td>
+                    <td class="num">{{ sg.credits }}</td>
+                    <td class="num">{{ sg.internal_marks !== null ? (sg.internal_marks | number:'1.0-2') : '—' }}</td>
+                    <td class="num">{{ sg.exam_marks !== null ? (sg.exam_marks | number:'1.0-2') : '—' }}</td>
+                    <td class="num">
+                      {{ (sg.total_marks !== null && sg.max_total_marks !== null)
+                        ? (sg.total_marks | number:'1.0-2') + ' / ' + (sg.max_total_marks | number:'1.0-0')
+                        : '—' }}
+                    </td>
+                    <td class="num">{{ sg.percentage !== null ? (sg.percentage | number:'1.1-1') + '%' : '—' }}</td>
+                    <td class="grade">{{ sg.grade_letter ?? '—' }}</td>
+                    <td class="num">{{ sg.grade_points !== null ? (sg.grade_points | number:'1.1-1') : '—' }}</td>
+                    <td>
+                      <span class="result-chip" [attr.data-result]="sg.result_status">{{ resultLabel(sg.result_status) }}</span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+    }
+
+  } @else {
+    <p class="state-msg">No result data available.</p>
+  }
+</main>
