@@ -10,16 +10,31 @@ app.use('/api/auth', (req, res, next) => {
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.get('origin') !== allowedOrigin) return res.status(403).json({ success: false, message: 'Invalid origin.' });
   next();
 });
-app.use(express.json({ limit: '16kb' }));
+const regularJson = express.json({ limit: '16kb' });
+const curriculumJson = express.json({ limit: '256kb' });
+const studentImportJson = express.json({ limit: '128kb' });
+app.use((req, res, next) => {
+  const route = req.path.replace(/\/$/, '');
+  if (req.method === 'POST' && (route === '/api/students/imports' || route === '/api/students/imports/validate')) {
+    return studentImportJson(req, res, next);
+  }
+  return (req.path.startsWith('/api/curricula/') || req.path === '/api/curricula'
+    ? curriculumJson : regularJson)(req, res, next);
+});
 app.use(express.urlencoded({ extended: true, limit: '16kb' }));
 app.use('/api', require('./middleware/activityAudit'));
 app.get('/api/health', (req, res) => res.json({ success: true, message: 'EduERP backend is running' }));
+app.use('/api/admissions', require('./routes/publicAdmissions.routes'));
+app.use('/api/documents', require('./routes/sharedDocuments.routes'));
 app.use('/api/auth', require('./routes/auth.routes'));
 app.use('/api/dashboard', require('./routes/dashboard.routes'));
+app.use('/api/student-portal', require('./routes/studentPortal.routes'));
 app.use('/api/search', require('./routes/search.routes'));
 app.use('/api/sections', require('./routes/section.routes'));
 app.use('/api/batches', require('./routes/batch.routes'));
 app.use('/api/subjects', require('./routes/subject.routes'));
+app.use('/api/curricula', require('./routes/curriculum.routes'));
+app.use('/api/academic-progression', require('./routes/academicProgression.routes'));
 app.use('/api/faculty', require('./routes/faculty.routes'));
 app.use('/api/designations', require('./routes/designation.routes'));
 app.use('/api/academic-years', require('./routes/academicYear.routes'));
@@ -33,8 +48,11 @@ app.use('/api/parents', require('./routes/parent.routes'));
 app.use('/api/user-accounts', require('./routes/userAccount.routes'));
 app.use('/api/activity-log', require('./routes/activityLog.routes'));
 app.use('/api/notices', require('./routes/notice.routes'));
+app.use('/api/notifications', require('./routes/notification.routes'));
 app.use('/api/timetable', require('./routes/timetable.routes'));
 app.use('/api/examinations', require('./routes/examination.routes'));
+app.use('/api/internal-assessments', require('./routes/internalAssessment.routes'));
+app.use('/api/results', require('./routes/results.routes'));
 app.use('/api/syllabus', require('./routes/syllabus.routes'));
 app.use((err, req, res, next) => {
   if (err.type === 'entity.parse.failed') return res.status(400).json({ success: false, message: 'Invalid JSON.' });
