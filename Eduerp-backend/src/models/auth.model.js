@@ -7,7 +7,14 @@ async function findLogin(role, identifier) {
     LEFT JOIN users u ON u.identity_id = i.id
     WHERE r.name = ? AND (i.email = ? OR (r.name = 'parent' AND i.mobile = ?)
       OR (r.name <> 'parent' AND i.institutional_id = ?)) LIMIT 2`,
-  [role, identifier, identifier, identifier]);
+    [role, identifier, identifier, identifier]);
+  if (rows.length === 0) return null;
+  // An already-activated account wins even if a stale/unused identity row shares
+  // the same email or institutional id, so duplicates no longer block login.
+  const activated = rows.filter(row => row.activated_at);
+  if (activated.length === 1) return activated[0];
+  // Anything else that is still ambiguous (two activated accounts, or two
+  // identities without an activated account) stays rejected on purpose.
   return rows.length === 1 ? rows[0] : null;
 }
 
@@ -30,7 +37,7 @@ async function activate(role, identifier, hash, passwordHash) {
           JOIN roles sr ON sr.id = student.role_id
           WHERE ps.parent_identity_id = i.id AND ps.verified_at IS NOT NULL
             AND sr.name = 'student' AND student.status = 'active')) FOR UPDATE`,
-    [role, hash, identifier, identifier, identifier]);
+      [role, hash, identifier, identifier, identifier]);
     if (rows.length !== 1) { await connection.rollback(); return false; }
     const [existing] = await connection.execute('SELECT id FROM users WHERE identity_id = ? FOR UPDATE', [rows[0].id]);
     if (existing.length) { await connection.rollback(); return false; }
@@ -53,10 +60,10 @@ async function issueCode(role, identifier, codeHash) {
     const [rows] = await connection.execute(`SELECT i.id FROM institutional_identities i JOIN roles r ON r.id=i.role_id
       WHERE r.name=? AND i.status='active' AND (i.email=? OR (r.name='parent' AND i.mobile=?) OR (r.name<>'parent' AND i.institutional_id=?))
       AND NOT EXISTS (SELECT 1 FROM users u WHERE u.identity_id=i.id)
-      AND (r.name<>'parent' OR EXISTS (SELECT 1 FROM parent_student_relationships ps JOIN institutional_identities st ON st.id=ps.student_identity_id JOIN roles sr ON sr.id=st.role_id WHERE ps.parent_identity_id=i.id AND ps.verified_at IS NOT NULL AND st.status='active' AND sr.name='student')) FOR UPDATE`, [role,identifier,identifier,identifier]);
+      AND (r.name<>'parent' OR EXISTS (SELECT 1 FROM parent_student_relationships ps JOIN institutional_identities st ON st.id=ps.student_identity_id JOIN roles sr ON sr.id=st.role_id WHERE ps.parent_identity_id=i.id AND ps.verified_at IS NOT NULL AND st.status='active' AND sr.name='student')) FOR UPDATE`, [role, identifier, identifier, identifier]);
     if (rows.length !== 1) { await connection.rollback(); return false; }
     await connection.execute('UPDATE activation_codes SET used_at=UTC_TIMESTAMP() WHERE identity_id=? AND used_at IS NULL', [rows[0].id]);
-    await connection.execute('INSERT INTO activation_codes (identity_id,code_hash,expires_at) VALUES (?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 15 MINUTE))', [rows[0].id,codeHash]);
+    await connection.execute('INSERT INTO activation_codes (identity_id,code_hash,expires_at) VALUES (?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 15 MINUTE))', [rows[0].id, codeHash]);
     await connection.commit(); return true;
   } catch (err) { await connection.rollback(); if (err.code === 'ER_DUP_ENTRY') return false; throw err; } finally { connection.release(); }
 }

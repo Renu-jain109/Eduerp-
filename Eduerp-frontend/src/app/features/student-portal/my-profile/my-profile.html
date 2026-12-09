@@ -1,0 +1,168 @@
+<div class="my-profile">
+  <!-- Loading State -->
+  @if (state().loading) {
+  <div class="loading-container">
+    <div class="spinner"></div>
+    <p>Loading your profile...</p>
+  </div>
+  } @else if (state().error) {
+  <div class="error-container">
+    <span class="material-symbols-outlined" aria-hidden="true">error_outline</span>
+    <h2>Unable to load profile</h2>
+    <p>{{ state().error }}</p>
+    <button type="button" class="retry-btn" (click)="retry()">
+      <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+      Try Again
+    </button>
+  </div>
+  } @else if (state().student) {
+  <div class="profile-content">
+    <!-- Header with Avatar -->
+    <section class="profile-header">
+      <div class="profile-avatar">{{ initials() }}</div>
+      <div class="profile-name-section">
+        <h1>{{ state().student?.full_name }}</h1>
+        <span class="role-badge">Student</span>
+      </div>
+    </section>
+
+    <!-- Personal Information Section -->
+    <section class="profile-section">
+      <div class="section-header">
+        <span class="material-symbols-outlined" aria-hidden="true">person</span>
+        <h2>Personal Information</h2>
+      </div>
+      <div class="info-grid">
+        <div class="info-item">
+          <span class="label">Full Name</span>
+          <span class="value">{{ state().student?.full_name }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">Email</span>
+          <span class="value">{{ state().student?.email || 'Not provided' }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">Mobile</span>
+          <span class="value">{{ state().student?.mobile || 'Not provided' }}</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Enrollment Information -->
+    <section class="profile-section">
+      <div class="section-header">
+        <span class="material-symbols-outlined" aria-hidden="true">badge</span>
+        <h2>Enrollment Information</h2>
+      </div>
+      <div class="info-grid">
+        <div class="info-item">
+          <span class="label">Enrollment Number</span>
+          <span class="value enrollment-id">{{ state().student?.student_id }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">Admission Date</span>
+          <span class="value">{{ formatDate(state().student?.admission_date) }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">Enrollment Status</span>
+          <span class="value status-badge" [class]="state().student?.enrollment_status || ''">
+            {{ (state().student?.enrollment_status || 'unknown') | titlecase }}
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Academic Program -->
+    <section class="profile-section">
+      <div class="section-header">
+        <span class="material-symbols-outlined" aria-hidden="true">school</span>
+        <h2>Academic Program</h2>
+      </div>
+      <div class="info-grid">
+        <div class="info-item">
+          <span class="label">Department</span>
+          <span class="value">{{ state().student?.department_name }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">Course</span>
+          <span class="value">{{ state().student?.course_name }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">Academic Year</span>
+          <span class="value">{{ state().student?.academic_year_name }}</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Semester & Class Information -->
+    <section class="profile-section">
+      <div class="section-header">
+        <span class="material-symbols-outlined" aria-hidden="true">groups</span>
+        <h2>Class & Batch Assignment</h2>
+      </div>
+      <div class="info-grid">
+        <div class="info-item">
+          <span class="label">Current Semester</span>
+          <span class="value">{{ state().student?.semester_name }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">Section</span>
+          <span class="value">{{ state().student?.section_name || 'Not assigned' }}</span>
+        </div>
+        <div class="info-item">
+          <span class="label">Batch</span>
+          <span class="value">{{ state().student?.batch_name || 'Not assigned' }}</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Account Status -->
+    <section class="profile-section">
+      <div class="section-header">
+        <span class="material-symbols-outlined" aria-hidden="true">verified_user</span>
+        <h2>Account Details</h2>
+      </div>
+      <div class="info-grid">
+        <div class="info-item">
+          <span class="label">Account Status</span>
+          <span class="value status-badge" [class]="state().student?.status || ''">
+            {{ formatStatus(state().student?.status) }}
+          </span>
+        </div>
+        <div class="info-item">
+          <span class="label">Student Record Status</span>
+          <span class="value status-badge" [class]="state().student?.status || ''">
+            {{ state().student?.status === 'active' ? 'Active' : 'Inactive' }}
+          </span>
+        </div>
+        <div class="info-item">
+          <span class="label">Account Created</span>
+          <span class="value">{{ formatDate(state().student?.created_at) }}</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Action Buttons -->
+    <section class="profile-actions">
+      <button type="button" class="action-btn secondary" disabled title="Password change coming soon">
+        <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+        Change Password
+      </button>
+      <button type="button" class="action-btn secondary" disabled title="Profile editing coming soon">
+        <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+        Edit Profile
+      </button>
+      <button type="button" class="action-btn secondary" disabled title="Download documents coming soon">
+        <span class="material-symbols-outlined" aria-hidden="true">download</span>
+        Download Profile
+      </button>
+    </section>
+
+    <!-- Info Notice -->
+    <div class="info-notice">
+      <span class="material-symbols-outlined" aria-hidden="true">info</span>
+      <p>Contact the administration office if you need to update your personal or enrollment information.</p>
+    </div>
+  </div>
+  }
+</div>

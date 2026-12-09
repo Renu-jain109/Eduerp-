@@ -109,4 +109,18 @@ async function restore(req, res) {
   }
 }
 
-module.exports = { list, getById, create, update, archive, restore };
+async function getMyProfile(req, res) {
+  try {
+    // students.identity_id stores the institutional_identities.id, while req.auth.id is the
+    // users.id. Resolve the identity id through the users table so DB rows stay untouched.
+    const student = await Student.getByUserId(req.auth.id);
+    if (!student) return res.status(404).json({ success: false, message: 'Student record not found.' });
+    if (student.status !== 'active') return res.status(410).json({ success: false, message: 'Student record is inactive.' });
+    res.json({ success: true, data: student });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ success: false, message: 'Internal server error.' });
+  }
+}
+
+module.exports = { list, getById, create, update, archive, restore, getMyProfile };

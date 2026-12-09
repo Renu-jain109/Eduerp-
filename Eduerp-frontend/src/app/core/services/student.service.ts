@@ -27,6 +27,13 @@ export class StudentService {
     return this.http.get<StudentResult>(`${this.url}/${id}`, { withCredentials: true });
   }
 
+  /**
+   * Get authenticated student's own profile
+   */
+  getMyProfile(): Observable<StudentResult> {
+    return this.http.get<StudentResult>(`${this.url}/me`, { withCredentials: true });
+  }
+
   create(data: StudentInput): Observable<StudentResult> {
     return this.http.post<StudentResult>(this.url, data, { withCredentials: true });
   }

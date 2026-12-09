@@ -1,0 +1,7 @@
+# Kilo local settings
+.kilo/
+
+# Database backup and dump files
+*.sql
+*.sql.gz
+*.dump
