@@ -2,13 +2,13 @@ import { Component, ElementRef, ViewChild, inject, signal } from '@angular/core'
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, of } from 'rxjs';
-import { Parent, ParentDetail, ParentQuery, LinkedStudent } from '../../core/models/parent.model';
+import { Parent, ParentDetail, ParentQuery, LinkedStudent, ParentRelationshipType } from '../../core/models/parent.model';
 import { Student } from '../../core/models/student.model';
 import { StudentService } from '../../core/services/student.service';
 import { ParentService } from '../../core/services/parent.service';
 import { SuccessToastComponent, SuccessToastService } from '../../shared/success-toast';
 
-@Component({ selector: 'app-parents', imports: [ReactiveFormsModule, SuccessToastComponent], styleUrl: './parents.css', templateUrl: './parents.html' })
+@Component({ selector: 'app-parents', imports: [ReactiveFormsModule, SuccessToastComponent], styleUrls: ['../admin-directory.css', './parents.css'], templateUrl: './parents.html' })
 export class Parents {
   private readonly fb = inject(FormBuilder);
   private readonly service = inject(ParentService);
@@ -25,6 +25,7 @@ export class Parents {
     full_name: ['', [Validators.required, Validators.pattern(/\S/)]],
     email: ['', Validators.email],
     mobile: [''],
+    relationship_type: this.fb.nonNullable.control<ParentRelationshipType | ''>('', Validators.required),
     status: ['active']
   });
 
@@ -35,6 +36,10 @@ export class Parents {
   readonly serviceAvailable = signal(false);
   readonly error = signal('');
   readonly formError = signal('');
+  readonly formStudentOptions = signal<Student[]>([]);
+  readonly formStudentLoading = signal(false);
+  readonly formStudentError = signal('');
+  readonly selectedStudentIdentityIds = signal<number[]>([]);
   readonly editing = signal<Parent | null>(null);
   readonly viewingDetail = signal<ParentDetail | null>(null);
   readonly viewLoading = signal(false);
@@ -52,9 +57,11 @@ export class Parents {
   readonly totalParents = signal<number | null>(null);
   readonly activeParents = signal<number | null>(null);
   readonly totalLinkedStudents = signal<number | null>(null);
+  readonly revokedSessions = signal<number | null>(null);
   readonly summaryLoading = signal(true);
   readonly summaryError = signal(false);
   private summarySeq = 0;
+  readonly viewMode = signal<'list' | 'grid' | 'card'>('list');
 
   readonly unlinkingId = signal<number | null>(null);
   readonly unlinkTarget = signal<LinkedStudent | null>(null);
@@ -68,6 +75,7 @@ export class Parents {
   readonly studentPages = signal(0);
   readonly verificationConfirmed = signal(false);
   private studentRequest = 0;
+  private formStudentRequest = 0;
   private loadRequest = 0;
 
   constructor() { this.load(); this.refreshSummary(); }
@@ -83,6 +91,7 @@ export class Parents {
         this.totalParents.set(typeof res.data.totalParents === 'number' ? res.data.totalParents : this.totalParents());
         this.activeParents.set(typeof res.data.activeParents === 'number' ? res.data.activeParents : this.activeParents());
         this.totalLinkedStudents.set(typeof res.data.totalLinkedStudents === 'number' ? res.data.totalLinkedStudents : this.totalLinkedStudents());
+        this.revokedSessions.set(typeof res.data.revokedSessions === 'number' ? res.data.revokedSessions : this.revokedSessions());
         this.summaryError.set(false);
       } else {
         this.summaryError.set(true);
@@ -143,6 +152,7 @@ export class Parents {
   }
 
   setSearch(v: string): void { this.search.set(v); }
+  setViewMode(mode: 'list' | 'grid' | 'card'): void { this.viewMode.set(mode); }
   setFilterStatus(v: string): void { this.filterStatus.set(v === 'active' || v === 'inactive' ? v : ''); this.applyFilters(); }
   setSort(v: string): void { if (v === 'name' || v === 'parent_id' || v === 'created_at') { this.sort.set(v); this.applyFilters(); } }
   changePage(delta: number): void { const p = this.page() + delta; if (p >= 1 && p <= this.totalPages()) { this.page.set(p); this.load(); } }
@@ -151,24 +161,77 @@ export class Parents {
   openForm(parent?: Parent): void {
     this.editing.set(parent ?? null); this.formError.set('');
     this.addEditForm.reset(parent
-      ? { full_name: parent.full_name, email: parent.email ?? '', mobile: parent.mobile ?? '', status: parent.status }
-      : { full_name: '', email: '', mobile: '', status: 'active' }
+      ? {
+          full_name: parent.full_name,
+          email: parent.email ?? '',
+          mobile: parent.mobile ?? '',
+          relationship_type: parent.relationship_type ?? '',
+          status: parent.status
+        }
+      : { full_name: '', email: '', mobile: '', relationship_type: '', status: 'active' }
     );
+    this.selectedStudentIdentityIds.set([]);
+    if (!parent) this.loadFormStudents();
     this.parentDialog?.nativeElement.showModal();
   }
 
-  closeForm(): void { if (!this.saving()) this.parentDialog?.nativeElement.close(); }
+  closeForm(): void {
+    if (!this.saving()) {
+      ++this.formStudentRequest;
+      this.parentDialog?.nativeElement.close();
+    }
+  }
+
+  loadFormStudents(): void {
+    const request = ++this.formStudentRequest;
+    this.formStudentLoading.set(true);
+    this.formStudentError.set('');
+    this.students.list({ status: 'active', page: 1, limit: 100, sortBy: 'name', sortOrder: 'asc' }).subscribe({
+      next: response => {
+        if (request !== this.formStudentRequest) return;
+        this.formStudentLoading.set(false);
+        if (!response.success || !Array.isArray(response.data)) {
+          this.formStudentOptions.set([]);
+          this.formStudentError.set('The student service returned an unexpected response.');
+          return;
+        }
+        this.formStudentOptions.set(response.data);
+      },
+      error: () => {
+        if (request !== this.formStudentRequest) return;
+        this.formStudentLoading.set(false);
+        this.formStudentOptions.set([]);
+        this.formStudentError.set('Unable to load students for linking.');
+      }
+    });
+  }
+
+  setFormStudentSelected(identityId: number, checked: boolean): void {
+    this.selectedStudentIdentityIds.update(current => checked
+      ? current.includes(identityId) ? current : [...current, identityId]
+      : current.filter(id => id !== identityId));
+  }
 
   save(): void {
     this.addEditForm.markAllAsTouched();
-    if (!this.serviceAvailable() || this.saving() || this.addEditForm.invalid) return;
+    if (!this.serviceAvailable() || this.saving()) return;
     const v = this.addEditForm.getRawValue();
+    if (this.addEditForm.invalid) return;
+    if (!v.relationship_type) { this.formError.set('Select a relationship.'); return; }
     if (!this.editing() && !v.email.trim() && !v.mobile.trim()) { this.formError.set('Provide an email address or mobile number.'); return; }
     const mobileDigits = v.mobile.replace(/\D/g, '');
     if (v.mobile.trim() && (!/^\+?[\d\s()-]+$/.test(v.mobile.trim()) || mobileDigits.length < 7 || mobileDigits.length > 15)) { this.formError.set('Enter a valid mobile number.'); return; }
     this.saving.set(true); this.formError.set('');
     const editing = this.editing();
-    const payload = { full_name: v.full_name.trim(), email: v.email.trim() || null, mobile: v.mobile.trim() || null, ...(editing ? { status: v.status } : {}) };
+    const payload = {
+      full_name: v.full_name.trim(),
+      email: v.email.trim() || null,
+      mobile: v.mobile.trim() || null,
+      relationship_type: v.relationship_type,
+      ...(editing
+        ? { status: v.status }
+        : { student_identity_ids: this.selectedStudentIdentityIds() })
+    };
     (editing ? this.service.update(editing.id, payload) : this.service.create(payload)).subscribe({
       next: response => {
         this.saving.set(false);
@@ -285,6 +348,10 @@ export class Parents {
   // ── Helpers ──────────────────────────────────
   initials(name: string): string {
     return name.trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join('');
+  }
+
+  relationshipLabel(value: ParentRelationshipType | null | undefined): string {
+    return value ? value[0].toUpperCase() + value.slice(1) : '—';
   }
 
   private validationMessage(error: HttpErrorResponse, fallback: string): string {

@@ -1,5 +1,6 @@
 // Student Portal Controller - Student-specific data retrieval
 const db = require('../config/db');
+const StudentProgram = require('../models/studentProgram.model');
 
 /**
  * Get student's enrolled subjects for current semester
@@ -243,134 +244,81 @@ async function getMyNotices(req, res) {
  */
 async function getMyProgram(req, res) {
   try {
-    const userId = req.auth.id;
+    res.set('Cache-Control', 'private, no-store');
+    // Use the same version-aware, student-scoped model as curriculum downloads.
+    const record = await StudentProgram.get(req.auth.id);
+    if (!record) return res.json({ success: true, data: null });
 
-    const [students] = await db.execute(
-      `SELECT
-        s.id, s.student_id, s.course_id, s.academic_year_id, s.semester_id, s.enrollment_status,
-        c.name AS course_name, c.code AS course_code, c.duration_years,
-        d.name AS department_name,
-        ay.name AS academic_year_name, ay.start_date AS academic_year_start, ay.end_date AS academic_year_end,
-        cur_sem.name AS current_semester_name, cur_sem.semester_number AS current_semester_number
-       FROM students s
-       JOIN users u ON u.identity_id = s.identity_id
-       LEFT JOIN courses c ON c.id = s.course_id
-       LEFT JOIN departments d ON d.id = c.department_id
-       LEFT JOIN academic_years ay ON ay.id = s.academic_year_id
-       LEFT JOIN semesters cur_sem ON cur_sem.id = s.semester_id
-       WHERE u.id = ? AND s.status = 'active' AND s.enrollment_status = 'enrolled'`,
-      [userId]
-    );
-
-    if (!students.length) {
-      return res.status(404).json({ success: false, message: 'No active enrollment found.' });
-    }
-
-    const st = students[0];
-
-    const [semesters] = await db.execute(
-      `SELECT id, name AS semester_name, semester_number
-       FROM semesters
-       WHERE course_id = ? AND status = 'active'
-       ORDER BY semester_number`,
-      [st.course_id]
-    );
-
-    const [courseSubjects] = await db.execute(
-      `SELECT
-        cs.semester_id, cs.is_elective,
-        sub.id AS subject_id, sub.name AS subject_name, sub.code AS subject_code,
-        sub.credits
-       FROM course_subjects cs
-       JOIN subjects sub ON sub.id = cs.subject_id
-       WHERE cs.course_id = ? AND cs.status = 'active' AND sub.status = 'active'
-       ORDER BY sub.code, sub.name`,
-      [st.course_id]
-    );
-
-    let totalCoreCredits = 0;
-    let totalElectiveCredits = 0;
-
-    const semesterMap = new Map();
-    for (const sem of semesters) {
-      semesterMap.set(sem.id, {
-        ...sem,
-        subjects: [],
-        total_subjects: 0,
-        total_credits: 0,
-        lab_subjects: 0,
-        project_subjects: 0
-      });
-    }
-
-    for (const row of courseSubjects) {
-      const credits = Number(row.credits) || 0;
-      if (row.is_elective) {
-        totalElectiveCredits += credits;
-      } else {
-        totalCoreCredits += credits;
-      }
-
-      const semEntry = semesterMap.get(row.semester_id);
-      if (semEntry) {
-        semEntry.subjects.push({
-          id: row.subject_id,
-          name: row.subject_name,
-          code: row.subject_code,
-          credits,
-          subject_type: row.subject_type || 'theory',
-          is_elective: Boolean(row.is_elective)
-        });
-        semEntry.total_subjects += 1;
-        semEntry.total_credits += credits;
-        const typeLower = String(row.subject_type || '').toLowerCase();
-        if (typeLower.includes('lab') || typeLower.includes('practical')) {
-          semEntry.lab_subjects += 1;
-        }
-        if (typeLower.includes('project')) {
-          semEntry.project_subjects += 1;
-        }
-      }
-    }
+    const semesters = record.semesters.map(semester => {
+      const subjects = semester.subjects.map(subject => ({
+        ...subject,
+        subject_type: subject.type || 'theory',
+        is_elective: subject.classification === 'elective'
+      }));
+      const typeCount = keyword => subjects.filter(subject =>
+        String(subject.subject_type).toLowerCase().includes(keyword)).length;
+      return {
+        ...semester,
+        semester_name: semester.title ?? null,
+        semester_number: semester.number ?? null,
+        start_date: semester.startDate ?? null,
+        end_date: semester.endDate ?? null,
+        subjects,
+        total_subjects: subjects.length,
+        total_credits: subjects.reduce((sum, subject) => sum + (Number(subject.credits) || 0), 0),
+        lab_subjects: subjects.filter(subject => /lab|practical/i.test(subject.subject_type)).length,
+        project_subjects: typeCount('project')
+      };
+    });
+    const subjects = semesters.flatMap(semester => semester.subjects);
+    const coreCredits = subjects.filter(subject => !subject.is_elective)
+      .reduce((sum, subject) => sum + (Number(subject.credits) || 0), 0);
+    const electiveCredits = subjects.filter(subject => subject.is_elective)
+      .reduce((sum, subject) => sum + (Number(subject.credits) || 0), 0);
+    const current = record.currentSemester;
 
     res.json({
       success: true,
       data: {
+        ...record,
         program: {
-          id: st.course_id,
-          name: st.course_name,
-          code: st.course_code,
-          level: null,
-          duration_years: st.duration_years,
-          total_semesters: semesters.length,
-          description: null,
-          department_name: st.department_name
+          ...record.program,
+          name: record.program.title,
+          level: record.program.type ?? null,
+          duration_years: record.program.durationYears ?? null,
+          total_semesters: record.program.totalSemesters ?? semesters.length,
+          department_name: record.program.department ?? null
         },
         enrollment: {
-          student_id: st.student_id,
-          enrollment_status: st.enrollment_status,
-          academic_year_name: st.academic_year_name,
-          academic_year_start: st.academic_year_start,
-          academic_year_end: st.academic_year_end,
-          current_semester_id: st.semester_id,
-          current_semester_name: st.current_semester_name,
-          current_semester_number: st.current_semester_number
+          ...record.enrollment,
+          student_id: record.enrollment.number,
+          enrollment_status: record.program.status,
+          academic_year_name: record.enrollment.academicYear,
+          academic_year_start: record.enrollment.academicYearStart ?? null,
+          academic_year_end: record.enrollment.academicYearEnd ?? null,
+          current_semester_id: record.enrollment.currentSemesterId ?? null,
+          current_semester_name: current?.title ?? null,
+          current_semester_number: current?.number ?? null
         },
         summary: {
-          total_core_credits: totalCoreCredits,
-          total_elective_credits: totalElectiveCredits,
-          total_required_credits: totalCoreCredits + totalElectiveCredits,
-          total_subjects: courseSubjects.length
+          total_core_credits: coreCredits,
+          total_elective_credits: electiveCredits,
+          total_required_credits: record.credits.total ?? (coreCredits + electiveCredits),
+          total_subjects: subjects.length
         },
-        cgpa: null,
-        earned_credits: null,
-        semesters: Array.from(semesterMap.values()),
-        outcomes: [],
-        documents: []
+        earned_credits: record.credits.earned,
+        cgpa: record.credits.cgpa,
+        semesters,
+        outcomes: record.outcomes.map(description => ({ description })),
+        documents: record.documents.map(document => ({
+          ...document,
+          category: 'Curriculum',
+          file_url: document.id === 'curriculum' ? '/api/student-portal/my-program/curriculum' : undefined
+        }))
       }
     });
-  } catch (err) {
-    console.error(err);
+  } catch (error) {
+    console.error(error);
     res.status(500).json({ success: false, message: 'Internal server error.' });
   }
 }
@@ -463,4 +411,76 @@ async function getMyResults(req, res) {
   }
 }
 
-module.exports = { getMySubjects, getMyCurriculum, getMyProgram, getMyResults, getAcademicCalendar, getMyNotices };
+async function downloadCurriculum(req, res, next) {
+  try {
+    res.set('Cache-Control', 'private, no-store');
+    const record = await StudentProgram.get(req.auth.id);
+
+    if (!record?.curriculumVersion) {
+      return res.status(404).json({
+        success: false,
+        message: 'No published curriculum is available for your enrollment.'
+      });
+    }
+
+    const version = record.curriculumVersion;
+    const lines = [
+      record.program.title,
+      `${version.title} (v${version.number})`,
+      `Required credits: ${record.credits.total}`
+    ];
+
+    for (const semester of record.semesters) {
+      if (!semester.subjects.length) continue;
+
+      lines.push('', semester.title);
+
+      for (const subject of semester.subjects) {
+        lines.push(`${subject.code} · ${subject.name} (${subject.credits} credits, ${subject.classification})`);
+
+        for (const unit of subject.syllabus ?? []) {
+          lines.push(`  ${unit.title} (${unit.hours} hours)`);
+          if (unit.description) lines.push(`  ${unit.description}`);
+        }
+      }
+    }
+
+    res.attachment('published-curriculum.txt')
+      .type('text/plain')
+      .send(lines.join('\n') + '\n');
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function notifications(req, res, next) {
+  res.set('Cache-Control', 'private, no-store');
+
+  try {
+    const [[student]] = await db.execute(
+      `SELECT s.created_at AS admitted_at, u.activated_at
+       FROM users u
+       JOIN students s ON s.identity_id = u.identity_id
+       WHERE u.id = ?`,
+      [req.auth.id]
+    );
+
+    const events = [];
+
+    if (student?.admitted_at) {
+      events.push({ type: 'admission', occurred_at: student.admitted_at });
+    }
+
+    if (student?.activated_at) {
+      events.push({ type: 'activation', occurred_at: student.activated_at });
+    }
+
+    events.sort((a, b) => new Date(b.occurred_at) - new Date(a.occurred_at));
+
+    res.json({ success: true, data: events });
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = { getMySubjects, getMyCurriculum, getMyProgram, getMyResults, getAcademicCalendar, getMyNotices, downloadCurriculum, notifications };

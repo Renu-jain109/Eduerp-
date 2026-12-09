@@ -1,0 +1,32 @@
+/* Document Management (admin wrapper) — the shared directory styles live in document-directory.css. */
+:host {
+    display: block;
+}
+
+.document-wrapper-actions {
+    margin: 0 0 14px;
+}
+
+.document-wrapper-actions a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #6a33a9;
+    font-size: 13px;
+    font-weight: 650;
+    text-decoration: none;
+}
+
+.document-wrapper-actions a:hover {
+    text-decoration: underline;
+}
+
+.document-wrapper-actions .material-symbols-outlined {
+    font-size: 18px;
+}
+
+@media (max-width: 700px) {
+    .document-wrapper-actions {
+        margin-bottom: 10px;
+    }
+}

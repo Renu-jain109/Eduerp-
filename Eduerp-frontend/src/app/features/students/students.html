@@ -1,5 +1,17 @@
 <nav class="breadcrumb" aria-label="Breadcrumb"><span>Admin Portal</span><span aria-hidden="true">/</span><span>People Management</span><span aria-hidden="true">/</span><span aria-current="page">Students &amp; Admissions</span></nav>
-<header class="page-header"><div><span class="eyebrow">PEOPLE MANAGEMENT</span><h1>Students &amp; Admissions</h1><p>Manage student admissions and enrollment records.</p></div><button class="primary" type="button" (click)="openForm()"><span class="material-symbols-outlined" aria-hidden="true">add</span>{{ serviceAvailable() ? 'Admit Student' : 'Preview Admission Form' }}</button></header>
+<header class="page-header">
+  <div class="student-heading">
+    <span class="student-heading-icon material-symbols-outlined" aria-hidden="true">school</span>
+    <div>
+      <span class="eyebrow">PEOPLE MANAGEMENT</span>
+      <h1>Students &amp; Admissions</h1>
+      <p>Manage student admissions, enrollment records, and account access.</p>
+    </div>
+  </div>
+  <button class="primary" type="button" (click)="openForm()">
+    <span class="material-symbols-outlined" aria-hidden="true">add</span> Admit Student
+  </button>
+</header>
 
 @if (error()) { <section class="notice" role="alert"><span class="material-symbols-outlined" aria-hidden="true">info</span><div><strong>{{ error() }}</strong><p>Search, filters and changes require the students service.</p><button type="button" (click)="load()">Retry</button></div></section> }
 
@@ -13,7 +25,6 @@
       @if (summaryLoading() && totalStudents() === null) { <span class="summary-skeleton" role="status" aria-label="Loading"></span> }
       @else { {{ totalStudents() !== null ? totalStudents() : 'Unavailable' }} }
     </strong>
-    <small>All admitted students</small>
     <span class="summary-icon material-symbols-outlined" aria-hidden="true">school</span>
   </article>
   <article>
@@ -22,8 +33,12 @@
       @if (summaryLoading() && enrolledStudents() === null) { <span class="summary-skeleton" role="status" aria-label="Loading"></span> }
       @else { {{ enrolledStudents() !== null ? enrolledStudents() : 'Unavailable' }} }
     </strong>
-    <small>Currently enrolled</small>
     <span class="summary-icon material-symbols-outlined" aria-hidden="true">how_to_reg</span>
+  </article>
+  <article>
+    <span>Pending Activation</span>
+    <strong>@if (summaryLoading() && pendingActivation() === null) { <span class="summary-skeleton" role="status" aria-label="Loading"></span> } @else { {{ pendingActivation() ?? 'Unavailable' }} }</strong>
+    <span class="summary-icon material-symbols-outlined" aria-hidden="true">pending_actions</span>
   </article>
   <article>
     <span>Inactive Students</span>
@@ -31,18 +46,39 @@
       @if (summaryLoading() && inactiveStudents() === null) { <span class="summary-skeleton" role="status" aria-label="Loading"></span> }
       @else { {{ inactiveStudents() !== null ? inactiveStudents() : 'Unavailable' }} }
     </strong>
-    <small>Archived records</small>
     <span class="summary-icon material-symbols-outlined" aria-hidden="true">person_off</span>
   </article>
 </section>
 @if (summaryError()) { <p class="summary-warning" role="status">Some summary data could not be refreshed. <button type="button" (click)="refreshSummary()">Retry</button></p> }
 
-<section class="table-panel" aria-labelledby="students-heading">
-  <div class="panel-heading"><div><span class="directory-kicker">STUDENT DIRECTORY</span><h2 id="students-heading">Student Records</h2><p>Review and manage student enrollment records.</p></div></div>
+  <ng-template #enrollmentBadge let-student>
+    <span class="badge" [class.enrolled]="student.enrollment_status === 'enrolled'"
+      [class.graduated]="student.enrollment_status === 'graduated'"
+      [class.withdrawn]="student.enrollment_status === 'withdrawn'"
+      [class.suspended-status]="student.enrollment_status === 'suspended'">{{ student.enrollment_status || 'Unavailable' }}</span>
+  </ng-template>
+
+  <ng-template #studentAccountBadge let-student>
+    <span class="badge" [class.has-account]="student.account_status === 'active'"
+      [class.pending-account]="student.account_status === 'pending_activation' || student.account_status === 'no_account'"
+      [class.suspended-status]="student.account_status === 'suspended'">{{ student.account_status === 'active' ? 'Activated' : student.account_status === 'no_account' ? 'Not activated' : accountLabel(student) }}</span>
+  </ng-template>
+
+<nav class="directory-section-bar" aria-label="Students and Admissions sections">
+  @for (tab of workspaceTabs; track tab.id) {
+    <button type="button" class="workspace-tab" [attr.aria-pressed]="workspaceTab() === tab.id" (click)="selectWorkspaceTab(tab.id)">
+      <span class="material-symbols-outlined" aria-hidden="true">{{ tab.icon }}</span> {{ tab.label }}
+      @if (tab.id === 'requests' && requestPage(); as requests) {
+        <span class="badge pending-account">{{ requests.statusCounts.pending_review + requests.statusCounts.under_verification + requests.statusCounts.documents_verified }}</span>
+      }
+    </button>
+  }
+</nav>
+@if (workspaceTab() === 'directory') {
+<section class="table-panel student-directory" aria-label="Student Directory">
   <div class="toolbar">
     <div class="search-group">
-      <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search students</span><input #searchInput type="search" placeholder="Search by name, ID or email" [value]="search()" [disabled]="!serviceAvailable()" (input)="setSearch(searchInput.value)" (keydown.enter)="applyFilters()"></label>
-      <button class="search-button" type="button" [disabled]="!serviceAvailable()" (click)="applyFilters()">Search</button>
+      <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search students</span><input #searchInput type="search" placeholder="Search by name, enrollment no. or email" [value]="search()" [disabled]="!serviceAvailable()" (input)="setSearch(searchInput.value)" (keydown.enter)="applyFilters()"></label>
     </div>
     <label class="filter"><span>Department</span>
       <select #deptFilterInput [value]="filterDept() ?? ''" [disabled]="!serviceAvailable()" (change)="setFilterDept(deptFilterInput.value)">
@@ -50,15 +86,61 @@
         @for (dept of filterDepts(); track dept.id) { <option value="{{ dept.id }}">{{ dept.name }}</option> }
       </select>
     </label>
-    <label class="filter"><span>Course</span>
+    <label class="filter"><span>Program</span>
       <select #courseFilterInput [value]="filterCourse() ?? ''" [disabled]="!serviceAvailable()" (change)="setFilterCourse(courseFilterInput.value)">
-        <option value="">All courses</option>
+        <option value="">All programs</option>
         @for (course of filterCourses(); track course.id) { <option value="{{ course.id }}">{{ course.name }}</option> }
       </select>
     </label>
-    <label class="filter"><span>Enrollment Status</span>
+    <label class="filter"><span>Semester</span>
+      <select #directorySemester [value]="filterSemester() ?? ''" [disabled]="!serviceAvailable() || !filterCourse()" (change)="setFilterSemester(directorySemester.value)">
+        <option value="">All semesters</option>
+        @for (option of filterSemesters(); track option.id) { <option [value]="option.id">{{ option.name }}</option> }
+      </select>
+    </label>
+    <label class="filter"><span>Status</span>
       <select #enrollStatusInput [value]="filterEnrollmentStatus()" [disabled]="!serviceAvailable()" (change)="setFilterEnrollmentStatus(enrollStatusInput.value)">
         <option value="">All statuses</option><option value="enrolled">Enrolled</option><option value="graduated">Graduated</option><option value="withdrawn">Withdrawn</option><option value="suspended">Suspended</option>
+      </select>
+    </label>
+    <button class="search-button" type="button" [disabled]="!serviceAvailable()" (click)="applyFilters()">Search</button>
+    <button class="reset-button" type="button" [disabled]="!serviceAvailable()" (click)="clearFilters()">
+      <span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span> Clear Filters
+    </button>
+  </div>
+  <div class="directory-utilities">
+    <details class="advanced-filters">
+      <summary class="utility-button">
+        <span class="material-symbols-outlined" aria-hidden="true">tune</span> Advanced Filters
+        <span class="material-symbols-outlined disclosure-icon" aria-hidden="true">expand_more</span>
+      </summary>
+      <div class="advanced-fields">
+    <label class="filter"><span>Academic year</span>
+      <select #directoryAcademicYear [value]="filterAcademicYear() ?? ''" [disabled]="!serviceAvailable()" (change)="setFilterAcademicYear(directoryAcademicYear.value)">
+        <option value="">All academic years</option>
+        @for (option of filterYears(); track option.id) { <option [value]="option.id">{{ option.name }}</option> }
+      </select>
+    </label>
+    <label class="filter"><span>Section</span>
+      <select #directorySection [value]="filterSection() ?? ''" [disabled]="!serviceAvailable() || !filterAcademicYear() || !filterSemester()" (change)="setFilterSection(directorySection.value)">
+        <option value="">All</option>
+        @for (option of filterSections(); track option.id) { <option [value]="option.id">{{ option.name }}</option> }
+      </select>
+    </label>
+    <label class="filter"><span>Batch</span>
+      <select #directoryBatch [value]="filterBatch() ?? ''" [disabled]="!serviceAvailable() || !filterSection()" (change)="setFilterBatch(directoryBatch.value)">
+        <option value="">All</option>
+        @for (option of filterBatches(); track option.id) { <option [value]="option.id">{{ option.name }}</option> }
+      </select>
+    </label>
+    <label class="filter"><span>Account Status</span>
+      <select #directoryAccount [value]="filterAccount()" [disabled]="!serviceAvailable()" (change)="setFilterAccount(directoryAccount.value)">
+        <option value="">All accounts</option>
+        <option value="active">Active</option>
+        <option value="pending_activation">Pending activation</option>
+        <option value="suspended">Suspended</option>
+        <option value="no_account">No account</option>
+        <option value="identity_inactive">Identity inactive</option>
       </select>
     </label>
     <label class="filter"><span>Record Status</span>
@@ -68,151 +150,835 @@
     </label>
     <label class="filter"><span>Sort by</span>
       <select #sortInput [value]="sort()" [disabled]="!serviceAvailable()" (change)="setSort(sortInput.value)">
-        <option value="created_at">Admission date (newest)</option><option value="name">Name</option><option value="student_id">Student ID</option><option value="admission_date">Admission date</option>
+        <option value="admission_date">Admission date (newest)</option><option value="name">Name</option><option value="student_id">Student ID</option><option value="created_at">Record created (newest)</option>
       </select>
     </label>
-    <button class="clear-button" type="button" [disabled]="!serviceAvailable()" (click)="clearFilters()">Clear filters</button>
+      </div>
+    </details>
+    <div class="view-switch" role="group" aria-label="Student directory view">
+      <button type="button" [class.selected]="directoryView() === 'list'" [attr.aria-pressed]="directoryView() === 'list'" (click)="directoryView.set('list')" title="List View" aria-label="List View">
+        <span class="material-symbols-outlined" aria-hidden="true">view_list</span>
+      </button>
+      <button type="button" [class.selected]="directoryView() === 'grid'" [attr.aria-pressed]="directoryView() === 'grid'" (click)="directoryView.set('grid')" title="Grid View" aria-label="Grid View">
+        <span class="material-symbols-outlined" aria-hidden="true">grid_view</span>
+      </button>
+      <button type="button" [class.selected]="directoryView() === 'card'" [attr.aria-pressed]="directoryView() === 'card'" (click)="directoryView.set('card')" title="Card View" aria-label="Card View">
+        <span class="material-symbols-outlined" aria-hidden="true">view_agenda</span>
+      </button>
+    </div>
   </div>
-  <div class="table-scroll"><table><thead><tr><th>Student ID</th><th>Full Name</th><th>Course</th><th>Semester</th><th>Enrollment Status</th><th>Account</th><th class="actions-heading">Actions</th></tr></thead><tbody>
-    @if (loading()) { <tr><td colspan="7"><div class="empty">Loading students...</div></td></tr> }
-    @else if (!serviceAvailable()) { <tr><td colspan="7"><div class="empty"><span class="material-symbols-outlined" aria-hidden="true">school</span><strong>Students unavailable</strong><p>The directory will be available when the service is connected.</p></div></td></tr> }
-    @else if (items().length === 0) { <tr><td colspan="7"><div class="empty"><span class="material-symbols-outlined" aria-hidden="true">school</span><strong>No students found</strong><p>Adjust the filters or admit a student.</p></div></td></tr> }
-    @else { @for (student of items(); track student.id) {
-      <tr class="student-row">
-        <td class="student-id-cell" data-label="Student ID">{{ student.student_id }}</td>
-        <td class="student-name" data-label="Full name">{{ student.full_name }}</td>
-        <td data-label="Course">{{ student.course_name }}</td>
-        <td data-label="Semester">{{ student.semester_name }}</td>
-        <td data-label="Enrollment status"><span class="badge" [class.enrolled]="student.enrollment_status === 'enrolled'" [class.graduated]="student.enrollment_status === 'graduated'" [class.withdrawn]="student.enrollment_status === 'withdrawn'" [class.suspended-status]="student.enrollment_status === 'suspended'">{{ student.enrollment_status }}</span></td>
-        <td data-label="Account"><span class="badge" [class.has-account]="student.has_account" [class.no-account]="!student.has_account">{{ student.has_account ? 'Has Account' : 'No Account' }}</span></td>
-        <td data-label="Actions"><div class="row-actions">
-          <button class="action view" type="button" (click)="openView(student)" [attr.aria-label]="'View ' + student.full_name" title="View student"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
-          <button class="action edit" type="button" [disabled]="!serviceAvailable()" (click)="openForm(student)" [attr.aria-label]="'Edit ' + student.full_name" title="Edit student"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
-          @if (student.status === 'active') { <button class="action archive" type="button" [disabled]="!serviceAvailable()" (click)="confirmArchive(student)" [attr.aria-label]="'Archive ' + student.full_name" title="Archive student"><span class="material-symbols-outlined" aria-hidden="true">archive</span></button> }
-          @else { <button class="action restore" type="button" [disabled]="!serviceAvailable() || saving()" (click)="confirmRestore(student)" [attr.aria-label]="'Restore ' + student.full_name" title="Restore student"><span class="material-symbols-outlined" aria-hidden="true">unarchive</span></button> }
-        </div></td>
-      </tr>
-    } }
-  </tbody></table></div>
-  <div class="table-footer"><span>{{ total() === null ? 'Pagination unavailable' : total() + ' matching student(s)' }}</span><div class="pagination"><button type="button" [disabled]="!serviceAvailable() || page() <= 1" (click)="changePage(-1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span> Previous</button><span>{{ total() === null ? '—' : 'Page ' + page() + ' of ' + (totalPages() || 1) }}</span><button type="button" [disabled]="!serviceAvailable() || page() >= totalPages()" (click)="changePage(1)">Next <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button></div></div>
+  @if (directorySelection.ids().length) {
+    <div class="selection-bar">
+      <span role="status">{{ directorySelection.ids().length }} selected</span>
+      <button class="utility-button" type="button" [disabled]="exporting()" (click)="exportDirectory(true)">Export selected</button>
+      <button class="utility-button" type="button" (click)="directorySelection.clear()">Clear selection</button>
+    </div>
+  }
+  @if (exportError()) { <p class="error" role="alert">{{ exportError() }}</p> }
+
+  <ng-template #selectDirectoryPage>
+    <input type="checkbox" aria-label="Select all students on this page"
+      [disabled]="!items().length || loading()"
+      [checked]="items().length > 0 && directorySelection.ids().length === items().length"
+      [indeterminate]="directorySelection.ids().length > 0 && directorySelection.ids().length < items().length"
+      (change)="$any($event.target).checked ? directorySelection.all(items()) : directorySelection.clear()">
+  </ng-template>
+
+  <ng-template #selectStudent let-student>
+    <input type="checkbox" [attr.aria-label]="'Select ' + student.full_name"
+      [checked]="directorySelection.selected(student.id)" (change)="directorySelection.toggle(student.id)">
+  </ng-template>
+
+  <ng-template #studentIdentity let-student let-secondary="secondary">
+    <div class="directory-person">
+      <span class="student-avatar" aria-hidden="true">{{ initials(student.full_name) }}</span>
+      <span class="directory-person-text">
+        <strong [attr.title]="student.full_name">{{ student.full_name }}</strong>
+        @if (secondary) { <small [attr.title]="secondary">{{ secondary }}</small> }
+      </span>
+    </div>
+  </ng-template>
+
+  <ng-template #studentActions let-student let-surface="surface" let-labeled="labeled">
+    <div class="row-actions">
+      <button class="action view" [class.profile-action]="labeled" type="button" (click)="openView(student)" [attr.aria-label]="'View ' + student.full_name" title="View student">
+        <span class="material-symbols-outlined" aria-hidden="true">visibility</span>@if (labeled) { <span>View Profile</span> }
+      </button>
+      <button class="action edit" type="button" [disabled]="!serviceAvailable()" (click)="openForm(student)" [attr.aria-label]="'Edit ' + student.full_name" title="Edit student"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
+      <button class="action" type="button" [attr.popovertarget]="'student-actions-' + surface + '-' + student.id"
+        [attr.aria-label]="'More actions for ' + student.full_name" title="More actions"><span class="material-symbols-outlined" aria-hidden="true">more_vert</span></button>
+      <div class="row-menu" popover [id]="'student-actions-' + surface + '-' + student.id" #rowMenu>
+        <button type="button" (click)="rowMenu.hidePopover(); openView(student); selectProfileTab('Account & Access')">Manage account</button>
+        <button type="button" (click)="rowMenu.hidePopover(); openView(student); selectProfileTab('Parent & Guardian')">Parent &amp; guardian</button>
+        @if (student.status === 'active') {
+          <button type="button" [disabled]="!serviceAvailable()" (click)="rowMenu.hidePopover(); confirmArchive(student)">Archive student</button>
+        } @else {
+          <button type="button" [disabled]="!serviceAvailable() || saving()" (click)="rowMenu.hidePopover(); confirmRestore(student)">Restore student</button>
+        }
+      </div>
+    </div>
+  </ng-template>
+
+  <ng-template #studentCards let-detailed="detailed">
+    <div class="directory-card-header">
+      <label class="directory-select-all"><ng-container *ngTemplateOutlet="selectDirectoryPage"></ng-container> Select page</label>
+    </div>
+    <div class="student-card-grid" [class.detailed-grid]="detailed">
+      @for (student of items(); track student.id) {
+        <article class="student-card" [class.detailed-student-card]="detailed" [class.row-selected]="directorySelection.selected(student.id)">
+          <div class="student-card-banner">
+            <header class="student-card-header">
+              <ng-container *ngTemplateOutlet="studentIdentity; context: { $implicit: student, secondary: student.enrollment_number || student.student_id }"></ng-container>
+              <span class="check-column"><ng-container *ngTemplateOutlet="selectStudent; context: { $implicit: student }"></ng-container></span>
+            </header>
+            @if (detailed) {
+              <div class="student-card-status">
+                <ng-container *ngTemplateOutlet="enrollmentBadge; context: { $implicit: student }"></ng-container>
+                <ng-container *ngTemplateOutlet="studentAccountBadge; context: { $implicit: student }"></ng-container>
+              </div>
+            }
+          </div>
+          @if (detailed) {
+            <section class="student-card-section" aria-label="Contact information">
+              <h3><span class="material-symbols-outlined" aria-hidden="true">contact_mail</span> Contact</h3>
+              <dl class="student-card-contact">
+                <div><dt>Email</dt><dd>{{ student.email || '—' }}</dd></div>
+                <div><dt>Mobile</dt><dd>{{ student.mobile || '—' }}</dd></div>
+              </dl>
+            </section>
+            <section class="student-card-section student-card-academics" aria-label="Academic information">
+              <h3><span class="material-symbols-outlined" aria-hidden="true">school</span> Academics</h3>
+              <dl class="student-card-details">
+                <div><dt>Program</dt><dd>{{ student.course_name || '—' }}</dd></div>
+                <div><dt>Semester</dt><dd>{{ student.semester_name || '—' }}</dd></div>
+                <div><dt>Department</dt><dd>{{ student.department_name || '—' }}</dd></div>
+                <div><dt>Academic Year</dt><dd>{{ student.academic_year_name || '—' }}</dd></div>
+                <div><dt>Section</dt><dd>{{ student.section_name || '—' }}</dd></div>
+                <div><dt>Batch</dt><dd>{{ student.batch_name || '—' }}</dd></div>
+              </dl>
+            </section>
+          } @else {
+            <dl class="student-card-details student-grid-academics">
+              <div class="student-grid-program"><dt><span class="material-symbols-outlined" aria-hidden="true">school</span> Program</dt><dd>{{ student.course_name || '—' }}</dd></div>
+              <div><dt>Semester</dt><dd>{{ student.semester_name || '—' }}</dd></div>
+              <div><dt>Batch</dt><dd>{{ student.batch_name || '—' }}</dd></div>
+            </dl>
+          }
+          <footer class="student-card-footer">
+            @if (!detailed) {
+              <ng-container *ngTemplateOutlet="enrollmentBadge; context: { $implicit: student }"></ng-container>
+            }
+            <ng-container *ngTemplateOutlet="studentActions; context: { $implicit: student, surface: 'card', labeled: detailed }"></ng-container>
+          </footer>
+        </article>
+      }
+    </div>
+  </ng-template>
+
+  @if (loading()) {
+    <div class="erp-empty-state directory-empty" role="status">Loading students…</div>
+  } @else if (!serviceAvailable()) {
+    <div class="erp-empty-state directory-empty"><span class="erp-empty-icon material-symbols-outlined" aria-hidden="true">school</span><strong>Students unavailable</strong><p>The directory will be available when the service is connected.</p></div>
+  } @else if (!items().length) {
+    <div class="erp-empty-state directory-empty"><span class="erp-empty-icon material-symbols-outlined" aria-hidden="true">school</span><strong>No students found</strong><p>Adjust your filters or admit a student.</p><button class="erp-empty-button" type="button" (click)="openForm()">+ Admit Student</button></div>
+  } @else if (directoryView() === 'list') {
+    <div class="table-scroll directory-table-scroll" tabindex="0" role="region" aria-label="Student directory table">
+      <table class="directory-table">
+        <thead><tr>
+          <th scope="col" class="check-column"><ng-container *ngTemplateOutlet="selectDirectoryPage"></ng-container></th>
+          <th scope="col">Student Name</th><th scope="col">Enrollment No.</th><th scope="col">Program</th><th scope="col">Semester</th>
+          <th scope="col">Section</th><th scope="col">Batch</th><th scope="col">Enrollment Status</th><th scope="col">Account Status</th>
+          <th scope="col" class="actions-heading">Actions</th>
+        </tr></thead>
+        <tbody>
+          @for (student of items(); track student.id) {
+            <tr class="student-row" [class.row-selected]="directorySelection.selected(student.id)">
+              <td class="check-column"><ng-container *ngTemplateOutlet="selectStudent; context: { $implicit: student }"></ng-container></td>
+              <td class="student-name"><ng-container *ngTemplateOutlet="studentIdentity; context: { $implicit: student, secondary: student.email }"></ng-container></td>
+              <td class="student-id-cell">{{ student.enrollment_number || student.student_id }}</td>
+              <td [attr.title]="student.course_name">{{ student.course_name || '—' }}</td>
+              <td [attr.title]="student.semester_name">{{ student.semester_name || '—' }}</td>
+              <td [attr.title]="student.section_name">{{ student.section_name || '—' }}</td>
+              <td [attr.title]="student.batch_name">{{ student.batch_name || '—' }}</td>
+              <td><ng-container *ngTemplateOutlet="enrollmentBadge; context: { $implicit: student }"></ng-container></td>
+              <td><ng-container *ngTemplateOutlet="studentAccountBadge; context: { $implicit: student }"></ng-container></td>
+              <td><ng-container *ngTemplateOutlet="studentActions; context: { $implicit: student, surface: 'list' }"></ng-container></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="directory-mobile-list"><ng-container *ngTemplateOutlet="studentCards; context: { detailed: true }"></ng-container></div>
+  } @else {
+    <ng-container *ngTemplateOutlet="studentCards; context: { detailed: directoryView() === 'card' }"></ng-container>
+  }
+  <div class="table-footer">
+    <span>{{ directoryRange() }}</span>
+    <nav class="pagination" aria-label="Student directory pages">
+      <button type="button" [disabled]="!serviceAvailable() || loading() || page() <= 1" (click)="changePage(-1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span> Previous</button>
+      @for (number of directoryPages(); track number; let index = $index) {
+        @if (index > 0 && number - directoryPages()[index - 1] > 1) { <span aria-hidden="true">…</span> }
+        <button class="page-number" type="button" [attr.aria-current]="number === page() ? 'page' : null" [attr.aria-label]="'Page ' + number" [disabled]="loading()" (click)="goToPage(number)">{{ number }}</button>
+      }
+      <button type="button" [disabled]="!serviceAvailable() || loading() || page() >= totalPages()" (click)="changePage(1)">Next <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+    </nav>
+  </div>
 </section>
+}
+
+@if (workspaceTab() === 'requests') {
+  <section class="table-panel requests-panel" aria-labelledby="requests-heading">
+    <div class="workspace-panel-heading">
+      <div>
+        <h2 id="requests-heading">Admission Requests</h2>
+        <p>Review and manage new student admission applications.</p>
+      </div>
+      <label class="filter">Sort by
+        <select #requestOrder [value]="requestSort()" (change)="requestSort.set(requestOrder.value === 'asc' ? 'asc' : 'desc'); loadAdmissionRequests()">
+          <option value="desc">Submission Date (Newest)</option><option value="asc">Submission Date (Oldest)</option>
+        </select>
+      </label>
+    </div>
+    <fieldset class="toolbar request-filters" aria-label="Admission request filters">
+      <div class="search-group">
+        <label class="search">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <span class="sr-only">Search admission requests</span>
+          <input #requestTerm type="search" [value]="requestSearch()" placeholder="Search by applicant name, email or application no." (input)="requestSearch.set(requestTerm.value)" (keydown.enter)="loadAdmissionRequests()">
+        </label>
+      </div>
+      <button class="search-button" type="button" (click)="loadAdmissionRequests()">Search</button>
+      <label class="filter">Program<select #requestCourse [value]="requestProgram()" (change)="requestProgram.set(requestCourse.value); loadAdmissionRequests()"><option value="">All Programs</option>@for (course of operationPrograms(); track course.id) { <option [value]="course.id">{{ course.name }}</option> }</select></label>
+      <label class="filter">Academic Year<select #requestAcademicYear [value]="requestYear()" (change)="requestYear.set(requestAcademicYear.value); loadAdmissionRequests()"><option value="">All Years</option>@for (year of operationYears(); track year.id) { <option [value]="year.id">{{ year.name }}</option> }</select></label>
+      <label class="filter">Status<select #requestState [value]="requestStatus()" (change)="requestStatus.set(requestState.value); loadAdmissionRequests()"><option value="">All Statuses</option>@for (status of requestStatuses; track status.id) { <option [value]="status.id">{{ status.label }}</option> }</select></label>
+      <button class="reset-button" type="button" (click)="clearRequestFilters()">
+        <span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span> Clear Filters
+      </button>
+    </fieldset>
+    @if (requestPage(); as requests) {
+      <div class="request-counts" aria-label="Application counts">
+        @for (status of requestStatuses; track status.id) {
+          <span class="request-chip" [attr.data-status]="status.id">
+            {{ status.label }} <strong>{{ requests.statusCounts[status.id] }}</strong>
+          </span>
+        }
+      </div>
+    }
+    @if (requestError() && !viewedRequest()) { <p class="error request-error" role="alert">{{ requestError() }}</p> }
+    <div class="request-table admission-request-table">
+      <table aria-label="Admission requests">
+        <thead><tr>
+          <th scope="col">#</th><th scope="col">Applicant</th><th scope="col">Program</th>
+          <th scope="col">Academic Year</th><th scope="col">Submission Date</th>
+          <th scope="col">Status</th><th scope="col">Actions</th>
+        </tr></thead>
+        <tbody>
+          @if (requestLoading()) {
+            <tr class="request-empty"><td colspan="7"><span role="status">Loading applications…</span></td></tr>
+          }
+          @else {
+            @for (request of requestPage()?.data ?? []; track request.id; let index = $index) {
+              <tr class="request-row">
+                <td class="request-number">{{ ((requestPage()?.pagination?.page ?? 1) - 1) * 10 + index + 1 }}</td>
+                <td class="request-identity">
+                  <div class="request-applicant">
+                    <span class="request-avatar" aria-hidden="true">{{ initials(request.full_name) }}</span>
+                    <div class="request-name">
+                      <button class="request-name-button" type="button" [title]="request.full_name"
+                              [disabled]="reviewingRequest() !== null" (click)="openRequestDetails(request)">{{ request.full_name }}</button>
+                      <span class="request-code" [title]="request.application_number">{{ request.application_number }}</span>
+                      @if (request.email) { <span class="request-muted" [title]="request.email">{{ request.email }}</span> }
+                    </div>
+                  </div>
+                </td>
+                <td data-label="Program" class="request-program">{{ request.course_name }}</td>
+                <td data-label="Academic year">{{ request.academic_year }}</td>
+                <td data-label="Submitted">
+                  <span class="request-date">{{ request.submitted_at | date:'mediumDate' }}</span>
+                  <span class="request-muted">{{ request.submitted_at | date:'shortTime' }}</span>
+                </td>
+                <td class="request-state">
+                  <span class="request-chip" [attr.data-status]="request.status">{{ requestStatusLabel(request.status) }}</span>
+                  @if (request.student_number) { <span class="request-student-id">{{ request.student_number }}</span> }
+                </td>
+                <td class="request-actions-cell">
+                  <div class="request-actions">
+                    <button class="utility-button request-view-button" type="button" [disabled]="reviewingRequest() !== null"
+                            (click)="openRequestDetails(request)" [attr.aria-label]="'View application for ' + request.full_name" title="View application">
+                      <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+                    </button>
+                    @if (request.status !== 'approved' && request.status !== 'rejected') {
+                      <button class="utility-button request-approve-button" type="button" [disabled]="reviewingRequest() !== null"
+                              (click)="reviewAdmissionRequest(request, true)">
+                        <span class="material-symbols-outlined" aria-hidden="true">check</span> Approve
+                      </button>
+                      <button class="utility-button request-reject-button" type="button" [disabled]="reviewingRequest() !== null"
+                              (click)="openRequestDetails(request, true)">
+                        <span class="material-symbols-outlined" aria-hidden="true">close</span> Reject
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr class="request-empty"><td colspan="7">
+                <span class="material-symbols-outlined" aria-hidden="true">inbox</span>
+                {{ requestError() ? 'Admission requests unavailable.' : 'No admission requests match your filters.' }}
+              </td></tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (requestPage(); as requests) {
+      <div class="table-footer"><span>{{ requests.pagination.total }} matching requests</span>
+        <div class="pagination"><button type="button" [disabled]="requestLoading() || requests.pagination.page <= 1" (click)="loadAdmissionRequests(requests.pagination.page - 1)">Previous</button><span>Page {{ requests.pagination.page }} of {{ requests.pagination.totalPages || 1 }}</span><button type="button" [disabled]="requestLoading() || requests.pagination.page >= requests.pagination.totalPages" (click)="loadAdmissionRequests(requests.pagination.page + 1)">Next</button></div>
+      </div>
+    }
+  </section>
+  <dialog #requestDetailsDialog class="student-profile-dialog request-review-dialog"
+          aria-labelledby="request-review-heading" (close)="resetRequestDetails()"
+          (cancel)="reviewingRequest() !== null && $event.preventDefault()">
+    @if (viewedRequest(); as request) {
+      <header class="student-profile-header request-review-header">
+        <span class="student-profile-avatar" aria-hidden="true">{{ initials(request.full_name) }}</span>
+        <div class="student-profile-title">
+          <p>{{ rejectingRequest() ? 'Reject application' : 'Application details' }}</p>
+          <h2 id="request-review-heading">{{ request.full_name }}</h2>
+          <span class="request-review-code">{{ request.application_number }}</span>
+        </div>
+        <div class="student-profile-status">
+          <span class="request-chip" [attr.data-status]="request.status">{{ requestStatusLabel(request.status) }}</span>
+        </div>
+        <button class="student-profile-close" type="button" aria-label="Close application"
+                [disabled]="reviewingRequest() !== null" (click)="closeRequestDetails()">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <div class="student-profile-body request-review-body">
+        @if (requestError()) { <p class="error request-error" role="alert">{{ requestError() }}</p> }
+        @if (rejectingRequest()) {
+          <section class="detail-section request-rejection">
+            <h3 class="detail-section-title">Rejection reason</h3>
+            <label for="rejection-reason">Reason shown to the applicant</label>
+            <textarea #reason id="rejection-reason" maxlength="500" rows="4" required
+                      [readOnly]="reviewingRequest() !== null" [value]="rejectionReason()"
+                      (input)="rejectionReason.set(reason.value)"></textarea>
+            <p>{{ rejectionReason().length }} / 500 characters</p>
+          </section>
+        } @else {
+          <dl class="request-review-summary" aria-label="Application summary">
+            <div class="request-summary-item detail-item">
+              <dt><span class="material-symbols-outlined" aria-hidden="true">school</span>Program</dt>
+              <dd>{{ request.course_name }}</dd>
+            </div>
+            <div class="request-summary-item detail-item">
+              <dt><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Academic year</dt>
+              <dd>{{ request.academic_year }}</dd>
+            </div>
+            <div class="request-summary-item detail-item">
+              <dt><span class="material-symbols-outlined" aria-hidden="true">schedule</span>Submitted</dt>
+              <dd>{{ request.submitted_at | date:'mediumDate' }} <small>{{ request.submitted_at | date:'shortTime' }}</small></dd>
+            </div>
+            @if (request.student_number) {
+              <div class="request-summary-item detail-item">
+                <dt><span class="material-symbols-outlined" aria-hidden="true">badge</span>Student ID</dt>
+                <dd class="mono">{{ request.student_number }}</dd>
+              </div>
+            }
+          </dl>
+          <div class="request-detail-grid">
+            <section class="detail-section">
+              <h3 class="detail-section-title"><span class="material-symbols-outlined" aria-hidden="true">person</span>Personal & contact</h3>
+              <dl class="detail-grid">
+                <div class="detail-item request-detail-wide"><dt>Email</dt><dd>{{ request.email || '—' }}</dd></div>
+                @if (request.applicant_details; as details) {
+                  <div class="detail-item"><dt>Mobile</dt><dd>{{ details.mobile || '—' }}</dd></div>
+                  <div class="detail-item"><dt>Date of birth</dt><dd>{{ details.date_of_birth | date:'mediumDate' }}</dd></div>
+                  @if (details.gender) { <div class="detail-item"><dt>Gender</dt><dd>{{ details.gender }}</dd></div> }
+                }
+              </dl>
+              @if (request.status !== 'approved' && request.status !== 'rejected') {
+                <div class="workspace-filters">
+                  <label class="filter">Entry type<select [value]="reviewEntryType() ?? ''" (change)="reviewEntryType.set($any($event.target).value || undefined)">
+                    <option value="">Select entry type</option>
+                    @for (entry of admissionEntryTypes; track entry[0]) { <option [value]="entry[0]">{{ entry[1] }}</option> }
+                  </select></label>
+                  @if (reviewSections().length) {
+                    <label class="filter">Section<select [value]="reviewSection() ?? ''" (change)="selectReviewSection(+$any($event.target).value || undefined)">
+                      <option value="">Select section</option>
+                      @for (section of reviewSections(); track section.id) { <option [value]="section.id">{{ section.name }}</option> }
+                    </select></label>
+                  }
+                  @if (reviewBatches().length) {
+                    <label class="filter">Batch<select [value]="reviewBatch() ?? ''" (change)="reviewBatch.set(+$any($event.target).value || undefined)">
+                      <option value="">Select batch</option>
+                      @for (batch of reviewBatches(); track batch.id) { <option [value]="batch.id">{{ batch.name }}</option> }
+                    </select></label>
+                  }
+                </div>
+              }
+            </section>
+            @if (request.applicant_details; as details) {
+              @if (details.guardian_name || details.guardian_relationship || details.guardian_mobile || details.guardian_email) {
+                <section class="detail-section">
+                  <h3 class="detail-section-title"><span class="material-symbols-outlined" aria-hidden="true">family_restroom</span>Guardian details</h3>
+                  <dl class="detail-grid">
+                    @if (details.guardian_name) { <div class="detail-item"><dt>Name</dt><dd>{{ details.guardian_name }}</dd></div> }
+                    @if (details.guardian_relationship) { <div class="detail-item"><dt>Relationship</dt><dd>{{ details.guardian_relationship }}</dd></div> }
+                    @if (details.guardian_mobile) { <div class="detail-item"><dt>Mobile</dt><dd>{{ details.guardian_mobile }}</dd></div> }
+                    @if (details.guardian_email) { <div class="detail-item request-detail-wide"><dt>Email</dt><dd>{{ details.guardian_email }}</dd></div> }
+                  </dl>
+                </section>
+              }
+              @if (details.current_address || details.permanent_address) {
+                <section class="detail-section">
+                  <h3 class="detail-section-title"><span class="material-symbols-outlined" aria-hidden="true">location_on</span>Addresses</h3>
+                  <dl class="detail-grid">
+                    @if (details.current_address) { <div class="detail-item request-detail-wide"><dt>Current address</dt><dd>{{ details.current_address }}</dd></div> }
+                    @if (details.permanent_address) { <div class="detail-item request-detail-wide"><dt>Permanent address</dt><dd>{{ details.permanent_address }}</dd></div> }
+                  </dl>
+                </section>
+              }
+              @if (details.previous_qualification || details.previous_institution) {
+                <section class="detail-section">
+                  <h3 class="detail-section-title"><span class="material-symbols-outlined" aria-hidden="true">history_edu</span>Previous education</h3>
+                  <dl class="detail-grid">
+                    @if (details.previous_qualification) { <div class="detail-item request-detail-wide"><dt>Qualification</dt><dd>{{ details.previous_qualification }}</dd></div> }
+                    @if (details.previous_institution) { <div class="detail-item request-detail-wide"><dt>Institution</dt><dd>{{ details.previous_institution }}</dd></div> }
+                  </dl>
+                </section>
+              }
+            }
+            @if (request.rejection_reason) {
+              <section class="detail-section request-detail-wide">
+                <h3 class="detail-section-title"><span class="material-symbols-outlined" aria-hidden="true">info</span>Rejection reason</h3>
+                <p class="request-reason-text">{{ request.rejection_reason }}</p>
+              </section>
+            }
+          </div>
+        }
+      </div>
+      <footer class="request-review-footer">
+        @if (rejectingRequest()) {
+          <button class="utility-button" type="button" [disabled]="reviewingRequest() !== null"
+                  (click)="openRequestDetails(request)">Back to details</button>
+          <button class="utility-button request-reject-button" type="button" [disabled]="!rejectionReason().trim() || reviewingRequest() !== null"
+                  (click)="reviewAdmissionRequest(request, false)">Confirm Rejection</button>
+        } @else {
+          @if (request.status !== 'approved') {
+            <a class="utility-button" routerLink="/admin/document-management" [queryParams]="{ application: request.id }" target="_blank">Review documents</a>
+          }
+          <button class="utility-button" type="button" [disabled]="reviewingRequest() !== null" (click)="closeRequestDetails()">Close</button>
+          @if (request.status !== 'approved' && request.status !== 'rejected') {
+            <button class="utility-button request-reject-button" type="button" [disabled]="reviewingRequest() !== null"
+                    (click)="openRequestDetails(request, true)">Reject</button>
+            <button class="primary" type="button" [disabled]="reviewingRequest() !== null"
+                    (click)="reviewAdmissionRequest(request, true)">Approve</button>
+          }
+        }
+      </footer>
+    }
+  </dialog>
+}
+
+@if (workspaceTab() === 'transfer') {
+  <section class="table-panel workspace-content" aria-labelledby="transfer-heading">
+    <div class="workspace-panel-heading"><div>
+      <h2 id="transfer-heading">Import / Export Students</h2>
+      <p>Preview student CSV files or export existing student records.</p>
+    </div></div>
+    <div class="workspace-grid">
+      <section class="workspace-card">
+        <h3><span class="material-symbols-outlined" aria-hidden="true">upload</span> Import Students (CSV)</h3>
+        <label class="file-drop" (dragover)="$event.preventDefault()" (drop)="$event.preventDefault(); selectImportFile($event.dataTransfer?.files?.[0])">
+          <span class="material-symbols-outlined" aria-hidden="true">cloud_upload</span>
+          <strong>{{ importFile()?.name || 'Drop a CSV file or browse' }}</strong><small>CSV · Up to 100 rows and 10 MB</small>
+          <input type="file" accept=".csv,text/csv" [disabled]="importSubmitting()" (change)="selectImportFile($any($event.target).files?.[0]); $any($event.target).value = ''">
+        </label>
+        <div class="workspace-card-actions">
+          <button class="utility-button" type="button" (click)="downloadImportTemplate()"><span class="material-symbols-outlined" aria-hidden="true">download</span> Download Template</button>
+          <button class="primary" type="button" [disabled]="!importFile() || importChecking() || importSubmitting() || !!importResult()" (click)="validateImportFile()">{{ importChecking() ? 'Validating…' : 'Validate File' }}</button>
+        </div>
+        @if (importError()) { <p class="error" role="alert">{{ importError() }}</p> }
+      </section>
+      <section class="workspace-card">
+        <h3><span class="material-symbols-outlined" aria-hidden="true">download</span> Export Students</h3>
+        <div class="workspace-filters">
+          <label class="filter">Department<select #exportDept [value]="filterDept() ?? ''" (change)="setFilterDept(exportDept.value)"><option value="">All Departments</option>@for (dept of filterDepts(); track dept.id) { <option [value]="dept.id">{{ dept.name }}</option> }</select></label>
+          <label class="filter">Program<select #exportProgram [value]="filterCourse() ?? ''" (change)="setFilterCourse(exportProgram.value)"><option value="">All Programs</option>@for (course of filterCourses(); track course.id) { <option [value]="course.id">{{ course.name }}</option> }</select></label>
+          <label class="filter">Academic Year<select #exportYear [value]="filterAcademicYear() ?? ''" (change)="setFilterAcademicYear(exportYear.value)"><option value="">All Years</option>@for (year of filterYears(); track year.id) { <option [value]="year.id">{{ year.name }}</option> }</select></label>
+          <label class="filter">Semester<select #exportSemester [value]="filterSemester() ?? ''" [disabled]="!filterCourse()" (change)="setFilterSemester(exportSemester.value)"><option value="">All Semesters</option>@for (semester of filterSemesters(); track semester.id) { <option [value]="semester.id">{{ semester.name }}</option> }</select></label>
+          <label class="filter">Status<select #exportStatus [value]="filterEnrollmentStatus()" (change)="setFilterEnrollmentStatus(exportStatus.value)"><option value="">All Statuses</option><option value="enrolled">Enrolled</option><option value="graduated">Graduated</option><option value="withdrawn">Withdrawn</option><option value="suspended">Suspended</option></select></label>
+        </div>
+        <div class="workspace-card-actions"><button class="primary" type="button" [disabled]="exporting() || !serviceAvailable()" (click)="exportDirectory(false, { department_id: filterDept() || undefined, course_id: filterCourse() || undefined, academic_year_id: filterAcademicYear() || undefined, semester_id: filterSemester() || undefined, enrollment_status: filterEnrollmentStatus() || undefined })"><span class="material-symbols-outlined" aria-hidden="true">download</span> {{ exporting() ? 'Exporting…' : 'Export to CSV' }}</button></div>
+      </section>
+      <section class="workspace-card">
+        <h3><span class="material-symbols-outlined" aria-hidden="true">checklist</span> Validation Preview</h3>
+        @if (importPreview().length) {
+          <p>{{ importValidCount() }} of {{ importPreview().length }} rows valid.</p>
+          <div class="request-table"><table><thead><tr><th>Row</th><th>Student Name</th><th>Email</th><th>Program ID</th><th>Status</th></tr></thead><tbody>
+            @for (row of importPreview(); track row.row) { <tr><td>{{ row.row }}</td><td>{{ row.name || '—' }}</td><td>{{ row.email || '—' }}</td><td>{{ row.placement || '—' }}</td><td>{{ row.issue || 'Valid' }}</td></tr> }
+          </tbody></table></div>
+          <div class="workspace-card-actions"><button class="primary" type="button" [disabled]="!importValidCount() || importSubmitting() || !!importResult()" (click)="submitStudentImport()">{{ importSubmitting() ? 'Importing…' : 'Import Valid Rows' }}</button></div>
+          @if (importResult(); as result) { <p role="status">{{ result.imported_rows }} imported, {{ result.failed_rows }} failed. See row results in Import History.</p> }
+        } @else { <p>Choose and validate a CSV file to preview its records.</p> }
+      </section>
+      <section class="workspace-card">
+        <h3><span class="material-symbols-outlined" aria-hidden="true">history</span> Import History</h3>
+        @if (importHistoryError()) { <p class="error" role="alert">{{ importHistoryError() }}</p> }
+        @if (importHistoryLoading()) { <p role="status">Loading import history…</p> }
+        @if (importHistory(); as history) {
+          @for (batch of history.data; track batch.id) {
+            <details><summary>{{ batch.file_name }} · {{ batch.imported_rows }}/{{ batch.total_rows }} imported · {{ batch.created_at | date:'medium' }}</summary>
+              <p>{{ batch.failed_rows }} failed · {{ batch.imported_by_name }}</p>
+              <ul>@for (row of batch.row_results; track row.row) { <li>Row {{ row.row }} · {{ row.student_number || row.issue }}</li> }</ul>
+            </details>
+          } @empty { <p>No student import batches have been recorded.</p> }
+          <div class="pagination"><button type="button" class="utility-button" [disabled]="importHistoryLoading() || history.pagination.page <= 1" (click)="loadImportHistory(history.pagination.page - 1)">Previous</button><button type="button" class="utility-button" [disabled]="importHistoryLoading() || history.pagination.page >= history.pagination.totalPages" (click)="loadImportHistory(history.pagination.page + 1)">Next</button></div>
+        }
+      </section>
+    </div>
+    @if (exportError()) { <p class="error" role="alert">{{ exportError() }}</p> }
+  </section>
+}
+
+@if (workspaceTab() === 'reports') {
+  <section class="table-panel workspace-content" aria-labelledby="reports-heading">
+    <div class="workspace-panel-heading"><div><h2 id="reports-heading">Reports &amp; Analytics</h2><p>Review enrollment and account counts by academic year and program.</p></div></div>
+    <div class="toolbar">
+      <label class="filter">Academic Year<select #reportYear [value]="reportYearId() || ''" (change)="loadReport(+reportYear.value, +reportProgram.value)"><option value="">All Years</option>@for (year of operationYears(); track year.id) { <option [value]="year.id">{{ year.name }}</option> }</select></label>
+      <label class="filter">Program<select #reportProgram [value]="reportProgramId() || ''" (change)="loadReport(+reportYear.value, +reportProgram.value)"><option value="">All Programs</option>@for (course of operationPrograms(); track course.id) { <option [value]="course.id">{{ course.name }}</option> }</select></label>
+      <button class="primary" type="button" [disabled]="exporting() || !serviceAvailable()" (click)="exportDirectory(false, { academic_year_id: +reportYear.value || undefined, course_id: +reportProgram.value || undefined })"><span class="material-symbols-outlined" aria-hidden="true">download</span> Download Student Records</button>
+    </div>
+    @if (reportLoading()) { <p role="status">Loading enrollment summary…</p> }
+    @if (reportError() || exportError()) { <p class="error" role="alert">{{ reportError() || exportError() }}</p> }
+    @if (!reportLoading() && reportCounts(); as report) {
+      <div class="report-metrics">
+        <article><span>Student Records</span><strong>{{ report.records }}</strong></article>
+        <article><span>Enrolled Students</span><strong>{{ report.enrolled }}</strong></article>
+        <article><span>Pending Activation</span><strong>{{ report.pending }}</strong></article>
+        <article><span>Inactive Students</span><strong>{{ report.inactive }}</strong></article>
+      </div>
+    }
+    <div class="workspace-grid">
+      @if (reportDetailsError()) { <p class="error workspace-wide" role="alert">{{ reportDetailsError() }}</p> }
+      <section class="workspace-card">
+        <h3>Program-wise Enrollment</h3>
+        @if (reportDetailsLoading()) { <p role="status">Loading program enrollment…</p> }
+        @else if (programReport().length) {
+          <div class="request-table"><table><thead><tr><th>Program</th><th>Enrollment</th></tr></thead><tbody>
+            @for (row of programReport(); track row.course_id) { <tr><td>{{ row.program }}</td><td>{{ row.enrolled }}</td></tr> }
+          </tbody></table></div>
+        } @else if (!reportDetailsError()) { <p>No program records match the filters.</p> }
+        <div class="workspace-card-actions"><button type="button" class="utility-button" [disabled]="reportDetailsLoading() || !!savingReport() || !programReport().length" (click)="generateStudentReport('program_enrollment', +reportYear.value, +reportProgram.value)">Generate and Download</button></div>
+      </section>
+      <section class="workspace-card">
+        <h3>Academic Year Comparison</h3>
+        @if (reportDetailsLoading()) { <p role="status">Loading academic year comparison…</p> }
+        @else if (yearlyReport().length) {
+          <div class="request-table"><table><thead><tr><th>Academic Year</th><th>Admissions</th><th>Enrollment</th></tr></thead><tbody>
+            @for (row of yearlyReport(); track row.academic_year_id) { <tr><td>{{ row.academic_year }}</td><td>{{ row.admissions }}</td><td>{{ row.enrolled }}</td></tr> }
+          </tbody></table></div>
+        } @else if (!reportDetailsError()) { <p>No academic years match the filters.</p> }
+        <div class="workspace-card-actions"><button type="button" class="utility-button" [disabled]="reportDetailsLoading() || !!savingReport() || !yearlyReport().length" (click)="generateStudentReport('academic_year_comparison', +reportYear.value, +reportProgram.value)">Generate and Download</button></div>
+      </section>
+      <section class="workspace-card workspace-wide">
+        <h3>Recent Reports</h3>
+        @if (recentReportsError()) { <p class="error" role="alert">{{ recentReportsError() }}</p> }
+        @if (recentReports(); as history) {
+          <div class="request-table"><table><thead><tr><th>Report</th><th>Generated On</th><th>Generated By</th><th>Action</th></tr></thead><tbody>
+            @for (report of history.data; track report.id) {
+              <tr><td>{{ report.type === 'program_enrollment' ? 'Program-wise Enrollment' : 'Academic Year Comparison' }}</td>
+                <td>{{ report.created_at | date:'medium' }}</td><td>{{ report.generated_by_name }}</td>
+                <td><button type="button" class="utility-button" (click)="downloadStudentReport(report)">Download CSV</button></td>
+              </tr>
+            } @empty { <tr><td colspan="4">No reports have been generated yet.</td></tr> }
+          </tbody></table></div>
+          <div class="pagination"><button type="button" class="utility-button" [disabled]="history.pagination.page <= 1" (click)="loadRecentReports(history.pagination.page - 1)">Previous</button><button type="button" class="utility-button" [disabled]="history.pagination.page >= history.pagination.totalPages" (click)="loadRecentReports(history.pagination.page + 1)">Next</button></div>
+        }
+      </section>
+    </div>
+  </section>
+}
+
+@if (workspaceTab() === 'audit') {
+  <section class="table-panel workspace-content" aria-labelledby="audit-heading">
+    <div class="workspace-panel-heading"><div><h2 id="audit-heading">Audit Log</h2><p>Track and review changes to student records.</p></div>
+      <button class="utility-button" type="button" [disabled]="auditExporting()" (click)="exportAudit()"><span class="material-symbols-outlined" aria-hidden="true">download</span> Export Log</button>
+    </div>
+    <div class="toolbar">
+      <div class="search-group"><label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search student activity</span><input #auditInput type="search" [value]="auditSearch()" placeholder="Search by student reference, user or change details" (input)="auditSearch.set(auditInput.value)" (keydown.enter)="loadAudit()"></label></div>
+      <button class="search-button" type="button" (click)="loadAudit()">Search</button>
+      <label class="filter">Action Type<select #auditType [value]="auditAction()" (change)="auditAction.set(auditType.value); loadAudit()"><option value="">All Actions</option><option value="created">Student Added</option><option value="updated">Student Updated</option><option value="archived">Student Archived</option><option value="restored">Student Restored</option></select></label>
+      <label class="filter">From Date<input #auditDate type="date" [value]="auditFrom()" (change)="auditFrom.set(auditDate.value); loadAudit()"></label>
+      <button class="reset-button" type="button" (click)="clearAuditFilters()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span> Clear Filters</button>
+    </div>
+    @if (auditError()) { <p class="error" role="alert">{{ auditError() }}</p> }
+    @if (auditLoading()) { <p role="status">Loading student activity…</p> }
+    @if (!auditLoading() && auditPage(); as audit) {
+      <div class="table-scroll"><table aria-label="Student audit log"><thead><tr><th>#</th><th>Performed By</th><th>Action Type</th><th>Affected Student</th><th>Date &amp; Time</th><th>Change Details</th><th>Action</th></tr></thead><tbody>
+        @for (entry of audit.data; track entry.id; let index = $index) {
+          <tr><td>{{ (audit.pagination.page - 1) * audit.pagination.limit + index + 1 }}</td><td>{{ entry.performer_name }}</td><td><span class="badge">{{ entry.action }}</span></td><td>{{ entry.entity_label || '—' }}</td><td>{{ entry.created_at }}</td><td>{{ entry.description }}</td><td><button type="button" class="utility-button" (click)="auditDetails.set(entry)">View Details</button></td></tr>
+        } @empty { <tr><td colspan="7"><div class="erp-empty-state">No matching student activity.</div></td></tr> }
+      </tbody></table></div>
+      <div class="table-footer"><span>{{ audit.pagination.total }} matching activities</span><div class="pagination"><button type="button" [disabled]="audit.pagination.page <= 1" (click)="loadAudit(audit.pagination.page - 1)">Previous</button><span>Page {{ audit.pagination.page }} of {{ audit.pagination.totalPages || 1 }}</span><button type="button" [disabled]="audit.pagination.page >= audit.pagination.totalPages" (click)="loadAudit(audit.pagination.page + 1)">Next</button></div></div>
+    }
+    @if (auditDetails(); as entry) {
+      <section class="workspace-card audit-details" aria-label="Activity details">
+        <h3>Activity Details</h3><p>{{ entry.performer_name }} · {{ entry.created_at }}</p><p>{{ entry.description }}</p>
+        <button class="utility-button" type="button" (click)="auditDetails.set(null)">Close Details</button>
+      </section>
+    }
+  </section>
+}
 
 <!-- ═══ ADD / EDIT DIALOG ═══ -->
-<dialog #studentDialog aria-labelledby="student-form-title">
-  <div class="dialog-heading">
-    <div>
-      <h2 id="student-form-title">{{ editing() ? 'Edit Student' : 'Admit Student' }}</h2>
-      <p>{{ serviceAvailable() ? (editing() ? 'Update the student record below.' : 'Enter the new student details below.') : 'Preview only. Saving requires the students service.' }}</p>
+<dialog #studentDialog class="erp-record-editor admission-dialog" aria-labelledby="student-form-title" (cancel)="$event.preventDefault(); closeForm()">
+  <header class="erp-editor-heading">
+    <span class="erp-editor-title-icon material-symbols-outlined" aria-hidden="true">school</span>
+    <div><h2 id="student-form-title">{{ editing() ? 'Edit Student' : 'Admit Student' }}</h2><p>Complete the student admission details.</p></div>
+    <button type="button" aria-label="Close" [disabled]="saving()" (click)="closeForm()"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+  </header>
+  <ol class="admission-stepper" aria-label="Admission steps">
+    @for (step of admissionSteps; track step; let index = $index) {
+      <li [attr.aria-current]="admissionStep() === index ? 'step' : null" [class.completed]="admissionStep() > index"><span>{{ admissionStep() > index ? '✓' : index + 1 }}</span>{{ step }}</li>
+    }
+  </ol>
+  <form class="admission-form" [formGroup]="form" (ngSubmit)="save()">
+    <div class="admission-body">
+      @if (admissionCapabilitiesLoading()) { <p role="status">Checking admission fields…</p> }
+      @if (admissionCapabilitiesError()) {
+        <p class="field-error" role="alert">{{ admissionCapabilitiesError() }} <button type="button" class="utility-button" (click)="loadAdmissionCapabilities()">Retry</button></p>
+      }
+      @switch (admissionStep()) {
+        @case (0) {
+          <p class="admission-note"><span class="material-symbols-outlined" aria-hidden="true">info</span>{{ editing() ? 'Student ID: ' + editing()!.student_id : 'A unique Student ID will be generated after admission.' }}</p>
+          <section class="admission-section">
+            <h3>Personal Information</h3>
+            <label class="admission-field"><span>Full Name <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">person</span><input type="text" formControlName="full_name" placeholder="e.g. Priya Sharma"></span></label>
+            <div class="admission-grid">
+              <label class="admission-field"><span>Date of Birth @if (!editing()) { <span class="erp-required" aria-hidden="true">*</span> }</span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">cake</span><input type="date" formControlName="date_of_birth" [attr.disabled]="!personalDetailsAvailable() ? '' : null"></span></label>
+              <label class="admission-field"><span>Gender @if (!editing()) { <span class="erp-required" aria-hidden="true">*</span> }</span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">person</span><input type="text" formControlName="gender" [attr.disabled]="!personalDetailsAvailable() ? '' : null"></span></label>
+              <label class="admission-field"><span>Email Address @if (!editing()) { <span class="erp-required" aria-hidden="true">*</span> }</span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">mail</span><input type="email" formControlName="email" ></span></label>
+              <label class="admission-field"><span>Mobile Number @if (!editing()) { <span class="erp-required" aria-hidden="true">*</span> }</span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">call</span><input type="tel" formControlName="mobile" ></span></label>
+              <label class="admission-field"><span>Current Address @if (!editing()) { <span class="erp-required" aria-hidden="true">*</span> }</span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">location_on</span><input type="text" formControlName="current_address" [attr.disabled]="!personalDetailsAvailable() ? '' : null"></span></label>
+              <label class="admission-field"><span>Permanent Address @if (!editing()) { <span class="erp-required" aria-hidden="true">*</span> }</span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">home</span><input type="text" formControlName="permanent_address" [attr.disabled]="!personalDetailsAvailable() ? '' : null" [readonly]="sameAddress()"></span></label>
+            </div>
+            <label><input type="checkbox" [disabled]="!personalDetailsAvailable()" [checked]="sameAddress()" (change)="setSameAdmissionAddress($any($event.target).checked)"> Same as Current Address</label>
+            @if (!editing()) {
+              <label class="admission-upload">Student Photograph * <input type="file" accept="image/jpeg,image/png"
+                [disabled]="draftFiles.busy()" (change)="draftFiles.upload('photograph',$any($event.target).files?.[0]); $any($event.target).value = ''"></label>
+            }
+            @if (!personalDetailsAvailable() && !admissionCapabilitiesLoading() && !admissionCapabilitiesError()) { <p class="field-hint">Birth date, gender, and addresses require migration 097.</p> }
+          </section>
+        }
+        @case (1) {
+          <section class="admission-section">
+            <h3>Academic Information</h3>
+            @if (dialogDropdownLoading()) { <p class="dropdown-loading" role="status">Loading academic options…</p> }
+            @if (dialogDropdownError()) { <p class="error" role="alert">{{ dialogDropdownError() }}</p> }
+            <div class="admission-grid">
+              <label class="admission-field"><span>Department <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">layers</span><select formControlName="department_id" [attr.disabled]="editing() || dialogDropdownLoading() ? '' : null"><option value="">Select department</option>@for (item of dialogDepts(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }</select></span></label>
+              <label class="admission-field"><span>Course / Program <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">menu_book</span><select formControlName="course_id" [attr.disabled]="editing() || dialogDropdownLoading() || !form.controls.department_id.value ? '' : null"><option value="">Select course</option>@for (item of dialogCourses(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }</select></span></label>
+              <label class="admission-field"><span>Academic Year <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">calendar_today</span><select formControlName="academic_year_id" [attr.disabled]="editing() || dialogDropdownLoading() ? '' : null"><option value="">Select academic year</option>@for (item of dialogAcademicYears(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }</select></span></label>
+              <label class="admission-field"><span>Semester <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">layers</span><select formControlName="semester_id" [attr.disabled]="editing() || dialogDropdownLoading() || !form.controls.course_id.value ? '' : null"><option value="">Select semester</option>@for (item of dialogSemesters(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }</select></span></label>
+              <label class="admission-field"><span>Section</span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">groups</span><select formControlName="section_id" [attr.disabled]="editing() || dialogDropdownLoading() || !form.controls.course_id.value || !form.controls.academic_year_id.value || !form.controls.semester_id.value ? '' : null"><option value="">Select section</option>@for (item of dialogSections(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }</select></span></label>
+              <label class="admission-field"><span>Batch</span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">calendar_month</span><select formControlName="batch_id" [attr.disabled]="editing() || dialogDropdownLoading() || !form.controls.section_id.value ? '' : null"><option value="">Select batch</option>@for (item of dialogBatches(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }</select></span></label>
+              <label class="admission-field"><span>Admission Date <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">event</span><input type="date" formControlName="admission_date" ></span></label>
+              <label class="admission-field"><span>Enrollment Status</span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">how_to_reg</span><select formControlName="enrollment_status" [attr.disabled]="editing() ? '' : null"><option value="enrolled">Enrolled</option><option value="graduated">Graduated</option><option value="withdrawn">Withdrawn</option><option value="suspended">Suspended</option></select></span></label>
+              <label class="admission-field"><span>Record Status</span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">toggle_on</span><input readonly [value]="editing()?.status === 'inactive' ? 'Inactive' : 'Active'"></span></label>
+              @if (!editing()) {
+                <label class="admission-field"><span>Applicable Published Curriculum *</span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">account_tree</span><select #admissionVersion [value]="admissionCurriculum() ?? ''" [disabled]="admissionCurriculaLoading() || !admissionCurricula().length" (change)="admissionCurriculum.set(+admissionVersion.value || null)"><option value="">{{ admissionCurriculaLoading() ? 'Loading curricula…' : 'Select curriculum' }}</option>@for (version of admissionCurricula(); track version.id) { <option [value]="version.id">{{ version.title }} · v{{ version.version_number }}</option> }</select></span></label>
+              }
+            </div>
+            @if (!editing() && form.controls.semester_id.value && form.controls.academic_year_id.value && !admissionCurriculaLoading() && !admissionCurricula().length) {
+              <button class="utility-button" type="button" (click)="loadAdmissionCurricula()">Refresh published curricula</button>
+            }
+            @if (editing()) { <p class="field-hint">Manage academic placement and enrollment status from the student profile’s History tab.</p> }
+          </section>
+        }
+        @case (2) {
+          <section class="admission-section">
+            <h3>Parent &amp; Guardian Information</h3>
+            <div class="admission-grid">
+              <label class="admission-field"><span>Parent / Guardian Name @if (!editing()) { <span class="erp-required" aria-hidden="true">*</span> }</span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">person</span><input type="text" formControlName="guardian_name" [attr.disabled]="!personalDetailsAvailable() ? '' : null"></span></label>
+              <label class="admission-field"><span>Relationship @if (!editing()) { <span class="erp-required" aria-hidden="true">*</span> }</span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">groups</span><input type="text" formControlName="guardian_relationship" [attr.disabled]="!personalDetailsAvailable() ? '' : null"></span></label>
+              <label class="admission-field"><span>Email Address @if (!editing()) { <span class="erp-required" aria-hidden="true">*</span> }</span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">mail</span><input type="email" formControlName="guardian_email" [attr.disabled]="!guardianEmailAvailable() ? '' : null"></span></label>
+              <label class="admission-field"><span>Mobile Number @if (!editing()) { <span class="erp-required" aria-hidden="true">*</span> }</span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">call</span><input type="tel" formControlName="guardian_mobile" [attr.disabled]="!personalDetailsAvailable() ? '' : null"></span></label>
+              <label class="admission-field"><span>Emergency Contact Name @if (!editing()) { <span class="erp-required" aria-hidden="true">*</span> }</span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">person</span><input type="text" formControlName="emergency_contact_name" [attr.disabled]="!personalDetailsAvailable() ? '' : null"></span></label>
+              <label class="admission-field"><span>Emergency Contact Number @if (!editing()) { <span class="erp-required" aria-hidden="true">*</span> }</span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">call</span><input type="tel" formControlName="emergency_contact_mobile" [attr.disabled]="!personalDetailsAvailable() ? '' : null"></span></label>
+            </div>
+            @if (!personalDetailsAvailable() || !guardianEmailAvailable()) { <p class="field-hint">Guardian contact fields require the approved student-details migrations.</p> }
+            @if (!editing()) {
+              <label class="admission-field">Link Existing Parent<input #admissionParentSearch type="search" placeholder="Parent name, email or ID" (keydown.enter)="$event.preventDefault(); searchAdmissionParents(admissionParentSearch.value)"></label>
+              <div class="admission-file">
+                <button class="utility-button" type="button" (click)="searchAdmissionParents(admissionParentSearch.value)">Search Parents</button>
+                <a class="utility-button" routerLink="/admin/parents" target="_blank" rel="noopener">Register New Parent</a>
+              </div>
+              @if (admissionParentLoading()) { <p role="status">Searching parents…</p> }
+              @for (parent of admissionParentResults(); track parent.id) {
+                <div class="admission-file">{{ parent.full_name }} · {{ parent.parent_id }} <button class="utility-button" type="button" (click)="admissionParent.set(parent); admissionParentVerified.set(false)">Select Parent</button></div>
+              }
+              @if (admissionParent(); as parent) {
+                <div class="admission-file">{{ parent.full_name }} <button class="utility-button" type="button" (click)="admissionParent.set(null); admissionParentVerified.set(false)">Remove</button></div>
+                <label><input type="checkbox" [checked]="admissionParentVerified()" (change)="admissionParentVerified.set($any($event.target).checked)"> I have verified this parent–student relationship.</label>
+              }
+            } @else { <p class="field-hint">Manage existing parent links from the student profile.</p> }
+          </section>
+        }
+        @case (3) {
+          <section class="admission-section">
+            <h3>Documents &amp; Verification</h3>
+            @if (editing()) {
+              <p class="admission-note">Manage existing uploads in the student profile’s Documents tab.</p>
+            } @else {
+              <p class="admission-note">Verify the required files before admitting the student. The photograph uploaded in Personal Information is listed below.</p>
+              <label class="admission-field"><span>Entry type</span><select [value]="draftFiles.entryType()"
+                (change)="draftFiles.entryType.set($any($event.target).value)">
+                @for (kind of admissionEntryTypes; track kind[0]) { <option [value]="kind[0]">{{ kind[1] }}</option> }
+              </select></label>
+              <div class="admission-grid">
+                @for (kind of admissionDocumentTypes(); track kind) {
+                  <label class="admission-upload">{{ documentLabels[kind] }}{{ kind === 'supporting' ? '' : ' *' }}
+                    <input type="file" accept="application/pdf,image/jpeg,image/png" [disabled]="draftFiles.busy()"
+                      (change)="draftFiles.upload(kind,$any($event.target).files?.[0]); $any($event.target).value = ''">
+                  </label>
+                }
+              </div>
+            }
+          </section>
+        }
+        @case (4) {
+          @let details = form.getRawValue();
+          <section class="admission-section admission-review">
+            <h3>Review &amp; Confirmation</h3>
+            <p class="review-intro">Check the details below before completing admission.</p>
+            <div class="admission-review-grid">
+              <section class="review-card">
+                <h4><span class="material-symbols-outlined" aria-hidden="true">person</span> Personal Information</h4>
+                <dl class="review-fields">
+                  <div><dt>Full name</dt><dd>{{ details.full_name || '—' }}</dd></div>
+                  <div><dt>Date of birth</dt><dd>{{ details.date_of_birth || '—' }}</dd></div>
+                  <div><dt>Gender</dt><dd>{{ details.gender || '—' }}</dd></div>
+                  <div><dt>Email</dt><dd>{{ details.email || '—' }}</dd></div>
+                  <div><dt>Mobile</dt><dd>{{ details.mobile || '—' }}</dd></div>
+                  <div><dt>Current address</dt><dd>{{ details.current_address || '—' }}</dd></div>
+                  <div><dt>Permanent address</dt><dd>{{ details.permanent_address || '—' }}</dd></div>
+                </dl>
+              </section>
+              <section class="review-card">
+                <h4><span class="material-symbols-outlined" aria-hidden="true">school</span> Academic Information</h4>
+                <dl class="review-fields">
+                  <div class="review-wide"><dt>Academic placement</dt><dd>{{ admissionPlacementSummary() || '—' }}</dd></div>
+                  <div><dt>Admission date</dt><dd>{{ details.admission_date || '—' }}</dd></div>
+                  <div><dt>Enrollment status</dt><dd class="review-capitalize">{{ details.enrollment_status }}</dd></div>
+                  <div><dt>Record status</dt><dd class="review-capitalize">{{ editing()?.status || 'active' }}</dd></div>
+                </dl>
+              </section>
+              <section class="review-card">
+                <h4><span class="material-symbols-outlined" aria-hidden="true">family_restroom</span> Parent &amp; Guardian</h4>
+                <dl class="review-fields">
+                  <div><dt>Guardian name</dt><dd>{{ details.guardian_name || '—' }}</dd></div>
+                  <div><dt>Relationship</dt><dd>{{ details.guardian_relationship || '—' }}</dd></div>
+                  <div><dt>Email</dt><dd>{{ details.guardian_email || '—' }}</dd></div>
+                  <div><dt>Mobile</dt><dd>{{ details.guardian_mobile || '—' }}</dd></div>
+                  <div><dt>Emergency contact</dt><dd>{{ details.emergency_contact_name || '—' }}</dd></div>
+                  <div><dt>Emergency number</dt><dd>{{ details.emergency_contact_mobile || '—' }}</dd></div>
+                  <div class="review-wide"><dt>Linked parent</dt><dd>{{ admissionParent()?.full_name || 'No new parent link' }}</dd></div>
+                </dl>
+              </section>
+              @if (!editing()) {
+                <section class="review-card">
+                  <h4><span class="material-symbols-outlined" aria-hidden="true">description</span> Uploaded Documents</h4>
+                  <ul class="review-documents">
+                    @for (document of draftFiles.documents(); track document.id) {
+                      <li><span class="material-symbols-outlined review-document-icon" aria-hidden="true">draft</span>
+                        <span class="review-document-name"><strong>{{ documentLabels[document.category] }}</strong><small>{{ document.original_filename }}</small></span>
+                        <span class="review-document-status" [attr.data-status]="document.status">{{ document.status.replaceAll('_', ' ') }}</span>
+                      </li>
+                    } @empty { <li>No documents uploaded.</li> }
+                  </ul>
+                  @if (draftFiles.missing(true).length) {
+                    <div class="review-missing"><strong>Still needs verification</strong>
+                      @for (kind of draftFiles.missing(true); track kind) { <span>{{ documentLabels[kind] }}</span> }
+                    </div>
+                  }
+                </section>
+              }
+            </div>
+            <div class="review-account"><span class="material-symbols-outlined" aria-hidden="true">lock_person</span><div><strong>Account Activation Status</strong><p>{{ editing() ? accountLabel(editing()!) : 'No account yet. Issue an activation code from the student profile after admission.' }}</p></div></div>
+          </section>
+        }
+      }
+      @if (admissionStep() === 0 || admissionStep() === 3) {
+        @for (document of draftFiles.documents(); track document.id) {
+          @if (admissionStep() === 3 || document.category === 'photograph') {
+            <div class="admission-file"><span>{{ document.original_filename }} · {{ document.status.replaceAll('_', ' ') }}</span>
+              <a class="utility-button" [href]="sharedDocuments.objectUrl(document.id,true)" target="_blank" rel="noopener">Preview</a>
+              @if (document.status === 'pending_verification') {
+                <button type="button" class="utility-button" [disabled]="draftFiles.busy()" (click)="draftFiles.change(document,'verify')">Verify</button>
+              }
+              <button type="button" class="utility-button" [disabled]="draftFiles.busy()" (click)="draftFiles.change(document,'archive')">Remove</button>
+            </div>
+          }
+        }
+        @if (draftFiles.busy()) { <p class="admission-note" role="status">Saving document…</p> }
+        @if (draftFiles.error()) { <p class="field-error" role="alert">{{ draftFiles.error() }}</p> }
+      }
+      @if (admissionStepError() || formError()) { <p class="field-error form-error" role="alert">{{ admissionStepError() || formError() }}</p> }
     </div>
-    <button type="button" class="dialog-close" aria-label="Close" (click)="closeForm()">&#215;</button>
-  </div>
-  @if (dialogDropdownLoading()) { <p class="dropdown-loading" role="status">Loading dropdown data…</p> }
-  @if (dialogDropdownError()) { <p class="error" role="alert">{{ dialogDropdownError() }}</p> }
-  <p class="field-hint">{{ editing() ? 'Student ID: ' + editing()!.student_id : 'A unique Student ID will be generated after admission.' }}</p>
-  <form [formGroup]="form" (ngSubmit)="save()">
-    <label for="st-full-name">Full name <span class="required-mark">*</span></label>
-    <input id="st-full-name" formControlName="full_name" placeholder="e.g. Priya Sharma" autocomplete="off">
-    @if (form.controls.full_name.touched && form.controls.full_name.invalid) { <span class="field-error">Full name is required.</span> }
-
-    <div class="two-col">
-      <div>
-        <label for="st-email">Email</label>
-        <input id="st-email" type="email" formControlName="email" placeholder="student@example.com" autocomplete="off">
-      </div>
-      <div>
-        <label for="st-mobile">Mobile</label>
-        <input id="st-mobile" type="tel" formControlName="mobile" placeholder="+91 9876543210">
-      </div>
-    </div>
-
-    <label for="st-dept">Department <span class="required-mark">*</span></label>
-    <select id="st-dept" formControlName="department_id" [attr.disabled]="dialogDropdownLoading() ? '' : null">
-      <option value="">— Select department —</option>
-      @for (d of dialogDepts(); track d.id) { <option value="{{ d.id }}">{{ d.name }}</option> }
-    </select>
-    @if (form.controls.department_id.touched && form.controls.department_id.invalid) { <span class="field-error">Department is required.</span> }
-
-    <label for="st-course">Course <span class="required-mark">*</span></label>
-    <select id="st-course" formControlName="course_id" [attr.disabled]="dialogDropdownLoading() ? '' : null">
-      <option value="">— Select course —</option>
-      @for (c of dialogCourses(); track c.id) { <option value="{{ c.id }}">{{ c.name }}</option> }
-    </select>
-    @if (form.controls.course_id.touched && form.controls.course_id.invalid) { <span class="field-error">Course is required.</span> }
-    @if (form.controls.department_id.value && dialogCourses().length === 0 && !dialogDropdownLoading()) { <span class="field-hint">No active courses found for the selected department.</span> }
-
-    <label for="st-ay">Academic year <span class="required-mark">*</span></label>
-    <select id="st-ay" formControlName="academic_year_id" [attr.disabled]="dialogDropdownLoading() ? '' : null">
-      <option value="">— Select academic year —</option>
-      @for (y of dialogAcademicYears(); track y.id) { <option value="{{ y.id }}">{{ y.name }}</option> }
-    </select>
-    @if (form.controls.academic_year_id.touched && form.controls.academic_year_id.invalid) { <span class="field-error">Academic year is required.</span> }
-
-    <label for="st-sem">Semester <span class="required-mark">*</span></label>
-    <select id="st-sem" formControlName="semester_id" [attr.disabled]="dialogDropdownLoading() ? '' : null">
-      <option value="">— Select semester —</option>
-      @for (s of dialogSemesters(); track s.id) { <option value="{{ s.id }}">{{ s.name }}</option> }
-    </select>
-    @if (form.controls.semester_id.touched && form.controls.semester_id.invalid) { <span class="field-error">Semester is required.</span> }
-    @if (form.controls.course_id.value && dialogSemesters().length === 0 && !dialogDropdownLoading()) { <span class="field-hint">Select a course first to load its semesters.</span> }
-
-    <div class="two-col">
-      <div>
-        <label for="st-section">Section <span class="optional-mark">(optional)</span></label>
-        <select id="st-section" formControlName="section_id" [attr.disabled]="dialogDropdownLoading() || !form.controls.course_id.value || !form.controls.academic_year_id.value || !form.controls.semester_id.value ? '' : null">
-          <option value="">No section</option>
-          @for (sec of dialogSections(); track sec.id) { <option value="{{ sec.id }}">{{ sec.name }}</option> }
-        </select>
-      </div>
-      <div>
-        <label for="st-batch">Batch <span class="optional-mark">(optional)</span></label>
-        <select id="st-batch" formControlName="batch_id" [attr.disabled]="dialogDropdownLoading() || !form.controls.section_id.value ? '' : null">
-          <option value="">No batch</option>
-          @for (b of dialogBatches(); track b.id) { <option value="{{ b.id }}">{{ b.name }}</option> }
-        </select>
-      </div>
-    </div>
-
-    <label for="st-admission-date">Admission date <span class="required-mark">*</span></label>
-    <input id="st-admission-date" type="date" formControlName="admission_date">
-    @if (form.controls.admission_date.touched && form.controls.admission_date.invalid) { <span class="field-error">Admission date is required.</span> }
-
-    <label for="st-enrollment">Enrollment status</label>
-    <select id="st-enrollment" formControlName="enrollment_status">
-      <option value="enrolled">Enrolled</option>
-      <option value="graduated">Graduated</option>
-      <option value="withdrawn">Withdrawn</option>
-      <option value="suspended">Suspended</option>
-    </select>
-
-    @if (formError()) { <p class="field-error form-error" role="alert">{{ formError() }}</p> }
-    <div class="dialog-actions">
-      <button type="button" (click)="closeForm()">Cancel</button>
-      <button class="save-button" type="submit" [disabled]="!serviceAvailable() || saving() || dialogDropdownLoading()">{{ saving() ? 'Saving…' : serviceAvailable() ? (editing() ? 'Update Student' : 'Admit Student') : 'Service unavailable' }}</button>
-    </div>
+    <footer class="admission-footer">
+      <button type="button" [disabled]="saving()" (click)="closeForm()"><span class="material-symbols-outlined" aria-hidden="true">close</span> Cancel</button>
+      @if (admissionStep() > 0) { <button type="button" [disabled]="saving()" (click)="admissionPrevious()">Previous</button> }
+      <button type="submit" [disabled]="saving() || (admissionStep() === 4 && (!serviceAvailable() || dialogDropdownLoading() || admissionCapabilitiesLoading()))">
+        <span class="material-symbols-outlined" aria-hidden="true">{{ admissionStep() === 4 ? 'check' : 'arrow_forward' }}</span>
+        {{ saving() ? 'Saving…' : admissionStep() < 4 ? 'Next' : editing() ? 'Update Student' : 'Admit Student' }}
+      </button>
+    </footer>
   </form>
 </dialog>
 
 <!-- ═══ VIEW (READ-ONLY DETAILS) DIALOG ═══ -->
-<dialog #viewDialog aria-labelledby="view-student-title">
-  @if (viewing()) {
-    <div class="dialog-heading">
-      <div>
-        <h2 id="view-student-title">Student Details</h2>
-        <p>Read-only record for {{ viewing()!.student_id }}</p>
+<dialog #viewDialog class="student-profile-dialog" aria-labelledby="view-student-title" (cancel)="$event.preventDefault(); closeView()">
+  @if (viewing(); as student) {
+    <header class="student-profile-header">
+      <span class="student-profile-avatar" aria-hidden="true">{{ initials(student.full_name) }}</span>
+      <div class="student-profile-title">
+        <p>Student profile</p>
+        <h2 id="view-student-title">{{ student.full_name }}</h2>
+        <span>{{ student.student_id }} · {{ student.course_name || 'Program unavailable' }}</span>
       </div>
-      <button type="button" class="dialog-close" aria-label="Close" (click)="closeView()">&#215;</button>
-    </div>
-    <div class="student-detail">
+      <div class="student-profile-status">
+        <ng-container *ngTemplateOutlet="enrollmentBadge; context: { $implicit: student }"></ng-container>
+        <ng-container *ngTemplateOutlet="studentAccountBadge; context: { $implicit: student }"></ng-container>
+      </div>
+      <button type="button" class="student-profile-close" aria-label="Close profile" (click)="closeView()"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+    </header>
+    <nav class="profile-tabs" aria-label="Student profile sections">
+      @for (tab of profileTabs; track tab) {
+        <button type="button" [attr.aria-label]="tab" [attr.aria-pressed]="profileTab() === tab" (click)="selectProfileTab(tab)">
+          <span class="material-symbols-outlined" aria-hidden="true">{{ profileTabTitles[tab].icon }}</span>{{ profileTabTitles[tab].label }}
+        </button>
+      }
+    </nav>
+    <div class="student-profile-body">
+      @if (profileLoading()) { <div class="profile-feedback" role="status"><span class="material-symbols-outlined" aria-hidden="true">sync</span> Loading full profile…</div> }
+      @if (profileError()) {
+        <div class="profile-feedback profile-feedback-warning" role="alert">
+          <span class="material-symbols-outlined" aria-hidden="true">info</span>
+          <span>{{ profileError() }}</span>
+          <button class="utility-button" type="button" (click)="reloadStudentProfile()">Retry</button>
+        </div>
+      }
+    <div class="student-detail" [class.student-profile-overview]="profileTab() === 'Overview'">
+      @if (profileTab() === 'Overview' || profileTab() === 'Personal Information') {
       <section class="detail-section">
-        <h3 class="detail-section-title"><span class="material-symbols-outlined" aria-hidden="true">person</span> Student Profile</h3>
+        <h3 class="detail-section-title"><span class="material-symbols-outlined" aria-hidden="true">person</span> {{ profileTab() === 'Overview' ? 'Contact & identification' : 'Personal information' }}</h3>
         <dl class="detail-grid">
           <div class="detail-item">
             <dt>Student ID</dt>
             <dd class="mono">{{ viewing()!.student_id }}</dd>
-          </div>
-          <div class="detail-item">
-            <dt>Full Name</dt>
-            <dd>{{ viewing()!.full_name }}</dd>
           </div>
           <div class="detail-item">
             <dt>Email</dt>
@@ -222,13 +988,20 @@
             <dt>Mobile</dt>
             <dd>{{ viewing()!.mobile || '—' }}</dd>
           </div>
-          <div class="detail-item">
-            <dt>Account</dt>
-            <dd><span class="badge" [class.has-account]="viewing()!.has_account" [class.no-account]="!viewing()!.has_account">{{ viewing()!.has_account ? 'Has Account' : 'No Account' }}</span></dd>
-          </div>
+          <div class="detail-item"><dt>Enrollment number</dt><dd>{{ viewing()!.enrollment_number || viewing()!.student_id }}</dd></div>
+          @if (profileTab() === 'Personal Information' && viewing()!.personal_details_available) {
+            <div class="detail-item"><dt>Date of birth</dt><dd>{{ viewing()!.date_of_birth || '—' }}</dd></div>
+            <div class="detail-item"><dt>Gender</dt><dd>{{ viewing()!.gender || '—' }}</dd></div>
+            <div class="detail-item"><dt>Emergency contact name</dt><dd>{{ viewing()!.emergency_contact_name || '—' }}</dd></div>
+            <div class="detail-item"><dt>Emergency contact phone</dt><dd>{{ viewing()!.emergency_contact_mobile || '—' }}</dd></div>
+            <div class="detail-item"><dt>Current address</dt><dd>{{ viewing()!.current_address || '—' }}</dd></div>
+            <div class="detail-item"><dt>Permanent address</dt><dd>{{ viewing()!.permanent_address || '—' }}</dd></div>
+          }
         </dl>
       </section>
 
+      }
+      @if (profileTab() === 'Overview' || profileTab() === 'Academic Information') {
       <section class="detail-section">
         <h3 class="detail-section-title"><span class="material-symbols-outlined" aria-hidden="true">school</span> Academic Information</h3>
         <dl class="detail-grid">
@@ -259,7 +1032,189 @@
         </dl>
       </section>
 
-      <section class="detail-section">
+      }
+      @if (profileTab() === 'Academic Information') {
+        <section class="detail-section">
+        <h3 class="detail-section-title"><span class="material-symbols-outlined" aria-hidden="true">account_tree</span> Curriculum</h3>
+        @if (progressionError()) { <p role="alert">{{ progressionError() }}</p> }
+        @if (progression(); as academic) {
+          @if (academic.eligibility.curriculum_id) {
+            <p>Bound curriculum ID {{ academic.eligibility.curriculum_id }}</p>
+          } @else if (academic.versions.length) {
+            <label for="profile-curriculum">Published curriculum</label>
+            <select id="profile-curriculum" #curriculumChoice [value]="selectedCurriculum() ?? ''" (change)="selectedCurriculum.set(+curriculumChoice.value || null)">
+              <option value="">Select curriculum</option>
+              @for (version of academic.versions; track version.id) {
+                <option [value]="version.id">{{ version.title }} · v{{ version.version_number }}</option>
+              }
+            </select>
+            <button type="button" class="primary" [disabled]="!selectedCurriculum() || profileActionWorking()" (click)="bindCurriculum()">Bind curriculum</button>
+          } @else { <p>No applicable published curriculum is available.</p> }
+        }
+        <a class="utility-button" routerLink="/admin/academic-progression" (click)="closeView()">Open Academic Progression</a>
+        </section>
+      }
+      @if (profileTab() === 'Parent & Guardian') {
+        <section class="detail-section">
+        <h3 class="detail-section-title"><span class="material-symbols-outlined" aria-hidden="true">family_restroom</span> Parent &amp; Guardian</h3>
+        @if (viewing()!.guardian_name; as guardian) {
+          <p>Guardian contact · {{ guardian }} · {{ viewing()!.guardian_relationship || '—' }} · {{ viewing()!.guardian_mobile || '—' }} · {{ viewing()!.guardian_email || '—' }}</p>
+        }
+        <h4>Verified parents</h4>
+        @for (parent of viewing()!.linked_parents ?? []; track parent.id) {
+          <div class="profile-link-row"><span>{{ parent.full_name }}</span><button class="utility-button" type="button" [disabled]="profileActionWorking()" (click)="changeParentLink(parent.id, false)">Unlink</button></div>
+        } @empty { <p>{{ profileLoading() || profileError() ? 'Verified parent details are unavailable.' : 'No verified parents are linked.' }}</p> }
+        @if (viewing()!.status === 'active') {
+          <label for="find-parent">Find an existing parent</label>
+          <div class="profile-search">
+            <input id="find-parent" #parentSearch type="search" (keydown.enter)="searchParents(parentSearch.value)">
+            <button class="utility-button" type="button" (click)="searchParents(parentSearch.value)">Search</button>
+          </div>
+          @if (parentSearchLoading()) { <p role="status">Searching parents…</p> }
+          @if (parentMatches().length) {
+            <label><input type="checkbox" #confirmRelationship> I have verified this parent–student relationship.</label>
+            @for (parent of parentMatches(); track parent.id) {
+              <p>{{ parent.full_name }} · {{ parent.parent_id }}
+                <button class="utility-button" type="button" [disabled]="!confirmRelationship.checked || profileActionWorking()" (click)="changeParentLink(parent.id, true)">Link verified parent</button>
+              </p>
+            }
+          }
+        }
+        <a class="utility-button" routerLink="/admin/parents" (click)="closeView()">Open Parents</a>
+        </section>
+      }
+      @if (profileTab() === 'Documents') {
+        @if (incompleteProfileFields()) { <p class="profile-feedback profile-feedback-warning">This student profile is missing information required for new admissions.</p> }
+        <app-document-directory [owner]="{ type: 'student', id: viewing()!.id }" [manage]="true" />
+      }
+      @if (profileTab() === 'Account & Access') {
+        <section class="detail-section">
+        <h3 class="detail-section-title"><span class="material-symbols-outlined" aria-hidden="true">manage_accounts</span> Account &amp; Access</h3>
+        <p>{{ accountLabel(viewing()!) }}</p>
+        @if (viewing()!.status === 'active') {
+          @if (viewing()!.account_status === 'no_account' || viewing()!.account_status === 'pending_activation') {
+            <button type="button" class="primary" [disabled]="profileActionWorking()" (click)="manageAccount('issue')">Issue activation code</button>
+          }
+          @if (viewing()!.account_status === 'active') {
+            <button type="button" class="primary" [disabled]="profileActionWorking()" (click)="manageAccount('suspend')">Suspend account</button>
+          }
+          @if (viewing()!.account_status === 'suspended') {
+            <button type="button" class="primary" [disabled]="profileActionWorking()" (click)="manageAccount('reactivate')">Reactivate account</button>
+          }
+        }
+        @if (activationCode(); as code) { <p>Share this activation code privately with the verified student. <code class="profile-code">{{ code }}</code></p> }
+        </section>
+      }
+      @if (profileTab() === 'Enrollment History') {
+        <section class="detail-section enrollment-history">
+        <h3 class="detail-section-title"><span class="material-symbols-outlined" aria-hidden="true">history</span> Enrollment History</h3>
+        @if (progressionError()) { <p role="alert">{{ progressionError() }}</p> }
+        @if (progression(); as academic) {
+          @if (academic.status === 'active' && ['enrolled', 'suspended'].includes(academic.enrollment_status)) {
+            @if (!enrollmentAction()) {
+              @if (academic.enrollment_status === 'enrolled' && academic.periods.length && !academic.periods[0].closed_at) {
+                <button type="button" class="utility-button" (click)="openEnrollmentChange('transfer')">Transfer Student</button>
+              }
+              <button type="button" class="utility-button" (click)="openEnrollmentChange('withdraw')">Withdraw Student</button>
+            } @else {
+              <form class="enrollment-change" [formGroup]="enrollmentForm" (ngSubmit)="confirmEnrollmentChange()">
+                <fieldset [disabled]="profileActionWorking()">
+                  <legend><span class="material-symbols-outlined" aria-hidden="true">{{ enrollmentAction() === 'transfer' ? 'swap_horiz' : 'person_off' }}</span>{{ enrollmentAction() === 'transfer' ? 'Transfer destination' : 'Confirm withdrawal' }}</legend>
+                  <p class="enrollment-form-hint">{{ enrollmentAction() === 'transfer' ? 'Choose the new academic placement and provide a reason for this transfer.' : 'Review the information below and provide a reason for withdrawal.' }}</p>
+                  @if (enrollmentAction() === 'transfer' && enrollmentChoices(); as options) {
+                    @let placement = enrollmentForm.controls;
+                    <div class="detail-grid">
+                      <label class="filter">Program
+                        <select formControlName="course_id" required (change)="enrollmentPlacementChanged(true)">
+                          <option value="">Select a program</option>
+                          @for (course of options.courses; track course.id) { @if (course.status === 'active') { <option [value]="course.id">{{ course.name }}</option> } }
+                        </select>
+                      </label>
+                      <label class="filter">Academic year
+                        <select formControlName="academic_year_id" required (change)="enrollmentPlacementChanged()">
+                          <option value="">Select an academic year</option>
+                          @for (year of options.years; track year.id) { @if (year.status === 'active') { <option [value]="year.id">{{ year.name }}</option> } }
+                        </select>
+                      </label>
+                      <label class="filter">Semester
+                        <select formControlName="semester_id" required (change)="enrollmentPlacementChanged()">
+                          <option value="">Select a semester</option>
+                          @for (semester of options.semesters; track semester.id) {
+                            @if (semester.status === 'active' && '' + semester.course_id === placement.course_id.value) { <option [value]="semester.id">{{ semester.name }}</option> }
+                          }
+                        </select>
+                      </label>
+                      <label class="filter">Section
+                        <select formControlName="section_id" (change)="placement.batch_id.reset()">
+                          <option value="">Select if applicable</option>
+                          @for (section of options.sections; track section.id) {
+                            @if (section.status === 'active' && '' + section.course_id === placement.course_id.value &&
+                              '' + section.semester_id === placement.semester_id.value && '' + section.academic_year_id === placement.academic_year_id.value) {
+                              <option [value]="section.id">{{ section.name }}</option>
+                            }
+                          }
+                        </select>
+                      </label>
+                      <label class="filter">Batch
+                        <select formControlName="batch_id">
+                          <option value="">Select if applicable</option>
+                          @for (batch of options.batches; track batch.id) {
+                            @if (batch.status === 'active' && '' + batch.section_id === placement.section_id.value) { <option [value]="batch.id">{{ batch.name }}</option> }
+                          }
+                        </select>
+                      </label>
+                      <label class="filter">Published curriculum
+                        <select formControlName="curriculum_id" required>
+                          <option value="">Select a curriculum</option>
+                          @for (version of enrollmentCurricula(); track version.id) { <option [value]="version.id">{{ version.title }} (v{{ version.version_number }})</option> }
+                        </select>
+                      </label>
+                    </div>
+                  }
+                  @if (enrollmentAction() === 'withdraw') { <p>This ends the current enrollment and keeps the academic history and documents.</p> }
+                  <label class="filter enrollment-reason">Reason <textarea formControlName="reason" maxlength="500" required placeholder="Enter a reason"></textarea></label>
+                  @if (profileActionError()) { <p class="enrollment-form-error" role="alert">{{ profileActionError() }}</p> }
+                  <div class="enrollment-form-actions"><button type="button" class="utility-button" (click)="cancelEnrollmentChange()">Cancel</button>
+                  <button type="submit" class="primary">{{ enrollmentAction() === 'transfer' ? 'Confirm Transfer' : 'Confirm Withdrawal' }}</button></div>
+                </fieldset>
+              </form>
+            }
+          }
+          <div class="enrollment-list">
+          @for (period of academic.periods; track period.id) {
+            <article class="enrollment-period">
+              <span class="material-symbols-outlined enrollment-period-icon" aria-hidden="true">school</span>
+              <div class="enrollment-period-content">
+                <div class="enrollment-period-heading"><strong>{{ period.course_name }} · {{ period.semester }}</strong><span class="enrollment-period-status" [class.is-current]="!period.closed_at">{{ period.closed_at ? 'Past' : 'Current' }}</span></div>
+                <p>{{ period.curriculum_title }}</p>
+                <div class="enrollment-period-meta"><span><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>{{ period.academic_year }}</span>
+                  <span><span class="material-symbols-outlined" aria-hidden="true">date_range</span>{{ period.opened_at | date:'mediumDate' }} – {{ period.closed_at ? (period.closed_at | date:'mediumDate') : 'Present' }}</span>
+                  @if (period.section_name) { <span>Section {{ period.section_name }}</span> } @if (period.batch_name) { <span>Batch {{ period.batch_name }}</span> }
+                </div>
+              </div>
+            </article>
+          } @empty { <p class="enrollment-empty">No enrollment periods have been recorded.</p> }
+          </div>
+          @if (academic.history.length) {
+            <h4 class="enrollment-activity-title">Enrollment activity</h4>
+            <div class="enrollment-activity-list">
+            @for (entry of academic.history; track entry.id) {
+              <article class="enrollment-activity">
+                <span class="enrollment-activity-dot" aria-hidden="true"></span>
+                <div><strong>{{ entry.action === 'withdraw' ? 'Withdrawal' : entry.action === 'transfer' ? 'Transfer' : entry.action === 'bind' ? 'Curriculum bound' : entry.action.replaceAll('_', ' ') }}</strong>
+                  <p class="enrollment-activity-meta">{{ entry.performer }} · {{ entry.created_at | date:'medium' }}</p>
+                  @if (entry.evidence.reason) { <p class="enrollment-activity-reason"><span>Reason</span>{{ entry.evidence.reason }}</p> }
+                </div>
+              </article>
+            }
+            </div>
+          }
+        }
+        </section>
+      }
+      @if (profileActionError() && !(profileTab() === 'Enrollment History' && enrollmentAction())) { <p class="error" role="alert">{{ profileActionError() }}</p> }
+      @if (profileTab() === 'Overview') {
+      <section class="detail-section student-profile-admission">
         <h3 class="detail-section-title"><span class="material-symbols-outlined" aria-hidden="true">event_note</span> Admission Information</h3>
         <dl class="detail-grid">
           <div class="detail-item">
@@ -276,12 +1231,27 @@
           </div>
         </dl>
       </section>
+      }
     </div>
-    <div class="dialog-actions">
-      <button type="button" (click)="openForm(viewing()!); closeView()">Edit</button>
-      <button class="save-button" type="button" (click)="closeView()">Close</button>
     </div>
+    <footer class="student-profile-footer">
+      <button type="button" class="utility-button" (click)="printProfile()"><span class="material-symbols-outlined" aria-hidden="true">print</span> Print Profile</button>
+      <button type="button" class="utility-button" (click)="closeView()">Close</button>
+      <button type="button" class="primary" [disabled]="!serviceAvailable()" (click)="closeView(); openForm(student)"><span class="material-symbols-outlined" aria-hidden="true">edit</span> Edit Student</button>
+    </footer>
   }
+</dialog>
+
+<dialog #enrollmentConfirmDialog class="enrollment-confirm-dialog" aria-labelledby="enrollment-confirm-title">
+  <header><span class="material-symbols-outlined" aria-hidden="true">{{ enrollmentAction() === 'transfer' ? 'swap_horiz' : 'person_off' }}</span>
+    <div><h2 id="enrollment-confirm-title">{{ enrollmentAction() === 'transfer' ? 'Confirm student transfer?' : 'Confirm student withdrawal?' }}</h2><p>Enrollment history will be updated.</p></div>
+    <button type="button" aria-label="Close" (click)="enrollmentConfirmDialog.close()"><span class="material-symbols-outlined">close</span></button>
+  </header>
+  <div class="enrollment-confirm-body">
+    <p>{{ enrollmentAction() === 'transfer' ? 'The current placement will be closed and the selected placement will become active.' : 'The current enrollment will be closed and the student will be marked as withdrawn.' }}</p>
+    <p><strong>Reason</strong><br>{{ enrollmentForm.controls.reason.value }}</p>
+  </div>
+  <footer><button type="button" class="utility-button" (click)="enrollmentConfirmDialog.close()">Cancel</button><button type="button" class="primary" (click)="proceedEnrollmentChange()">{{ enrollmentAction() === 'transfer' ? 'Confirm Transfer' : 'Confirm Withdrawal' }}</button></footer>
 </dialog>
 
 <!-- ═══ ARCHIVE DIALOG ═══ -->

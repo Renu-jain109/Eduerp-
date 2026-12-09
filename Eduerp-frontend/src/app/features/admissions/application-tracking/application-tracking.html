@@ -1,0 +1,81 @@
+<main class="admissions-page">
+  <nav class="admissions-nav" aria-label="Admissions navigation">
+    <a routerLink="/login">EduERP portals</a>
+    <a routerLink="/apply-admission">Apply for Admission</a>
+  </nav>
+  <header class="admissions-hero">
+    <span class="hero-icon material-symbols-outlined" aria-hidden="true">manage_search</span>
+    <div>
+      <h1>Track Application</h1>
+      <p>Use the application number and private tracking code from your receipt.</p>
+    </div>
+  </header>
+
+  <section class="surface" aria-labelledby="lookup-heading">
+    <h2 id="lookup-heading">Find your application</h2>
+    <form [formGroup]="form" (ngSubmit)="lookup()" autocomplete="off">
+      <div class="fields">
+        <div class="field">
+          @let invalidNumber = form.controls.application_number.touched && form.controls.application_number.invalid;
+          <label for="application-number">Application number</label>
+          <input id="application-number" formControlName="application_number" type="text" required
+                 [readOnly]="loading()" spellcheck="false" [attr.aria-invalid]="invalidNumber"
+                 [attr.aria-describedby]="invalidNumber ? 'number-error' : null">
+          @if (invalidNumber) { <span id="number-error" class="field-error">Enter the full application number from your receipt.</span> }
+        </div>
+        <div class="field">
+          @let invalidCode = form.controls.tracking_code.touched && form.controls.tracking_code.invalid;
+          <label for="tracking-code">Private tracking code</label>
+          <input id="tracking-code" formControlName="tracking_code" type="password" required
+                 [readOnly]="loading()" spellcheck="false" [attr.aria-invalid]="invalidCode"
+                 [attr.aria-describedby]="invalidCode ? 'code-error' : null">
+          @if (invalidCode) { <span id="code-error" class="field-error">Enter the exact 32-character tracking code.</span> }
+        </div>
+      </div>
+      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+      <div class="form-actions">
+        <button class="button primary" type="submit" [disabled]="loading()">
+          {{ loading() ? 'Checking…' : 'Check Status' }}
+        </button>
+      </div>
+    </form>
+  </section>
+
+  @if (result(); as application) {
+    <section class="surface" aria-labelledby="status-heading" aria-live="polite">
+      <div class="result-heading">
+        <h2 id="status-heading">Application status</h2>
+        <span class="status" [class.approved]="application.status === 'approved'" [class.rejected]="application.status === 'rejected'">
+          {{ statusLabels[application.status] }}
+        </span>
+      </div>
+      <dl class="summary">
+        <div><dt>Application number</dt><dd>{{ application.application_number }}</dd></div>
+        <div><dt>Submitted on</dt><dd>{{ application.submitted_at | date:'medium' }}</dd></div>
+        <div><dt>Program</dt><dd>{{ application.program }}</dd></div>
+        <div><dt>Admission year</dt><dd>{{ application.academic_year }}</dd></div>
+        <div><dt>Admission decision</dt><dd>{{ application.reviewed_at ? statusLabels[application.status] : 'Awaiting a decision' }}</dd></div>
+        @if (application.reviewed_at) {
+          <div><dt>Decision date</dt><dd>{{ application.reviewed_at | date:'medium' }}</dd></div>
+        }
+      </dl>
+      @if (application.status === 'rejected' && application.rejection_reason) {
+        <div class="notice"><h3>Rejection reason</h3><p>{{ application.rejection_reason }}</p></div>
+      }
+      @if (application.status === 'approved') {
+        <div class="notice">
+          <h3>Activate your student account</h3>
+          @if (application.student_number) { <p>Student ID <strong>{{ application.student_number }}</strong></p> }
+          @if (application.activation_status === 'activated') {
+            <p>Your account is activated. Sign in through the Student Portal.</p>
+          } @else {
+            @if (application.activation_status === 'code_issued') { <p>An activation code is ready. Contact your institution if you have not received it privately.</p> }
+            @else { <p>Contact your institution for an activation code.</p> }
+            <p>In the Student Portal, choose Activate Account and use your code with your Student ID or registered email.</p>
+          }
+          <a class="button" routerLink="/student/login">Open Student Portal</a>
+        </div>
+      }
+    </section>
+  }
+</main>

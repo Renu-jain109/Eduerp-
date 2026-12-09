@@ -1,1 +1,76 @@
-<p>internal-assessments works!</p>
+﻿<main class="assessment">
+  <header class="hero">
+    <div>
+      <h1>Internal Assessments</h1>
+      <p>Check your enrolled subjects and released component marks.</p>
+    </div>
+  </header>
+
+  <section class="panel" aria-labelledby="academic-context">
+    <h2 id="academic-context">Current academic context</h2>
+    @if (loadingProgram()) {
+    <p role="status">Loading your enrollment…</p>
+    } @else if (programError()) {
+    <p class="error" role="alert">Your academic context could not be loaded.</p>
+    <button type="button" (click)="loadProgram()">Retry enrollment</button>
+    } @else if (program(); as record) {
+    <p>{{ record.program.name }} · {{ record.enrollment.academic_year_name }}
+      @if (currentSemester(); as semester) { · {{ semester.semester_name }} }
+      @if (record.enrollment.section) { · {{ record.enrollment.section }} }
+    </p>
+    <h3>Current subjects</h3>
+    @if (currentSemester()?.subjects?.length) {
+    <ul class="subjects">
+      @for (subject of currentSemester()?.subjects; track subject.id) {
+      <li class="badge">{{ subject.code }} · {{ subject.name }}</li>
+      }
+    </ul>
+    } @else {
+    <p>No subjects are listed for a current semester.</p>
+    }
+    } @else {
+    <p>No enrollment information is available.</p>
+    }
+  </section>
+
+  <section class="panel" aria-labelledby="released-results">
+    <h2 id="released-results">Released results</h2>
+    @if (loadingScores()) {
+    <p role="status">Loading your results…</p>
+    } @else if (scoresError()) {
+    <p class="error" role="alert">{{ scoresError() }}</p>
+    <button type="button" (click)="loadScores()">Retry results</button>
+    } @else {
+    @for (score of scores(); track score.academicYearId + ':' + score.subjectAllocationId) {
+    <details open>
+      <summary>{{ score.subjectCode }} · {{ score.subjectName }} · {{ score.academicYearName }} · Released</summary>
+      <p>Weighted score {{ score.totalWeightedScore | number:'1.0-2' }} / {{ score.maxPossibleScore | number }}</p>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Released component marks">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Component</th>
+              <th scope="col">Marks obtained</th>
+              <th scope="col">Maximum</th>
+              <th scope="col">Weightage</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of score.componentBreakdown; track item.componentId) {
+            <tr>
+              <th scope="row">{{ item.componentName }}</th>
+              <td>{{ (item.marksObtained | number) ?? '—' }}</td>
+              <td>{{ item.maxMarks | number }}</td>
+              <td>{{ item.weightage | number }}%</td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </details>
+    } @empty {
+    <p>No internal assessment marks have been released to your account.</p>
+    }
+    }
+  </section>
+</main>

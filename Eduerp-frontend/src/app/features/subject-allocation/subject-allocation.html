@@ -120,7 +120,7 @@
 
       <div>
         <h2>Allocation Directory</h2>
-        <p>Review assignments and manage their status.</p>
+        <p>{{ facultyFilter() ? 'Showing allocations for the selected faculty member.' : 'Review assignments and manage their status.' }}</p>
       </div>
     </div>
     <div class="view-switch" role="group" aria-label="Allocation view">@for(option of ['list','grid','card'];track option){<button type="button" [class.selected]="view() === option" [attr.aria-pressed]="view() === option" (click)="view.set($any(option))"><span class="material-symbols-outlined" aria-hidden="true">{{option === 'list' ? 'view_list' : option === 'grid' ? 'grid_view' : 'view_agenda'}}</span>{{option === 'list' ? 'List View' : option === 'grid' ? 'Grid View' : 'Card View'}}</button>}</div>

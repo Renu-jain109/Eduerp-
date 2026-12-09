@@ -1,5 +1,5 @@
 import { BulkSelection } from '../../shared/bulk-selection';
-import { Component, ElementRef, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild, inject, signal, computed } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, catchError, expand, forkJoin, from, map, mergeMap, of, reduce, switchMap, toArray } from 'rxjs';
@@ -25,6 +25,50 @@ export class Subjects implements OnInit {
  readonly typeFilter = signal('');
  readonly classificationFilter = signal('');
  readonly pageSize = signal(10);
+
+readonly curriculumSubjectId = signal<number | null>(null);
+
+readonly curriculumSearch = signal('');
+
+readonly curriculumSubjects = computed(() => {
+  const term = this.curriculumSearch().trim().toLowerCase();
+  const subjects = this.items();
+
+  return term
+    ? subjects.filter(item =>
+        `${item.name} ${item.code} ${this.typeLabel(item.subject_type)}`.toLowerCase().includes(term))
+    : subjects;
+});
+
+readonly curriculumSubject = computed(() => {
+  const subjects = this.curriculumSubjects();
+
+  return subjects.find(
+    item => item.id === this.curriculumSubjectId()
+  ) ?? subjects[0] ?? null;
+});
+
+readonly curriculumTree = computed(() => {
+  const subject = this.curriculumSubject();
+  if (!subject || !Array.isArray(subject.mappings)) return null;
+
+  const branches = new Map<number, CurriculumMapping[]>();
+  for (const mapping of this.matchingMappings(subject)) {
+    const mappings = branches.get(mapping.course_id) ?? [];
+    mappings.push(mapping);
+    branches.set(mapping.course_id, mappings);
+  }
+
+  return [...branches.entries()].map(([id, mappings]) => ({
+    id,
+    course: this.courses().find(course => course.id === id),
+    mappings,
+  }));
+});
+
+selectCurriculumSubject(item: Item): void {
+  this.curriculumSubjectId.set(item.id);
+}
  readonly totalCredits = signal<number | null>(null);
  readonly exporting = signal(false);
  readonly exportError = signal('');
@@ -202,11 +246,6 @@ export class Subjects implements OnInit {
    this.order.set(this.sort() === column && this.order() === 'asc' ? 'desc' : 'asc');
    this.sort.set(column);
    this.apply();
- }
-
- pageButtons(): number[] {
-   const start = Math.max(1, Math.min(this.page() - 1, this.pages() - 2));
-   return Array.from({length: Math.min(this.pages(), 3)}, (_, index) => start + index);
  }
 
  exportCsv(): void {

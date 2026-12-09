@@ -6,7 +6,7 @@ import { ActivityLogService } from '../../core/services/activity-log.service';
 import { Router } from '@angular/router';
 
 const ACTION_OPTS = ['created','updated','archived','restored','linked','unlinked','activated','suspended','reactivated'];
-const MODULE_OPTS = ['academic-years','students','parents','faculty','designations','departments','courses','semesters','sections-batches','subjects','subject-allocation','attendance','user-accounts','notices'];
+const MODULE_OPTS = ['academic-years','students','parents','faculty','designations','departments','courses','semesters','sections-batches','subjects','curriculum-management','subject-allocation','academic-progression','attendance','user-accounts','notices'];
 
 @Component({ selector: 'app-activity-history', imports: [ReactiveFormsModule], styleUrl: './activity-history.css', templateUrl: './activity-history.html' })
 export class ActivityHistory {

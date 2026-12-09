@@ -1,144 +1,940 @@
 <app-success-toast></app-success-toast>
-<nav class="breadcrumb" aria-label="Breadcrumb">Admin Portal / Academic Management / Faculty</nav>
-<header class="page-header">
-    <div><span class="eyebrow">ACADEMIC MANAGEMENT</span>
-        <h1>Faculty</h1>
-        <p>Manage institutional faculty records.</p>
-    </div><button class="primary" type="button" (click)="open()">+ Add Faculty</button>
+
+<!-- Breadcrumb -->
+<nav class="breadcrumb" aria-label="Breadcrumb">Admin Portal / People Management / Faculty Management</nav>
+
+<!-- Hero banner (no image — gradient only) -->
+<header class="page-header directory-hero faculty-hero">
+  <div class="directory-hero-heading">
+    <span class="directory-hero-icon material-symbols-outlined" aria-hidden="true">badge</span>
+    <div>
+      <span class="eyebrow">PEOPLE MANAGEMENT</span>
+      <h1>Faculty Management</h1>
+      <p>Manage faculty profiles, assignments, responsibilities and account access.</p>
+    </div>
+  </div>
+  <div class="faculty-hero-art" aria-hidden="true">
+    <span class="material-symbols-outlined">school</span>
+  </div>
 </header>
-@if(error()){<p class="notice" role="alert">{{error()}} <button type="button" (click)="load()">Retry</button></p>}
-<section class="summary" aria-label="Faculty summary" [attr.aria-busy]="summaryLoading()">@for(metric of
-    [{label:'Total',value:totals().all},{label:'Active',value:totals().active},{label:'Inactive',value:totals().inactive}];track
-    metric.label){<article><span>{{metric.label}} Faculty</span><strong>@if(summaryLoading() && metric.value ===
-            null){<span class="summary-skeleton" role="status" aria-label="Loading summary"></span>}@else{
-            {{metric.value ?? 'Unavailable'}} }</strong></article>}</section>
-@if(summaryError()){<p class="notice" role="status">Some summary data could not be refreshed. <button type="button"
-        (click)="refreshSummary()">Retry</button></p>}@if(choicesError()){<p class="notice" role="alert">
-    {{choicesError()}} <button type="button" (click)="loadChoices()">Retry</button></p>}
-<section class="table-panel">
-    <div class="panel-heading">
-        <div>
-            <h2>Faculty Directory</h2>
-            <p>Search and manage your institution's records.</p>
-        </div>
-    </div>
-    <div class="toolbar"><label class="search">Search<input #term type="search" [value]="search()"
-                (input)="search.set(term.value)" (keydown.enter)="apply()"
-                placeholder="Search by name or code"></label><button class="primary" type="button"
-            (click)="apply()">Search</button><label>Status<select #state [value]="status()"
-                (change)="status.set(state.value);apply()">
-                <option value="">All statuses</option>
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-            </select></label><label>Department<select #dep [value]="department()"
-                (change)="department.set(dep.value);apply()">
-                <option value="">All departments</option>@for(item of departments();track item.id){<option
-                    [value]="item.id">{{item.name}}</option>}
-            </select></label><label>Employment<select #emp [value]="employmentFilter()"
-                (change)="employmentFilter.set(emp.value);apply()">
-                <option value="">All employment</option>
-                <option value="active">Active</option>
-                <option value="on_leave">On leave</option>
-                <option value="resigned">Resigned</option>
-                <option value="inactive">Inactive</option>
-            </select></label><label>Sort by<select #sortInput [value]="sort()"
-                (change)="sort.set(sortInput.value);apply()">
-                <option value="name">Name</option>
-                <option value="faculty_code">Code</option>
-                <option value="created_at">Created date</option>
-            </select></label><button type="button" (click)="clear()">Clear filters</button></div>
-    <div class="table-scroll">
-        <table>
-            <thead>
-                <tr>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Department</th>
-                    <th>Designation</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody>@if(loading()){<tr>
-                    <td colspan="6" class="empty">Loading...</td>
-                </tr>}@else if(error()){<tr>
-                    <td colspan="6" class="empty">Records unavailable.</td>
-                </tr>}@else if(!items().length){<tr>
-                    <td colspan="6" class="empty">No records found.</td>
-                </tr>}@else{@for(item of items();track item.id){<tr class="record-row">
-                    <td data-label="Code">{{item.faculty_code}}</td>
-                    <td data-label="Name"><strong>{{item.full_name}}</strong></td>
-                    <td data-label="Department">{{item.department_name || choiceName(departments(),item.department_id)}}
-                    </td>
-                    <td data-label="Designation">{{item.designation}}</td>
-                    <td data-label="Status"><span class="badge"
-                            [class.active]="item.status === 'active'">{{item.status}}</span></td>
-                    <td data-label="Actions">
-                        <div class="actions"><button type="button" title="View" aria-label="View details"
-                                (click)="open(item,true)"><span
-                                    class="material-symbols-outlined">visibility</span></button><button type="button"
-                                class="edit" title="Edit" aria-label="Edit record" (click)="open(item)"><span
-                                    class="material-symbols-outlined">edit</span></button>@if(item.status ===
-                            'active'){<button type="button" class="archive" title="Archive" aria-label="Archive record"
-                                (click)="confirm(item,'archive')"><span
-                                    class="material-symbols-outlined">archive</span></button>}@else{<button
-                                type="button" class="restore" title="Restore" aria-label="Restore record"
-                                (click)="confirm(item,'restore')"><span
-                                    class="material-symbols-outlined">unarchive</span></button>}</div>
-                    </td>
-                </tr>}}</tbody>
-        </table>
-    </div>
-    <div class="table-footer"><span>{{total() === null ? 'Matching count unavailable' : total() + ' matching
-            record(s)'}}</span>
-        <div><button type="button" [disabled]="loading() || page() <= 1"
-                (click)="changePage(-1)">Previous</button><span>Page {{page()}} of {{pages() || 1}}</span><button
-                type="button" [disabled]="loading() || page() >= pages()" (click)="changePage(1)">Next</button></div>
-    </div>
+
+@if(error()){
+  <p class="notice" role="alert">{{error()}} <button type="button" (click)="load()">Retry</button></p>
+}
+
+<!-- Summary cards — 5 metrics -->
+<section class="summary directory-summary faculty-summary" aria-label="Faculty summary" [attr.aria-busy]="summaryLoading()">
+  @for(metric of [
+    {label:'Total Faculty',   value:totals().all,         icon:'groups',      cls:''},
+    {label:'Active Faculty',  value:totals().active,      icon:'how_to_reg',  cls:'card-green'},
+    {label:'On Leave',        value:totals().onLeave,     icon:'event_busy',  cls:'card-blue'},
+    {label:'Transferred',     value:totals().transferred, icon:'swap_horiz',  cls:'card-orange'},
+    {label:'Deactivated',     value:totals().inactive,    icon:'person_off',  cls:'card-red'}
+  ]; track metric.label){
+    <article [class]="metric.cls">
+      <span>{{metric.label}}</span>
+      <strong>
+        @if(summaryLoading() && metric.value === null){
+          <span class="summary-skeleton" role="status" aria-label="Loading summary"></span>
+        }@else{ {{metric.value ?? '—'}} }
+      </strong>
+      <span class="directory-metric-icon material-symbols-outlined" aria-hidden="true">{{metric.icon}}</span>
+    </article>
+  }
 </section>
-<dialog #formDialog [attr.aria-label]="mode() + ' Faculty'">
-    <header>
-        <h2>{{mode() === 'view' ? 'View' : mode() === 'edit' ? 'Edit' : 'Add'}} Faculty</h2><button type="button"
-            aria-label="Close" (click)="close()">&times;</button>
-    </header>@if(mode() === 'view'){<div class="structure-details">
-        <div><span>Faculty ID</span><strong>{{selected()?.faculty_code}}</strong></div>
-        <div><span>Name</span><strong>{{selected()?.full_name}}</strong></div>
+
+@if(summaryError()){
+  <p class="notice" role="status">Some summary data could not be refreshed.
+    <button type="button" (click)="refreshSummary()">Retry</button>
+  </p>
+}
+@if(choicesError()){
+  <p class="notice" role="alert">{{choicesError()}}
+    <button type="button" (click)="loadChoices()">Retry</button>
+  </p>
+}
+
+<!-- Tab bar -->
+<div class="faculty-tabs" role="tablist">
+  <button role="tab" [class.active]="activeTab()==='directory'"    (click)="activeTab.set('directory')">
+    Faculty Directory
+    @if(totals().all !== null){<span class="tab-badge">{{totals().all}}</span>}
+  </button>
+  <button role="tab" [class.active]="activeTab()==='allocations'"
+    (click)="activeTab.set('allocations'); allocTabPage.set(1); loadAllocTab()">Allocations</button>
+  <button role="tab" [class.active]="activeTab()==='roster'"
+    (click)="activeTab.set('roster')">Student Roster</button>
+  <button role="tab" [class.active]="activeTab()==='transfers'"
+    (click)="activeTab.set('transfers')">Transfers</button>
+  <button role="tab" [class.active]="activeTab()==='deactivated'"
+    (click)="activeTab.set('deactivated'); deactivatedPage.set(1); loadDeactivated()">
+    Deactivated
+    @if(totals().inactive !== null && totals().inactive! > 0){<span class="tab-badge tab-badge-red">{{totals().inactive}}</span>}
+  </button>
+</div>
+
+<!-- ═══ Directory tab ═══ -->
+@if(activeTab() === 'directory'){
+<section class="table-panel admin-directory" (click)="closeMenu()">
+  <div class="panel-heading">
+    <div>
+      <h2>Faculty Directory</h2>
+      <p>View and manage faculty members.</p>
+    </div>
+    <div class="panel-heading-actions">
+      <button class="primary" type="button" (click)="open(); $event.stopPropagation()">
+        <span class="material-symbols-outlined">add</span> Add Faculty
+      </button>
+      <button class="outline-btn" type="button" title="Export">
+        <span class="material-symbols-outlined">download</span> Export
+      </button>
+    </div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="faculty-toolbar">
+    <div class="faculty-search-wrap">
+      <span class="material-symbols-outlined search-icon">search</span>
+      <input #term type="search" class="faculty-search-input" [value]="search()"
+        (input)="search.set(term.value)" (keydown.enter)="apply()"
+        placeholder="Search by name, faculty ID or email...">
+    </div>
+    <div class="faculty-filters">
+      <div class="filter-group">
+        <label class="filter-label">Department</label>
+        <select #dep [value]="department()" (change)="department.set(dep.value);apply()" class="filter-select">
+          <option value="">All Departments</option>
+          @for(item of departments(); track item.id){ <option [value]="item.id">{{item.name}}</option> }
+        </select>
+      </div>
+      <div class="filter-group">
+        <label class="filter-label">Designation</label>
+        <select #desig [value]="designationFilter()" (change)="designationFilter.set(desig.value);apply()" class="filter-select">
+          <option value="">All Designations</option>
+          @for(d of designations(); track d.id){ <option [value]="d.id">{{d.name}}</option> }
+        </select>
+      </div>
+      <div class="filter-group">
+        <label class="filter-label">Status</label>
+        <select #state [value]="employmentFilter()" (change)="employmentFilter.set(state.value);apply()" class="filter-select">
+          <option value="">All Statuses</option>
+          <option value="active">Active</option>
+          <option value="on_leave">On Leave</option>
+          <option value="resigned">Resigned</option>
+          <option value="inactive">Inactive</option>
+        </select>
+      </div>
+      <button class="clear-filters-btn" type="button" (click)="clear()">
+        <span class="material-symbols-outlined">filter_alt_off</span> Clear Filters
+      </button>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th class="col-check">
+            <input type="checkbox" [checked]="allSelected()"
+              (change)="toggleSelectAll($any($event.target).checked)">
+          </th>
+          <th>FACULTY ID</th>
+          <th>FACULTY NAME</th>
+          <th>EMAIL</th>
+          <th>DEPARTMENT</th>
+          <th>DESIGNATION</th>
+          <th>JOINING DATE</th>
+          <th>ALLOCATIONS</th>
+          <th>STATUS</th>
+          <th>ACTIONS</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if(loading()){
+          <tr><td colspan="10" class="empty">Loading...</td></tr>
+        }@else if(error()){
+          <tr><td colspan="10" class="empty">Records unavailable.</td></tr>
+        }@else if(!items().length){
+          <tr><td colspan="10" class="empty">No records found.</td></tr>
+        }@else{
+          @for(item of items(); track item.id){
+            <tr class="record-row" [class.row-selected]="isSelected(item.id)">
+              <td class="col-check">
+                <input type="checkbox" [checked]="isSelected(item.id)"
+                  (change)="toggleSelectOne(item.id, $any($event.target).checked)"
+                  (click)="$event.stopPropagation()">
+              </td>
+              <td data-label="Faculty ID"><span class="faculty-id">{{item.faculty_code}}</span></td>
+              <td data-label="Faculty Name">
+                <div class="faculty-name-cell">
+                  <span class="faculty-avatar">{{initials(item)}}</span>
+                  <strong>{{item.full_name}}</strong>
+                </div>
+              </td>
+              <td data-label="Email" class="col-email">{{item.email}}</td>
+              <td data-label="Department">{{item.department_name || choiceName(departments(), item.department_id)}}</td>
+              <td data-label="Designation">{{item.designation}}</td>
+              <td data-label="Joining Date">{{item.joining_date}}</td>
+              <td data-label="Allocations">
+                <span class="alloc-badge">
+                  <span class="material-symbols-outlined">class</span>
+                  {{$any(item).allocation_count ?? 0}} Classes
+                </span>
+              </td>
+              <td data-label="Status">
+                <span class="status-pill status-{{item.employment_status?.replace('_','-')}}">
+                  <span class="status-dot"></span>{{statusLabel(item.employment_status ?? '')}}
+                </span>
+              </td>
+              <td data-label="Actions">
+                <div class="actions-cell" (click)="$event.stopPropagation()">
+                  <button class="icon-btn" title="View details" (click)="open(item,true)">
+                    <span class="material-symbols-outlined">visibility</span>
+                  </button>
+                  <button class="icon-btn" title="Edit faculty" (click)="open(item)">
+                    <span class="material-symbols-outlined">edit</span>
+                  </button>
+                  <div class="kebab-wrap">
+                    <button class="icon-btn" title="More actions" (click)="toggleMenu(item.id)">
+                      <span class="material-symbols-outlined">more_vert</span>
+                    </button>
+                    @if(openMenuId() === item.id){
+                      <div class="kebab-menu" role="menu">
+                        <button role="menuitem" (click)="open(item,true); closeMenu()">
+                          <span class="material-symbols-outlined">visibility</span> View Details
+                        </button>
+                        <button role="menuitem" (click)="open(item); closeMenu()">
+                          <span class="material-symbols-outlined">edit</span> Edit Faculty
+                        </button>
+                        <a class="kebab-link" role="menuitem" routerLink="/admin/subject-allocation"
+                          [queryParams]="{faculty_id: item.id}" (click)="closeMenu()">
+                          <span class="material-symbols-outlined">class</span> View Allocations
+                        </a>
+                        <button role="menuitem" (click)="closeMenu()">
+                          <span class="material-symbols-outlined">groups</span> View Student Roster
+                        </button>
+                        <button role="menuitem" (click)="openTransfer(item)">
+                          <span class="material-symbols-outlined">swap_horiz</span> Transfer Faculty
+                        </button>
+                        @if(item.employment_status === 'active'){
+                          <button role="menuitem" class="destructive" (click)="confirm(item,'archive'); closeMenu()">
+                            <span class="material-symbols-outlined">person_off</span> Deactivate
+                          </button>
+                        }@else{
+                          <button role="menuitem" (click)="confirm(item,'restore'); closeMenu()">
+                            <span class="material-symbols-outlined">how_to_reg</span> Reactivate
+                          </button>
+                        }
+                      </div>
+                    }
+                  </div>
+                </div>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  <div class="table-footer faculty-footer">
+    <span>{{total() === null ? 'Count unavailable' : 'Showing ' + ((page()-1)*pageSize()+1) + '–' + (page()*pageSize() < (total()??0) ? page()*pageSize() : (total()??0)) + ' of ' + total() + ' records'}}</span>
+    <div class="pager">
+      <select class="pager-size" [value]="pageSize()"
+        (change)="pageSize.set(+$any($event.target).value); page.set(1); load()">
+        <option [value]="5">5 per page</option>
+        <option [value]="10">10 per page</option>
+        <option [value]="25">25 per page</option>
+        <option [value]="50">50 per page</option>
+      </select>
+      <button class="pager-btn" [disabled]="loading() || page() <= 1" (click)="changePage(page()-1)">
+        <span class="material-symbols-outlined">chevron_left</span>
+      </button>
+      @for(p of pageWindow(); track p){
+        @if(showEllipsisBefore(p)){<span class="pager-ellipsis">…</span>}
+        <button class="pager-btn" [class.active]="p === page()" [disabled]="loading()" (click)="changePage(p)">{{p}}</button>
+      }
+      <button class="pager-btn" [disabled]="loading() || page() >= pages()" (click)="changePage(page()+1)">
+        <span class="material-symbols-outlined">chevron_right</span>
+      </button>
+    </div>
+  </div>
+</section>
+}
+
+<!-- ═══ Allocations tab ═══ -->
+@if(activeTab() === 'allocations'){
+<section class="table-panel admin-directory">
+  <div class="panel-heading">
+    <div>
+      <h2>Subject Allocations</h2>
+      <p>View and manage faculty subject allocations.</p>
+    </div>
+  </div>
+
+  <!-- Faculty filter -->
+  <div class="faculty-toolbar">
+    <div class="filter-group">
+      <label class="filter-label">Filter by Faculty</label>
+      <select class="filter-select" [value]="allocTabFacultyId() ?? ''"
+        (change)="allocTabFacultyId.set($any($event.target).value ? +$any($event.target).value : null); allocTabPage.set(1); loadAllocTab()">
+        <option value="">All Faculty</option>
+        @for(f of facultyChoices(); track f.id){
+          <option [value]="f.id">{{f.full_name ?? f.name}}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>FACULTY</th>
+          <th>COURSE</th>
+          <th>SEMESTER</th>
+          <th>SECTION</th>
+          <th>SUBJECT</th>
+          <th>BATCH</th>
+          <th>STATUS</th>
+          <th>ACTIONS</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if(allocTabLoading()){
+          <tr><td colspan="8" class="empty">Loading…</td></tr>
+        }@else if(allocTabError()){
+          <tr><td colspan="8" class="empty">{{allocTabError()}} <button type="button" (click)="loadAllocTab()">Retry</button></td></tr>
+        }@else if(!allocTabItems().length){
+          <tr><td colspan="8" class="empty">No allocations found.</td></tr>
+        }@else{
+          @for(a of allocTabItems(); track a.id){
+            <tr class="record-row">
+              <td data-label="Faculty">
+                <div class="faculty-name-cell">
+                  <strong>{{a.faculty_name}}</strong>
+                  @if(a.faculty_code){ <span class="faculty-id">{{a.faculty_code}}</span> }
+                </div>
+              </td>
+              <td data-label="Course">{{a.course_name}}</td>
+              <td data-label="Semester">{{a.semester_name}}</td>
+              <td data-label="Section">{{a.section_name}}</td>
+              <td data-label="Subject">
+                <div>{{a.subject_name}}</div>
+                @if(a.subject_code){ <small class="text-muted">{{a.subject_code}}</small> }
+              </td>
+              <td data-label="Batch">{{a.batch_name ?? '—'}}</td>
+              <td data-label="Status">
+                <span class="status-pill" [class.status-active]="a.status==='active'" [class.status-inactive]="a.status==='inactive'">
+                  <span class="status-dot"></span>{{a.status === 'active' ? 'Active' : 'Inactive'}}
+                </span>
+              </td>
+              <td data-label="Actions">
+                <div class="actions-cell">
+                  @if(a.status === 'active'){
+                    <button class="icon-btn" title="Archive allocation" (click)="archiveAllocation(a.id)">
+                      <span class="material-symbols-outlined">archive</span>
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  @if(allocTabPages() > 1){
+    <div class="table-footer faculty-footer">
+      <span>{{allocTabTotal() === null ? '' : allocTabTotal() + ' allocations'}}</span>
+      <div class="pager">
+        <button class="pager-btn" [disabled]="allocTabLoading() || allocTabPage() <= 1" (click)="changeAllocPage(allocTabPage()-1)">
+          <span class="material-symbols-outlined">chevron_left</span>
+        </button>
+        @for(p of allocPageWindow(); track p){
+          @if(showEllipsisBeforeAlloc(p)){<span class="pager-ellipsis">…</span>}
+          <button class="pager-btn" [class.active]="p === allocTabPage()" [disabled]="allocTabLoading()" (click)="changeAllocPage(p)">{{p}}</button>
+        }
+        <button class="pager-btn" [disabled]="allocTabLoading() || allocTabPage() >= allocTabPages()" (click)="changeAllocPage(allocTabPage()+1)">
+          <span class="material-symbols-outlined">chevron_right</span>
+        </button>
+      </div>
+    </div>
+  }
+</section>
+}
+
+<!-- ═══ Student Roster tab ═══ -->
+@if(activeTab() === 'roster'){
+<section class="table-panel admin-directory">
+  <div class="panel-heading">
+    <div>
+      <h2>Student Roster</h2>
+      <p>View students enrolled in a faculty member's assigned sections.</p>
+    </div>
+  </div>
+
+  <div class="faculty-toolbar">
+    <div class="filter-group">
+      <label class="filter-label">Select Faculty</label>
+      <select class="filter-select" [value]="rosterFacultyId() ?? ''"
+        (change)="rosterFacultyId.set($any($event.target).value ? +$any($event.target).value : null); loadRoster()">
+        <option value="">Select a faculty member…</option>
+        @for(f of facultyChoices(); track f.id){
+          <option [value]="f.id">{{f.full_name ?? f.name}}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  @if(rosterFacultyId() === null){
+    <p class="tab-coming-soon">
+      <span class="material-symbols-outlined">person_search</span>
+      Select a faculty member to view their student roster.
+    </p>
+  }@else{
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>STUDENT ID</th>
+            <th>NAME</th>
+            <th>COURSE</th>
+            <th>SEMESTER</th>
+            <th>SECTION</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if(rosterLoading()){
+            <tr><td colspan="5" class="empty">Loading…</td></tr>
+          }@else if(rosterError()){
+            <tr><td colspan="5" class="empty">{{rosterError()}} <button type="button" (click)="loadRoster()">Retry</button></td></tr>
+          }@else if(!rosterItems().length){
+            <tr><td colspan="5" class="empty">No enrolled students found for this faculty's sections.</td></tr>
+          }@else{
+            @for(s of rosterItems(); track s.id){
+              <tr class="record-row">
+                <td data-label="Student ID"><span class="faculty-id">{{s.student_id}}</span></td>
+                <td data-label="Name"><strong>{{s.full_name}}</strong></td>
+                <td data-label="Course">{{s.course_name}}</td>
+                <td data-label="Semester">{{s.semester_name}}</td>
+                <td data-label="Section">{{s.section_name}}</td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
+}
+
+<!-- ═══ Transfers tab ═══ -->
+@if(activeTab() === 'transfers'){
+<section class="table-panel admin-directory" (click)="closeMenu()">
+  <div class="panel-heading">
+    <div>
+      <h2>Faculty Transfers</h2>
+      <p>Transfer faculty members to a different department.</p>
+    </div>
+  </div>
+
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>FACULTY ID</th>
+          <th>NAME</th>
+          <th>CURRENT DEPARTMENT</th>
+          <th>DESIGNATION</th>
+          <th>STATUS</th>
+          <th>ACTIONS</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if(loading()){
+          <tr><td colspan="6" class="empty">Loading…</td></tr>
+        }@else if(!items().length){
+          <tr><td colspan="6" class="empty">No faculty records found.</td></tr>
+        }@else{
+          @for(item of items(); track item.id){
+            @if(item.employment_status === 'active' || item.employment_status === 'on_leave'){
+              <tr class="record-row">
+                <td data-label="Faculty ID"><span class="faculty-id">{{item.faculty_code}}</span></td>
+                <td data-label="Name">
+                  <div class="faculty-name-cell">
+                    <span class="faculty-avatar">{{initials(item)}}</span>
+                    <strong>{{item.full_name}}</strong>
+                  </div>
+                </td>
+                <td data-label="Current Department">{{item.department_name || choiceName(departments(), item.department_id)}}</td>
+                <td data-label="Designation">{{item.designation}}</td>
+                <td data-label="Status">
+                  <span class="status-pill status-{{item.employment_status?.replace('_','-')}}">
+                    <span class="status-dot"></span>{{statusLabel(item.employment_status ?? '')}}
+                  </span>
+                </td>
+                <td data-label="Actions">
+                  <div class="actions-cell" (click)="$event.stopPropagation()">
+                    <button class="outline-btn" type="button" (click)="openTransfer(item)">
+                      <span class="material-symbols-outlined">swap_horiz</span> Transfer
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+}
+
+<!-- ═══ Deactivated tab ═══ -->
+@if(activeTab() === 'deactivated'){
+<section class="table-panel admin-directory">
+  <div class="panel-heading">
+    <div>
+      <h2>Deactivated Faculty</h2>
+      <p>Restore previously deactivated faculty members.</p>
+    </div>
+  </div>
+
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>FACULTY ID</th>
+          <th>NAME</th>
+          <th>EMAIL</th>
+          <th>DEPARTMENT</th>
+          <th>DESIGNATION</th>
+          <th>JOINING DATE</th>
+          <th>STATUS</th>
+          <th>ACTIONS</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if(deactivatedLoading()){
+          <tr><td colspan="8" class="empty">Loading…</td></tr>
+        }@else if(deactivatedError()){
+          <tr><td colspan="8" class="empty">{{deactivatedError()}} <button type="button" (click)="loadDeactivated()">Retry</button></td></tr>
+        }@else if(!deactivatedItems().length){
+          <tr><td colspan="8" class="empty">No deactivated faculty records.</td></tr>
+        }@else{
+          @for(item of deactivatedItems(); track item.id){
+            <tr class="record-row">
+              <td data-label="Faculty ID"><span class="faculty-id">{{item.faculty_code}}</span></td>
+              <td data-label="Name">
+                <div class="faculty-name-cell">
+                  <span class="faculty-avatar">{{initials(item)}}</span>
+                  <strong>{{item.full_name}}</strong>
+                </div>
+              </td>
+              <td data-label="Email" class="col-email">{{item.email}}</td>
+              <td data-label="Department">{{item.department_name || choiceName(departments(), item.department_id)}}</td>
+              <td data-label="Designation">{{item.designation}}</td>
+              <td data-label="Joining Date">{{item.joining_date}}</td>
+              <td data-label="Status">
+                <span class="status-pill status-inactive">
+                  <span class="status-dot"></span>Inactive
+                </span>
+              </td>
+              <td data-label="Actions">
+                <div class="actions-cell">
+                  <button class="outline-btn" type="button" (click)="restoreDeactivated(item.id)">
+                    <span class="material-symbols-outlined">how_to_reg</span> Restore
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  @if(deactivatedPages() > 1){
+    <div class="table-footer faculty-footer">
+      <span>{{deactivatedTotal() === null ? '' : deactivatedTotal() + ' records'}}</span>
+      <div class="pager">
+        <button class="pager-btn" [disabled]="deactivatedLoading() || deactivatedPage() <= 1" (click)="changeDeactivatedPage(deactivatedPage()-1)">
+          <span class="material-symbols-outlined">chevron_left</span>
+        </button>
+        @for(p of deactivatedPageWindow(); track p){
+          @if(showEllipsisBeforeDeactivated(p)){<span class="pager-ellipsis">…</span>}
+          <button class="pager-btn" [class.active]="p === deactivatedPage()" [disabled]="deactivatedLoading()" (click)="changeDeactivatedPage(p)">{{p}}</button>
+        }
+        <button class="pager-btn" [disabled]="deactivatedLoading() || deactivatedPage() >= deactivatedPages()" (click)="changeDeactivatedPage(deactivatedPage()+1)">
+          <span class="material-symbols-outlined">chevron_right</span>
+        </button>
+      </div>
+    </div>
+  }
+</section>
+}
+
+<!-- ═══ Create / Edit Faculty dialog ═══ -->
+<dialog #formDialog class="directory-dialog faculty-editor" [attr.aria-label]="(mode()==='add' ? 'Create' : mode()==='edit' ? 'Edit' : 'View') + ' Faculty'">
+  <header class="dialog-header">
+    <h2>{{mode()==='add' ? 'Create Faculty' : mode()==='edit' ? 'Edit Faculty' : 'Faculty Details'}}</h2>
+    <button type="button" class="dialog-close" aria-label="Close" (click)="close()">
+      <span class="material-symbols-outlined">close</span>
+    </button>
+  </header>
+
+  @if(mode() === 'view'){
+    <!-- ── View / detail panel ── -->
+    <div class="faculty-detail-header">
+      <span class="detail-avatar">{{initials(selected()!)}}</span>
+      <div class="detail-header-info">
+        <div class="detail-name-row">
+          <strong>{{selected()?.full_name}}</strong>
+          <span class="faculty-code-badge">{{selected()?.faculty_code}}</span>
+          <span class="status-pill status-{{selected()?.employment_status?.replace('_','-')}}">
+            <span class="status-dot"></span>{{statusLabel(selected()?.employment_status ?? '')}}
+          </span>
+        </div>
+        <small>{{selected()?.designation}} · {{choiceName(departments(), selected()?.department_id)}}</small>
+      </div>
+    </div>
+
+    <!-- Detail tabs -->
+    <div class="dialog-tabs" role="tablist">
+      <button [class.active]="detailTab()==='profile'"     (click)="detailTab.set('profile')">Profile</button>
+      <button [class.active]="detailTab()==='allocations'" (click)="detailTab.set('allocations')">Allocations</button>
+      <button [class.active]="detailTab()==='roster'"      (click)="detailTab.set('roster')">
+        Student Roster
+      </button>
+      <button [class.active]="detailTab()==='activity'"    (click)="detailTab.set('activity')">Activity</button>
+    </div>
+
+    @if(detailTab() === 'profile'){
+      <div class="structure-details">
         <div><span>Email</span><strong>{{selected()?.email}}</strong></div>
         <div><span>Mobile</span><strong>{{selected()?.mobile || 'Not provided'}}</strong></div>
-        <div><span>Designation</span><strong>{{selected()?.designation}}</strong></div>
         <div><span>Qualification</span><strong>{{selected()?.qualification}}</strong></div>
-        <div><span>Joining date</span><strong>{{selected()?.joining_date}}</strong></div>
-        <div><span>Employment status</span><strong>{{selected()?.employment_status}}</strong></div>
-        <div><span>Department</span><strong>{{choiceName(departments(),selected()?.department_id)}}</strong></div>
-        <div><span>Status</span><strong>{{selected()?.status}}</strong></div>
-    </div>@if(formError()){<p class="form-error" role="alert">{{formError()}}</p>}<footer><button type="button"
-            (click)="close()">Close</button></footer>}@else{<form [formGroup]="form" (ngSubmit)="save()">
-        <fieldset [disabled]="saving()">
-            <p>Faculty ID is generated on registration.</p><label>Full name<input formControlName="full_name"
-                    maxlength="200" required></label><label>Email<input type="email" formControlName="email"
-                    maxlength="254" required></label><label>Mobile<input formControlName="mobile"
-                    maxlength="30"></label><label>Search designations<input type="search" [value]="designationSearch()" (input)="designationSearch.set($any($event.target).value)" placeholder="Search name or code"></label><label>Designation<select formControlName="designation_id" required><option [ngValue]="0">Select designation</option>@if(selected()?.designation_id && !hasCurrentDesignation()){<option [ngValue]="selected()!.designation_id">{{selected()?.designation}} (current)</option>}@for(d of filteredDesignations();track d.id){<option [ngValue]="d.id">{{d.name}} ({{d.code}})</option>}</select></label><label>Qualification<input formControlName="qualification" maxlength="150"
-                    required></label><label>Joining date<input type="date" formControlName="joining_date"
-                    required></label><label>Employment status<select formControlName="employment_status">
-                    <option value="active">Active</option>
-                    <option value="on_leave">On leave</option>
-                    <option value="resigned">Resigned</option>
-                    <option value="inactive">Inactive</option>
-                </select></label><label>Department<select formControlName="department_id">
-                    <option [ngValue]="0">Select department</option>@for(d of departments();track d.id){@if(d.status ===
-                    'active'){<option [ngValue]="d.id">{{d.name}}</option>}}
-                </select></label>
-        </fieldset>@if(formError()){<p class="form-error" role="alert">{{formError()}}</p>}<footer><button type="button"
-                (click)="close()">Cancel</button><button class="primary" type="submit" [disabled]="saving()">{{saving()
-                ? 'Saving...' : 'Save'}}</button></footer>
-    </form>}
-</dialog>
-<dialog #confirmDialog [attr.aria-label]="action() + ' Faculty'">
-    <h2>{{action() === 'archive' ? 'Archive' : 'Restore'}} Faculty?</h2>
-    <p>{{action() === 'archive' ? 'Deactivate' : 'Reactivate'}} this record?</p>@if(formError()){<p class="form-error"
-        role="alert">{{formError()}}</p>}<footer><button type="button" [disabled]="saving()"
-            (click)="closeConfirm()">Cancel</button><button type="button" [disabled]="saving()"
-            [class.destructive]="action() === 'archive'" [class.primary]="action() === 'restore'"
-            (click)="perform()">{{saving() ? 'Working...' : action() === 'archive' ? 'Archive' : 'Restore'}}</button>
+        <div><span>Joining Date</span><strong>{{selected()?.joining_date}}</strong></div>
+        <div><span>Department</span><strong>{{choiceName(departments(), selected()?.department_id)}}</strong></div>
+        <div><span>Record Status</span><strong>{{selected()?.status}}</strong></div>
+      </div>
+    }
+
+    @if(detailTab() === 'allocations'){
+      <div class="detail-alloc-wrap">
+        <p class="detail-alloc-label">Assigned Classes / Allocations</p>
+        <table class="detail-alloc-table">
+          <thead>
+            <tr><th>COURSE</th><th>SEM</th><th>SECTION</th><th>SUBJECT</th><th>STUDENTS</th></tr>
+          </thead>
+          <tbody>
+            <tr><td colspan="5" class="empty">Allocation data loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @if(detailTab() === 'roster' || detailTab() === 'activity'){
+      <p class="tab-coming-soon small-placeholder">
+        <span class="material-symbols-outlined">construction</span> Coming soon.
+      </p>
+    }
+
+    @if(formError()){ <p class="form-error" role="alert">{{formError()}}</p> }
+    <footer>
+      <a class="faculty-allocation-link" routerLink="/admin/subject-allocation"
+        [queryParams]="{faculty_id: selected()?.id}" (click)="close()">Subject allocations</a>
+      <button type="button" (click)="close()">Close</button>
     </footer>
+
+  }@else{
+    <!-- ── Create / Edit form ── -->
+    <div class="dialog-tabs" role="tablist">
+      <button [class.active]="dialogTab()==='basic'" (click)="dialogTab.set('basic')">
+        <span class="material-symbols-outlined">person</span> Basic Details
+      </button>
+      <button [class.active]="dialogTab()==='assignment'"
+        (click)="dialogTab.set('assignment'); loadDialogAllocs()">
+        <span class="material-symbols-outlined">assignment</span> Assignment
+      </button>
+      <button [class.active]="dialogTab()==='account'" (click)="dialogTab.set('account')">
+        <span class="material-symbols-outlined">manage_accounts</span> Account
+      </button>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <fieldset [disabled]="saving()">
+
+        @if(dialogTab() === 'basic'){
+          <div class="form-grid-2">
+            <label class="form-field">
+              Full Name <span class="req">*</span>
+              <input formControlName="full_name" maxlength="200" required placeholder="Enter faculty name"
+                [class.invalid]="form.controls.full_name.touched && form.controls.full_name.invalid">
+            </label>
+            <label class="form-field">
+              Email Address <span class="req">*</span>
+              <input type="email" formControlName="email" maxlength="254" required placeholder="Enter email address"
+                [class.invalid]="form.controls.email.touched && form.controls.email.invalid">
+            </label>
+            <label class="form-field">
+              Department <span class="req">*</span>
+              <select formControlName="department_id"
+                [class.invalid]="form.controls.department_id.touched && form.controls.department_id.invalid">
+                <option [ngValue]="0">Select department</option>
+                @for(d of departments(); track d.id){ @if(d.status === 'active'){
+                  <option [ngValue]="d.id">{{d.name}}</option>
+                }}
+              </select>
+              @if(mode() === 'edit'){
+                <small>Clear active allocations before transferring departments.</small>
+              }
+            </label>
+            <label class="form-field">
+              Designation <span class="req">*</span>
+              <select formControlName="designation_id" required
+                [class.invalid]="form.controls.designation_id.touched && form.controls.designation_id.invalid">
+                <option [ngValue]="0">Select designation</option>
+                @if(selected()?.designation_id && !hasCurrentDesignation()){
+                  <option [ngValue]="selected()!.designation_id">{{selected()?.designation}} (current)</option>
+                }
+                @for(d of filteredDesignations(); track d.id){
+                  <option [ngValue]="d.id">{{d.name}} ({{d.code}})</option>
+                }
+              </select>
+            </label>
+            <label class="form-field">
+              Joining Date <span class="req">*</span>
+              <input type="date" formControlName="joining_date" required
+                [class.invalid]="form.controls.joining_date.touched && form.controls.joining_date.invalid">
+            </label>
+            <div class="form-field toggle-row">
+              <div>
+                <span>Create Login Account</span>
+                <small>Generate credentials and send email</small>
+              </div>
+              <label class="toggle-switch" aria-label="Create login account">
+                <input type="checkbox" [checked]="createAccount()"
+                  (change)="createAccount.set($any($event.target).checked)">
+                <span class="toggle-track"></span>
+              </label>
+            </div>
+          </div>
+        }
+
+        @if(dialogTab() === 'assignment'){
+          @if(mode() === 'add'){
+            <p class="assign-info-msg">
+              <span class="material-symbols-outlined">info</span>
+              Save the faculty record first, then assign subjects from the Allocations tab.
+            </p>
+          }@else{
+            <!-- Current allocations -->
+            <div class="assign-section">
+              <p class="detail-alloc-label">Current Allocations</p>
+              @if(dialogAllocLoading()){
+                <p class="tab-coming-soon small-placeholder"><span class="material-symbols-outlined">hourglass_empty</span> Loading…</p>
+              }@else if(dialogAllocError()){
+                <p class="form-error">{{dialogAllocError()}}</p>
+              }@else if(!dialogAllocItems().length){
+                <p class="tab-coming-soon small-placeholder"><span class="material-symbols-outlined">class</span> No allocations yet.</p>
+              }@else{
+                <div class="table-scroll">
+                  <table class="detail-alloc-table">
+                    <thead>
+                      <tr><th>COURSE</th><th>SEMESTER</th><th>SECTION</th><th>SUBJECT</th><th>BATCH</th><th>STATUS</th></tr>
+                    </thead>
+                    <tbody>
+                      @for(a of dialogAllocItems(); track a.id){
+                        <tr>
+                          <td>{{a.course_name}}</td>
+                          <td>{{a.semester_name}}</td>
+                          <td>{{a.section_name}}</td>
+                          <td>{{a.subject_name}}</td>
+                          <td>{{a.batch_name ?? '—'}}</td>
+                          <td><span class="status-pill" [class.status-active]="a.status==='active'" [class.status-inactive]="a.status==='inactive'">
+                            <span class="status-dot"></span>{{a.status}}
+                          </span></td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+
+            <!-- Add allocation form -->
+            <div class="assign-section assign-form-section">
+              <p class="detail-alloc-label">Add Allocation</p>
+              <div class="form-grid-2">
+                <label class="form-field">
+                  Course <span class="req">*</span>
+                  <select [value]="assignCourseId()"
+                    (change)="onAssignCourseChange(+$any($event.target).value)">
+                    <option [value]="0">Select course</option>
+                    @for(c of assignCourses(); track c.id){ <option [value]="c.id">{{c.name}}</option> }
+                  </select>
+                </label>
+                <label class="form-field">
+                  Semester <span class="req">*</span>
+                  <select [value]="assignSemesterId()"
+                    (change)="onAssignSemesterChange(+$any($event.target).value)" [disabled]="!assignCourseId()">
+                    <option [value]="0">Select semester</option>
+                    @for(s of assignSemesters(); track s.id){ <option [value]="s.id">{{s.name}}</option> }
+                  </select>
+                </label>
+                <label class="form-field">
+                  Subject <span class="req">*</span>
+                  <select [value]="assignSubjectId()"
+                    (change)="assignSubjectId.set(+$any($event.target).value)" [disabled]="!assignSemesterId()">
+                    <option [value]="0">Select subject</option>
+                    @for(s of assignSubjects(); track s.id){ <option [value]="s.id">{{s.name}}</option> }
+                  </select>
+                </label>
+                <label class="form-field">
+                  Section <span class="req">*</span>
+                  <select [value]="assignSectionId()"
+                    (change)="onAssignSectionChange(+$any($event.target).value)" [disabled]="!assignSemesterId()">
+                    <option [value]="0">Select section</option>
+                    @for(s of assignSections(); track s.id){ <option [value]="s.id">{{s.name}}</option> }
+                  </select>
+                </label>
+                <label class="form-field">
+                  Batch
+                  <select [value]="assignBatchId() ?? 0"
+                    (change)="assignBatchId.set(+$any($event.target).value || null)" [disabled]="!assignSectionId()">
+                    <option [value]="0">No batch</option>
+                    @for(b of assignBatches(); track b.id){ <option [value]="b.id">{{b.name}}</option> }
+                  </select>
+                </label>
+              </div>
+              @if(assignError()){ <p class="form-error" role="alert">{{assignError()}}</p> }
+              <div class="assign-actions">
+                <button class="primary" type="button" [disabled]="assignSaving()" (click)="submitAssignment()">
+                  <span class="material-symbols-outlined">add</span>
+                  {{assignSaving() ? 'Saving…' : 'Add Allocation'}}
+                </button>
+              </div>
+            </div>
+          }
+        }
+
+        @if(dialogTab() === 'account'){
+          <div class="form-grid-2">
+            <label class="form-field">
+              Qualification
+              <input formControlName="qualification" maxlength="150" placeholder="e.g. M.Tech, PhD">
+            </label>
+            <label class="form-field">
+              Mobile
+              <input formControlName="mobile" maxlength="30" placeholder="Optional">
+            </label>
+            <label class="form-field">
+              Employment Status
+              <select formControlName="employment_status">
+                <option value="active">Active</option>
+                <option value="on_leave">On Leave</option>
+                <option value="resigned">Resigned</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </label>
+            <div class="form-field toggle-row">
+              <div>
+                <span>Create Login Account</span>
+                <small>Generate credentials and send email</small>
+              </div>
+              <label class="toggle-switch" aria-label="Create login account">
+                <input type="checkbox" [checked]="createAccount()"
+                  (change)="createAccount.set($any($event.target).checked)">
+                <span class="toggle-track"></span>
+              </label>
+            </div>
+          </div>
+        }
+
+      </fieldset>
+
+      @if(formError()){ <p class="form-error" role="alert">{{formError()}}</p> }
+
+      <footer>
+        <button type="button" (click)="close()">Cancel</button>
+        <button class="primary" type="submit" [disabled]="saving()">
+          {{saving() ? 'Saving…' : mode()==='add' ? 'Create Faculty' : 'Save Changes'}}
+        </button>
+      </footer>
+    </form>
+  }
+</dialog>
+
+<!-- ═══ Archive / Restore confirm dialog ═══ -->
+<dialog #confirmDialog class="directory-dialog faculty-confirm" [attr.aria-label]="action() + ' Faculty'">
+  <header class="dialog-header">
+    <h2>{{action() === 'archive' ? 'Deactivate' : 'Reactivate'}} Faculty?</h2>
+    <button type="button" class="dialog-close" aria-label="Close" (click)="closeConfirm()">
+      <span class="material-symbols-outlined">close</span>
+    </button>
+  </header>
+  <p>{{action() === 'archive'
+    ? 'This faculty member will be deactivated and will no longer appear in active listings.'
+    : 'This faculty member will be restored to active status.'}}</p>
+  @if(formError()){ <p class="form-error" role="alert">{{formError()}}</p> }
+  <footer>
+    <button type="button" [disabled]="saving()" (click)="closeConfirm()">Cancel</button>
+    <button type="button" [disabled]="saving()"
+      [class.destructive]="action() === 'archive'" [class.primary]="action() === 'restore'"
+      (click)="perform()">
+      {{saving() ? 'Working…' : action() === 'archive' ? 'Deactivate' : 'Reactivate'}}
+    </button>
+  </footer>
+</dialog>
+
+<!-- ═══ Transfer Faculty dialog ═══ -->
+<dialog #transferDialog class="directory-dialog transfer-dialog">
+  <header class="dialog-header">
+    <div>
+      <h2>Transfer Faculty</h2>
+      @if(transferTarget()){
+        <p class="dialog-subtitle">Transfer {{transferTarget()?.full_name}} ({{transferTarget()?.faculty_code}})</p>
+      }
+    </div>
+    <button type="button" class="dialog-close" aria-label="Close" (click)="closeTransfer()">
+      <span class="material-symbols-outlined">close</span>
+    </button>
+  </header>
+
+  <div class="form-grid-2">
+    <label class="form-field">
+      New Department <span class="req">*</span>
+      <select [value]="transferDept()" (change)="transferDept.set(+$any($event.target).value)">
+        <option [value]="0">Select department</option>
+        @for(d of departments(); track d.id){ @if(d.status === 'active'){
+          <option [value]="d.id">{{d.name}}</option>
+        }}
+      </select>
+    </label>
+    <label class="form-field">
+      Effective From <span class="req">*</span>
+      <input type="date" [value]="transferDate()" (change)="transferDate.set($any($event.target).value)">
+    </label>
+  </div>
+
+  <div class="info-banner">
+    <span class="material-symbols-outlined">info</span>
+    Transfer is allowed only after clearing all active allocations.
+  </div>
+
+  @if(transferError()){ <p class="form-error" role="alert">{{transferError()}}</p> }
+
+  <footer>
+    <button type="button" [disabled]="transferSaving()" (click)="closeTransfer()">Cancel</button>
+    <button class="primary" type="button" [disabled]="transferSaving()" (click)="submitTransfer()">
+      {{transferSaving() ? 'Transferring…' : 'Transfer'}}
+    </button>
+  </footer>
 </dialog>

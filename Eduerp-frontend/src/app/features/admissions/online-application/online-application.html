@@ -1,0 +1,150 @@
+<main class="admissions-page">
+  <nav class="admissions-nav" aria-label="Admissions navigation">
+    <a routerLink="/login">EduERP portals</a>
+    <a routerLink="/track-application">Track Application</a>
+  </nav>
+  <header class="admissions-hero">
+    <span class="hero-icon material-symbols-outlined" aria-hidden="true">school</span>
+    <div>
+      <h1>Apply for Admission</h1>
+      <p>Choose a program and submit your application for review.</p>
+    </div>
+  </header>
+
+  @if (receipt(); as result) {
+    <section class="surface" aria-labelledby="receipt-heading" aria-live="polite">
+      <h2 id="receipt-heading">Application submitted</h2>
+      <p>Save both details privately. The tracking code is shown here once and is required to check your application.</p>
+      <dl class="summary receipt">
+        <div><dt>Application number</dt><dd><strong>{{ result.application_number }}</strong></dd></div>
+        <div><dt>Private tracking code</dt><dd><strong>{{ result.tracking_code }}</strong></dd></div>
+      </dl>
+      <div class="form-actions"><a class="button primary" routerLink="/track-application">Track Application</a></div>
+    </section>
+  } @else {
+    <section class="surface" aria-label="Admission application">
+      <ol class="stepper" aria-label="Application steps">
+        @for (title of steps; track title; let index = $index) {
+          <li [class.current]="step() === index" [class.completed]="step() > index"
+              [attr.aria-current]="step() === index ? 'step' : null">
+            <button type="button" [disabled]="index >= step() || submitting()" (click)="goTo(index)">
+              <span aria-hidden="true">{{ step() > index ? '✓' : index + 1 }}</span>{{ title }}
+            </button>
+          </li>
+        }
+      </ol>
+      <form [formGroup]="form" (ngSubmit)="step() === steps.length - 1 ? submit() : goTo(step() + 1)">
+        <h2>{{ steps[step()] }}</h2>
+        @if (submitError()) { <p class="error" role="alert">{{ submitError() }}</p> }
+        @if (step() === 1) {
+          @if (optionsLoading()) { <p class="muted" role="status">Loading programs and admission years…</p> }
+          @if (optionsError()) {
+            <p class="error" role="alert">{{ optionsError() }}</p>
+            <button class="button" type="button" (click)="loadOptions()">Reload options</button>
+          }
+        }
+        @if (fields[step()]; as currentFields) {
+          <p class="muted">Fields marked * are required.</p>
+          <div class="fields">
+            @for (field of currentFields; track field.key) {
+              @let error = fieldError(field.key);
+              <div class="field" (input)="clearFieldError(field.key)" (change)="clearFieldError(field.key)">
+                <label [for]="field.key">{{ field.label }}{{ field.required ? ' *' : '' }}</label>
+                @switch (field.type) {
+                  @case ('program') {
+                    <select [id]="field.key" [formControlName]="field.key" required
+                            [attr.aria-invalid]="!!error" [attr.aria-describedby]="error ? field.key + '-error' : null">
+                      <option [ngValue]="0">Select a program</option>
+                      @for (program of options()?.programs ?? []; track program.id) {
+                        <option [ngValue]="program.id">{{ program.name }} · {{ program.department }}</option>
+                      }
+                    </select>
+                  }
+                  @case ('year') {
+                    <select [id]="field.key" [formControlName]="field.key" required
+                            [attr.aria-invalid]="!!error" [attr.aria-describedby]="error ? field.key + '-error' : null">
+                      <option [ngValue]="0">Select an admission year</option>
+                      @for (year of options()?.years ?? []; track year.id) { <option [ngValue]="year.id">{{ year.name }}</option> }
+                    </select>
+                  }
+                  @case ('textarea') {
+                    <textarea [id]="field.key" [formControlName]="field.key" [attr.maxlength]="field.max"
+                              [attr.required]="field.required ? '' : null" [attr.aria-invalid]="!!error"
+                              [attr.aria-describedby]="error ? field.key + '-error' : null"></textarea>
+                  }
+                  @default {
+                    <input [id]="field.key" [type]="field.type" [formControlName]="field.key"
+                           [attr.max]="field.type === 'date' ? today : null" [attr.maxlength]="field.max ?? null"
+                           [attr.required]="field.required ? '' : null" [attr.aria-invalid]="!!error"
+                           [attr.aria-describedby]="error ? field.key + '-error' : null">
+                  }
+                }
+                @if (error) { <span class="field-error" [id]="field.key + '-error'">{{ error }}</span> }
+              </div>
+            }
+          </div>
+        } @else if (step() === 3) {
+          <p class="muted">Upload the required documents. Admissions will review them before approving your application.</p>
+          <div class="field">
+            <label for="entry-type">Entry type</label>
+            <select id="entry-type" [value]="draftFiles.entryType()" (change)="draftFiles.entryType.set($any($event.target).value)">
+              @for (option of entryTypes; track option[0]) { <option [value]="option[0]">{{ option[1] }}</option> }
+            </select>
+          </div>
+          <div class="fields">
+            @for (kind of documentTypes(); track kind) {
+              <div class="field">
+                <label [for]="kind">{{ documentLabels[kind] }}{{ kind === 'supporting' ? '' : ' *' }}</label>
+                <input [id]="kind" type="file" [accept]="kind === 'photograph' ? '.jpg,.jpeg,.png' : '.pdf,.jpg,.jpeg,.png'"
+                  [disabled]="draftFiles.busy()" (change)="draftFiles.upload(kind,$any($event.target).files?.[0],true); $any($event.target).value=''">
+              </div>
+            }
+          </div>
+          @for (doc of draftFiles.documents(); track doc.id) {
+            <p>{{ doc.original_filename }} · Pending verification
+              <button class="button" type="button" [disabled]="draftFiles.busy()" (click)="draftFiles.download(doc)">Download</button>
+              <button class="button" type="button" [disabled]="draftFiles.busy()" (click)="draftFiles.change(doc,'archive')">Remove</button>
+            </p>
+          }
+          @if (draftFiles.error()) { <p class="error" role="alert">{{ draftFiles.error() }}</p> }
+          @if (draftFiles.missing(false).length) {
+            <p class="muted">Upload still required for
+              @for (kind of draftFiles.missing(false); track kind; let last = $last) { {{ documentLabels[kind] }}{{ last ? '.' : ', ' }} }
+            </p>
+          }
+        } @else {
+          <p class="muted">Check your details before submitting. Use any completed step to make corrections.</p>
+          @for (group of fields; track $index) {
+            <section class="review-group" [attr.aria-label]="steps[$index]">
+              <h3>{{ steps[$index] }}</h3>
+              <dl class="summary">
+                @for (field of group; track field.key) {
+                  @if (reviewValue(field.key); as value) {
+                    <div><dt>{{ field.label }}</dt><dd>{{ value }}</dd></div>
+                  }
+                }
+              </dl>
+            </section>
+          }
+          <section class="review-group">
+            <h3>Uploaded documents</h3>
+            @for (doc of draftFiles.documents(); track doc.id) {
+              <p>{{ documentLabels[doc.category] }} · {{ doc.original_filename }} · Pending verification</p>
+            }
+          </section>
+        }
+        <div class="form-actions">
+          @if (step() > 0) {
+            <button class="button" type="button" (click)="goTo(step() - 1)" [disabled]="submitting()">Previous</button>
+          } @else {
+            <a class="button" routerLink="/login">Cancel</a>
+          }
+          <button class="button primary" type="submit"
+                  [disabled]="submitting() || (step() === 1 && !hasOpenIntake()) || (step() === 3 && (draftFiles.busy() || draftFiles.missing(false).length > 0))">
+            {{ submitting() ? 'Submitting…' : step() === steps.length - 1 ? 'Submit Application' : 'Continue' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+</main>

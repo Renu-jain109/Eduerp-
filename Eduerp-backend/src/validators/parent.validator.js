@@ -13,6 +13,8 @@ const createParentValidator = [
   body('full_name').notEmpty().withMessage('full_name is required'),
   body('email').optional({ nullable: true, checkFalsy: true }).isEmail().withMessage('email must be a valid email address'),
   body('mobile').optional({ nullable: true }).isString(),
+  body('relationship_type').optional({ nullable: true }).isIn(['father', 'mother', 'guardian', 'other'])
+    .withMessage('relationship_type must be father, mother, guardian, or other'),
   body().custom(value => {
     const email = typeof value.email === 'string' ? value.email.trim() : '';
     const mobile = typeof value.mobile === 'string' ? value.mobile.trim() : '';
@@ -29,6 +31,8 @@ const updateParentValidator = [
   body('full_name').optional().isString().notEmpty().withMessage('full_name must not be empty'),
   body('email').optional({ nullable: true, checkFalsy: true }).isEmail().withMessage('email must be a valid email address'),
   body('mobile').optional({ nullable: true }).isString(),
+  body('relationship_type').optional({ nullable: true }).isIn(['father', 'mother', 'guardian', 'other'])
+    .withMessage('relationship_type must be father, mother, guardian, or other'),
   body('status').optional().isIn(['active', 'inactive']).withMessage('status must be active or inactive')
 ];
 

@@ -1,0 +1,415 @@
+<section class="audit-page">
+
+    <!-- Hero Banner -->
+    <div class="audit-hero">
+        <div class="hero-content">
+            <div class="hero-icon">
+                <span class="material-symbols-outlined">verified_user</span>
+            </div>
+
+            <div class="hero-text">
+                <span class="hero-category">SYSTEM & SECURITY</span>
+                <h1>Audit Logs</h1>
+                <p>Monitor system activities, security events and administrative changes.</p>
+            </div>
+        </div>
+
+        <button class="primary-btn" type="button" [disabled]="exporting()" (click)="exportLogs()">
+            <span class="material-symbols-outlined">download</span>
+            {{ exporting() ? 'Exporting…' : 'Export Logs' }}
+        </button>
+    </div>
+    @if (exportError()) { <p class="audit-feedback" role="alert">{{ exportError() }}</p> }
+
+    <!-- Summary Cards -->
+    <div class="summary-grid">
+
+        <div class="summary-card">
+            <div class="summary-icon purple">
+                <span class="material-symbols-outlined">assignment</span>
+            </div>
+            <div class="summary-content">
+                <span>Total Activities</span>
+                <h2>{{ totalActivities() ?? '—' }}</h2>
+                <p>All recorded system activities</p>
+            </div>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-icon violet">
+                <span class="material-symbols-outlined">calendar_today</span>
+            </div>
+            <div class="summary-content">
+                <span>Today's Activities</span>
+                <h2>{{ todayActivities() ?? '—' }}</h2>
+                <p>Activities recorded today</p>
+            </div>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-icon orange">
+                <span class="material-symbols-outlined">security</span>
+            </div>
+            <div class="summary-content">
+                <span>Unique Performers</span>
+                <h2>{{ totalPerformers() ?? '—' }}</h2>
+                <p>Users performing recorded activities</p>
+            </div>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-icon red">
+                <span class="material-symbols-outlined">warning</span>
+            </div>
+            <div class="summary-content">
+                <span>Failed Operations</span>
+                <h2>{{ failedActivities() ?? '—' }}</h2>
+                <p>{{ failedActivities() === null ? 'Outcome tracking unavailable' : 'Recorded failures' }}</p>
+            </div>
+        </div>
+
+    </div>
+    @if (summaryError()) { <p class="audit-feedback" role="alert">{{ summaryError() }}</p> }
+
+    <!-- Activity Directory -->
+    <div class="activity-panel">
+
+        <div class="panel-header">
+            <div class="panel-heading">
+                <h2>Activity Directory</h2>
+                <p>Detailed log of system activities across all modules.</p>
+            </div>
+
+            <button class="secondary-btn" (click)="refresh()" [disabled]="loading()">
+                <span class="material-symbols-outlined">refresh</span>
+                Refresh Logs
+            </button>
+        </div>
+
+        <!-- Activity Tabs -->
+        <div class="activity-tabs" role="group" aria-label="Activity category">
+            @for (tab of tabs; track tab.id) {
+                <button class="tab-btn" type="button" [class.active]="activeCategory() === tab.id"
+                        [attr.aria-pressed]="activeCategory() === tab.id" (click)="selectCategory(tab.id)">
+                    <span class="material-symbols-outlined" aria-hidden="true">{{ tab.icon }}</span>
+                    {{ tab.label }}
+                </button>
+            }
+        </div>
+
+        <!-- Filters -->
+        <div class="filter-toolbar">
+
+            <div class="filter-field search-field">
+                <label for="audit-search">Search</label>
+                <div class="search-input">
+                    <span class="material-symbols-outlined">search</span>
+                    <input id="audit-search" type="search" maxlength="250" placeholder="Search by user, action or module..." [value]="search()"
+                        (input)="updateSearch($any($event.target).value)">
+                </div>
+            </div>
+
+            <div class="filter-field">
+                <label for="audit-module">Module</label>
+                <select id="audit-module" [value]="selectedModule()" (change)="updateModule($any($event.target).value)">
+                    <option value="">All Modules</option>
+                    @for (module of filterOptions()?.modules ?? []; track module) {
+                    <option [value]="module">{{ module }}</option>
+                    }
+                </select>
+            </div>
+
+            <div class="filter-field">
+                <label for="audit-role">Role</label>
+                <select id="audit-role" [value]="selectedRole()" (change)="updateRole($any($event.target).value)">
+                    <option value="">All Roles</option>
+                    @for (role of filterOptions()?.roles ?? []; track role) {
+                        <option [value]="role">{{ role === 'unknown' ? 'Unavailable' : (role | titlecase) }}</option>
+                    }
+                </select>
+            </div>
+
+            <div class="filter-field">
+                <label for="audit-action">Action</label>
+                <select id="audit-action" [value]="selectedAction()" (change)="updateAction($any($event.target).value)">
+                    <option value="">All Actions</option>
+                    @for (action of filterOptions()?.actions ?? []; track action) {
+                        <option [value]="action">{{ action.replaceAll('_', ' ') | titlecase }}</option>
+                    }
+                </select>
+            </div>
+
+            <div class="filter-field">
+                <label for="audit-status">Status</label>
+                <select id="audit-status" [value]="selectedStatus()" (change)="updateStatus($any($event.target).value)">
+                    <option value="">All Statuses</option>
+                    @for (status of filterOptions()?.statuses ?? []; track status) {
+                        <option [value]="status">{{ status === 'unknown' ? 'Not Recorded' : (status | titlecase) }}</option>
+                    }
+                </select>
+            </div>
+
+            <div class="filter-field">
+                <label for="audit-date-range">Date Range</label>
+                <select id="audit-date-range" [value]="dateRange()" (change)="updateDateRange($any($event.target).value)">
+                    <option value="">All Time</option>
+                    <option value="today">Today</option>
+                    <option value="7days">Last 7 Days</option>
+                    <option value="30days">Last 30 Days</option>
+                    <option value="custom">Custom Range</option>
+                </select>
+            </div>
+
+            @if (dateRange() === 'custom') {
+                <div class="filter-field">
+                    <label for="audit-date-from">From</label>
+                    <input id="audit-date-from" type="date" [value]="dateFrom()" [attr.max]="dateTo() || null"
+                           (change)="updateCustomDate('from', $any($event.target).value)">
+                </div>
+                <div class="filter-field">
+                    <label for="audit-date-to">To</label>
+                    <input id="audit-date-to" type="date" [value]="dateTo()" [attr.min]="dateFrom() || null"
+                           (change)="updateCustomDate('to', $any($event.target).value)">
+                </div>
+            }
+            <button class="clear-btn" type="button" (click)="clearFilters()">
+                <span class="material-symbols-outlined">filter_alt_off</span>
+                Clear Filters
+            </button>
+
+        </div>
+        @if (filterError()) { <p class="audit-feedback" role="alert">{{ filterError() }}</p> }
+
+        <!-- Audit Table -->
+        <div class="table-container">
+
+            <table class="audit-table">
+                <thead>
+                    <tr>
+                        <th scope="col" [attr.aria-sort]="sortOrder() === 'asc' ? 'ascending' : 'descending'">
+                            <button class="timestamp-sort" type="button" (click)="toggleSort()">
+                                Timestamp <span class="material-symbols-outlined" aria-hidden="true">{{ sortOrder() === 'asc' ? 'arrow_upward' : 'arrow_downward' }}</span>
+                            </button>
+                        </th>
+                        <th>Performed By</th>
+                        <th>Role</th>
+                        <th>Module</th>
+                        <th>Action</th>
+                        <th>Status</th>
+                        <th>Description</th>
+                        <th>Details</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @if (loading()) {
+                    <tr>
+                        <td colspan="8">
+                            <div class="empty-state">Loading audit logs...</div>
+                        </td>
+                    </tr>
+                    } @else if (error()) {
+                    <tr>
+                        <td colspan="8">
+                            <div class="empty-state">
+                                <h3>{{ error() }}</h3>
+                                <button class="secondary-btn" (click)="refresh()">Retry</button>
+                            </div>
+                        </td>
+                    </tr>
+                    } @else {
+                    @for (activity of activities(); track activity.id) {
+                    <tr>
+                        <td>{{ activity.created_at | date:'dd MMM yyyy, hh:mm a' }}</td>
+                        <td>
+                            <div class="performer-cell">
+                                <div class="performer-avatar">
+                                    {{ activity.performer_name.slice(0, 2).toUpperCase() }}
+                                </div>
+
+                                <div class="performer-info">
+                                    <span class="performer-name">
+                                        {{ activity.performer_name }}
+                                    </span>
+                                    @if (activity.performed_by !== null) { <span class="performer-id">
+                                        User ID: {{ activity.performed_by }}
+                                    </span> }
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            {{ (activity.role | titlecase) || '—' }}
+                            @if (activity.role_source === 'current') { <span class="performer-id role-source" title="Role at the time of this event was not recorded">Current role</span> }
+                        </td>
+                        <td>{{ activity.module }}</td>
+                        <td>
+                            <span class="action-badge" [attr.data-action]="activity.action">
+                                {{ activity.action.replaceAll('_', ' ') }}
+                            </span>
+                        </td>
+                        <td>
+                            @if (activity.status) {
+                                <span class="status-badge" [attr.data-status]="activity.status">{{ activity.status | titlecase }}</span>
+                            } @else { <span title="Outcome was not recorded">—</span> }
+                        </td>
+                        <td>{{ activity.description }}</td>
+                        <td>
+                            <button type="button" class="details-btn" [attr.aria-label]="'View activity ' + activity.id" (click)="viewDetails(activity)">
+                                <span class="material-symbols-outlined">visibility</span>
+                            </button>
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr>
+                        <td colspan="8">
+                            <div class="empty-state">
+                                <div class="empty-icon">
+                                    <span class="material-symbols-outlined">manage_search</span>
+                                </div>
+                                <h3>No audit logs found</h3>
+                                <p>No activities match the selected filters.</p>
+                                <button class="secondary-btn" (click)="clearFilters()">
+                                    Clear Filters
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    }
+                    }
+                </tbody>
+            </table>
+
+        </div>
+
+        <!-- Pagination -->
+        <div class="pagination-footer">
+            <span>
+                Showing {{ startRecord() }}–{{ endRecord() }}
+                of {{ totalRecords() }} activities
+            </span>
+
+            <div class="pagination-controls">
+                <button (click)="previousPage()" [disabled]="page() === 1 || loading()">
+                    Previous
+                </button>
+
+                <button class="current-page">
+                    {{ page() }} / {{ totalPages() }}
+                </button>
+
+                <button (click)="nextPage()" [disabled]="page() >= totalPages() || loading()">
+                    Next
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+</section>
+
+
+<dialog #detailsDialog class="erp-record-editor audit-modal" aria-labelledby="audit-modal-title"
+        aria-describedby="audit-modal-subtitle" (close)="selectedActivity.set(null)"
+        (click)="$event.target === detailsDialog && closeDetails()">
+    <header class="erp-editor-heading">
+        <span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">fact_check</span>
+        <div>
+            <h2 id="audit-modal-title">Activity Details</h2>
+            <p id="audit-modal-subtitle">Review this audit record.</p>
+        </div>
+        <button type="button" autofocus aria-label="Close activity details" (click)="closeDetails()">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+    </header>
+
+    @if (selectedActivity(); as activity) {
+        <div class="audit-modal-body">
+            <section class="activity-overview" aria-labelledby="activity-overview-title">
+                <span class="material-symbols-outlined overview-icon" aria-hidden="true">history</span>
+                <div class="overview-content">
+                    <h3 id="activity-overview-title">Recorded Activity</h3>
+                    <p>{{ activity.description }}</p>
+                    <time [attr.datetime]="activity.created_at">{{ activity.created_at | date:'dd MMM yyyy, hh:mm a' }}</time>
+                </div>
+                <span class="action-badge" [attr.data-action]="activity.action">{{ activity.action.replaceAll('_', ' ') }}</span>
+            </section>
+
+            <section aria-labelledby="activity-information-title">
+                <h3 class="detail-section-title" id="activity-information-title">Activity Information</h3>
+                <dl class="details-grid">
+                    <div class="detail-item">
+                        <dt><span class="material-symbols-outlined" aria-hidden="true">fingerprint</span>Activity ID</dt>
+                        <dd>#{{ activity.id }}</dd>
+                    </div>
+                    <div class="detail-item">
+                        <dt><span class="material-symbols-outlined" aria-hidden="true">apps</span>Module</dt>
+                        <dd>{{ activity.module }}</dd>
+                    </div>
+                    <div class="detail-item">
+                        <dt><span class="material-symbols-outlined" aria-hidden="true">person</span>Performed By</dt>
+                        <dd>{{ activity.performer_name }}</dd>
+                    </div>
+                    <div class="detail-item">
+                        <dt><span class="material-symbols-outlined" aria-hidden="true">badge</span>User ID</dt>
+                        <dd>{{ activity.performed_by ?? 'Not recorded' }}</dd>
+                    </div>
+                    <div class="detail-item">
+                        <dt><span class="material-symbols-outlined" aria-hidden="true">admin_panel_settings</span>Role</dt>
+                        <dd>{{ (activity.role | titlecase) || 'Not recorded' }}{{ activity.role_source === 'current' ? ' (current)' : '' }}</dd>
+                    </div>
+                    <div class="detail-item">
+                        <dt><span class="material-symbols-outlined" aria-hidden="true">task_alt</span>Operation Outcome</dt>
+                        <dd>{{ (activity.status | titlecase) || 'Not recorded' }}</dd>
+                    </div>
+                    <div class="detail-item">
+                        <dt><span class="material-symbols-outlined" aria-hidden="true">tag</span>Record ID</dt>
+                        <dd>{{ activity.entity_id ?? 'Not recorded' }}</dd>
+                    </div>
+                    <div class="detail-item">
+                        <dt><span class="material-symbols-outlined" aria-hidden="true">description</span>Record Name</dt>
+                        <dd>{{ activity.entity_label ?? 'Not recorded' }}</dd>
+                    </div>
+                    <div class="detail-item">
+                        <dt><span class="material-symbols-outlined" aria-hidden="true">lan</span>IP Address</dt>
+                        <dd>{{ activity.ip_address ?? 'Not recorded' }}</dd>
+                    </div>
+                    <div class="detail-item">
+                        <dt><span class="material-symbols-outlined" aria-hidden="true">devices</span>Device</dt>
+                        <dd>{{ activity.device_info ?? 'Not recorded' }}</dd>
+                    </div>
+                </dl>
+            </section>
+            <section class="audit-recorded-values" aria-labelledby="activity-changes-title">
+                <h3 id="activity-changes-title" class="detail-section-title">Recorded Changes</h3>
+                @if (activity.previous_values || activity.updated_values) {
+                    <div class="details-grid">
+                        <div class="detail-item">
+                            <h4>Previous values</h4>
+                            @for (entry of activity.previous_values | keyvalue; track entry.key) {
+                                <p>{{ entry.key.replaceAll('_', ' ') | titlecase }} · {{ entry.value | titlecase }}</p>
+                            } @empty { <p>Not recorded</p> }
+                        </div>
+                        <div class="detail-item">
+                            <h4>Updated values</h4>
+                            @for (entry of activity.updated_values | keyvalue; track entry.key) {
+                                <p>{{ entry.key.replaceAll('_', ' ') | titlecase }} · {{ entry.value | titlecase }}</p>
+                            } @empty { <p>Not recorded</p> }
+                        </div>
+                    </div>
+                } @else { <p class="audit-missing-values">No previous or updated values were recorded.</p> }
+            </section>
+
+            <p class="audit-info-note">
+                <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+                <span><strong>Read-only.</strong> Audit records can only be viewed here.</span>
+            </p>
+        </div>
+    }
+
+    <footer class="audit-modal-footer">
+        <button class="primary-btn" type="button" (click)="closeDetails()">
+            <span class="material-symbols-outlined" aria-hidden="true">check</span>
+            Done
+        </button>
+    </footer>
+</dialog>

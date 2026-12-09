@@ -68,7 +68,7 @@ async function update(req, res) {
 
 async function archive(req, res) {
   try {
-    await Parent.archive(req.params.id);
+    if (!await Parent.archive(req.params.id)) return res.status(404).json({ success: false, message: 'Active parent not found.' });
     res.json({ success: true, message: 'Parent archived.' });
   } catch (err) {
     console.error(err);

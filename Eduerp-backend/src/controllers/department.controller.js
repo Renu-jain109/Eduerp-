@@ -83,7 +83,7 @@ async function archive(req, res) {
   try {
     const result = await Department.archive(req.params.id);
     if (result === 'missing') return res.status(404).json({ success: false, message: 'Department not found.' });
-    if (result === 'dependent') return res.status(409).json({ success: false, message: 'Archive or reassign active courses, subjects and faculty before archiving this department.' });
+    if (result === 'dependent') return res.status(409).json({ success: false, message: 'Reassign active students, courses, subjects and faculty before archiving this department.' });
     res.json({ success: true, message: 'Department archived (inactive).' });
   } catch (err) {
     console.error(err);

@@ -1,1 +1,13 @@
-<p>notices works!</p>
+<section>
+  <h1>Notices &amp; Announcements</h1>
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  @if (loading()) { <p role="status">Loading notices…</p> }
+  @else {
+    @for (notice of notices(); track notice.id) {
+      <article><h2>{{ notice.title }}</h2><p>{{ notice.description }}</p>
+        <p>{{ notice.publish_date }} · {{ notice.priority }} @if (readTracking()) { · {{ notice.read_at ? 'Read' : 'Unread' }} }</p>
+        @if (readTracking() && !notice.read_at) { <button type="button" (click)="markRead(notice.id)">Mark as read</button> }
+      </article>
+    } @empty { <p>No announcements are available.</p> }
+  }
+</section>

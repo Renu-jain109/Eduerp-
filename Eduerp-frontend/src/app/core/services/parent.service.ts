@@ -17,6 +17,13 @@ export class ParentService {
   }
 
   get(id: number) { return this.http.get<ParentResult>(`${this.url}/${id}`, { withCredentials: true }); }
+  myChildren() { return this.http.get<{ data: ParentChild[] }>(this.url + '/me/children', { withCredentials:true }); }
+  childAttendance(id: number) {
+    return this.http.get<{ data: ChildAttendance }>(this.url + '/me/children/' + id + '/attendance', { withCredentials:true });
+  }
+  childResults(id: number) {
+    return this.http.get<{ data: ChildResult[] }>(this.url + '/me/children/' + id + '/results', { withCredentials:true });
+  }
 
   create(data: ParentInput) { return this.http.post<ParentResult>(this.url, data, { withCredentials: true }); }
 
@@ -37,8 +44,14 @@ export class ParentService {
   }
 
   getSummary() {
-    return this.http.get<{ success: boolean; data: { totalParents: number; activeParents: number; totalLinkedStudents: number } }>(
+    return this.http.get<{ success: boolean; data: { totalParents: number; activeParents: number; totalLinkedStudents: number; revokedSessions: number } }>(
       `${this.url}/summary`, { withCredentials: true }
     );
   }
 }
+export interface ParentChild {
+  id: number; student_id: string; full_name: string; course_name: string;
+  academic_year: string; semester: string; section: string | null;
+}
+export interface ChildAttendance { sessions:number; records:number; present:number; absent:number; late:number; excused:number; percentage:number | null }
+export interface ChildResult { examination:string; subject:string; marks_obtained:number|null; max_marks:number; attendance_status:string; published_at:string }

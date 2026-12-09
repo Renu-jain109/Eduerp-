@@ -1,0 +1,5 @@
+@if (applicationOwner()) {
+<p class="document-wrapper-actions"><a routerLink="/admin/document-management"><span class="material-symbols-outlined"
+      aria-hidden="true">arrow_back</span> All documents</a></p>
+}
+<app-document-directory [manage]="true" [overview]="true" [initialOwner]="applicationOwner()" />

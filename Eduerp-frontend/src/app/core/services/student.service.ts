@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, EMPTY, expand, map, reduce } from 'rxjs';
 import { API_BASE_URL } from '../api-config';
 import {
-  StudentInput, StudentPage, StudentQuery, StudentResult,
+  AdmissionOptions, StudentInput, StudentPage, StudentQuery, StudentResult,
   Department, Course, AcademicYearRef, SemesterRef, SectionRef, BatchRef
 } from '../models/student.model';
 
@@ -27,13 +27,16 @@ export class StudentService {
     return this.http.get<StudentResult>(`${this.url}/${id}`, { withCredentials: true });
   }
 
-  /**
-   * Get authenticated student's own profile
-   */
   getMyProfile(): Observable<StudentResult> {
     return this.http.get<StudentResult>(`${this.url}/me`, { withCredentials: true });
   }
 
+  admissionOptions(params?: { course_id: string; academic_year_id: string; semester_id: string }) {
+    return this.http.get<{ success: boolean; data: AdmissionOptions }>(
+      `${this.url}/admission-options`, { withCredentials: true, params }
+    );
+  }
+  
   create(data: StudentInput): Observable<StudentResult> {
     return this.http.post<StudentResult>(this.url, data, { withCredentials: true });
   }
@@ -50,9 +53,10 @@ export class StudentService {
     return this.http.post<StudentResult>(`${this.url}/${id}/restore`, null, { withCredentials: true });
   }
 
-  private listAll<T>(resource: string, filters: Record<string, number | string | undefined> = {}): Observable<DropdownPage<T>> {
+  private listAll<T>(resource: string, filters: Record<string, number | string | undefined> = {}, activeOnly = true): Observable<DropdownPage<T>> {
     const getPage = (page: number) => {
-      let params = new HttpParams().set('limit', 100).set('page', page).set('status', 'active');
+      let params = new HttpParams().set('limit', 100).set('page', page);
+      if (activeOnly) params = params.set('status', 'active');
       for (const [key, value] of Object.entries(filters)) if (value !== undefined) params = params.set(key, String(value));
       return this.http.get<DropdownPage<T>>(`${API_BASE_URL}/${resource}`, { params, withCredentials: true }).pipe(map(response => {
         if (!response.success || !Array.isArray(response.data) || !response.pagination || !Number.isInteger(response.pagination.page) || !Number.isInteger(response.pagination.totalPages)) throw new Error('Invalid dropdown response.');
@@ -70,15 +74,15 @@ export class StudentService {
    * Load courses for dropdowns.
    * The courses API uses `departmentId` (camelCase) for the filter parameter — not `department_id`.
    */
-  listCourses(deptId?: number): Observable<DropdownPage<Course>> {
-    return this.listAll<Course>('courses', { departmentId: deptId });
+  listCourses(deptId?: number, activeOnly = true): Observable<DropdownPage<Course>> {
+    return this.listAll<Course>('courses', { departmentId: deptId }, activeOnly);
   }
 
   /**
-   * Load active academic years for dropdowns.
+   * Load active academic years by default. Historical reports can include past years.
    */
-  listAcademicYears(): Observable<DropdownPage<AcademicYearRef>> {
-    return this.listAll<AcademicYearRef>('academic-years');
+  listAcademicYears(activeOnly = true): Observable<DropdownPage<AcademicYearRef>> {
+    return this.listAll<AcademicYearRef>('academic-years', {}, activeOnly);
   }
 
   /**

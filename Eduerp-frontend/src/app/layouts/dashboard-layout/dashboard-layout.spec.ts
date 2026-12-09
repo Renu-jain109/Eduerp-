@@ -23,15 +23,15 @@ describe('DashboardLayout', () => {
     const html = fixture.nativeElement as HTMLElement;
     expect(html.textContent).toContain('Test User');
     expect(html.textContent).toContain('TU');
-    expect(html.textContent).toContain('My Courses');
+    expect(html.textContent).toContain('My Program');
     expect(html.textContent).not.toContain('Departments');
     user.set({ id: 2, name: 'Faculty User', role: 'faculty' }); fixture.detectChanges();
     expect(html.textContent).toContain('My Classes');
     user.set({ id: 3, name: 'Parent User', role: 'parent' }); fixture.detectChanges();
     expect(html.textContent).toContain('My Children');
     user.set({ id: 4, name: 'Admin User', role: 'admin' }); fixture.detectChanges();
-    expect(fixture.componentInstance.sections().length).toBe(8);
-    expect(fixture.componentInstance.sections().reduce((count, section) => count + section.items.length, 0)).toBe(33);
+    expect(fixture.componentInstance.sections().length).toBe(9);
+    expect(fixture.componentInstance.sections().reduce((count, section) => count + section.items.length, 0)).toBe(45);
     const academic = fixture.componentInstance.sections().find(section => section.label === 'ACADEMIC MANAGEMENT')!;
     fixture.componentInstance.toggleGroup(academic); fixture.detectChanges();
     expect(html.textContent).toContain('Departments');
@@ -81,20 +81,31 @@ describe('DashboardLayout', () => {
     component.mobile.set(true); component.toggleSidebar(); expect(component.mobileOpen()).toBe(true);
     component.toggleSidebar(); expect(component.mobileOpen()).toBe(false);
   });
-  it('links implemented guarded pages while leaving phase-two entries unavailable', () => {
+  it('links admin sidebar entries to registered guarded pages', () => {
     user.set({ id: 4, name: 'Admin User', role: 'admin' });
     TestBed.inject(Router).resetConfig(routes);
     const fixture = TestBed.createComponent(DashboardLayout);
     const groups = fixture.componentInstance.sections();
     const items = groups.flatMap(group => group.items);
-    expect(groups.length).toBe(8);
-    expect(items.length).toBe(33);
+    expect(groups.map(group => [group.label, group.items.length])).toEqual([
+      ['OVERVIEW', 2],
+      ['ACADEMIC MANAGEMENT', 10],
+      ['PEOPLE MANAGEMENT', 7],
+      ['ACADEMIC OPERATIONS', 7],
+      ['STUDENT SERVICES', 3],
+      ['FEES & FINANCE', 3],
+      ['COMMUNICATION', 3],
+      ['ANALYTICS & REPORTS', 6],
+      ['SYSTEM & SECURITY', 4],
+    ]);
     const people = groups.find(group => group.label === 'PEOPLE MANAGEMENT')!;
     expect(people.items.map(item => item.label).slice(1, 4)).toEqual(['Faculty', 'Designations', 'Parents']);
     expect(fixture.componentInstance.isAvailable(people.items[2])).toBe(true);
-    expect(items.filter(item => fixture.componentInstance.isAvailable(item)).length).toBeGreaterThanOrEqual(16);
+    expect(items.filter(item => fixture.componentInstance.isAvailable(item))).toHaveLength(45);
     expect(fixture.componentInstance.isAvailable(items.find(item => item.path === '/admin/activity-history')!)).toBe(true);
-    expect(fixture.componentInstance.isAvailable(items.find(item => item.path === '/admin/roles-permissions')!)).toBe(false);
+    expect(fixture.componentInstance.isAvailable(items.find(item => item.path === '/admin/roles-permissions')!)).toBe(true);
+    expect(groups.find(group => group.label === 'SYSTEM & SECURITY')?.items.map(item => item.path))
+      .toContain('/admin/roles-permissions');
     for (const item of items.filter(item => fixture.componentInstance.isAvailable(item))) {
       const route = routes.find(candidate => '/' + candidate.path === item.path);
       expect(route?.data?.['role']).toBe('admin');
@@ -176,16 +187,28 @@ describe('DashboardLayout', () => {
     }
   });
 
-  it('keeps notifications honest and displays the authenticated profile', () => {
+  it('loads the notification bell feed and keeps the authenticated profile', () => {
     const fixture = TestBed.createComponent(DashboardLayout);
+    const http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     const html = fixture.nativeElement as HTMLElement;
     html.querySelector<HTMLButtonElement>('.notification')!.click();
     fixture.detectChanges();
-    expect(html.querySelector('.notice-popover')?.textContent).toContain('not available yet');
+    http.expectOne(req => req.url.endsWith('/notifications') && req.params.get('limit') === '6')
+      .flush({ success: true, data: [
+        { id: 'event:3', category: 'event', title: 'Fee reminder', message: 'Semester fee is due.', created_at: '2026-01-02T10:00:00Z', read_at: null, navigation_path: null },
+        { id: 'notice:1', category: 'notice', title: 'Welcome', message: 'Welcome to EduERP.', created_at: '2026-01-01T09:00:00Z', read_at: '2026-01-01T09:30:00Z', navigation_path: null },
+      ], total: 2, unread_count: 1 });
+    fixture.detectChanges();
+    expect(html.querySelector('.notification-badge')?.textContent).toContain('1');
+    expect(html.querySelector('.notification-popover')?.textContent).toContain('Fee reminder');
+    html.querySelector<HTMLButtonElement>('.notification-item')!.click();
+    http.expectOne(req => req.url.endsWith('/notifications/event/3/read')).flush({ success: true });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.navbarNotificationUnread()).toBe(0);
     html.querySelector<HTMLButtonElement>('.profile-button')!.click();
     fixture.detectChanges();
-    expect(html.querySelector('.notice-popover')).toBeNull();
+    expect(html.querySelector('.notification-popover')).toBeNull();
     expect(html.querySelector('.profile-menu')?.textContent).toContain('Test User');
     expect(html.querySelector('.profile-menu')?.textContent).toContain('Sign out');
   });
