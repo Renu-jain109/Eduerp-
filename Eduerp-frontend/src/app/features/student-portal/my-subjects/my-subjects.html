@@ -1,1 +1,182 @@
-<p>my-subjects works!</p>
+<div class="my-subjects">
+  <!-- Loading State -->
+  @if (state().loading) {
+    <div class="loading-container">
+      <div class="spinner"></div>
+      <p>Loading your subjects...</p>
+    </div>
+  } @else if (state().error) {
+    <div class="error-container">
+      <span class="material-symbols-outlined" aria-hidden="true">error_outline</span>
+      <h2>Unable to load subjects</h2>
+      <p>{{ state().error }}</p>
+      <button type="button" class="retry-btn" (click)="retry()">
+        <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+        Try Again
+      </button>
+    </div>
+  } @else {
+    <div class="subjects-content">
+      <!-- Header -->
+      <section class="subjects-header">
+        <div class="header-text">
+          <h1>My Subjects</h1>
+          <p>Your enrolled subjects for this semester</p>
+        </div>
+      </section>
+
+      <!-- Summary Cards -->
+      <section class="summary-cards">
+        <div class="summary-card">
+          <span class="material-symbols-outlined" aria-hidden="true">library_books</span>
+          <div class="card-content">
+            <div class="card-label">Total Subjects</div>
+            <div class="card-value">{{ filteredSubjects().length }}</div>
+          </div>
+        </div>
+        <div class="summary-card">
+          <span class="material-symbols-outlined" aria-hidden="true">check_box</span>
+          <div class="card-content">
+            <div class="card-label">Core Subjects</div>
+            <div class="card-value">{{ coreSubjects() }}</div>
+          </div>
+        </div>
+        <div class="summary-card">
+          <span class="material-symbols-outlined" aria-hidden="true">star</span>
+          <div class="card-content">
+            <div class="card-label">Elective Subjects</div>
+            <div class="card-value">{{ electiveSubjects() }}</div>
+          </div>
+        </div>
+        <div class="summary-card">
+          <span class="material-symbols-outlined" aria-hidden="true">school</span>
+          <div class="card-content">
+            <div class="card-label">Total Credits</div>
+            <div class="card-value">{{ totalCredits() }}</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Search and Filter -->
+      <section class="search-filter-section">
+        <div class="search-box">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input
+            type="text"
+            placeholder="Search by subject name or code..."
+            [value]="searchQuery()"
+            (input)="searchQuery.set($event.target.value)"
+          />
+          @if (searchQuery()) {
+            <button type="button" class="clear-btn" (click)="searchQuery.set('')">
+              <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </button>
+          }
+        </div>
+
+        <div class="filter-buttons">
+          <button
+            type="button"
+            class="filter-btn"
+            [class.active]="filterType() === 'all'"
+            (click)="filterType.set('all')"
+          >
+            All Types
+          </button>
+          <button
+            type="button"
+            class="filter-btn"
+            [class.active]="filterType() === 'theory'"
+            (click)="filterType.set('theory')"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">lecture</span>
+            Theory
+          </button>
+          <button
+            type="button"
+            class="filter-btn"
+            [class.active]="filterType() === 'practical'"
+            (click)="filterType.set('practical')"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">build</span>
+            Practical
+          </button>
+          <button
+            type="button"
+            class="filter-btn"
+            [class.active]="filterType() === 'theory_practical'"
+            (click)="filterType.set('theory_practical')"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">integration_instructions</span>
+            Both
+          </button>
+        </div>
+      </section>
+
+      <!-- Subjects List -->
+      @if (filteredSubjects().length > 0) {
+        <section class="subjects-list">
+          @for (subject of filteredSubjects(); track subject.id) {
+            <div class="subject-card">
+              <div class="subject-header">
+                <div class="subject-code-name">
+                  <div class="subject-code">{{ subject.code }}</div>
+                  <div class="subject-name">{{ subject.name }}</div>
+                </div>
+                <div class="subject-badges">
+                  <span class="type-badge" [style.background-color]="getSubjectTypeBackground(subject.subject_type)" [style.color]="getSubjectTypeColor(subject.subject_type)">
+                    {{ getSubjectTypeLabel(subject.subject_type) }}
+                  </span>
+                  <span class="classification-badge" [style.background-color]="'#e7d4ff'" [style.color]="getSubjectClassificationColor(subject.is_elective)">
+                    {{ getSubjectClassification(subject) }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="subject-details">
+                <div class="detail-item">
+                  <span class="label">Credits</span>
+                  <span class="value">{{ subject.credits }}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="label">Type</span>
+                  <span class="value">{{ getSubjectTypeLabel(subject.subject_type) }}</span>
+                </div>
+                @if (subject.faculty_name) {
+                  <div class="detail-item">
+                    <span class="label">Faculty</span>
+                    <span class="value">{{ subject.faculty_name }}</span>
+                  </div>
+                } @else {
+                  <div class="detail-item">
+                    <span class="label">Faculty</span>
+                    <span class="value unavailable">Not assigned yet</span>
+                  </div>
+                }
+                @if (subject.section_name) {
+                  <div class="detail-item">
+                    <span class="label">Section</span>
+                    <span class="value">{{ subject.section_name }}</span>
+                  </div>
+                }
+              </div>
+
+              <div class="subject-footer">
+                <button type="button" class="detail-btn" disabled title="Subject details coming soon">
+                  <span class="material-symbols-outlined" aria-hidden="true">info</span>
+                  Details
+                </button>
+              </div>
+            </div>
+          }
+        </section>
+      } @else {
+        <section class="empty-state">
+          <span class="material-symbols-outlined" aria-hidden="true">library_books</span>
+          <h2>No subjects found</h2>
+          <p>No subjects match your search criteria. Try adjusting your filters.</p>
+        </section>
+      }
+    </div>
+  }
+</div>

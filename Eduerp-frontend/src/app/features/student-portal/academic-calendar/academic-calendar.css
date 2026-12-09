@@ -1,0 +1,499 @@
+.academic-calendar {
+  padding: 2rem;
+  background: linear-gradient(135deg, #f8f1ff 0%, #faf9ff 100%);
+  min-height: 100vh;
+}
+
+/* Loading & Error States */
+.loading-container, .error-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  min-height: 60vh;
+  color: #666;
+}
+
+.spinner {
+  width: 40px;
+  height: 40px;
+  border: 4px solid #f0f0f0;
+  border-top-color: #8b39ef;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.error-container {
+  gap: 1.5rem;
+}
+
+.error-container .material-symbols-outlined {
+  font-size: 3rem;
+  color: #d84a3d;
+}
+
+.error-container h2 {
+  color: #333;
+  margin: 0;
+}
+
+.retry-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.5rem;
+  background: #8b39ef;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: background 0.2s ease;
+}
+
+.retry-btn:hover {
+  background: #7a2fd9;
+}
+
+/* Calendar Content */
+.calendar-content {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+/* Header */
+.calendar-header {
+  background: linear-gradient(135deg, #8b39ef 0%, #bb8af7 100%);
+  color: white;
+  padding: 2rem;
+  border-radius: 12px;
+  margin-bottom: 2rem;
+  box-shadow: 0 8px 24px rgba(139, 57, 239, 0.15);
+}
+
+.calendar-header h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  margin: 0 0 0.5rem 0;
+  letter-spacing: -0.5px;
+}
+
+.calendar-header p {
+  font-size: 0.95rem;
+  opacity: 0.9;
+  margin: 0;
+}
+
+/* Year Overview */
+.year-overview {
+  margin-bottom: 2rem;
+}
+
+.year-card {
+  background: white;
+  padding: 2rem;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  border: 1px solid #f0f0f0;
+  text-align: center;
+}
+
+.year-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #999;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 0.5rem;
+}
+
+.year-name {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #8b39ef;
+  margin-bottom: 1rem;
+}
+
+.year-dates {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  font-size: 0.95rem;
+  color: #666;
+}
+
+.separator {
+  color: #ddd;
+  margin: 0 0.5rem;
+}
+
+/* Semester Timeline */
+.semester-timeline {
+  background: white;
+  padding: 2rem;
+  border-radius: 12px;
+  margin-bottom: 2rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  border: 1px solid #f0f0f0;
+}
+
+.timeline-header,
+.events-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 2px solid #f0f0f0;
+}
+
+.timeline-header .material-symbols-outlined,
+.events-header .material-symbols-outlined {
+  font-size: 1.5rem;
+  color: #8b39ef;
+}
+
+.timeline-header h2,
+.events-header h2 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #333;
+  margin: 0;
+}
+
+/* Timeline Container */
+.timeline-container {
+  position: relative;
+  padding-left: 2rem;
+}
+
+.timeline-container::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(180deg, #8b39ef, #bb8af7, #e7d4ff);
+}
+
+.timeline-item {
+  position: relative;
+  margin-bottom: 2rem;
+  display: flex;
+  gap: 1.5rem;
+}
+
+.timeline-item:last-child {
+  margin-bottom: 0;
+}
+
+.timeline-marker {
+  position: absolute;
+  left: -16px;
+  top: 2px;
+  width: 18px;
+  height: 18px;
+  background: white;
+  border: 3px solid #8b39ef;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(139, 57, 239, 0.1);
+}
+
+.timeline-content {
+  flex: 1;
+  padding: 1rem;
+  background: #f9f7ff;
+  border-radius: 8px;
+  border-left: 3px solid #8b39ef;
+}
+
+.semester-label {
+  font-weight: 700;
+  color: #333;
+  margin-bottom: 0.5rem;
+  font-size: 1rem;
+}
+
+.semester-dates {
+  display: flex;
+  gap: 1.5rem;
+  margin-bottom: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.start-date,
+.end-date {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: #666;
+}
+
+.start-date .material-symbols-outlined,
+.end-date .material-symbols-outlined {
+  font-size: 1rem;
+  color: #8b39ef;
+}
+
+.semester-duration {
+  font-size: 0.8rem;
+  color: #999;
+  font-weight: 600;
+}
+
+/* Events Section */
+.events-section {
+  background: white;
+  padding: 2rem;
+  border-radius: 12px;
+  margin-bottom: 2rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  border: 1px solid #f0f0f0;
+}
+
+.events-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.event-item {
+  display: flex;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  background: #f9f7ff;
+  border-radius: 8px;
+  border-left: 4px solid #8b39ef;
+  transition: all 0.2s ease;
+}
+
+.event-item:hover {
+  background: #f0ebff;
+  transform: translateX(4px);
+}
+
+.event-item.today {
+  border-left-color: #f59e0b;
+  background: #fffbeb;
+}
+
+.event-item.today:hover {
+  background: #fef3c7;
+}
+
+.event-item.upcoming {
+  border-left-color: #8b39ef;
+}
+
+.event-item.past {
+  border-left-color: #bbb;
+  background: #f3f4f6;
+  opacity: 0.7;
+}
+
+.event-date {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 60px;
+  padding: 0.75rem;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  flex-shrink: 0;
+}
+
+.date-day {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #8b39ef;
+  line-height: 1;
+}
+
+.date-month {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #999;
+  margin-top: 0.25rem;
+  text-transform: uppercase;
+}
+
+.event-info {
+  flex: 1;
+}
+
+.event-title {
+  font-weight: 700;
+  color: #333;
+  margin-bottom: 0.5rem;
+}
+
+.event-status {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #666;
+}
+
+.event-status.today {
+  color: #f59e0b;
+}
+
+.event-status.upcoming {
+  color: #8b39ef;
+}
+
+.event-status.past {
+  color: #999;
+}
+
+/* Empty Events */
+.empty-events {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 2rem;
+  color: #999;
+  text-align: center;
+  min-height: 150px;
+}
+
+.empty-events .material-symbols-outlined {
+  font-size: 2.5rem;
+  opacity: 0.5;
+}
+
+.empty-events p {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+/* Calendar Notice */
+.calendar-notice {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  padding: 1.5rem;
+  background: #e7d4ff;
+  border-radius: 8px;
+  color: #8b39ef;
+  border-left: 4px solid #8b39ef;
+}
+
+.calendar-notice .material-symbols-outlined {
+  font-size: 1.5rem;
+  flex-shrink: 0;
+}
+
+.calendar-notice p {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .academic-calendar {
+    padding: 1rem;
+  }
+
+  .calendar-header {
+    padding: 1.5rem;
+  }
+
+  .calendar-header h1 {
+    font-size: 1.5rem;
+  }
+
+  .year-card {
+    padding: 1.5rem;
+  }
+
+  .year-name {
+    font-size: 1.5rem;
+  }
+
+  .timeline-header h2,
+  .events-header h2 {
+    font-size: 1rem;
+  }
+
+  .timeline-container {
+    padding-left: 1.5rem;
+  }
+
+  .timeline-marker {
+    left: -13px;
+  }
+
+  .timeline-content {
+    padding: 1rem;
+  }
+
+  .event-item {
+    gap: 1rem;
+    padding: 1rem;
+  }
+
+  .event-title {
+    font-size: 0.95rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .calendar-header {
+    padding: 1rem;
+  }
+
+  .calendar-header h1 {
+    font-size: 1.3rem;
+  }
+
+  .calendar-header p {
+    font-size: 0.85rem;
+  }
+
+  .year-dates {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .semester-dates {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .timeline-container {
+    padding-left: 1rem;
+  }
+
+  .timeline-marker {
+    left: -11px;
+    width: 16px;
+    height: 16px;
+    border-width: 2px;
+  }
+
+  .event-date {
+    min-width: 50px;
+    padding: 0.5rem;
+  }
+
+  .date-day {
+    font-size: 1rem;
+  }
+
+  .event-item {
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+}

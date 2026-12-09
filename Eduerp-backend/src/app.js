@@ -3,11 +3,25 @@ const cors = require('cors');
 const helmet = require('helmet');
 const app = express();
 app.use(helmet());
-const allowedOrigin = process.env.FRONTEND_ORIGIN || 'http://localhost:4200';
-app.use(cors({ origin: allowedOrigin, credentials: true, exposedHeaders: ['Retry-After'] }));
+const allowedOrigins = [
+  process.env.FRONTEND_ORIGIN || 'http://localhost:4200',
+  'http://localhost:4200',
+  'http://127.0.0.1:4200',
+  'http://localhost:4500'
+];
+
+app.use(cors({
+  origin: allowedOrigins,
+  credentials: true,
+  exposedHeaders: ['Retry-After'],
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+}));
 app.use('/api/auth', (req, res, next) => {
   res.set('Cache-Control', 'no-store');
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.get('origin') !== allowedOrigin) return res.status(403).json({ success: false, message: 'Invalid origin.' });
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !allowedOrigins.includes(req.get('origin'))) {
+    return res.status(403).json({ success: false, message: 'Invalid origin.' });
+  }
   next();
 });
 app.use(express.json({ limit: '16kb' }));
@@ -17,6 +31,7 @@ app.get('/api/health', (req, res) => res.json({ success: true, message: 'EduERP 
 app.use('/api/auth', require('./routes/auth.routes'));
 app.use('/api/dashboard', require('./routes/dashboard.routes'));
 app.use('/api/search', require('./routes/search.routes'));
+app.use('/api/student-portal', require('./routes/studentPortal.routes'));
 app.use('/api/sections', require('./routes/section.routes'));
 app.use('/api/batches', require('./routes/batch.routes'));
 app.use('/api/subjects', require('./routes/subject.routes'));

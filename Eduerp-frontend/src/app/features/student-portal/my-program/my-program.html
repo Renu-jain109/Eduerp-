@@ -1,1 +1,219 @@
-<p>my-program works!</p>
+<div class="my-program">
+  <!-- Loading State -->
+  @if (state().loading) {
+  <div class="loading-container">
+    <div class="spinner"></div>
+    <p>Loading your program details...</p>
+  </div>
+  } @else if (state().error) {
+  <div class="error-container">
+    <span class="material-symbols-outlined" aria-hidden="true">error_outline</span>
+    <h2>Unable to load program</h2>
+    <p>{{ state().error }}</p>
+    <button type="button" class="retry-btn" (click)="retry()">
+      <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+      Try Again
+    </button>
+  </div>
+  } @else if (state().student && state().curriculum) {
+  <div class="program-content">
+    <!-- Header -->
+    <section class="program-header">
+      <div class="header-content">
+        <h1>{{ state().student?.course_name }}</h1>
+        <p class="program-code">{{ state().student?.department_name }}</p>
+      </div>
+      <div class="header-badge">
+        <span class="material-symbols-outlined" aria-hidden="true">school</span>
+        <span>Academic Program</span>
+      </div>
+    </section>
+
+    <!-- Program Overview -->
+    <section class="program-overview">
+      <div class="overview-card">
+        <div class="card-label">Academic Year</div>
+        <div class="card-value">{{ state().student?.academic_year_name }}</div>
+      </div>
+      <div class="overview-card">
+        <div class="card-label">Department</div>
+        <div class="card-value">{{ state().student?.department_name }}</div>
+      </div>
+      <div class="overview-card">
+        <div class="card-label">Current Semester</div>
+        <div class="card-value">{{ state().student?.semester_name }}</div>
+      </div>
+      <div class="overview-card">
+        <div class="card-label">Total Semesters</div>
+        <div class="card-value">{{ semestersList().length }}</div>
+      </div>
+    </section>
+
+    <!-- Credits Overview -->
+    <section class="credits-overview">
+      <div class="credits-card">
+        <div class="credits-header">
+          <span class="material-symbols-outlined" aria-hidden="true">stars</span>
+          <h2>Credits Overview</h2>
+        </div>
+        <div class="credits-grid">
+          <div class="credit-stat">
+            <div class="stat-label">Core Credits</div>
+            <div class="stat-value">{{ state().curriculum?.summary?.total_core_credits || 0 }}</div>
+          </div>
+          <div class="credit-stat">
+            <div class="stat-label">Elective Credits</div>
+            <div class="stat-value">{{ state().curriculum?.summary?.total_elective_credits || 0 }}</div>
+          </div>
+          <div class="credit-stat total">
+            <div class="stat-label">Total Required</div>
+            <div class="stat-value">{{ totalCredits() }}</div>
+          </div>
+          <div class="credit-stat">
+            <div class="stat-label">Credits Earned</div>
+            <div class="stat-value earned">{{ creditsEarned() }}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Progress Indicator -->
+      <div class="progress-card">
+        <div class="progress-header">
+          <span class="material-symbols-outlined" aria-hidden="true">trending_up</span>
+          <h2>Academic Progress</h2>
+        </div>
+        <div class="progress-container">
+          <div class="progress-circle">
+            <svg viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="50" fill="none" stroke="#f0f0f0" stroke-width="8" />
+              <circle cx="60" cy="60" r="50" fill="none" [style.stroke]="getProgressColor(progressPercentage())"
+                stroke-width="8" stroke-dasharray="314.159"
+                [style.stroke-dashoffset.px]="314.159 * (1 - progressPercentage() / 100)" transform="rotate(-90 60 60)"
+                style="transition: stroke-dashoffset 0.3s ease;" />
+            </svg>
+            <div class="progress-text">
+              <span class="progress-value">{{ progressPercentage() }}%</span>
+              <span class="progress-label">Complete</span>
+            </div>
+          </div>
+          <div class="progress-details">
+            <p>{{ creditsEarned() }} credits earned of {{ totalCredits() }} required</p>
+            <p class="progress-status" [style.color]="getProgressColor(progressPercentage())">
+              On track for program completion
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Curriculum Roadmap -->
+    <section class="curriculum-section">
+      <div class="section-header">
+        <span class="material-symbols-outlined" aria-hidden="true">map</span>
+        <h2>Curriculum Roadmap</h2>
+      </div>
+
+      <div class="roadmap-container">
+        @for (semester of semestersList(); track semester.id; let i = $index) {
+        <div class="semester-block" [class]="getSemesterStatus(i)">
+          <div class="semester-marker" [class]="getSemesterStatus(i)">
+            <span class="material-symbols-outlined" aria-hidden="true">
+              {{ getSemesterStatus(i) === 'completed' ? 'check_circle' : (getSemesterStatus(i) === 'current' ? 'circle'
+              : 'schedule') }}
+            </span>
+          </div>
+
+          <div class="semester-content">
+            <div class="semester-title">
+              <span class="semester-name">{{ semester.name }}</span>
+              @if (getSemesterStatus(i) === 'current') {
+              <span class="current-badge">Current</span>
+              }
+            </div>
+
+            <div class="subjects-summary">
+              <div class="subject-count">
+                <span class="material-symbols-outlined" aria-hidden="true">library_books</span>
+                <span>{{ semester.core_subjects + semester.elective_subjects }} subjects</span>
+              </div>
+              <div class="credits-breakdown">
+                <span class="core-credits">
+                  <span class="label">Core:</span>
+                  <span class="value">{{ semester.core_credits || 0 }}</span>
+                </span>
+                <span class="elective-credits">
+                  <span class="label">Elective:</span>
+                  <span class="value">{{ semester.elective_credits || 0 }}</span>
+                </span>
+              </div>
+            </div>
+
+            @if (getSemesterStatus(i) === 'upcoming') {
+            <div class="semester-info">
+              Start date: {{ semester.start_date || 'TBA' }}
+            </div>
+            }
+          </div>
+
+          @if (i < semestersList().length - 1) { <div class="roadmap-connector">
+        </div>
+        }
+      </div>
+      }
+  </div>
+  </section>
+
+  <!-- Subject Classification -->
+  <section class="classification-section">
+    <div class="section-header">
+      <span class="material-symbols-outlined" aria-hidden="true">category</span>
+      <h2>Subject Classification</h2>
+    </div>
+
+    <div class="classification-grid">
+      <div class="classification-card">
+        <div class="classification-icon core">
+          <span class="material-symbols-outlined" aria-hidden="true">check_box</span>
+        </div>
+        <div class="classification-info">
+          <h3>Core Subjects</h3>
+          <p>Mandatory subjects for all students</p>
+          <div class="classification-count">
+            {{ semestersList().reduce((sum, s) => sum + s.core_subjects, 0) }} subjects
+          </div>
+        </div>
+      </div>
+
+      <div class="classification-card">
+        <div class="classification-icon elective">
+          <span class="material-symbols-outlined" aria-hidden="true">star</span>
+        </div>
+        <div class="classification-info">
+          <h3>Elective Subjects</h3>
+          <p>Optional subjects for specialization</p>
+          <div class="classification-count">
+            {{ semestersList().reduce((sum, s) => sum + s.elective_subjects, 0) }} subjects
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Action Buttons -->
+  <section class="program-actions">
+    <button type="button" class="action-btn primary" disabled title="Download coming soon">
+      <span class="material-symbols-outlined" aria-hidden="true">download</span>
+      Download Curriculum
+    </button>
+    <button type="button" class="action-btn secondary" disabled title="Print coming soon">
+      <span class="material-symbols-outlined" aria-hidden="true">print</span>
+      Print Program
+    </button>
+    <a href="/student/my-subjects" class="action-btn secondary">
+      <span class="material-symbols-outlined" aria-hidden="true">library_books</span>
+      View My Subjects
+    </a>
+  </section>
+</div>
+}
+</div>

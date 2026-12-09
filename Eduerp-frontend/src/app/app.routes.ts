@@ -12,7 +12,7 @@ export const routes: Routes = [
     { path: 'student/login', component: Login, data: { role: 'student' } },
     { path: 'faculty/login', component: Login, data: { role: 'faculty' } },
     { path: 'parent/login', component: Login, data: { role: 'parent' } },
-    { path: 'admin/login', component: AdminLogin },
+    { path: 'admin', component: AdminLogin },
     { path: 'admin/departments', component: DashboardLayout, canActivate: [authGuard], data: { role: 'admin' }, children: [{ path: '', loadComponent: () => import('./features/departments/departments').then(m => m.Departments), data: { title: 'departments' } }] },
     { path: 'admin/courses', component: DashboardLayout, canActivate: [authGuard], data: { role: 'admin' }, children: [{ path: '', loadComponent: () => import('./features/courses/courses').then(m => m.Courses), data: { title: 'courses' } }] },
     { path: 'admin/semesters', component: DashboardLayout, canActivate: [authGuard], data: { role: 'admin' }, children: [{ path: '', loadComponent: () => import('./features/semesters/semesters').then(m => m.Semesters), data: { title: 'semesters' } }] },
@@ -34,6 +34,7 @@ export const routes: Routes = [
     { path: 'faculty/my-subjects', component: DashboardLayout, canActivate: [authGuard], data: { role: 'faculty' }, children: [{ path: '', loadComponent: () => import('./features/faculty-portal/my-subjects/my-subjects').then(m => m.MySubjects), data: { title: 'My Subjects & Syllabus Hub' } }] },
     // Student Portal Routes - All 19 routes with lazy loading
     { path: 'student/dashboard', component: DashboardLayout, canActivate: [authGuard], data: { role: 'student' }, children: [{ path: '', loadComponent: () => import('./features/dashboard/student-dashboard/student-dashboard').then(m => m.StudentDashboard), data: { title: 'Dashboard' } }] },
+    { path: 'student/my-profile', component: DashboardLayout, canActivate: [authGuard], data: { role: 'student' }, children: [{ path: '', loadComponent: () => import('./features/student-portal/my-profile/my-profile').then(m => m.MyProfile), data: { title: 'My Profile' } }] },
     { path: 'student/my-program', component: DashboardLayout, canActivate: [authGuard], data: { role: 'student' }, children: [{ path: '', loadComponent: () => import('./features/student-portal/my-program/my-program').then(m => m.MyProgram), data: { title: 'My Program' } }] },
     { path: 'student/my-subjects', component: DashboardLayout, canActivate: [authGuard], data: { role: 'student' }, children: [{ path: '', loadComponent: () => import('./features/student-portal/my-subjects/my-subjects').then(m => m.MySubjects), data: { title: 'My Subjects' } }] },
     { path: 'student/my-timetable', component: DashboardLayout, canActivate: [authGuard], data: { role: 'student' }, children: [{ path: '', loadComponent: () => import('./features/student-portal/my-timetable/my-timetable').then(m => m.MyTimetable), data: { title: 'My Timetable' } }] },

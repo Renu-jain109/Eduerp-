@@ -1,1 +1,386 @@
-<p>student-dashboard works!</p>
+<div class="student-dashboard">
+  <!-- Loading State -->
+  @if (state().loading) {
+  <div class="loading-container">
+    <div class="spinner"></div>
+    <p>Loading your dashboard...</p>
+  </div>
+  } @else {
+  <!-- ============ WELCOME HERO BANNER ============ -->
+  <section class="hero-banner">
+    <div class="hero-main">
+      <div class="hero-info">
+        <h1>Student Dashboard</h1>
+        @if (hasProfile()) {
+        <p class="hero-subtitle">
+          Welcome back, {{ auth.user()?.name }}
+          @if (state().student?.course_name) {
+          · {{ state().student?.course_name }}
+          }
+          @if (currentSemesterInfo()?.number) {
+          · Semester {{ currentSemesterInfo()!.number }}
+          }
+        </p>
+        } @else {
+        <p class="hero-subtitle">Your account has no active student profile.</p>
+        }
+      </div>
+      <div class="hero-illustration" aria-hidden="true"></div>
+    </div>
+
+    <div class="hero-quick" aria-label="Quick actions">
+      <div class="hero-quick-head">
+        <span class="material-symbols-outlined" aria-hidden="true">bolt</span>
+        <strong>Quick Actions</strong>
+      </div>
+      <div class="hero-quick-grid">
+        <button type="button" class="hero-btn" (click)="navigateTo('/student/examinations')">
+          <span class="material-symbols-outlined" aria-hidden="true">badge</span>
+          <span class="hero-btn-label">Admit Card</span>
+        </button>
+        <button type="button" class="hero-btn" (click)="navigateTo('/student/examinations')">
+          <span class="material-symbols-outlined" aria-hidden="true">description</span>
+          <span class="hero-btn-label">Examinations</span>
+        </button>
+        <button type="button" class="hero-btn" (click)="navigateTo('/student/academic-requests')">
+          <span class="material-symbols-outlined" aria-hidden="true">assignment_add</span>
+          <span class="hero-btn-label">Raise Request</span>
+          @if (!hasProfile()) {
+          <small class="hero-btn-sub">Unavailable</small>
+          }
+        </button>
+        <button type="button" class="hero-btn" (click)="navigateTo('/student/my-documents')">
+          <span class="material-symbols-outlined" aria-hidden="true">folder</span>
+          <span class="hero-btn-label">My Documents</span>
+          @if (!hasProfile()) {
+          <small class="hero-btn-sub">Unavailable</small>
+          }
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SUMMARY CARDS ============ -->
+  <section class="summary-cards">
+    <article class="summary-card">
+      <div class="summary-icon">
+        <span class="material-symbols-outlined" aria-hidden="true">calendar_today</span>
+      </div>
+      <div class="summary-copy">
+        <span class="summary-label">Attendance</span>
+        @if (attendancePercentage() !== null) {
+        <strong class="summary-value">{{ attendancePercentage() }}%</strong>
+        <small>{{ state().attendance?.present }} present · {{ state().attendance?.absent }} absent</small>
+        } @else {
+        <strong class="summary-value">Unavailable</strong>
+        <small>No attendance percentage</small>
+        }
+      </div>
+    </article>
+
+    <article class="summary-card">
+      <div class="summary-icon">
+        <span class="material-symbols-outlined" aria-hidden="true">workspace_premium</span>
+      </div>
+      <div class="summary-copy">
+        <span class="summary-label">Results &amp; Grades</span>
+        <strong class="summary-value">Unavailable</strong>
+        <small>CGPA and SGPA</small>
+      </div>
+    </article>
+
+    <article class="summary-card">
+      <div class="summary-icon">
+        <span class="material-symbols-outlined" aria-hidden="true">assignment</span>
+      </div>
+      <div class="summary-copy">
+        <span class="summary-label">Assignments</span>
+        <strong class="summary-value">Unavailable</strong>
+        <small>Submissions and due dates</small>
+      </div>
+    </article>
+
+    <article class="summary-card">
+      <div class="summary-icon">
+        <span class="material-symbols-outlined" aria-hidden="true">account_balance_wallet</span>
+      </div>
+      <div class="summary-copy">
+        <span class="summary-label">My Fees</span>
+        <strong class="summary-value">Unavailable</strong>
+        <small>Outstanding and paid fees</small>
+      </div>
+    </article>
+
+    <article class="summary-card">
+      <div class="summary-icon">
+        <span class="material-symbols-outlined" aria-hidden="true">layers</span>
+      </div>
+      <div class="summary-copy">
+        <span class="summary-label">Credits Progress</span>
+        @if (progressPercentage() !== null) {
+        <strong class="summary-value">{{ progressPercentage() }}%</strong>
+        <small>{{ creditsEarned() }} / {{ creditsTotal() }} credits</small>
+        } @else {
+        <strong class="summary-value">Unavailable</strong>
+        <small>Earned and required credits</small>
+        }
+      </div>
+    </article>
+  </section>
+
+  <!-- ============ ROW 1 ============ -->
+  <section class="dashboard-row row-1">
+    <!-- Today's Timetable -->
+    <article class="dashboard-card timetable-card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <span class="material-symbols-outlined card-title-icon" aria-hidden="true">calendar_today</span>
+          <div>
+            <h2>Today's Timetable</h2>
+            <p class="card-subtitle">{{ now() | date:'EEEE, d MMMM' }}</p>
+          </div>
+        </div>
+        <a class="view-link" routerLink="/student/my-timetable">Full Timetable →</a>
+      </div>
+      @if (state().timetableToday.length > 0) {
+      <div class="timetable-list">
+        @for (slot of state().timetableToday; track slot.id) {
+        <div class="timetable-item" [class.ongoing]="getSlotStatus(slot) === 'ongoing'"
+          [class.completed]="getSlotStatus(slot) === 'completed'">
+          <div class="time-slot">
+            <span class="time-start">{{ slot.start_time }}</span>
+            <span class="time-end">{{ slot.end_time }}</span>
+          </div>
+          <span class="timeline-dot" [class.ongoing]="getSlotStatus(slot) === 'ongoing'"
+            [class.completed]="getSlotStatus(slot) === 'completed'"></span>
+          <div class="slot-details">
+            <div class="slot-subject">{{ slot.subject_name }}</div>
+            <div class="slot-info">
+              <span class="type" [class.theory]="slot.session_type === 'theory'"
+                [class.practical]="slot.session_type === 'practical'">{{ slot.session_type | titlecase }}</span>
+              @if (slot.room) { <span class="room">{{ slot.room }}</span> }
+              <span class="slot-status" [class.ongoing]="getSlotStatus(slot) === 'ongoing'"
+                [class.completed]="getSlotStatus(slot) === 'completed'"
+                [class.upcoming]="getSlotStatus(slot) === 'upcoming'">{{ getSlotStatus(slot) | titlecase }}</span>
+            </div>
+          </div>
+        </div>
+        }
+      </div>
+      } @else {
+      <div class="empty-state">
+        <p>No classes scheduled for today.</p>
+      </div>
+      }
+    </article>
+
+    <!-- Attendance Overview -->
+    <article class="dashboard-card attendance-card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <h2>Attendance Overview</h2>
+        </div>
+        <div class="semester-pill">
+          <span>All semesters</span>
+          <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+        </div>
+      </div>
+      @if (attendancePercentage() !== null) {
+      <div class="donut-wrap">
+        <svg viewBox="0 0 120 120" class="donut">
+          <circle cx="60" cy="60" r="50" fill="none" stroke="#efe7fb" stroke-width="12" />
+          <circle cx="60" cy="60" r="50" fill="none" stroke="#8b39ef" stroke-width="12" stroke-linecap="round"
+            stroke-dasharray="314.159" [style.stroke-dashoffset.px]="314.159 * (1 - attendancePercentage()! / 100)"
+            transform="rotate(-90 60 60)" />
+        </svg>
+        <div class="donut-text">
+          <strong>{{ attendancePercentage() }}%</strong>
+          <span [class.good]="attendanceStatus() === 'good'" [class.fair]="attendanceStatus() === 'fair'"
+            [class.poor]="attendanceStatus() === 'poor'">{{ attendanceStatus() | titlecase }}</span>
+        </div>
+      </div>
+      <div class="attendance-legend">
+        <div><span class="legend-dot present"></span>{{ state().attendance?.present ?? 0 }} Present</div>
+        <div><span class="legend-dot absent"></span>{{ state().attendance?.absent ?? 0 }} Absent</div>
+      </div>
+      } @else {
+      <div class="empty-state">
+        <p>No attendance has been recorded for this selection.</p>
+      </div>
+      }
+    </article>
+
+    <!-- Academic Performance -->
+    <article class="dashboard-card performance-card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <span class="material-symbols-outlined card-title-icon" aria-hidden="true">trending_up</span>
+          <h2>Academic Performance</h2>
+        </div>
+        <a class="view-link" routerLink="/student/results-grades">Results →</a>
+      </div>
+      @if (state().curriculum?.semesters?.length) {
+      <div class="semester-graph">
+        @for (sem of state().curriculum!.semesters!; track sem.id) {
+        <div class="graph-bar-wrap">
+          <div class="graph-bar" [class.current]="state().student && sem.id === state().student!.semester_id"
+            [style.height.%]="sem.semester_number !== null && state().student && sem.id === state().student!.semester_id ? (progressPercentage() ?? 4) : 4">
+          </div>
+          <span class="graph-label">{{ sem.semester_number !== null ? 'S' + sem.semester_number : sem.name }}</span>
+        </div>
+        }
+      </div>
+      } @else {
+      <div class="empty-state">
+        <div class="empty-icon-box">
+          <span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>
+        </div>
+        <p>Published semester GPA data is unavailable.</p>
+      </div>
+      }
+    </article>
+  </section>
+
+  <!-- ============ ROW 2 ============ -->
+  <section class="dashboard-row row-2">
+    <!-- Mentoring & Guidance -->
+    <article class="dashboard-card mentor-card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <span class="material-symbols-outlined card-title-icon" aria-hidden="true">person</span>
+          <h2>Mentoring &amp; Guidance</h2>
+        </div>
+        <a class="view-link" routerLink="/student/mentoring-guidance">Open Logbook →</a>
+      </div>
+      <div class="empty-state">
+        <p>Mentor assignment and session details are unavailable.</p>
+      </div>
+    </article>
+
+    <!-- Academic Calendar -->
+    <article class="dashboard-card calendar-card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <span class="material-symbols-outlined card-title-icon" aria-hidden="true">calendar_month</span>
+          <h2>Academic Calendar</h2>
+        </div>
+        <a class="view-link" routerLink="/student/academic-calendar">Full Calendar →</a>
+      </div>
+      @if (state().calendar?.academic_year) {
+      <div class="calendar-summary">
+        <div class="calendar-session">
+          <span class="material-symbols-outlined" aria-hidden="true">event</span>
+          <div><strong>{{ state().calendar!.academic_year!.name }}</strong><small>{{
+              state().calendar!.academic_year!.start_date }} → {{ state().calendar!.academic_year!.end_date }}</small>
+          </div>
+        </div>
+        @if (currentSemesterInfo()?.startDate) {
+        <div class="calendar-semester">
+          <span class="material-symbols-outlined" aria-hidden="true">date_range</span>
+          <div><strong>{{ state().student?.semester_name }}</strong><small>{{ currentSemesterInfo()!.startDate }} → {{
+              currentSemesterInfo()!.endDate }}</small></div>
+        </div>
+        }
+      </div>
+      } @else {
+      <div class="empty-state">
+        <p>No upcoming academic dates.</p>
+      </div>
+      }
+    </article>
+
+    <!-- Latest Notices -->
+    <article class="dashboard-card notices-card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <span class="material-symbols-outlined card-title-icon" aria-hidden="true">notifications</span>
+          <h2>Latest Notices</h2>
+        </div>
+        <a class="view-link" routerLink="/student/notices">All Notices →</a>
+      </div>
+      @if (state().recentNotices.length > 0) {
+      <div class="notices-list">
+        @for (notice of state().recentNotices; track notice.id) {
+        <div class="notice-item" [class]="notice.priority">
+          <div class="notice-icon">
+            <span class="material-symbols-outlined" aria-hidden="true">{{ notice.priority === 'urgent' ? 'warning' :
+              'info' }}</span>
+          </div>
+          <div class="notice-content">
+            <div class="notice-title">{{ notice.title }}</div>
+            <div class="notice-date">Posted: {{ notice.publish_date }}</div>
+          </div>
+        </div>
+        }
+      </div>
+      } @else {
+      <div class="empty-state">
+        <p>The notices feed is unavailable.</p>
+      </div>
+      }
+    </article>
+  </section>
+
+  <!-- ============ ROW 3 ============ -->
+  <section class="dashboard-row row-3">
+    <!-- Subject Attendance -->
+    <article class="dashboard-card subject-attendance-card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <span class="material-symbols-outlined card-title-icon" aria-hidden="true">menu_book</span>
+          <h2>Subject Attendance</h2>
+        </div>
+        <a class="view-link" routerLink="/student/my-attendance">View Details →</a>
+      </div>
+      @if (subjectsWithStatus().length > 0) {
+      <div class="subject-bars">
+        @for (subject of subjectsWithStatus(); track subject.id) {
+        <div class="subject-bar-row">
+          <span class="subject-name">{{ subject.name }}</span>
+          <div class="subject-bar">
+            <div class="subject-bar-fill" [style.width.%]="attendancePercentage() ?? 0"></div>
+          </div>
+          <span class="subject-pct">{{ attendancePercentage() !== null ? attendancePercentage() + '%' : '—' }}</span>
+        </div>
+        }
+      </div>
+      } @else {
+      <div class="empty-state">
+        <p>No subjects are allocated to your current section.</p>
+      </div>
+      }
+    </article>
+
+    <!-- Upcoming Deadlines -->
+    <article class="dashboard-card deadlines-card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <span class="material-symbols-outlined card-title-icon" aria-hidden="true">schedule</span>
+          <h2>Upcoming Deadlines</h2>
+        </div>
+        <a class="view-link" routerLink="/student/assignments">Calendar →</a>
+      </div>
+      <div class="empty-state">
+        <p>No upcoming dates in the available schedules.</p>
+      </div>
+    </article>
+
+    <!-- Continue Your Learning -->
+    <article class="dashboard-card continue-card">
+      <div class="continue-inner">
+        <div class="continue-copy">
+          <div>
+            <strong>Continue Your Learning</strong>
+            <span>Find study materials and resources for your subjects.</span>
+          </div>
+          <button type="button" class="continue-btn" (click)="navigateTo('/student/study-materials')">
+            Go to Study Materials →
+          </button>
+        </div>
+        <!-- IMAGE PLACEHOLDER: laptop / study artwork will be placed here later -->
+        <div class="continue-art" aria-hidden="true"></div>
+      </div>
+    </article>
+  </section>
+  }
+</div>

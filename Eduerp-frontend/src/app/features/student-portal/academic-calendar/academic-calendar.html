@@ -1,1 +1,112 @@
-<p>academic-calendar works!</p>
+<div class="academic-calendar">
+  <!-- Loading State -->
+  @if (state().loading) {
+    <div class="loading-container">
+      <div class="spinner"></div>
+      <p>Loading academic calendar...</p>
+    </div>
+  } @else if (state().error) {
+    <div class="error-container">
+      <span class="material-symbols-outlined" aria-hidden="true">error_outline</span>
+      <h2>Unable to load calendar</h2>
+      <p>{{ state().error }}</p>
+      <button type="button" class="retry-btn" (click)="retry()">
+        <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+        Try Again
+      </button>
+    </div>
+  } @else if (state().calendar) {
+    <div class="calendar-content">
+      <!-- Header -->
+      <section class="calendar-header">
+        <div class="header-text">
+          <h1>Academic Calendar</h1>
+          <p>Important dates and semester schedule for {{ state().calendar!.academic_year.name }}</p>
+        </div>
+      </section>
+
+      <!-- Academic Year Overview -->
+      <section class="year-overview">
+        <div class="year-card">
+          <div class="year-label">Academic Year</div>
+          <div class="year-name">{{ state().calendar!.academic_year.name }}</div>
+          <div class="year-dates">
+            <span>{{ formatDate(state().calendar!.academic_year.start_date) }}</span>
+            <span class="separator">—</span>
+            <span>{{ formatDate(state().calendar!.academic_year.end_date) }}</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Semester Timeline -->
+      <section class="semester-timeline">
+        <div class="timeline-header">
+          <span class="material-symbols-outlined" aria-hidden="true">date_range</span>
+          <h2>Semester Schedule</h2>
+        </div>
+
+        <div class="timeline-container">
+          @for (semester of state().calendar!.semesters; track semester.id) {
+            <div class="timeline-item">
+              <div class="timeline-marker"></div>
+              <div class="timeline-content">
+                <div class="semester-label">{{ semester.name }}</div>
+                <div class="semester-dates">
+                  <span class="start-date">
+                    <span class="material-symbols-outlined" aria-hidden="true">start</span>
+                    {{ formatDate(semester.start_date) }}
+                  </span>
+                  <span class="end-date">
+                    <span class="material-symbols-outlined" aria-hidden="true">flag</span>
+                    {{ formatDate(semester.end_date) }}
+                  </span>
+                </div>
+                <div class="semester-duration">
+                  {{ getDaysDifference(semester.end_date) > 0 ? 'In progress' : 'Completed' }}
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      </section>
+
+      <!-- Academic Events -->
+      <section class="events-section">
+        <div class="events-header">
+          <span class="material-symbols-outlined" aria-hidden="true">event</span>
+          <h2>Upcoming Events</h2>
+        </div>
+
+        @if (state().calendar!.events && state().calendar!.events.length > 0) {
+          <div class="events-list">
+            @for (event of state().calendar!.events; track event.id) {
+              <div class="event-item" [class]="getStatusClass(event.event_date)">
+                <div class="event-date">
+                  <div class="date-day">{{ formatDate(event.event_date).split(' ')[0] }}</div>
+                  <div class="date-month">{{ formatDate(event.event_date).split(' ')[1] }}</div>
+                </div>
+                <div class="event-info">
+                  <div class="event-title">{{ event.event_title }}</div>
+                  <div class="event-status" [class]="getStatusClass(event.event_date)">
+                    {{ getStatusText(event.event_date) }}
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="empty-events">
+            <span class="material-symbols-outlined" aria-hidden="true">event</span>
+            <p>No specific events scheduled</p>
+          </div>
+        }
+      </section>
+
+      <!-- Info Notice -->
+      <div class="calendar-notice">
+        <span class="material-symbols-outlined" aria-hidden="true">info</span>
+        <p>Mark your calendar with these important dates. Contact the administration office for any updates or changes to the academic schedule.</p>
+      </div>
+    </div>
+  }
+</div>
