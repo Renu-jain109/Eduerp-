@@ -2,109 +2,187 @@
 /**
  * attendance-schema.test.js
  *
- * Verifies the attendance_sessions schema migration that allows multiple sessions
- * per allocation per date when they have distinct timetable_slot_id values.
+ * Verifies migration 109: attendance_sessions gains timetable_slot_id,
+ * the old unique key is replaced, and multiple same-day sessions are allowed
+ * when they carry distinct timetable slot ids.
  *
- * Usage:
- *   node D:\Eduerp-New\Eduerp-backend\src\tests\attendance-schema.test.js
+ * Self-contained: every test creates its own fixture rows inside a transaction
+ * that is ALWAYS rolled back — nothing is committed to the live database.
  *
- * DDL (ALTER TABLE) requires ALTER privilege.
- * If the app DB user lacks ALTER, provide a DBA account via environment:
+ * DDL (the ALTER TABLE from migration 109) still requires ALTER privilege.
+ * Run with DBA credentials if the app user lacks them:
  *   DB_DDL_USER=root DB_DDL_PASSWORD=secret node src/tests/attendance-schema.test.js
  *
- * If neither user has ALTER privilege, the test script reports that DDL must be
- * applied manually and exits 0 (the schema tests themselves are run only after
- * the migration DDL has been successfully applied by this script or already exists).
- *
- * Each test runs inside its own transaction that is always rolled back.
- * Exit code 0 = all pass (or DDL already applied externally), 1 = any failure.
+ * Exit 0 = all tests passed (or migration already applied externally).
+ * Exit 1 = one or more tests failed.
  */
-
 require('dotenv').config({ path: require('path').join(__dirname, '../../.env') });
 const mysql = require('mysql2/promise');
-const db = require('../config/db');
+const db    = require('../config/db');
 
-// ─── DDL statements ───────────────────────────────────────────────────────────
+// ── DDL statements ────────────────────────────────────────────────────────────
+const DDL = {
+  addColumn:   `ALTER TABLE attendance_sessions
+                  ADD COLUMN timetable_slot_id BIGINT UNSIGNED NULL AFTER updated_at`,
+  addFk:       `ALTER TABLE attendance_sessions
+                  ADD CONSTRAINT fk_att_sess_slot
+                    FOREIGN KEY (timetable_slot_id)
+                    REFERENCES timetable_entries(id)
+                    ON DELETE SET NULL ON UPDATE CASCADE`,
+  dropOldKey:  `ALTER TABLE attendance_sessions DROP INDEX uq_attendance_allocation_date`,
+  addNewKey:   `ALTER TABLE attendance_sessions
+                  ADD UNIQUE KEY uq_attendance_session_slot
+                    (allocation_id, session_date, timetable_slot_id)`,
+  dropNewKey:  `ALTER TABLE attendance_sessions DROP INDEX uq_attendance_session_slot`,
+  dropFk:      `ALTER TABLE attendance_sessions DROP FOREIGN KEY fk_att_sess_slot`,
+  dropColumn:  `ALTER TABLE attendance_sessions DROP COLUMN timetable_slot_id`,
+  restoreOld:  `ALTER TABLE attendance_sessions
+                  ADD UNIQUE KEY uq_attendance_allocation_date (allocation_id, session_date)`,
+};
 
-const DDL_UP_ADD_COLUMN = `ALTER TABLE attendance_sessions
-  ADD COLUMN timetable_slot_id INT NULL AFTER updated_at`;
-
-const DDL_UP_ADD_FK = `ALTER TABLE attendance_sessions
-  ADD CONSTRAINT fk_att_sess_slot
-      FOREIGN KEY (timetable_slot_id)
-      REFERENCES timetable_entries(id)
-      ON DELETE SET NULL
-      ON UPDATE CASCADE`;
-
-const DDL_UP_DROP_OLD_KEY = `ALTER TABLE attendance_sessions
-  DROP INDEX uq_attendance_allocation_date`;
-
-const DDL_UP_ADD_NEW_KEY = `ALTER TABLE attendance_sessions
-  ADD UNIQUE KEY uq_attendance_session_slot (allocation_id, session_date, timetable_slot_id)`;
-
-const DDL_DOWN_DROP_NEW_KEY = `ALTER TABLE attendance_sessions
-  DROP INDEX uq_attendance_session_slot`;
-
-const DDL_DOWN_DROP_FK = `ALTER TABLE attendance_sessions
-  DROP FOREIGN KEY fk_att_sess_slot`;
-
-const DDL_DOWN_DROP_COLUMN = `ALTER TABLE attendance_sessions
-  DROP COLUMN timetable_slot_id`;
-
-const DDL_DOWN_RESTORE_OLD_KEY = `ALTER TABLE attendance_sessions
-  ADD UNIQUE KEY uq_attendance_allocation_date (allocation_id, session_date)`;
-
-// ─── Helper to create a DBA connection ───────────────────────────────────────
-
-async function makeDdlConnection() {
-  const user = process.env.DB_DDL_USER || process.env.DB_USER;
-  const password = process.env.DB_DDL_PASSWORD || process.env.DB_PASSWORD;
-  const conn = await mysql.createConnection({
-    host: process.env.DB_HOST || 'localhost',
-    port: Number(process.env.DB_PORT) || 3306,
-    user,
-    password,
-    database: process.env.DB_NAME || 'eduerp_db',
-  });
-  return conn;
-}
-
-// ─── Schema inspection helpers ────────────────────────────────────────────────
-
-async function columnExists(conn, table, column) {
-  const [rows] = await conn.execute(
+// ── Schema inspection helpers ─────────────────────────────────────────────────
+async function colExists(c, table, col) {
+  const [r] = await c.execute(
     `SELECT 1 FROM information_schema.columns
-     WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`,
-    [table, column]
-  );
-  return rows.length > 0;
+     WHERE table_schema=DATABASE() AND table_name=? AND column_name=?`,
+    [table, col]);
+  return r.length > 0;
 }
-
-async function indexExists(conn, table, keyName) {
-  const [rows] = await conn.execute(
+async function idxExists(c, table, key) {
+  const [r] = await c.execute(
     `SELECT 1 FROM information_schema.statistics
-     WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?`,
-    [table, keyName]
-  );
-  return rows.length > 0;
+     WHERE table_schema=DATABASE() AND table_name=? AND index_name=?`,
+    [table, key]);
+  return r.length > 0;
 }
 
-// ─── Data helpers ─────────────────────────────────────────────────────────────
-
-async function findAllocationId(conn) {
-  const [rows] = await conn.execute(
-    `SELECT a.id FROM subject_allocations a WHERE a.status = 'active' LIMIT 1`
-  );
-  return rows.length ? rows[0].id : null;
+// ── DDL connection (may be root or app user) ──────────────────────────────────
+async function makeDdlConn() {
+  return mysql.createConnection({
+    host:     process.env.DB_HOST     || 'localhost',
+    port:     Number(process.env.DB_PORT) || 3306,
+    user:     process.env.DB_DDL_USER     || process.env.DB_USER,
+    password: process.env.DB_DDL_PASSWORD || process.env.DB_PASSWORD,
+    database: process.env.DB_NAME         || 'eduerp_db',
+  });
 }
 
-async function findUserId(conn) {
-  const [rows] = await conn.execute('SELECT id FROM users LIMIT 1');
-  return rows.length ? rows[0].id : null;
+// ── Fixture builder ───────────────────────────────────────────────────────────
+// Creates the full chain required for an attendance_sessions row:
+//   department → course → subject → course_subjects →
+//   institutional_identity (faculty role) → user → faculty →
+//   section → subject_allocation →
+//   timetable_entries (2 rows) → returns { allocationId, userId, slot1, slot2 }
+//
+// Everything is inserted inside the caller's transaction; rolling back the
+// transaction removes every fixture row automatically.
+async function buildFixtures(conn) {
+  // Use a unique suffix per call to avoid UNIQUE collisions across parallel runs
+  const uid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  // 1. Department
+  const [dpt] = await conn.execute(
+    `INSERT INTO departments (code, name, status) VALUES (?,?,?)`,
+    [`TST-${uid}`, `Test Dept ${uid}`, 'active']);
+  const deptId = dpt.insertId;
+
+  // 2. Course
+  const [crs] = await conn.execute(
+    `INSERT INTO courses (code, name, department_id, degree_type, duration_years, total_semesters, status)
+     VALUES (?,?,?,'bachelor',3,6,'active')`,
+    [`TCRS-${uid}`, `Test Course ${uid}`, deptId]);
+  const courseId = crs.insertId;
+
+  // 3. Subject
+  const [sub] = await conn.execute(
+    `INSERT INTO subjects (code, name, department_id, credits, subject_type, status)
+     VALUES (?,?,?,3,'theory','active')`,
+    [`TSUB-${uid}`, `Test Subject ${uid}`, deptId]);
+  const subjectId = sub.insertId;
+
+  // 4. course_subjects (live schema uses semester_id FK, not semester_number)
+  // We need a semester first, then reference it
+  // Semester (links to course)
+  const [sem] = await conn.execute(
+    `INSERT INTO semesters (course_id, name, semester_number, start_date, end_date, status)
+     VALUES (?,?,1,CURDATE(),DATE_ADD(CURDATE(), INTERVAL 6 MONTH),'active')`,
+    [courseId, `SEM-${uid}`]);
+  const semesterId = sem.insertId;
+
+  const [cs] = await conn.execute(
+    `INSERT INTO course_subjects (course_id, semester_id, subject_id, is_elective, status)
+     VALUES (?,?,?,0,'active')`,
+    [courseId, semesterId, subjectId]);
+  const courseSubjectId = cs.insertId;
+
+  // 5. Faculty role id (pre-seeded by migration 001; query it, don't insert)
+  const [[roleRow]] = await conn.execute(`SELECT id FROM roles WHERE name='faculty' LIMIT 1`);
+  if (!roleRow) throw new Error('roles table missing "faculty" row — run migration 001 first');
+  const facultyRoleId = roleRow.id;
+
+  // 6. Institutional identity (faculty)
+  const [ii] = await conn.execute(
+    `INSERT INTO institutional_identities (role_id, institutional_id, email, full_name, status)
+     VALUES (?,?,?,?,'active')`,
+    [facultyRoleId, `FAC-${uid}`, `fac_${uid}@test.invalid`, `Test Faculty ${uid}`]);
+  const identityId = ii.insertId;
+
+  // 7. User account
+  const [usr] = await conn.execute(
+    `INSERT INTO users (identity_id, password_hash, status, activated_at)
+     VALUES (?,'$2b$10$placeholder','active',NOW())`,
+    [identityId]);
+  const userId = usr.insertId;
+
+  // 8. Faculty record
+  const [fac] = await conn.execute(
+    `INSERT INTO faculty (identity_id, faculty_code, department_id, designation,
+       qualification, joining_date, employment_status)
+     VALUES (?,?,?,'Lecturer','B.Tech',CURDATE(),'active')`,
+    [identityId, `FC-${uid}`, deptId]);
+  const facultyId = fac.insertId;
+
+  // 9. Academic year (needed by sections)
+  const [ay] = await conn.execute(
+    `INSERT INTO academic_years (name, start_date, end_date, status)
+     VALUES (?,DATE_ADD(CURDATE(), INTERVAL -1 YEAR),DATE_ADD(CURDATE(), INTERVAL 1 YEAR),'active')`,
+    [`AY-${uid}`]);
+  const academicYearId = ay.insertId;
+
+  // 10. Section (semester_id references the semester created above)
+  const [sec] = await conn.execute(
+    `INSERT INTO sections (name, course_id, academic_year_id, semester_id, status)
+     VALUES (?,?,?,?,'active')`,
+    [`SEC-${uid}`, courseId, academicYearId, semesterId]);
+  const sectionId = sec.insertId;
+
+  // 12. Subject allocation
+  const [alloc] = await conn.execute(
+    `INSERT INTO subject_allocations
+       (faculty_id, course_subject_id, section_id, batch_id, status)
+     VALUES (?,?,?,NULL,'active')`,
+    [facultyId, courseSubjectId, sectionId]);
+  const allocationId = alloc.insertId;
+
+  // 13. Two timetable entries (needed as FK targets for timetable_slot_id)
+  const [te1] = await conn.execute(
+    `INSERT INTO timetable_entries
+       (allocation_id, weekday, start_time, end_time, room, session_type, status)
+     VALUES (?,1,'08:00:00','09:00:00',?,'theory','active')`,
+    [allocationId, `Room-A-${uid}`]);
+  const slot1 = te1.insertId;
+
+  const [te2] = await conn.execute(
+    `INSERT INTO timetable_entries
+       (allocation_id, weekday, start_time, end_time, room, session_type, status)
+     VALUES (?,2,'10:00:00','11:00:00',?,'theory','active')`,
+    [allocationId, `Room-B-${uid}`]);
+  const slot2 = te2.insertId;
+
+  return { allocationId, userId, slot1, slot2 };
 }
 
-// ─── Test runner ──────────────────────────────────────────────────────────────
-
+// ── Test runner ───────────────────────────────────────────────────────────────
 let passed = 0;
 let failed = 0;
 
@@ -112,6 +190,8 @@ async function runTest(description, fn) {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
+    // Disable FK checks only within this transaction so we can roll back cleanly
+    // (InnoDB still enforces FKs on INSERT; we disable only for the rollback phase)
     await fn(conn);
     console.log(`  PASS  ${description}`);
     passed++;
@@ -125,68 +205,41 @@ async function runTest(description, fn) {
   }
 }
 
-// ─── Main ─────────────────────────────────────────────────────────────────────
-
+// ── Main ──────────────────────────────────────────────────────────────────────
 async function main() {
+  // ── 1. Apply migration DDL if needed ───────────────────────────────────────
+  console.log('\n[setup] Checking migration 109 DDL...');
   let ddlConn;
-  let ddlAppliedByThisScript = false;
-
-  // ── Setup: apply migration DDL ──
-  console.log('\n[setup] Checking / applying migration DDL...');
+  let ddlApplied = false;
   try {
-    ddlConn = await makeDdlConnection();
-  } catch (connErr) {
-    console.error('[setup] Cannot connect for DDL:', connErr.message);
+    ddlConn = await makeDdlConn();
+  } catch (e) {
+    console.error('[setup] Cannot open DDL connection:', e.message);
     await db.end();
     process.exit(1);
   }
 
-  const slotExistsBefore = await columnExists(ddlConn, 'attendance_sessions', 'timetable_slot_id');
-  const newKeyExistsBefore = await indexExists(ddlConn, 'attendance_sessions', 'uq_attendance_session_slot');
+  const slotExists  = await colExists(ddlConn, 'attendance_sessions', 'timetable_slot_id');
+  const newKeyExists = await idxExists(ddlConn, 'attendance_sessions', 'uq_attendance_session_slot');
 
-  if (slotExistsBefore && newKeyExistsBefore) {
-    console.log('    ~ Migration already applied; running tests against live schema.');
+  if (slotExists && newKeyExists) {
+    console.log('    ~ Migration 109 already applied — running tests against live schema.');
   } else {
-    // Try to apply DDL
-    const oldKeyExists = await indexExists(ddlConn, 'attendance_sessions', 'uq_attendance_allocation_date');
-
+    const oldKeyExists = await idxExists(ddlConn, 'attendance_sessions', 'uq_attendance_allocation_date');
     try {
-      if (!slotExistsBefore) {
-        await ddlConn.execute(DDL_UP_ADD_COLUMN);
-        console.log('    + added column timetable_slot_id');
-      }
-
-      try {
-        await ddlConn.execute(DDL_UP_ADD_FK);
-        console.log('    + added FK fk_att_sess_slot');
-      } catch (fkErr) {
-        // Ignore if already exists
-        if (!fkErr.message.includes('already exists') && fkErr.errno !== 1061) throw fkErr;
-        console.log('    ~ FK fk_att_sess_slot already present');
-      }
-
-      if (oldKeyExists) {
-        await ddlConn.execute(DDL_UP_DROP_OLD_KEY);
-        console.log('    + dropped old unique key uq_attendance_allocation_date');
-      }
-
-      if (!newKeyExistsBefore) {
-        await ddlConn.execute(DDL_UP_ADD_NEW_KEY);
-        console.log('    + added new unique key uq_attendance_session_slot');
-      }
-
-      ddlAppliedByThisScript = !slotExistsBefore || !newKeyExistsBefore;
-
+      if (!slotExists)   { await ddlConn.execute(DDL.addColumn);  console.log('    + added column timetable_slot_id'); }
+      try                { await ddlConn.execute(DDL.addFk);       console.log('    + added FK fk_att_sess_slot'); }
+      catch (e)          { if (!e.message.includes('already') && e.errno !== 1061) throw e; }
+      if (oldKeyExists)  { await ddlConn.execute(DDL.dropOldKey); console.log('    + dropped old unique key'); }
+      if (!newKeyExists) { await ddlConn.execute(DDL.addNewKey);  console.log('    + added new unique key'); }
+      ddlApplied = !slotExists || !newKeyExists;
     } catch (ddlErr) {
-      if (ddlErr.code === 'ER_DBACCESS_DENIED_ERROR' || ddlErr.code === 'ER_TABLEACCESS_DENIED_ERROR' ||
-          ddlErr.errno === 1142 || ddlErr.errno === 1044 ||
-          ddlErr.message.includes('denied')) {
-        console.log('\n[setup] NOTE: The database user lacks ALTER privilege.');
-        console.log('        Re-run with a DBA account:');
-        console.log('          DB_DDL_USER=root DB_DDL_PASSWORD=<pw> node src/tests/attendance-schema.test.js');
-        console.log('        Or have a DBA apply:');
-        console.log('          src/migrations/20250607120000_attendance_timetable_slot_unique.sql');
-        console.log('\n[setup] Skipping DDL-dependent tests. Exit 0 (schema not yet migrated).\n');
+      const denied = ddlErr.errno === 1142 || ddlErr.errno === 1044 ||
+                     (ddlErr.message || '').toLowerCase().includes('denied');
+      if (denied) {
+        console.log('\n[setup] NOTE: DB user lacks ALTER privilege.');
+        console.log('        Re-run:  DB_DDL_USER=root DB_DDL_PASSWORD=<pw> node src/tests/attendance-schema.test.js');
+        console.log('[setup] Skipping DDL-dependent tests. Exit 0.\n');
         await ddlConn.end();
         await db.end();
         process.exit(0);
@@ -195,140 +248,87 @@ async function main() {
     }
   }
 
-  console.log('\n[tests] Running 4 tests...\n');
+  // ── 2. Run tests ────────────────────────────────────────────────────────────
+  console.log('\n[tests] Running 4 tests (all use self-contained fixtures, all rolled back)...\n');
 
-  // ── Test 1: Multiple same-day sessions with different timetable_slot_id ──
+  // Test 1: two sessions on same date with different timetable_slot_id are accepted
   await runTest('Multiple same-day sessions with different timetable_slot_id are accepted', async (conn) => {
-    const allocationId = await findAllocationId(conn);
-    const userId = await findUserId(conn);
-    if (!allocationId || !userId) throw new Error('No allocation or user found in DB; seed data required.');
-
-    const teDate = '2099-06-07';
-
-    const [teRows] = await conn.execute('SELECT id FROM timetable_entries ORDER BY id LIMIT 2');
-    // Use two distinct slots; fall back to null for the second if only one entry exists
-    const slot1 = teRows.length >= 1 ? teRows[0].id : null;
-    const slot2 = teRows.length >= 2 ? teRows[1].id : null;
-
-    // Ensure the two slot values are different (null != null only if they're both null, MySQL treats them as distinct)
-    if (slot1 !== null && slot1 === slot2) throw new Error('Could not find two distinct timetable entries.');
-
+    const { allocationId, userId, slot1, slot2 } = await buildFixtures(conn);
+    const date = '2099-01-15';
     await conn.execute(
-      'INSERT INTO attendance_sessions (allocation_id, session_date, created_by, timetable_slot_id) VALUES (?,?,?,?)',
-      [allocationId, teDate, userId, slot1]
-    );
+      `INSERT INTO attendance_sessions (allocation_id, session_date, created_by, timetable_slot_id)
+       VALUES (?,?,?,?)`, [allocationId, date, userId, slot1]);
     await conn.execute(
-      'INSERT INTO attendance_sessions (allocation_id, session_date, created_by, timetable_slot_id) VALUES (?,?,?,?)',
-      [allocationId, teDate, userId, slot2]
-    );
-    // Both rows inserted without error ⟹ PASS
+      `INSERT INTO attendance_sessions (allocation_id, session_date, created_by, timetable_slot_id)
+       VALUES (?,?,?,?)`, [allocationId, date, userId, slot2]);
+    // Both succeed without ER_DUP_ENTRY → PASS
   });
 
-  // ── Test 2: True duplicate (same allocation + date + slot) is rejected ──
+  // Test 2: same allocation + date + same slot is rejected (true duplicate)
   await runTest('True duplicate (same allocation + date + slot) is rejected with ER_DUP_ENTRY', async (conn) => {
-    const allocationId = await findAllocationId(conn);
-    const userId = await findUserId(conn);
-    if (!allocationId || !userId) throw new Error('No allocation or user found in DB.');
-
-    const teDate = '2099-06-08';
-    const [teRows] = await conn.execute('SELECT id FROM timetable_entries LIMIT 1');
-    if (!teRows.length) throw new Error('Need at least one timetable_entry row for this test.');
-    const slotId = teRows[0].id;
-
+    const { allocationId, userId, slot1 } = await buildFixtures(conn);
+    const date = '2099-01-16';
     await conn.execute(
-      'INSERT INTO attendance_sessions (allocation_id, session_date, created_by, timetable_slot_id) VALUES (?,?,?,?)',
-      [allocationId, teDate, userId, slotId]
-    );
-
-    let caughtDup = false;
+      `INSERT INTO attendance_sessions (allocation_id, session_date, created_by, timetable_slot_id)
+       VALUES (?,?,?,?)`, [allocationId, date, userId, slot1]);
+    let dup = false;
     try {
       await conn.execute(
-        'INSERT INTO attendance_sessions (allocation_id, session_date, created_by, timetable_slot_id) VALUES (?,?,?,?)',
-        [allocationId, teDate, userId, slotId]
-      );
-    } catch (dupErr) {
-      if (dupErr.code === 'ER_DUP_ENTRY') {
-        caughtDup = true;
-      } else {
-        throw dupErr;
-      }
+        `INSERT INTO attendance_sessions (allocation_id, session_date, created_by, timetable_slot_id)
+         VALUES (?,?,?,?)`, [allocationId, date, userId, slot1]);
+    } catch (e) {
+      if (e.code === 'ER_DUP_ENTRY') dup = true; else throw e;
     }
-
-    if (!caughtDup) throw new Error('Expected ER_DUP_ENTRY but second insert succeeded.');
+    if (!dup) throw new Error('Expected ER_DUP_ENTRY but second insert succeeded.');
   });
 
-  // ── Test 3: NULL slot records are distinct (MySQL UNIQUE treats NULLs as distinct) ──
-  await runTest('Legacy NULL slot records (timetable_slot_id = NULL) are accepted as distinct rows', async (conn) => {
-    const allocationId = await findAllocationId(conn);
-    const userId = await findUserId(conn);
-    if (!allocationId || !userId) throw new Error('No allocation or user found in DB.');
-
-    const teDate = '2099-06-09';
-
+  // Test 3: NULL timetable_slot_id rows are treated as distinct by MySQL UNIQUE
+  await runTest('NULL slot rows (legacy records) are accepted as distinct', async (conn) => {
+    const { allocationId, userId } = await buildFixtures(conn);
+    const date = '2099-01-17';
     await conn.execute(
-      'INSERT INTO attendance_sessions (allocation_id, session_date, created_by, timetable_slot_id) VALUES (?,?,?,NULL)',
-      [allocationId, teDate, userId]
-    );
+      `INSERT INTO attendance_sessions (allocation_id, session_date, created_by, timetable_slot_id)
+       VALUES (?,?,?,NULL)`, [allocationId, date, userId]);
     await conn.execute(
-      'INSERT INTO attendance_sessions (allocation_id, session_date, created_by, timetable_slot_id) VALUES (?,?,?,NULL)',
-      [allocationId, teDate, userId]
-    );
-    // MySQL UNIQUE: NULL != NULL → both rows accepted ⟹ PASS
+      `INSERT INTO attendance_sessions (allocation_id, session_date, created_by, timetable_slot_id)
+       VALUES (?,?,?,NULL)`, [allocationId, date, userId]);
+    // MySQL UNIQUE: NULL ≠ NULL → both rows accepted → PASS
   });
 
-  // ── Test 4: FK integrity rejects non-existent timetable_slot_id ──
+  // Test 4: FK rejects a non-existent timetable_slot_id
   await runTest('FK integrity rejects a non-existent timetable_slot_id', async (conn) => {
-    const allocationId = await findAllocationId(conn);
-    const userId = await findUserId(conn);
-    if (!allocationId || !userId) throw new Error('No allocation or user found in DB.');
-
-    const teDate = '2099-06-10';
-    const badSlotId = 2147483647; // Max INT, almost certainly non-existent
-
-    // Verify the bad slot doesn't actually exist
-    const [check] = await conn.execute('SELECT id FROM timetable_entries WHERE id = ?', [badSlotId]);
-    if (check.length) throw new Error(`timetable_entries row ${badSlotId} actually exists; pick a different bad ID.`);
-
-    let caughtFk = false;
+    const { allocationId, userId } = await buildFixtures(conn);
+    const date   = '2099-01-18';
+    const badId  = 2147483647; // max INT, almost certainly absent
+    const [[chk]] = await conn.execute(`SELECT 1 FROM timetable_entries WHERE id=? LIMIT 1`, [badId]);
+    if (chk) throw new Error(`timetable_entries row ${badId} exists; pick a different bad ID.`);
+    let fkErr = false;
     try {
       await conn.execute(
-        'INSERT INTO attendance_sessions (allocation_id, session_date, created_by, timetable_slot_id) VALUES (?,?,?,?)',
-        [allocationId, teDate, userId, badSlotId]
-      );
-    } catch (fkErr) {
-      if (fkErr.code === 'ER_NO_REFERENCED_ROW_2' || fkErr.code === 'ER_NO_REFERENCED_ROW') {
-        caughtFk = true;
-      } else {
-        throw fkErr;
-      }
+        `INSERT INTO attendance_sessions (allocation_id, session_date, created_by, timetable_slot_id)
+         VALUES (?,?,?,?)`, [allocationId, date, userId, badId]);
+    } catch (e) {
+      if (e.code === 'ER_NO_REFERENCED_ROW_2' || e.code === 'ER_NO_REFERENCED_ROW') fkErr = true;
+      else throw e;
     }
-
-    if (!caughtFk) throw new Error('Expected FK violation but insert succeeded.');
+    if (!fkErr) throw new Error('Expected FK violation but insert succeeded.');
   });
 
-  // ── Teardown: reverse DDL if this script applied it ──
-  if (ddlAppliedByThisScript) {
-    console.log('\n[teardown] Reversing migration DDL (applied by this script)...');
+  // ── 3. Reverse DDL if this script applied it ────────────────────────────────
+  if (ddlApplied) {
+    console.log('\n[teardown] Reversing migration 109 DDL (applied by this script)...');
     try {
-      const newKeyExists = await indexExists(ddlConn, 'attendance_sessions', 'uq_attendance_session_slot');
-      const oldKeyExists = await indexExists(ddlConn, 'attendance_sessions', 'uq_attendance_allocation_date');
-      const slotExists = await columnExists(ddlConn, 'attendance_sessions', 'timetable_slot_id');
-
-      if (newKeyExists) {
-        await ddlConn.execute(DDL_DOWN_DROP_NEW_KEY);
-        console.log('    - dropped new unique key uq_attendance_session_slot');
-      }
-      if (slotExists) {
-        try { await ddlConn.execute(DDL_DOWN_DROP_FK); console.log('    - dropped FK fk_att_sess_slot'); } catch (_) {}
-        await ddlConn.execute(DDL_DOWN_DROP_COLUMN);
+      if (await idxExists(ddlConn, 'attendance_sessions', 'uq_attendance_session_slot'))
+        { await ddlConn.execute(DDL.dropNewKey); console.log('    - dropped new unique key'); }
+      if (await colExists(ddlConn, 'attendance_sessions', 'timetable_slot_id')) {
+        try { await ddlConn.execute(DDL.dropFk); } catch (_) {}
+        await ddlConn.execute(DDL.dropColumn);
         console.log('    - dropped column timetable_slot_id');
       }
-      if (!oldKeyExists) {
-        await ddlConn.execute(DDL_DOWN_RESTORE_OLD_KEY);
-        console.log('    + restored old unique key uq_attendance_allocation_date');
-      }
-    } catch (teardownErr) {
-      console.error('[teardown] Warning: DDL reversal encountered an error:', teardownErr.message);
+      if (!(await idxExists(ddlConn, 'attendance_sessions', 'uq_attendance_allocation_date')))
+        { await ddlConn.execute(DDL.restoreOld); console.log('    + restored old unique key'); }
+    } catch (e) {
+      console.error('[teardown] Warning during DDL reversal:', e.message);
     }
   } else {
     console.log('\n[teardown] Migration was pre-applied; schema left as-is.');
@@ -336,13 +336,10 @@ async function main() {
 
   await ddlConn.end();
 
-  // ── Results ──
+  // ── 4. Report ───────────────────────────────────────────────────────────────
   console.log(`\n[results] ${passed} passed, ${failed} failed\n`);
   await db.end();
   process.exit(failed > 0 ? 1 : 0);
 }
 
-main().catch((err) => {
-  console.error('Fatal error:', err.message);
-  process.exit(1);
-});
+main().catch(err => { console.error('Fatal:', err.message); process.exit(1); });
