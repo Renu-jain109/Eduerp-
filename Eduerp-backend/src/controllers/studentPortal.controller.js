@@ -238,4 +238,229 @@ async function getMyNotices(req, res) {
   }
 }
 
-module.exports = { getMySubjects, getMyCurriculum, getAcademicCalendar, getMyNotices };
+/**
+ * Get complete My Program details for the authenticated student (read-only)
+ */
+async function getMyProgram(req, res) {
+  try {
+    const userId = req.auth.id;
+
+    const [students] = await db.execute(
+      `SELECT
+        s.id, s.student_id, s.course_id, s.academic_year_id, s.semester_id, s.enrollment_status,
+        c.name AS course_name, c.code AS course_code, c.duration_years,
+        d.name AS department_name,
+        ay.name AS academic_year_name, ay.start_date AS academic_year_start, ay.end_date AS academic_year_end,
+        cur_sem.name AS current_semester_name, cur_sem.semester_number AS current_semester_number
+       FROM students s
+       JOIN users u ON u.identity_id = s.identity_id
+       LEFT JOIN courses c ON c.id = s.course_id
+       LEFT JOIN departments d ON d.id = c.department_id
+       LEFT JOIN academic_years ay ON ay.id = s.academic_year_id
+       LEFT JOIN semesters cur_sem ON cur_sem.id = s.semester_id
+       WHERE u.id = ? AND s.status = 'active' AND s.enrollment_status = 'enrolled'`,
+      [userId]
+    );
+
+    if (!students.length) {
+      return res.status(404).json({ success: false, message: 'No active enrollment found.' });
+    }
+
+    const st = students[0];
+
+    const [semesters] = await db.execute(
+      `SELECT id, name AS semester_name, semester_number
+       FROM semesters
+       WHERE course_id = ? AND status = 'active'
+       ORDER BY semester_number`,
+      [st.course_id]
+    );
+
+    const [courseSubjects] = await db.execute(
+      `SELECT
+        cs.semester_id, cs.is_elective,
+        sub.id AS subject_id, sub.name AS subject_name, sub.code AS subject_code,
+        sub.credits
+       FROM course_subjects cs
+       JOIN subjects sub ON sub.id = cs.subject_id
+       WHERE cs.course_id = ? AND cs.status = 'active' AND sub.status = 'active'
+       ORDER BY sub.code, sub.name`,
+      [st.course_id]
+    );
+
+    let totalCoreCredits = 0;
+    let totalElectiveCredits = 0;
+
+    const semesterMap = new Map();
+    for (const sem of semesters) {
+      semesterMap.set(sem.id, {
+        ...sem,
+        subjects: [],
+        total_subjects: 0,
+        total_credits: 0,
+        lab_subjects: 0,
+        project_subjects: 0
+      });
+    }
+
+    for (const row of courseSubjects) {
+      const credits = Number(row.credits) || 0;
+      if (row.is_elective) {
+        totalElectiveCredits += credits;
+      } else {
+        totalCoreCredits += credits;
+      }
+
+      const semEntry = semesterMap.get(row.semester_id);
+      if (semEntry) {
+        semEntry.subjects.push({
+          id: row.subject_id,
+          name: row.subject_name,
+          code: row.subject_code,
+          credits,
+          subject_type: row.subject_type || 'theory',
+          is_elective: Boolean(row.is_elective)
+        });
+        semEntry.total_subjects += 1;
+        semEntry.total_credits += credits;
+        const typeLower = String(row.subject_type || '').toLowerCase();
+        if (typeLower.includes('lab') || typeLower.includes('practical')) {
+          semEntry.lab_subjects += 1;
+        }
+        if (typeLower.includes('project')) {
+          semEntry.project_subjects += 1;
+        }
+      }
+    }
+
+    res.json({
+      success: true,
+      data: {
+        program: {
+          id: st.course_id,
+          name: st.course_name,
+          code: st.course_code,
+          level: null,
+          duration_years: st.duration_years,
+          total_semesters: semesters.length,
+          description: null,
+          department_name: st.department_name
+        },
+        enrollment: {
+          student_id: st.student_id,
+          enrollment_status: st.enrollment_status,
+          academic_year_name: st.academic_year_name,
+          academic_year_start: st.academic_year_start,
+          academic_year_end: st.academic_year_end,
+          current_semester_id: st.semester_id,
+          current_semester_name: st.current_semester_name,
+          current_semester_number: st.current_semester_number
+        },
+        summary: {
+          total_core_credits: totalCoreCredits,
+          total_elective_credits: totalElectiveCredits,
+          total_required_credits: totalCoreCredits + totalElectiveCredits,
+          total_subjects: courseSubjects.length
+        },
+        cgpa: null,
+        earned_credits: null,
+        semesters: Array.from(semesterMap.values()),
+        outcomes: [],
+        documents: []
+      }
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ success: false, message: 'Internal server error.' });
+  }
+}
+
+/**
+ * Get authenticated student's published Results & Grades (read-only)
+ * Never fabricates CGPA, SGPA, grades, or transcripts.
+ */
+async function getMyResults(req, res) {
+  try {
+    const userId = req.auth.id;
+
+    const [students] = await db.execute(
+      `SELECT
+        s.id, s.student_id, s.course_id, s.academic_year_id, s.semester_id, s.enrollment_status,
+        c.name AS course_name, c.code AS course_code,
+        ay.name AS academic_year_name,
+        cur_sem.name AS current_semester_name, cur_sem.semester_number AS current_semester_number
+       FROM students s
+       JOIN users u ON u.identity_id = s.identity_id
+       LEFT JOIN courses c ON c.id = s.course_id
+       LEFT JOIN academic_years ay ON ay.id = s.academic_year_id
+       LEFT JOIN semesters cur_sem ON cur_sem.id = s.semester_id
+       WHERE u.id = ? AND s.status = 'active' AND s.enrollment_status = 'enrolled'`,
+      [userId]
+    );
+
+    if (!students.length) {
+      return res.status(404).json({ success: false, message: 'No active enrollment found.' });
+    }
+
+    const st = students[0];
+
+    const [semesters] = await db.execute(
+      `SELECT id, name AS semester_name, semester_number
+       FROM semesters
+       WHERE course_id = ? AND status = 'active'
+       ORDER BY semester_number`,
+      [st.course_id]
+    );
+
+    const [credits] = await db.execute(
+      `SELECT COALESCE(SUM(sub.credits), 0) AS total_required_credits
+       FROM course_subjects cs
+       JOIN subjects sub ON sub.id = cs.subject_id
+       WHERE cs.course_id = ? AND cs.status = 'active' AND sub.status = 'active'`,
+      [st.course_id]
+    );
+
+    res.json({
+      success: true,
+      data: {
+        student: {
+          student_id: st.student_id,
+          program_name: st.course_name,
+          program_code: st.course_code,
+          current_semester_id: st.semester_id,
+          current_semester_name: st.current_semester_name,
+          academic_session: st.academic_year_name
+        },
+        summary: {
+          cgpa: null,
+          latest_sgpa: null,
+          earned_credits: null,
+          total_required_credits: Number(credits[0]?.total_required_credits) || 0,
+          completed_semesters: null,
+          total_semesters: semesters.length,
+          academic_standing: null
+        },
+        semesters: semesters.map(sem => ({
+          id: sem.id,
+          semester_name: sem.semester_name,
+          semester_number: sem.semester_number,
+          published: false,
+          published_date: null,
+          sgpa: null,
+          credits_earned: null,
+          credits_total: null,
+          result_status: 'Pending',
+          subjects: []
+        })),
+        sgpa_trend: [],
+        transcript_available: false,
+        notices: []
+      }
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ success: false, message: 'Internal server error.' });
+  }
+}
+
+module.exports = { getMySubjects, getMyCurriculum, getMyProgram, getMyResults, getAcademicCalendar, getMyNotices };

@@ -1,1 +1,380 @@
-<p>results-grades works!</p>
+<div class="results-page">
+  @if (state().loading) {
+  <div class="loading-container">
+    <div class="spinner"></div>
+    <p>Loading your results &amp; grades...</p>
+  </div>
+  } @else {
+  @if (state().error) {
+  <div class="toast-error" role="alert">
+    <span class="material-symbols-outlined" aria-hidden="true">error</span>
+    <span>{{ state().error }}</span>
+    <button type="button" class="toast-retry" (click)="loadResults()">Retry</button>
+  </div>
+  }
+
+  <div class="results-content">
+    <!-- ============ SECTION A: ACADEMIC HERO BANNER ============ -->
+    <section class="results-hero">
+      <div class="hero-left">
+        <span class="hero-eyebrow">STUDENT ACADEMICS</span>
+        <h1>
+          Results &amp; Grades
+          <span class="material-symbols-outlined title-icon" aria-hidden="true">bar_chart</span>
+        </h1>
+        <p>Your semester results, grades, and academic performance at a glance.</p>
+      </div>
+
+      <div class="hero-info-card">
+        <div class="hero-info-row">
+          <span class="material-symbols-outlined" aria-hidden="true">school</span>
+          <span class="info-label">Program</span>
+          <strong class="info-value">{{ studentInfo()?.program_name || 'Unavailable' }}</strong>
+        </div>
+        <div class="hero-info-row">
+          <span class="material-symbols-outlined" aria-hidden="true">account_balance</span>
+          <span class="info-label">Current Semester</span>
+          <strong class="info-value">{{ studentInfo()?.current_semester_name || 'Unavailable' }}</strong>
+        </div>
+        <div class="hero-info-row">
+          <span class="material-symbols-outlined" aria-hidden="true">calendar_today</span>
+          <span class="info-label">Academic Session</span>
+          <strong class="info-value">{{ studentInfo()?.academic_session || 'Unavailable' }}</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SECTION B: 5 ACADEMIC PERFORMANCE SUMMARY CARDS ============ -->
+    <section class="summary-cards">
+      <article class="summary-card">
+        <div class="summary-icon">
+          <span class="material-symbols-outlined" aria-hidden="true">emoji_events</span>
+        </div>
+        <div class="summary-copy">
+          <span class="summary-label">CGPA</span>
+          <strong class="summary-value">{{ summary()?.cgpa !== null && summary()?.cgpa !== undefined ? summary()!.cgpa : 'Unavailable' }}</strong>
+          <small>{{ summary()?.cgpa !== null && summary()?.cgpa !== undefined ? 'Cumulative GPA' : 'Awaiting publication' }}</small>
+        </div>
+      </article>
+
+      <article class="summary-card">
+        <div class="summary-icon">
+          <span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>
+        </div>
+        <div class="summary-copy">
+          <span class="summary-label">Latest SGPA</span>
+          <strong class="summary-value">{{ summary()?.latest_sgpa !== null && summary()?.latest_sgpa !== undefined ? summary()!.latest_sgpa : 'Unavailable' }}</strong>
+          <small>{{ summary()?.latest_sgpa !== null && summary()?.latest_sgpa !== undefined ? 'Latest published' : 'No published semester' }}</small>
+        </div>
+      </article>
+
+      <article class="summary-card">
+        <div class="summary-icon">
+          <span class="material-symbols-outlined" aria-hidden="true">layers</span>
+        </div>
+        <div class="summary-copy">
+          <span class="summary-label">Earned Credits</span>
+          <strong class="summary-value">
+            @if (summary()?.earned_credits !== null && summary()?.earned_credits !== undefined) {
+              {{ summary()!.earned_credits }} <span class="muted-total">/ {{ summary()?.total_required_credits }}</span>
+            } @else {
+              Pending
+            }
+          </strong>
+          <small>{{ creditsProgressPercent() !== null ? creditsProgressPercent() + '% completed' : 'Required: ' + (summary()?.total_required_credits ?? 0) + ' Cr' }}</small>
+        </div>
+      </article>
+
+      <article class="summary-card">
+        <div class="summary-icon">
+          <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>
+        </div>
+        <div class="summary-copy">
+          <span class="summary-label">Completed Semesters</span>
+          <strong class="summary-value">
+            @if (summary()?.completed_semesters !== null && summary()?.completed_semesters !== undefined) {
+              {{ summary()!.completed_semesters }} <span class="muted-total">of {{ summary()?.total_semesters }}</span>
+            } @else {
+              0 <span class="muted-total">of {{ summary()?.total_semesters ?? 0 }}</span>
+            }
+          </strong>
+          <small>Published semesters</small>
+        </div>
+      </article>
+
+      <article class="summary-card">
+        <div class="summary-icon">
+          <span class="material-symbols-outlined" aria-hidden="true">verified</span>
+        </div>
+        <div class="summary-copy">
+          <span class="summary-label">Academic Standing</span>
+          @if (summary()?.academic_standing) {
+          <span class="standing-badge">{{ summary()!.academic_standing }}</span>
+          } @else {
+          <strong class="summary-value">Unavailable</strong>
+          <small>Pending official results</small>
+          }
+        </div>
+      </article>
+    </section>
+
+    <!-- ============ MAIN TWO-COLUMN BODY ============ -->
+    <section class="main-grid">
+      <!-- LEFT COLUMN: TABS + SEMESTER RESULTS + SUBJECT TABLE -->
+      <div class="col-left">
+        <article class="panel-card">
+          <!-- Navigation Tabs -->
+          <div class="tabs-bar" role="tablist">
+            <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'semester'"
+              (click)="setTab('semester')">
+              <span class="material-symbols-outlined" aria-hidden="true">school</span>
+              Semester Results
+            </button>
+            <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'progress'"
+              (click)="setTab('progress')">
+              <span class="material-symbols-outlined" aria-hidden="true">donut_large</span>
+              Overall Progress
+            </button>
+            <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'trend'"
+              (click)="setTab('trend')">
+              <span class="material-symbols-outlined" aria-hidden="true">trending_up</span>
+              Grade Trend
+            </button>
+            <button type="button" role="tab" class="tab-btn" [class.active]="activeTab() === 'transcript'"
+              (click)="setTab('transcript')">
+              <span class="material-symbols-outlined" aria-hidden="true">description</span>
+              Transcript
+            </button>
+          </div>
+
+          <!-- TAB 1: SEMESTER RESULTS -->
+          @if (activeTab() === 'semester') {
+          <div class="semester-controls">
+            <div class="select-group">
+              <label for="semesterSelect">Select Semester</label>
+              <select id="semesterSelect" [value]="selectedSemester()?.id ?? ''" (change)="onSemesterChange($event)">
+                @for (sem of semestersList(); track sem.id) {
+                <option [value]="sem.id">{{ sem.semester_name || ('Semester ' + sem.semester_number) }}</option>
+                }
+              </select>
+            </div>
+
+            @if (selectedSemester(); as sem) {
+            <div class="sem-status-box" [class.published]="sem.published">
+              <span class="material-symbols-outlined" aria-hidden="true">
+                {{ sem.published ? 'check_circle' : 'hourglass_top' }}
+              </span>
+              <div>
+                <strong>{{ sem.published ? 'Result Published' : 'Publication Pending' }}</strong>
+                <small>{{ sem.published_date ? ('Published on: ' + sem.published_date) : 'Awaiting official release' }}</small>
+              </div>
+            </div>
+
+            <div class="sem-metric-box">
+              <small>SGPA</small>
+              <strong>{{ sem.sgpa !== null ? sem.sgpa : '—' }}</strong>
+            </div>
+
+            <div class="sem-metric-box">
+              <small>Credits Earned</small>
+              <strong>{{ sem.credits_earned !== null ? (sem.credits_earned + ' / ' + sem.credits_total) : '—' }}</strong>
+            </div>
+            }
+          </div>
+
+          <div class="table-section-head">
+            <span class="material-symbols-outlined" aria-hidden="true">assignment</span>
+            <h2>Subject-wise Results ({{ selectedSemester()?.semester_name || 'Selected Semester' }})</h2>
+          </div>
+
+          @if (selectedSemester()?.subjects?.length) {
+          <div class="table-scroll">
+            <table class="results-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Subject Code</th>
+                  <th>Subject Name</th>
+                  <th>Credits</th>
+                  <th>Obtained / Max</th>
+                  <th>Grade</th>
+                  <th>Grade Points</th>
+                  <th>Result</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (sub of selectedSemester()!.subjects; track sub.subject_code; let i = $index) {
+                <tr>
+                  <td>{{ i + 1 }}</td>
+                  <td class="code-cell">{{ sub.subject_code }}</td>
+                  <td class="name-cell">{{ sub.subject_name }}</td>
+                  <td>{{ sub.credits }}</td>
+                  <td>{{ sub.obtained_marks !== null && sub.max_marks !== null ? (sub.obtained_marks + ' / ' + sub.max_marks) : '—' }}</td>
+                  <td><span class="grade-pill">{{ sub.letter_grade || '—' }}</span></td>
+                  <td>{{ sub.grade_points !== null ? sub.grade_points : '—' }}</td>
+                  <td>
+                    <span class="result-pill" [class.pass]="sub.result_status.toLowerCase() === 'pass'">
+                      {{ sub.result_status }}
+                    </span>
+                  </td>
+                </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <div class="semester-summary-bar">
+            <div class="sum-title">
+              <span class="material-symbols-outlined" aria-hidden="true">workspace_premium</span>
+              <strong>{{ selectedSemester()?.semester_name }} Summary</strong>
+            </div>
+            <div class="sum-item">
+              <small>Total Credits</small>
+              <strong>{{ selectedSemester()?.credits_total ?? '—' }}</strong>
+            </div>
+            <div class="sum-item">
+              <small>SGPA</small>
+              <strong>{{ selectedSemester()?.sgpa ?? '—' }}</strong>
+            </div>
+            <div class="sum-item">
+              <small>Result</small>
+              <span class="result-pill">{{ selectedSemester()?.result_status }}</span>
+            </div>
+          </div>
+          } @else {
+          <div class="empty-state">
+            <span class="material-symbols-outlined" aria-hidden="true">assignment_late</span>
+            <h3>No Published Results for This Semester</h3>
+            <p>Subject-wise grades, marks, and SGPA will appear here once official results are published by Examinations.</p>
+          </div>
+          }
+          }
+
+          <!-- TAB 2: OVERALL PROGRESS -->
+          @if (activeTab() === 'progress') {
+          <div class="empty-state">
+            <span class="material-symbols-outlined" aria-hidden="true">donut_large</span>
+            <h3>Overall Academic Progress</h3>
+            <p>
+              Earned Credits: {{ summary()?.earned_credits ?? 'Pending' }} / {{ summary()?.total_required_credits ?? 0 }}
+              · CGPA: {{ summary()?.cgpa ?? 'Unavailable' }}
+            </p>
+          </div>
+          }
+
+          <!-- TAB 3: GRADE TREND -->
+          @if (activeTab() === 'trend') {
+          <div class="empty-state">
+            <span class="material-symbols-outlined" aria-hidden="true">trending_up</span>
+            <h3>Semester Grade Trend</h3>
+            <p>{{ sgpaTrend().length ? 'Published semester SGPA progression is shown in the trend chart.' : 'SGPA trend will appear once at least one semester result is published.' }}</p>
+          </div>
+          }
+
+          <!-- TAB 4: TRANSCRIPT -->
+          @if (activeTab() === 'transcript') {
+          <div class="empty-state">
+            <span class="material-symbols-outlined" aria-hidden="true">description</span>
+            <h3>Official Academic Transcript</h3>
+            <p>{{ transcriptAvailable() ? 'Your official transcript is ready to view, print, or download.' : 'Official transcript will be available once published semester results are recorded.' }}</p>
+          </div>
+          }
+        </article>
+      </div>
+
+      <!-- RIGHT COLUMN: TREND + ACADEMIC SUMMARY + TRANSCRIPT & REPORTS -->
+      <div class="col-right">
+        <!-- Semester-wise SGPA Trend -->
+        <article class="panel-card">
+          <div class="panel-head">
+            <span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>
+            <h2>Semester-wise SGPA Trend</h2>
+          </div>
+          @if (sgpaTrend().length > 0) {
+          <div class="trend-list">
+            @for (pt of sgpaTrend(); track pt.semester_label) {
+            <div class="trend-row">
+              <span>{{ pt.semester_label }}</span>
+              <div class="trend-bar-track">
+                <div class="trend-bar-fill" [style.width.%]="(pt.sgpa / 10) * 100"></div>
+              </div>
+              <strong>{{ pt.sgpa }}</strong>
+            </div>
+            }
+          </div>
+          } @else {
+          <div class="empty-compact">
+            <p>Insufficient published semester results to display SGPA trend.</p>
+          </div>
+          }
+        </article>
+
+        <!-- Academic Summary -->
+        <article class="panel-card">
+          <div class="panel-head">
+            <span class="material-symbols-outlined" aria-hidden="true">account_balance</span>
+            <h2>Academic Summary</h2>
+          </div>
+          <div class="summary-rows">
+            <div class="sum-row">
+              <span>Total Credits (Program)</span>
+              <strong>{{ summary()?.total_required_credits ?? 0 }}</strong>
+            </div>
+            <div class="sum-row">
+              <span>Earned Credits</span>
+              <strong>{{ summary()?.earned_credits ?? 'Pending' }}</strong>
+            </div>
+            <div class="sum-row">
+              <span>CGPA</span>
+              <strong>{{ summary()?.cgpa ?? 'Unavailable' }}</strong>
+            </div>
+            <div class="sum-row">
+              <span>Latest SGPA</span>
+              <strong>{{ summary()?.latest_sgpa ?? 'Unavailable' }}</strong>
+            </div>
+          </div>
+        </article>
+
+        <!-- Transcript & Reports -->
+        <article class="panel-card">
+          <div class="panel-head">
+            <span class="material-symbols-outlined" aria-hidden="true">description</span>
+            <h2>Transcript &amp; Reports</h2>
+          </div>
+          <div class="transcript-actions">
+            <button type="button" class="btn-primary" [disabled]="!transcriptAvailable()">
+              <span class="material-symbols-outlined" aria-hidden="true">download</span>
+              Download Transcript (PDF)
+            </button>
+            <button type="button" class="btn-outline" [disabled]="!transcriptAvailable()" (click)="printTranscript()">
+              <span class="material-symbols-outlined" aria-hidden="true">print</span>
+              Print Transcript
+            </button>
+          </div>
+          @if (!transcriptAvailable()) {
+          <small class="transcript-note">Transcript download &amp; print will unlock once official results are published.</small>
+          }
+        </article>
+
+        <!-- Result Notices & Corrections (if any) -->
+        @if (notices().length > 0) {
+        <article class="panel-card">
+          <div class="panel-head">
+            <span class="material-symbols-outlined" aria-hidden="true">campaign</span>
+            <h2>Result Notices &amp; Corrections</h2>
+          </div>
+          <div class="notices-list">
+            @for (n of notices(); track $index) {
+            <div class="notice-item">
+              <strong>{{ n.title }}</strong>
+              <p>{{ n.message }}</p>
+            </div>
+            }
+          </div>
+        </article>
+        }
+      </div>
+    </section>
+  </div>
+  }
+</div>

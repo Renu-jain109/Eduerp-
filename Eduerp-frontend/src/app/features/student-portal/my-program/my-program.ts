@@ -1,15 +1,16 @@
 import { Component, inject, signal, effect, DestroyRef, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { StudentService } from '../../../core/services/student.service';
-import { StudentPortalService, MyCurriculumResponse, SemesterCurriculum } from '../../../core/services/student-portal.service';
-import { Student } from '../../../core/models/student.model';
+import {
+  StudentPortalService,
+  MyProgramResponse,
+  ProgramSemesterItem
+} from '../../../core/services/student-portal.service';
 
 interface ProgramState {
   loading: boolean;
   error: string | null;
-  student: Student | null;
-  curriculum: MyCurriculumResponse['data'] | null;
+  data: MyProgramResponse['data'] | null;
 }
 
 @Component({
@@ -20,115 +21,132 @@ interface ProgramState {
   styleUrl: './my-program.css'
 })
 export class MyProgram {
-  private readonly studentService = inject(StudentService);
   private readonly portalService = inject(StudentPortalService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly state = signal<ProgramState>({
     loading: true,
     error: null,
-    student: null,
-    curriculum: null
+    data: null
   });
 
-  readonly totalCredits = computed(() => {
-    const summary = this.state().curriculum?.summary;
-    if (!summary) return 0;
-    return (summary.total_core_credits || 0) + (summary.total_elective_credits || 0);
+  readonly selectedSemesterId = signal<number | null>(null);
+  readonly showFullCurriculum = signal<boolean>(false);
+
+  readonly program = computed(() => this.state().data?.program ?? null);
+  readonly enrollment = computed(() => this.state().data?.enrollment ?? null);
+  readonly summary = computed(() => this.state().data?.summary ?? null);
+  readonly semestersList = computed(() => this.state().data?.semesters ?? []);
+  readonly outcomes = computed(() => this.state().data?.outcomes ?? []);
+  readonly documents = computed(() => this.state().data?.documents ?? []);
+
+  readonly totalRequiredCredits = computed(() => {
+    return this.summary()?.total_required_credits ?? null;
   });
 
-  readonly creditsEarned = computed(() => {
-    // Placeholder - would need to fetch completed courses
-    return 0;
+  readonly earnedCredits = computed(() => {
+    return this.state().data?.earned_credits ?? null;
+  });
+
+  readonly cgpa = computed(() => {
+    return this.state().data?.cgpa ?? null;
   });
 
   readonly progressPercentage = computed(() => {
-    const total = this.totalCredits();
-    const earned = this.creditsEarned();
-    return total > 0 ? Math.round((earned / total) * 100) : 0;
+    const total = this.totalRequiredCredits();
+    const earned = this.earnedCredits();
+    if (total === null || earned === null || total <= 0) return null;
+    return Math.min(100, Math.round((earned / total) * 100));
   });
 
   readonly currentSemesterIndex = computed(() => {
-    const student = this.state().student;
-    const semesters = this.state().curriculum?.semesters;
-    if (!student || !semesters) return -1;
-    return semesters.findIndex(s => s.id === student.semester_id);
+    const currentId = this.enrollment()?.current_semester_id;
+    const list = this.semestersList();
+    if (!currentId || !list.length) return -1;
+    return list.findIndex(s => s.id === currentId);
   });
 
-  readonly semestersList = computed(() => {
-    return this.state().curriculum?.semesters || [];
+  readonly activeSemester = computed<ProgramSemesterItem | null>(() => {
+    const list = this.semestersList();
+    if (!list.length) return null;
+    const selectedId = this.selectedSemesterId();
+    if (selectedId !== null) {
+      const found = list.find(s => s.id === selectedId);
+      if (found) return found;
+    }
+    const currentIdx = this.currentSemesterIndex();
+    return currentIdx >= 0 ? list[currentIdx] : list[0];
+  });
+
+  readonly expectedCompletionYear = computed(() => {
+    const start = this.enrollment()?.academic_year_start;
+    const duration = this.program()?.duration_years;
+    if (!start || !duration) return null;
+    const year = new Date(start).getFullYear();
+    if (Number.isNaN(year)) return null;
+    return `${year + Number(duration)}`;
   });
 
   constructor() {
     effect(() => {
-      this.loadProgramData();
+      if (this.state().loading) {
+        this.loadProgramData();
+      }
     }, { allowSignalWrites: true });
   }
 
   private loadProgramData(): void {
-    const state = this.state();
-    if (state.loading) {
-      this.studentService.getMyProfile()
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({
-          next: (res) => {
-            this.state.update(s => ({ ...s, student: res.data }));
-            this.loadCurriculum();
-          },
-          error: (err) => {
-            console.error('Failed to load student:', err);
-            this.state.update(s => ({
-              ...s,
-              loading: false,
-              error: 'Failed to load program information.'
-            }));
-          }
-        });
-    }
-  }
-
-  private loadCurriculum(): void {
-    this.portalService.getMyCurriculum()
+    this.portalService.getMyProgram()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
-          this.state.update(s => ({
-            ...s,
-            curriculum: res.data,
-            loading: false
-          }));
+          const currentSemId = res.data?.enrollment?.current_semester_id ?? null;
+          this.state.set({
+            loading: false,
+            error: null,
+            data: res.data
+          });
+          if (currentSemId !== null) {
+            this.selectedSemesterId.set(currentSemId);
+          } else if (res.data?.semesters?.length) {
+            this.selectedSemesterId.set(res.data.semesters[0].id);
+          }
         },
         error: (err) => {
-          console.error('Failed to load curriculum:', err);
-          this.state.update(s => ({
-            ...s,
+          console.error('Failed to load program:', err);
+          const msg = err?.status === 404
+            ? 'No active program enrollment was found for your account.'
+            : 'Failed to load program information. Please try again.';
+          this.state.set({
             loading: false,
-            error: 'Failed to load curriculum details.'
-          }));
+            error: msg,
+            data: null
+          });
         }
       });
+  }
+
+  selectSemester(semesterId: number): void {
+    this.selectedSemesterId.set(semesterId);
+  }
+
+  toggleFullCurriculum(): void {
+    this.showFullCurriculum.update(v => !v);
+  }
+
+  getSemesterStatus(index: number): 'completed' | 'current' | 'upcoming' {
+    const currentIdx = this.currentSemesterIndex();
+    if (currentIdx === -1) return 'upcoming';
+    if (index < currentIdx) return 'completed';
+    if (index === currentIdx) return 'current';
+    return 'upcoming';
   }
 
   retry(): void {
     this.state.set({
       loading: true,
       error: null,
-      student: null,
-      curriculum: null
+      data: null
     });
-  }
-
-  getProgressColor(pct: number | null): string {
-    if (!pct) return '#ccc';
-    if (pct >= 75) return '#22c55e';
-    if (pct >= 50) return '#f59e0b';
-    return '#d84a3d';
-  }
-
-  getSemesterStatus(index: number): string {
-    const currentIdx = this.currentSemesterIndex();
-    if (index < currentIdx) return 'completed';
-    if (index === currentIdx) return 'current';
-    return 'upcoming';
   }
 }

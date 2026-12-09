@@ -89,6 +89,116 @@ export interface AcademicCalendarResponse {
   };
 }
 
+export interface ProgramSubjectItem {
+  id: number;
+  name: string;
+  code: string;
+  credits: number;
+  subject_type: string;
+  is_elective: boolean;
+}
+
+export interface ProgramSemesterItem {
+  id: number;
+  semester_name: string;
+  semester_number: number;
+  start_date: string | null;
+  end_date: string | null;
+  subjects: ProgramSubjectItem[];
+  total_subjects: number;
+  total_credits: number;
+  lab_subjects: number;
+  project_subjects: number;
+}
+
+export interface MyProgramResponse {
+  success: boolean;
+  data: {
+    program: {
+      id: number;
+      name: string;
+      code: string | null;
+      level: string | null;
+      duration_years: number | null;
+      total_semesters: number;
+      description: string | null;
+      department_name: string | null;
+    };
+    enrollment: {
+      student_id: string;
+      enrollment_status: string;
+      academic_year_name: string | null;
+      academic_year_start: string | null;
+      academic_year_end: string | null;
+      current_semester_id: number | null;
+      current_semester_name: string | null;
+      current_semester_number: number | null;
+    };
+    summary: {
+      total_core_credits: number;
+      total_elective_credits: number;
+      total_required_credits: number;
+      total_subjects: number;
+    };
+    cgpa: number | null;
+    earned_credits: number | null;
+    semesters: ProgramSemesterItem[];
+    outcomes: Array<{ id?: number; code?: string; title?: string; description: string }>;
+    documents: Array<{ id: number; title: string; category: string; file_url?: string; file_size?: string }>;
+  };
+}
+
+export interface ResultSubjectRow {
+  subject_code: string;
+  subject_name: string;
+  credits: number;
+  obtained_marks: number | null;
+  max_marks: number | null;
+  letter_grade: string | null;
+  grade_points: number | null;
+  result_status: string;
+}
+
+export interface ResultSemesterItem {
+  id: number;
+  semester_name: string;
+  semester_number: number;
+  published: boolean;
+  published_date: string | null;
+  sgpa: number | null;
+  credits_earned: number | null;
+  credits_total: number | null;
+  result_status: string;
+  subjects: ResultSubjectRow[];
+}
+
+export interface MyResultsResponse {
+  success: boolean;
+  data: {
+    student: {
+      student_id: string;
+      program_name: string | null;
+      program_code: string | null;
+      current_semester_id: number | null;
+      current_semester_name: string | null;
+      academic_session: string | null;
+    };
+    summary: {
+      cgpa: number | null;
+      latest_sgpa: number | null;
+      earned_credits: number | null;
+      total_required_credits: number;
+      completed_semesters: number | null;
+      total_semesters: number;
+      academic_standing: string | null;
+    };
+    semesters: ResultSemesterItem[];
+    sgpa_trend: Array<{ semester_label: string; sgpa: number }>;
+    transcript_available: boolean;
+    notices: Array<{ title: string; message: string; type: string; date?: string }>;
+  };
+}
+
 @Injectable({ providedIn: 'root' })
 export class StudentPortalService {
   private readonly http = inject(HttpClient);
@@ -106,6 +216,20 @@ export class StudentPortalService {
    */
   getMyCurriculum() {
     return this.http.get<MyCurriculumResponse>(`${this.url}/my-curriculum`, { withCredentials: true });
+  }
+
+  /**
+   * Get complete My Program details for the authenticated student
+   */
+  getMyProgram() {
+    return this.http.get<MyProgramResponse>(`${this.url}/my-program`, { withCredentials: true });
+  }
+
+  /**
+   * Get authenticated student's published Results & Grades
+   */
+  getMyResults() {
+    return this.http.get<MyResultsResponse>(`${this.url}/my-results`, { withCredentials: true });
   }
 
   /**

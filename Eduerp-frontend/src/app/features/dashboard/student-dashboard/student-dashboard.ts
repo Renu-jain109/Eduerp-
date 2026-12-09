@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal, effect, DestroyRef } from '@angular/core';
+import { Component, computed, inject, signal, OnInit, DestroyRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -30,7 +30,7 @@ interface DashboardState {
   templateUrl: './student-dashboard.html',
   styleUrl: './student-dashboard.css'
 })
-export class StudentDashboard {
+export class StudentDashboard implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly studentService = inject(StudentService);
   private readonly studentPortalService = inject(StudentPortalService);
@@ -116,17 +116,8 @@ export class StudentDashboard {
   // Profile failed but the rest of the UI should still render with empty states.
   readonly hasProfile = computed(() => this.state().student !== null);
 
-  constructor() {
-    effect(() => {
-      this.loadDashboardData();
-    }, { allowSignalWrites: true });
-  }
-
-  private loadDashboardData(): void {
-    const state = this.state();
-    if (state.loading) {
-      this.fetchAllData();
-    }
+  ngOnInit(): void {
+    this.fetchAllData();
   }
 
   private fetchAllData(): void {
