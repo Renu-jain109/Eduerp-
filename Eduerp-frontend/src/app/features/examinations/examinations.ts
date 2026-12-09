@@ -14,9 +14,14 @@ export class Examinations {
     private readonly yearContext = inject(AcademicYearService);
     private listRequest = 0;
     private readonly fb = inject(FormBuilder); private readonly academic = inject(StudentService); private readonly api = inject(ExaminationService); private readonly allocations = inject(SubjectAllocationService); private readonly toast = inject(SuccessToastService);
-    readonly view = signal<'list' | 'grid' | 'schedule'>('list'); readonly loading = signal(false); readonly saving = signal(false); readonly error = signal(''); readonly formError = signal(''); readonly years = signal<AcademicYearRef[]>([]); readonly courses = signal<Course[]>([]); readonly semesters = signal<SemesterRef[]>([]); readonly subjects = signal<Choice[]>([]); readonly faculty = signal<Choice[]>([]); readonly records = signal<Examination[]>([]); readonly selected = signal<Examination | null>(null); readonly cards = signal<AdmitCard[]>([]); readonly summary = signal<{ total: number; scheduled: number; completed: number } | null>(null); readonly page = signal(1); readonly total = signal(0); readonly pages = signal(1); readonly editing = signal<number | null>(null);
-    readonly summaryFilter = signal<'all' | 'scheduled' | 'completed'>('all');
-    readonly filters = this.fb.nonNullable.group({ search: '', academic_year_id: '', course_id: '', exam_type: '', status: '', sortBy: 'created_at', sortOrder: 'desc' });
+    readonly view = signal<'list' | 'grid' | 'schedule'>('list');
+    readonly viewMode = signal<'list' | 'grid' | 'schedule'>('list');
+    readonly activeTab = signal('directory');
+    readonly loading = signal(false); readonly saving = signal(false); readonly error = signal(''); readonly formError = signal(''); readonly years = signal<AcademicYearRef[]>([]); readonly courses = signal<Course[]>([]); readonly semesters = signal<SemesterRef[]>([]); readonly subjects = signal<Choice[]>([]); readonly faculty = signal<Choice[]>([]); readonly records = signal<Examination[]>([]); readonly selected = signal<Examination | null>(null); readonly cards = signal<AdmitCard[]>([]); readonly summary = signal<{ total: number; scheduled: number; completed: number } | null>(null); readonly page = signal(1); readonly total = signal(0); readonly pages = signal(1); readonly editing = signal<number | null>(null);
+    readonly summaryFilter = signal<'all' | 'scheduled' | 'completed' | 'ongoing'>('all');
+    readonly showAdvancedFilters = signal(false);
+    readonly pageLimit = 10;
+    readonly filters = this.fb.nonNullable.group({ search: '', academic_year_id: '', course_id: '', semester_id: '', exam_type: '', status: '', sortBy: 'created_at', sortOrder: 'desc' });
     readonly step = signal<1 | 2>(1);
     readonly scheduleEditing = signal<number | null>(null);
     readonly form = this.fb.nonNullable.group({ title: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(150)]], code: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(30)]], course_id: ['', Validators.required], semester_id: ['', Validators.required], academic_year_id: ['', Validators.required], exam_type: ['end_semester', Validators.required], status: ['draft'], schedules: this.fb.array<ReturnType<Examinations['schedule']>>([]) });
@@ -32,6 +37,31 @@ export class Examinations {
       this.load();
       this.loadChoices();
     }
+
+    get ongoingCount(): number {
+      const recs = this.records();
+      const count = recs.filter(r => r.status === 'ongoing').length;
+      return count;
+    }
+
+    get rangeStart(): number { return Math.min((this.page() - 1) * this.pageLimit + 1, this.total() || 1); }
+    get rangeEnd(): number { return Math.min(this.page() * this.pageLimit, this.total()); }
+
+    get pageNumbers(): (number | '...')[] {
+      const total = this.pages();
+      const current = this.page();
+      if (total <= 5) return Array.from({ length: total }, (_, i) => i + 1);
+      const pages: (number | '...')[] = [];
+      if (current <= 3) {
+        pages.push(1, 2, 3, 4, 5);
+      } else if (current >= total - 2) {
+        pages.push(total - 4, total - 3, total - 2, total - 1, total);
+      } else {
+        pages.push(1, '...', current - 1, current, current + 1, '...', total);
+      }
+      return pages;
+    }
+
     load() {
       const request = ++this.listRequest;
       this.loading.set(true);
@@ -53,8 +83,12 @@ export class Examinations {
       this.api.summary().subscribe({ next: r => this.summary.set(r.data), error: () => this.summary.set(null) });
     }
     loadChoices() { forkJoin({ years: this.academic.listAcademicYears(), courses: this.academic.listCourses(), faculty: this.allocations.all('subject-allocations/eligible-faculty') }).subscribe({ next: r => { this.years.set(r.years.data); this.courses.set(r.courses.data); this.faculty.set(r.faculty) }, error: () => this.error.set('Unable to load academic choices.') }); }
-    search() { const status = this.filters.controls.status.value; this.summaryFilter.set(status === 'scheduled' || status === 'completed' ? status : 'all'); this.page.set(1); this.load(); } reset() { this.filters.reset({ search: '', academic_year_id: '', course_id: '', exam_type: '', status: '', sortBy: 'created_at', sortOrder: 'desc' }); this.search(); } changePage(n: number) { if (n >= 1 && n <= this.pages()) { this.page.set(n); this.load(); } }
-    filterSummary(status: 'all' | 'scheduled' | 'completed') { this.filters.controls.status.setValue(status === 'all' ? '' : status); this.search(); }
+    search() { const status = this.filters.controls.status.value; this.summaryFilter.set(status === 'scheduled' || status === 'completed' || status === 'ongoing' ? status : 'all'); this.page.set(1); this.load(); }
+    reset() { this.filters.reset({ search: '', academic_year_id: '', course_id: '', semester_id: '', exam_type: '', status: '', sortBy: 'created_at', sortOrder: 'desc' }); this.search(); }
+    changePage(n: number) { if (n >= 1 && n <= this.pages()) { this.page.set(n); this.load(); } }
+    filterSummary(status: 'all' | 'scheduled' | 'completed' | 'ongoing') { this.filters.controls.status.setValue(status === 'all' ? '' : status); this.search(); }
+    setView(v: 'list' | 'grid' | 'schedule') { this.view.set(v); this.viewMode.set(v); }
+    toggleAdvancedFilters() { this.showAdvancedFilters.update(v => !v); }
     open(dialog: HTMLDialogElement, exam?: Examination) {
       this.formError.set(''); this.editing.set(exam?.id ?? null); this.step.set(1); this.scheduleEditing.set(null);
       this.form.reset({ title: '', code: '', course_id: '', semester_id: '', academic_year_id: '', exam_type: 'end_semester', status: 'draft' }); this.schedules.clear(); this.resetScheduleForm(); this.semesters.set([]); this.subjects.set([]); dialog.showModal();
@@ -70,8 +104,10 @@ export class Examinations {
     semesterName() { return this.semesters().find(x => String(x.id) === this.form.controls.semester_id.value)?.name || 'Unavailable'; }
     yearName() { return this.years().find(x => String(x.id) === this.form.controls.academic_year_id.value)?.name || 'Unavailable'; }
     displayDate(value: string) { const parts = value.split('-'); return parts.length === 3 ? parts.reverse().join('-') : value; }
+    formatDate(value: string | null | undefined): string { if (!value) return '—'; const d = new Date(value); if (isNaN(d.getTime())) return value; return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }); }
     subjectName(id: string) { const item = this.subjects().find(x => String(x.id) === id); return item ? item.name : 'Unavailable'; }
     facultyName(id: string) { const item = this.faculty().find(x => String(x.id) === id); return item ? item.full_name || item.name : 'Unassigned'; }
+    examTypeIcon(type: string): string { const map: Record<string, string> = { end_semester: 'school', mid_semester: 'quiz', practical: 'science', supplementary: 'replay' }; return map[type] || 'assignment'; }
     private payload(status: string): ExaminationInput { const v = this.form.getRawValue(); return { title: v.title.trim(), code: v.code.trim(), course_id: Number(v.course_id), semester_id: Number(v.semester_id), academic_year_id: Number(v.academic_year_id), exam_type: v.exam_type, status, schedules: v.schedules.map(s => ({ ...(s.id ? { id: s.id } : {}), course_subject_id: Number(s.course_subject_id), exam_date: s.exam_date, start_time: s.start_time, end_time: s.end_time, room: s.room.trim() || null, max_marks: Number(s.max_marks), passing_marks: Number(s.passing_marks), invigilator_id: s.invigilator_id ? Number(s.invigilator_id) : null })) }; }
     continueSetup() { if (this.saving()) return; for (const key of ['title','code','course_id','semester_id','academic_year_id','exam_type'] as const) this.form.controls[key].markAsTouched(); if (['title','code','course_id','semester_id','academic_year_id','exam_type'].some(key => this.form.get(key)?.invalid)) { this.formError.set('Complete all required examination details.'); return; } const status = this.form.controls.status.value; this.persist(status, () => { this.step.set(2); this.semesterChanged(); }); }
     saveSchedule(dialog: HTMLDialogElement, publish: boolean) { if (this.saving()) return; if (this.scheduleEditing() !== null || this.scheduleForm.dirty) { this.formError.set('Add or clear the current subject before saving.'); return; } if (publish && !this.schedules.length) { this.formError.set('Add at least one subject before publishing the schedule.'); return; } const status = publish ? 'scheduled' : this.form.controls.status.value; this.persist(status, () => { dialog.close(); this.toast.success(publish ? 'Examination schedule published.' : 'Examination saved as draft.'); this.load(); }); }
