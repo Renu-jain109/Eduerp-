@@ -1,0 +1,666 @@
+.my-program {
+  padding: 2rem;
+  background: linear-gradient(135deg, #f8f1ff 0%, #faf9ff 100%);
+  min-height: 100vh;
+}
+
+/* Loading & Error States */
+.loading-container, .error-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  min-height: 60vh;
+  color: #666;
+}
+
+.spinner {
+  width: 40px;
+  height: 40px;
+  border: 4px solid #f0f0f0;
+  border-top-color: #8b39ef;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.error-container {
+  gap: 1.5rem;
+}
+
+.error-container .material-symbols-outlined {
+  font-size: 3rem;
+  color: #d84a3d;
+}
+
+.error-container h2 {
+  color: #333;
+  margin: 0;
+}
+
+.retry-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.5rem;
+  background: #8b39ef;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: background 0.2s ease;
+}
+
+.retry-btn:hover {
+  background: #7a2fd9;
+}
+
+/* Program Content */
+.program-content {
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+/* Program Header */
+.program-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  background: linear-gradient(135deg, #8b39ef 0%, #bb8af7 100%);
+  color: white;
+  padding: 2rem;
+  border-radius: 12px;
+  margin-bottom: 2rem;
+  box-shadow: 0 8px 24px rgba(139, 57, 239, 0.15);
+}
+
+.header-content h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  margin: 0 0 0.5rem 0;
+  letter-spacing: -0.5px;
+}
+
+.program-code {
+  font-size: 0.95rem;
+  opacity: 0.9;
+  margin: 0;
+}
+
+.header-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: rgba(255, 255, 255, 0.2);
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* Overview Cards */
+.program-overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.overview-card {
+  background: white;
+  padding: 1.5rem;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  border: 1px solid #f0f0f0;
+  text-align: center;
+}
+
+.card-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #999;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 0.75rem;
+}
+
+.card-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #8b39ef;
+}
+
+/* Credits Overview */
+.credits-overview {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.credits-card, .progress-card {
+  background: white;
+  padding: 2rem;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  border: 1px solid #f0f0f0;
+}
+
+.credits-header, .progress-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 2px solid #f0f0f0;
+}
+
+.credits-header .material-symbols-outlined,
+.progress-header .material-symbols-outlined {
+  font-size: 1.5rem;
+  color: #8b39ef;
+}
+
+.credits-header h2,
+.progress-header h2 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #333;
+  margin: 0;
+}
+
+.credits-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+}
+
+.credit-stat {
+  padding: 1rem;
+  background: #f9f7ff;
+  border-radius: 8px;
+  border: 1px solid #e7d4ff;
+  text-align: center;
+}
+
+.credit-stat.total {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, #e7d4ff, #f0ebff);
+}
+
+.stat-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #999;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
+.stat-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #8b39ef;
+}
+
+.stat-value.earned {
+  color: #22c55e;
+}
+
+/* Progress Container */
+.progress-container {
+  display: flex;
+  gap: 2rem;
+  align-items: center;
+}
+
+.progress-circle {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  flex-shrink: 0;
+}
+
+.progress-circle svg {
+  width: 100%;
+  height: 100%;
+}
+
+.progress-text {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+
+.progress-value {
+  display: block;
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #8b39ef;
+}
+
+.progress-label {
+  display: block;
+  font-size: 0.75rem;
+  color: #999;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.progress-details {
+  flex: 1;
+}
+
+.progress-details p {
+  margin: 0 0 0.5rem 0;
+  color: #666;
+  font-size: 0.95rem;
+}
+
+.progress-status {
+  font-weight: 600;
+}
+
+/* Curriculum Section */
+.curriculum-section,
+.classification-section,
+.program-actions {
+  background: white;
+  padding: 2rem;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  border: 1px solid #f0f0f0;
+  margin-bottom: 2rem;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 2px solid #f0f0f0;
+}
+
+.section-header .material-symbols-outlined {
+  font-size: 1.5rem;
+  color: #8b39ef;
+}
+
+.section-header h2 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #333;
+  margin: 0;
+}
+
+/* Roadmap */
+.roadmap-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.semester-block {
+  display: flex;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  background: #f9f7ff;
+  border-radius: 8px;
+  border-left: 4px solid #8b39ef;
+  position: relative;
+  transition: all 0.2s ease;
+}
+
+.semester-block:hover {
+  background: #f0ebff;
+  transform: translateX(4px);
+}
+
+.semester-block.completed {
+  border-left-color: #22c55e;
+  background: #f0fdf4;
+}
+
+.semester-block.completed:hover {
+  background: #dcfce7;
+}
+
+.semester-block.current {
+  border-left-color: #f59e0b;
+  background: #fffbeb;
+}
+
+.semester-block.current:hover {
+  background: #fef3c7;
+}
+
+.semester-marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: white;
+  border: 2px solid #8b39ef;
+  color: #8b39ef;
+  flex-shrink: 0;
+}
+
+.semester-marker .material-symbols-outlined {
+  font-size: 1.5rem;
+}
+
+.semester-marker.completed {
+  background: #22c55e;
+  border-color: #22c55e;
+  color: white;
+}
+
+.semester-marker.current {
+  background: #f59e0b;
+  border-color: #f59e0b;
+  color: white;
+}
+
+.semester-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.semester-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.semester-name {
+  font-weight: 700;
+  color: #333;
+  font-size: 1rem;
+}
+
+.current-badge {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  background: #f59e0b;
+  color: white;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.subjects-summary {
+  display: flex;
+  gap: 1.5rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.subject-count,
+.credits-breakdown {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #666;
+}
+
+.subject-count .material-symbols-outlined {
+  font-size: 1.1rem;
+}
+
+.credits-breakdown {
+  flex-wrap: wrap;
+}
+
+.core-credits,
+.elective-credits {
+  display: flex;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.core-credits .label,
+.elective-credits .label {
+  font-weight: 600;
+  color: #666;
+}
+
+.core-credits .value {
+  font-weight: 700;
+  color: #8b39ef;
+}
+
+.elective-credits .value {
+  font-weight: 700;
+  color: #bb8af7;
+}
+
+.semester-info {
+  font-size: 0.8rem;
+  color: #999;
+  margin-top: 0.5rem;
+}
+
+.roadmap-connector {
+  position: absolute;
+  left: 24px;
+  top: 100%;
+  width: 2px;
+  height: 1rem;
+  background: #ddd;
+}
+
+/* Classification Grid */
+.classification-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 1.5rem;
+}
+
+.classification-card {
+  display: flex;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  background: #f9f7ff;
+  border-radius: 8px;
+  border: 1px solid #e7d4ff;
+  transition: all 0.2s ease;
+}
+
+.classification-card:hover {
+  background: #f0ebff;
+  transform: translateY(-2px);
+}
+
+.classification-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 8px;
+  color: white;
+  flex-shrink: 0;
+}
+
+.classification-icon.core {
+  background: #8b39ef;
+}
+
+.classification-icon.elective {
+  background: #bb8af7;
+}
+
+.classification-icon .material-symbols-outlined {
+  font-size: 1.5rem;
+}
+
+.classification-info h3 {
+  font-weight: 700;
+  color: #333;
+  margin: 0 0 0.25rem 0;
+  font-size: 1rem;
+}
+
+.classification-info p {
+  font-size: 0.85rem;
+  color: #666;
+  margin: 0 0 0.75rem 0;
+}
+
+.classification-count {
+  font-weight: 600;
+  color: #8b39ef;
+  font-size: 0.95rem;
+}
+
+/* Action Buttons */
+.program-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1rem;
+  padding: 2rem;
+}
+
+.action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: none;
+  text-decoration: none;
+}
+
+.action-btn .material-symbols-outlined {
+  font-size: 1.25rem;
+}
+
+.action-btn.primary {
+  background: #8b39ef;
+  color: white;
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.action-btn.primary:not(:disabled):hover {
+  background: #7a2fd9;
+  cursor: pointer;
+  opacity: 1;
+}
+
+.action-btn.secondary {
+  background: #f0f0f0;
+  color: #666;
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.action-btn.secondary:not(:disabled):hover {
+  background: #e7e7e7;
+  color: #333;
+  cursor: pointer;
+  opacity: 1;
+}
+
+.action-btn:disabled {
+  cursor: not-allowed;
+}
+
+/* Responsive */
+@media (max-width: 1024px) {
+  .credits-overview {
+    grid-template-columns: 1fr;
+  }
+
+  .progress-container {
+    flex-direction: column;
+    gap: 1rem;
+  }
+}
+
+@media (max-width: 768px) {
+  .my-program {
+    padding: 1rem;
+  }
+
+  .program-header {
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.5rem;
+  }
+
+  .program-overview {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1rem;
+  }
+
+  .credits-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .credit-stat.total {
+    grid-column: auto;
+  }
+
+  .semester-block {
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .semester-marker {
+    width: 40px;
+    height: 40px;
+  }
+
+  .classification-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .program-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .program-header {
+    padding: 1rem;
+  }
+
+  .program-header h1 {
+    font-size: 1.3rem;
+  }
+
+  .program-overview {
+    grid-template-columns: 1fr;
+  }
+
+  .overview-card {
+    padding: 1rem;
+  }
+
+  .subjects-summary {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .credits-grid {
+    grid-template-columns: 1fr;
+  }
+}

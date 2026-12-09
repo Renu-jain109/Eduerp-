@@ -71,6 +71,19 @@ async function getById(id) {
   return rows[0];
 }
 
+async function getByIdentityId(identityId) {
+  const sql = `${BASE_SELECT} WHERE s.identity_id = ?`;
+  const [rows] = await db.execute(sql, [identityId]);
+  return rows[0];
+}
+
+// req.auth.id is users.id; students.identity_id references institutional_identities.id.
+async function getByUserId(userId) {
+  const sql = `${BASE_SELECT} WHERE s.identity_id = (SELECT u.identity_id FROM users u WHERE u.id = ?)`;
+  const [rows] = await db.execute(sql, [userId]);
+  return rows[0];
+}
+
 async function create(data) {
   const connection = await db.getConnection();
   try {
@@ -221,4 +234,4 @@ async function validateCompatibility({ department_id, course_id, semester_id, se
   return { error: null };
 }
 
-module.exports = { list, count, getById, create, update, archive, restore, validateCompatibility };
+module.exports = { list, count, getById, getByIdentityId, getByUserId, create, update, archive, restore, validateCompatibility };
