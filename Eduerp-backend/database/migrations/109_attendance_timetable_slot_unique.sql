@@ -1,4 +1,4 @@
--- Migration: 20250607120000_attendance_timetable_slot_unique
+-- Migration 109: Allow multiple attendance sessions per allocation per date
 -- Purpose: Allow multiple attendance sessions on the same date for the same allocation
 --          when they correspond to different timetable slots (e.g. two theory periods in one day).
 --
@@ -11,19 +11,19 @@
 --   with each other, while (allocation, date, non-null slot) triples are enforced.
 --
 -- Changes:
---   1. Add column  timetable_slot_id  INT NULL (FK → timetable_entries.id)
+--   1. Add column  timetable_slot_id  BIGINT UNSIGNED NULL (FK → timetable_entries.id)
 --   2. Drop old unique key  uq_attendance_allocation_date
 --   3. Add new unique key   uq_attendance_session_slot  on (allocation_id, session_date, timetable_slot_id)
 --
 -- Safety:
 --   - No data is modified; existing rows keep NULL in the new column.
 --   - The old FK column timetable_entry_id added by migration 108 is unaffected.
---   - Rollback section is provided at the bottom as SQL comments.
+--   - Rollback section is provided at the bottom.
 -- ============================================================
 
 -- UP
 ALTER TABLE attendance_sessions
-  ADD COLUMN timetable_slot_id INT NULL AFTER updated_at,
+  ADD COLUMN timetable_slot_id BIGINT UNSIGNED NULL AFTER updated_at,
   ADD CONSTRAINT fk_att_sess_slot
       FOREIGN KEY (timetable_slot_id)
       REFERENCES timetable_entries(id)
