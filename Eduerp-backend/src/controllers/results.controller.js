@@ -1,5 +1,6 @@
 const Results = require('../models/results.model');
 const ActivityLog = require('../models/activityLog.model');
+const db = require('../config/db');
 
 const audit = (req, action, id, description) =>
   ActivityLog.record({ userId: req.auth.id, performerName: req.auth.name, module: 'results', action, entityId: id, description });
@@ -64,7 +65,16 @@ exports.recalculateCGPA = handle(async (req, res) => {
 });
 
 exports.getStudentTranscript = handle(async (req, res) => {
-  const studentId = req.params.studentId || req.auth.id;
+  let studentId = req.params.studentId;
+  if (!studentId) {
+    // /transcript/me: resolve students.id from the authenticated users.id
+    const [[row]] = await db.execute(
+      'SELECT st.id FROM students st JOIN institutional_identities ii ON ii.id = st.identity_id WHERE ii.id = (SELECT identity_id FROM users WHERE id = ?)',
+      [req.auth.id]
+    );
+    if (!row) return res.status(404).json({ success: false, message: 'Student record not found.' });
+    studentId = row.id;
+  }
   res.json({ success: true, data: await Results.getStudentTranscript(studentId, req.auth) });
 });
 

@@ -632,6 +632,9 @@ async function markSupplementary(subjectGradeId, auth) {
     );
     if (!sg) throw fail(404, 'Subject grade not found.');
     if (sg.result_status !== 'fail') throw fail(409, 'Only failed subjects can be marked supplementary.');
+    if (!['draft', 'under_review', 'approved'].includes(sg.result_status_sr)) {
+      throw fail(409, 'Published or locked results require an unlock before correction.');
+    }
 
     await c.execute(
       "UPDATE subject_grades SET result_status='supplementary' WHERE id=?",
