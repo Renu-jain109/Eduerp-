@@ -26,7 +26,17 @@ export class Attendance {
   readonly reportYears = signal<AcademicYearRef[]>([]); readonly reportDepartments = signal<Department[]>([]); readonly reportCourses = signal<Course[]>([]); readonly reportSemesters = signal<SemesterRef[]>([]); readonly reportSections = signal<SectionRef[]>([]); readonly reportBatches = signal<BatchRef[]>([]); readonly reportSubjects = signal<Subject[]>([]); readonly reportChoicesError = signal('');
   readonly years = signal<AcademicYearRef[]>([]); readonly courses = signal<Course[]>([]); readonly semesters = signal<SemesterRef[]>([]); readonly sections = signal<SectionRef[]>([]); readonly allocations = signal<TeachingAllocation[]>([]); readonly roster = signal<MarkRow[]>([]);
   readonly items = signal<AttendanceSession[]>([]); readonly selected = signal<AttendanceSession | null>(null); readonly editing = signal<AttendanceSession | null>(null); readonly summary = signal<AttendanceSummary | null>(null);
-  readonly activeTab = signal<'history' | 'reports'>('history');
+  readonly activeTab = signal<'history' | 'reports' | 'directory' | 'subject' | 'shortage' | 'corrections' | 'audit'>('directory');
+  readonly viewMode = signal<'list'|'grid'>('list');
+  readonly directoryPage = signal(1);
+  readonly directoryItems = signal<any[]>([]);
+  readonly directoryLoading = signal(false);
+  readonly directoryTotal = signal(0);
+  readonly directoryPages = signal(0);
+  readonly dirFilterCourse = signal('');
+  readonly dirFilterSection = signal('');
+  readonly dirFilterSubject = signal('');
+  readonly dirSearch = signal('');
   readonly filterStatus=signal<'active'|'archived'>('active');readonly pendingStatus=signal<AttendanceSession|null>(null);readonly statusSaving=signal(false);readonly statusError=signal('');
   readonly reportItems = signal<AttendanceSession[] | null>(null); readonly reportSummary = signal<AttendanceSummary | null>(null); readonly reportLoading = signal(false); readonly reportError = signal(''); readonly reportMessage = signal(''); readonly exportLoading = signal(false);
   private reportFilters: { year: string; department: string; date: string; course: string; semester: string; section: string; batch: string; subject: string } | null = null;
@@ -42,6 +52,7 @@ export class Attendance {
     });
     this.load();
     this.refreshSummary();
+    this.loadDirectory();
     this.reportForm.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.resetReport());
     for (const [key, level] of [['academic_year_id', 'year'], ['course_id', 'course'], ['semester_id', 'semester'], ['section_id', 'section'], ['allocation_id', 'allocation']] as const) {
       this.form.controls[key].valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.changed(level));
@@ -118,5 +129,47 @@ export class Attendance {
   mark(id: number, status: string) { const allowed: AttendanceStatus[] = ['present', 'absent', 'late', 'excused']; if (!allowed.includes(status as AttendanceStatus)) return; this.roster.update(rows => rows.map(r => r.id === id ? { ...r, status: status as AttendanceStatus } : r)); }
   markPresent() { this.roster.update(rows => rows.map(r => ({ ...r, status: 'present' }))); }
   save() { this.form.markAllAsTouched(); if (this.form.invalid || this.saving() || this.choicesLoading() || this.rosterLoading() || this.timetableLoading()) return; const rows = this.roster(); if (!rows.length || rows.some(r => !r.status)) { this.formError.set('Mark a status for every eligible student.'); return; } const records = rows.map(r => ({ student_id: r.id, status: r.status as AttendanceStatus })), v = this.form.getRawValue(), item = this.editing(); if(item && !v.reason.trim()){this.formError.set('Enter a reason for the correction.');return;} this.saving.set(true); this.formError.set(''); (item ? this.service.update(item.id, records, v.reason.trim()) : this.service.create(Number(v.allocation_id), v.session_date, records, v.timetable_entry_id ? Number(v.timetable_entry_id) : undefined)).subscribe({ next: () => { this.saving.set(false); this.editor?.nativeElement.close(); this.toast.success(item ? 'Attendance updated successfully.' : 'Attendance saved successfully.'); this.load(); this.refreshSummary(); }, error: e => { this.saving.set(false); this.formError.set(this.message(e)); } }); }
+  attendanceColor(pct: number): string {
+    if (pct >= 75) return '#16a34a';
+    if (pct >= 60) return '#d97706';
+    return '#dc2626';
+  }
+  attendanceStatus(pct: number): string {
+    if (pct >= 75) return 'Good';
+    if (pct >= 60) return 'At Risk';
+    return 'Shortage';
+  }
+  initials(name: string): string {
+    return name.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+  }
+  loadDirectory(): void {
+    this.directoryLoading.set(true);
+    const query: Record<string, string | number> = {
+      search: this.dirSearch().trim(),
+      course_id: this.dirFilterCourse(),
+      section_id: this.dirFilterSection(),
+      subject_id: this.dirFilterSubject(),
+      page: this.directoryPage(),
+      limit: 20,
+    };
+    this.service.report(query).subscribe({
+      next: rows => {
+        this.directoryItems.set(rows.map(r => ({
+          ...r,
+          percentage: (() => {
+            const p = Number(r.present) + Number(r.late);
+            const d = p + Number(r.absent);
+            return d > 0 ? Math.round(p / d * 100) : 0;
+          })(),
+        })));
+        this.directoryTotal.set(rows.length);
+        this.directoryLoading.set(false);
+      },
+      error: () => {
+        this.directoryLoading.set(false);
+        this.directoryItems.set([]);
+      },
+    });
+  }
   view(item: AttendanceSession) { this.selected.set(null); this.details?.nativeElement.showModal(); this.service.get(item.id).subscribe({ next: r => this.selected.set(r.data), error: e => { this.details?.nativeElement.close(); this.error.set(this.message(e)); } }); }
 }
