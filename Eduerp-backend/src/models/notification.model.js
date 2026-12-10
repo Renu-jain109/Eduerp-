@@ -52,4 +52,72 @@ async function readAll(auth) {
   await db.execute(`UPDATE notification_recipients r JOIN users u ON u.identity_id=r.identity_id
     SET r.read_at=UTC_TIMESTAMP() WHERE u.id=? AND r.read_at IS NULL`,[auth.id]);
 }
-module.exports={emit,emitIfAvailable,list,read,readAll};
+const DEFAULT_PREFERENCES = {
+  email_notifications: true,
+  in_app_notifications: true,
+  notice_alerts: true,
+  academic_alerts: true,
+};
+
+async function preferencesTableAvailable() {
+  const [[schema]] = await db.execute(
+    `SELECT COUNT(*) AS total FROM information_schema.tables
+     WHERE table_schema = DATABASE() AND table_name = 'notification_preferences'`
+  );
+  return Number(schema.total) === 1;
+}
+
+async function getPreferences(auth) {
+  if (!(await preferencesTableAvailable())) {
+    return { ...DEFAULT_PREFERENCES, persisted: false };
+  }
+  const [rows] = await db.execute(
+    `SELECT p.email_notifications, p.in_app_notifications, p.notice_alerts, p.academic_alerts
+     FROM users u
+     LEFT JOIN notification_preferences p ON p.identity_id = u.identity_id
+     WHERE u.id = ?`,
+    [auth.id]
+  );
+  if (!rows.length || rows[0].email_notifications === null) {
+    return { ...DEFAULT_PREFERENCES, persisted: true };
+  }
+  const r = rows[0];
+  return {
+    email_notifications: Boolean(r.email_notifications),
+    in_app_notifications: Boolean(r.in_app_notifications),
+    notice_alerts: Boolean(r.notice_alerts),
+    academic_alerts: Boolean(r.academic_alerts),
+    persisted: true,
+  };
+}
+
+async function updatePreferences(auth, prefs) {
+  if (!(await preferencesTableAvailable())) {
+    throw Object.assign(new Error('Notification preferences require migration 105.'), { status: 503 });
+  }
+  const [users] = await db.execute('SELECT identity_id FROM users WHERE id = ?', [auth.id]);
+  if (!users.length || !users[0].identity_id) {
+    throw Object.assign(new Error('User identity not found.'), { status: 404 });
+  }
+  const identityId = users[0].identity_id;
+  await db.execute(
+    `INSERT INTO notification_preferences
+      (identity_id, email_notifications, in_app_notifications, notice_alerts, academic_alerts)
+     VALUES (?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+      email_notifications = VALUES(email_notifications),
+      in_app_notifications = VALUES(in_app_notifications),
+      notice_alerts = VALUES(notice_alerts),
+      academic_alerts = VALUES(academic_alerts)`,
+    [
+      identityId,
+      prefs.email_notifications ? 1 : 0,
+      prefs.in_app_notifications ? 1 : 0,
+      prefs.notice_alerts ? 1 : 0,
+      prefs.academic_alerts ? 1 : 0,
+    ]
+  );
+  return getPreferences(auth);
+}
+
+module.exports={emit,emitIfAvailable,list,read,readAll,getPreferences,updatePreferences};

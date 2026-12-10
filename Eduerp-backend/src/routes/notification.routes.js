@@ -11,6 +11,27 @@ router.get('/',async(req,res,next)=>{
   try { res.set('Cache-Control','private, no-store'); res.json({success:true,...await service.list(req.auth,{page,limit,category,search:search.trim(),unread:req.query.unread==='true'})}); }
   catch(error){next(error);}
 });
+router.get('/preferences', async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ success: true, data: await service.getPreferences(req.auth) });
+  } catch (error) { next(error); }
+});
+router.put('/preferences', async (req, res, next) => {
+  const { email_notifications, in_app_notifications, notice_alerts, academic_alerts } = req.body || {};
+  const values = [email_notifications, in_app_notifications, notice_alerts, academic_alerts];
+  if (!values.every(v => typeof v === 'boolean')) {
+    return res.status(400).json({ success: false, message: 'All preference flags must be booleans.' });
+  }
+  try {
+    res.json({
+      success: true,
+      data: await service.updatePreferences(req.auth, {
+        email_notifications, in_app_notifications, notice_alerts, academic_alerts
+      })
+    });
+  } catch (error) { next(error); }
+});
 router.post('/read-all',async(req,res,next)=>{try{await service.readAll(req.auth);res.json({success:true});}catch(error){next(error);}});
 router.post('/:kind/:id/read',async(req,res,next)=>{
   if (!['event','notice'].includes(req.params.kind)||!/^[1-9]\d*$/.test(req.params.id)) return res.status(400).json({success:false,message:'Invalid notification.'});

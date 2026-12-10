@@ -10,6 +10,13 @@ interface NotificationItem {
   created_at: string; read_at: string | null; navigation_path: string | null;
 }
 interface NotificationPage { data: NotificationItem[]; total: number; total_count: number; unread_count: number }
+interface NotificationPreferences {
+  email_notifications: boolean;
+  in_app_notifications: boolean;
+  notice_alerts: boolean;
+  academic_alerts: boolean;
+  persisted?: boolean;
+}
 
 const CATEGORIES = ['notice', 'event'] as const;
 
@@ -39,6 +46,14 @@ export class Notifications {
   readonly onlyUnread = signal(false);
   readonly view = signal<'list' | 'card'>('list');
   readonly selected = signal<NotificationItem | null>(null);
+  readonly preferences = signal<NotificationPreferences>({
+    email_notifications: true,
+    in_app_notifications: true,
+    notice_alerts: true,
+    academic_alerts: true,
+  });
+  readonly prefsSaving = signal(false);
+  readonly prefsError = signal('');
   private readonly detailsDialog = viewChild<ElementRef<HTMLDialogElement>>('detailsDialog');
   private request = 0;
 
@@ -47,7 +62,47 @@ export class Notifications {
     return unread === null ? null : Math.max(0, this.totalCount() - unread);
   });
 
-  constructor() { this.load(); }
+  constructor() {
+    this.load();
+    this.loadPreferences();
+  }
+
+  loadPreferences(): void {
+    this.http.get<{ success: boolean; data: NotificationPreferences }>(`${API_BASE_URL}/notifications/preferences`, { withCredentials: true })
+      .subscribe({
+        next: res => {
+          if (res?.data) this.preferences.set(res.data);
+        },
+        error: () => {
+          // Keep defaults silently if preferences endpoint is unavailable
+        },
+      });
+  }
+
+  togglePreference(key: keyof Omit<NotificationPreferences, 'persisted'>): void {
+    this.preferences.update(p => ({ ...p, [key]: !p[key] }));
+  }
+
+  savePreferences(): void {
+    this.prefsSaving.set(true);
+    this.prefsError.set('');
+    const { email_notifications, in_app_notifications, notice_alerts, academic_alerts } = this.preferences();
+    this.http.put<{ success: boolean; data: NotificationPreferences }>(
+      `${API_BASE_URL}/notifications/preferences`,
+      { email_notifications, in_app_notifications, notice_alerts, academic_alerts },
+      { withCredentials: true }
+    ).subscribe({
+      next: res => {
+        if (res?.data) this.preferences.set(res.data);
+        this.prefsSaving.set(false);
+        this.toast.success('Notification preferences updated.');
+      },
+      error: (err) => {
+        this.prefsSaving.set(false);
+        this.prefsError.set(err?.error?.message || 'Unable to save preferences.');
+      },
+    });
+  }
 
   load(): void {
     const seq = ++this.request;

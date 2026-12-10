@@ -16,7 +16,6 @@
     } @else if (program(); as record) {
     <p>{{ record.program.name }} · {{ record.enrollment.academic_year_name }}
       @if (currentSemester(); as semester) { · {{ semester.semester_name }} }
-      @if (record.enrollment.section) { · {{ record.enrollment.section }} }
     </p>
     <h3>Current subjects</h3>
     @if (currentSemester()?.subjects?.length) {
