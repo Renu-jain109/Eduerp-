@@ -10,7 +10,6 @@
       <p>Manage and track institutional notifications across user roles.</p>
     </div>
   </div>
-  <img class="notification-illustration" src="images/Notifications-banner-hero.svg" alt="" aria-hidden="true">
 </header>
 
 @if (error()) { <p class="notice" role="alert">{{ error() }} <button type="button" (click)="load()">Retry</button></p> }
@@ -30,6 +29,7 @@
   }
 </section>
 
+<div class="notifications-main-grid">
 <section class="table-panel notification-directory">
   <div class="panel-heading">
     <div>
@@ -240,3 +240,79 @@
   </footer>
   }
 </dialog>
+
+<aside class="notification-side-column" aria-label="Notification details and preferences">
+  <article class="side-panel-card">
+    <div class="side-panel-head">
+      <span class="material-symbols-outlined" aria-hidden="true">description</span>
+      <div>
+        <h2>Notification Detail</h2>
+        <p>View full details of a selected notification.</p>
+      </div>
+    </div>
+    @if (selected(); as item) {
+    <div class="side-detail-body">
+      <span class="side-cat-pill">{{ categoryLabel(item.category) }}</span>
+      <h3>{{ item.title }}</h3>
+      <p class="side-detail-msg">{{ item.message }}</p>
+      <div class="side-detail-meta">
+        <span>Created: {{ item.created_at | date:'medium' }}</span>
+        <span>Status: {{ item.read_at ? 'Read' : 'Unread' }}</span>
+      </div>
+    </div>
+    } @else {
+    <div class="side-empty-state">
+      <span class="material-symbols-outlined" aria-hidden="true">mark_email_unread</span>
+      <strong>Select a notification</strong>
+      <p>Click the view (eye) icon from the list to see complete details here.</p>
+    </div>
+    }
+  </article>
+
+  <article class="side-panel-card">
+    <div class="side-panel-head">
+      <span class="material-symbols-outlined" aria-hidden="true">settings</span>
+      <div>
+        <h2>Notification Preferences</h2>
+        <p>Configure default notification settings.</p>
+      </div>
+    </div>
+    <div class="pref-list">
+      <label class="pref-row">
+        <div>
+          <strong>Email Notifications</strong>
+          <small>Receive important updates via email.</small>
+        </div>
+        <input type="checkbox" [checked]="preferences().email_notifications" (change)="togglePreference('email_notifications')" />
+      </label>
+      <label class="pref-row">
+        <div>
+          <strong>In-App Notifications</strong>
+          <small>Show notifications inside the portal.</small>
+        </div>
+        <input type="checkbox" [checked]="preferences().in_app_notifications" (change)="togglePreference('in_app_notifications')" />
+      </label>
+      <label class="pref-row">
+        <div>
+          <strong>Notice Alerts</strong>
+          <small>Get alerts for new notices and announcements.</small>
+        </div>
+        <input type="checkbox" [checked]="preferences().notice_alerts" (change)="togglePreference('notice_alerts')" />
+      </label>
+      <label class="pref-row">
+        <div>
+          <strong>Academic Alerts</strong>
+          <small>Exam, result and timetable updates.</small>
+        </div>
+        <input type="checkbox" [checked]="preferences().academic_alerts" (change)="togglePreference('academic_alerts')" />
+      </label>
+    </div>
+    @if (prefsError()) {
+    <p class="pref-error" role="alert">{{ prefsError() }}</p>
+    }
+    <button type="button" class="pref-save-btn" [disabled]="prefsSaving()" (click)="savePreferences()">
+      {{ prefsSaving() ? 'Saving...' : 'Update Preferences' }}
+    </button>
+  </article>
+</aside>
+</div>
