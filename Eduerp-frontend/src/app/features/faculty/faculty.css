@@ -4,22 +4,12 @@
 
 /* ── Hero banner ─────────────────────────────────────── */
 .faculty-hero {
-  background: linear-gradient(120deg, #f8f4ff 0%, #ede4ff 55%, #d8c8fa 100%);
-  min-height: 150px;
+  background: #f4ebff url('/images/faculty-hero-banner.png') no-repeat center 60% / 103% auto;
+  min-height: 190px;
   position: relative;
   overflow: hidden;
   justify-content: space-between;
 }
-.faculty-hero-art {
-  display: grid;
-  place-items: center;
-  flex: 0 0 120px;
-  height: 120px;
-  border-radius: 20px;
-  background: linear-gradient(135deg, #c4a8f5 0%, #9d6fe8 100%);
-  color: #fff;
-}
-.faculty-hero-art .material-symbols-outlined { font-size: 56px; }
 
 /* ── Summary cards — 5 metrics ───────────────────────── */
 .faculty-summary { grid-template-columns: repeat(5, 1fr); }
@@ -584,7 +574,7 @@
   .col-email { display: none; }
 }
 @media (max-width: 600px) {
-  .faculty-hero-art { display: none; }
+  .faculty-hero { background-image: none; }
   .faculty-tabs button { padding: 8px 10px; font-size: 11px; }
   .panel-heading { flex-direction: column; }
   .panel-heading-actions { width: 100%; }

@@ -14,7 +14,7 @@ app.use(cors({
   origin: allowedOrigins,
   credentials: true,
   exposedHeaders: ['Retry-After'],
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
 app.use('/api/auth', (req, res, next) => {

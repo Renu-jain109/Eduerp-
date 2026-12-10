@@ -1,203 +1,254 @@
-﻿<app-success-toast />
+<app-success-toast />
 
-<nav class="breadcrumb">Admin Portal <span>›</span> Academic Operations <span>›</span> <strong>Results &amp; Grades</strong></nav>
+<nav class="breadcrumb" aria-label="Breadcrumb">Admin Portal <span>/</span> Academic Management <span>/</span> <strong>Results &amp; Grades</strong></nav>
 
-<header class="hero">
-  <div class="hero-title">
-    <span class="hero-icon material-symbols-outlined">analytics</span>
-    <div>
-      <h1>Results &amp; Grades <span class="scale-badge">10-Point CBCS Grading</span></h1>
-      <p>Generate, approve, publish and lock semester results.</p>
-    </div>
+<header class="hero-card">
+  <div class="hero-icon-box" aria-hidden="true"><span class="material-symbols-outlined">workspace_premium</span></div>
+  <div class="hero-left">
+    <p class="hero-eyebrow">ACADEMIC MANAGEMENT</p>
+    <h1>Results &amp; Grades</h1>
+    <p class="hero-desc">Process, manage and publish student results, grades, SGPA/CGPA and overall academic progress.</p>
   </div>
   <div class="hero-actions">
-    <button type="button" class="secondary" (click)="openScaleDialog()">
-      <span class="material-symbols-outlined">format_list_bulleted</span> Grade Scale
-    </button>
+    <button type="button" class="primary hero-process" (click)="generateBulk()" [disabled]="generatingBulk()"><span class="material-symbols-outlined">bolt</span> {{ generatingBulk() ? 'Processing...' : 'Process Results' }}</button>
   </div>
 </header>
 
-<!-- Filters -->
-<section class="filter-bar" aria-label="Results filter">
-  <label>Academic Year
-    <select [(ngModel)]="selectedYearId">
-      <option value="">— Select year —</option>
-      @for (y of years(); track y.id) {
-        <option [value]="y.id">{{ y.name }}</option>
-      }
-    </select>
-  </label>
-  <label>Course
-    <select [(ngModel)]="selectedCourseId" (change)="onCourseChange()">
-      <option value="">— Select course —</option>
-      @for (c of courses(); track c.id) {
-        <option [value]="c.id">{{ c.name }}</option>
-      }
-    </select>
-  </label>
-  <label>Semester
-    <select [(ngModel)]="selectedSemesterId">
-      <option value="">— Select semester —</option>
-      @for (s of semesters(); track s.id) {
-        <option [value]="s.id">{{ s.name }}</option>
-      }
-    </select>
-  </label>
-  <div class="filter-actions">
-    <button type="button" class="secondary" (click)="loadReport()" [disabled]="loadingReport()">
-      <span class="material-symbols-outlined">search</span>
-      {{ loadingReport() ? 'Loading…' : 'Load Report' }}
-    </button>
-    <button type="button" class="primary" (click)="generateBulk()" [disabled]="generatingBulk()">
-      <span class="material-symbols-outlined">auto_fix_high</span>
-      {{ generatingBulk() ? 'Generating…' : 'Generate All' }}
-    </button>
-    <button type="button" class="publish-btn" (click)="publishBulk()" [disabled]="generatingBulk()">
-      <span class="material-symbols-outlined">verified</span>
-      Publish Approved
-    </button>
-  </div>
-</section>
-
-@if (actionError()) {
-  <p class="page-error" role="alert">{{ actionError() }}</p>
-}
-
-@if (bulkResults().length) {
-  <section class="bulk-summary" aria-label="Bulk generation summary">
-    <strong>Bulk generation result</strong>
-    <ul>
-      @for (r of bulkResults(); track r.studentId) {
-        <li [class.error-row]="r.error">
-          Student #{{ r.studentId }} —
-          @if (r.error) { <span class="err">{{ r.error }}</span> }
-          @else { Result #{{ r.semesterResultId }} generated }
-        </li>
-      }
-    </ul>
-  </section>
-}
-
-<!-- Summary cards -->
-<section class="summaries" aria-label="Results summary">
-  <article>
-    <div>
-      <span>Total Results</span>
-      <strong>{{ reportLoaded() ? totalResults : '—' }}</strong>
-      <small>{{ reportLoaded() ? 'Loaded' : 'Load report to view' }}</small>
-    </div>
-    <span class="metric-icon material-symbols-outlined">description</span>
-  </article>
-  <article>
-    <div>
-      <span>Draft Results</span>
-      <strong>{{ reportLoaded() ? draftCount : '—' }}</strong>
-      <small>Pending approval</small>
-    </div>
-    <span class="metric-icon amber material-symbols-outlined">edit_document</span>
-  </article>
-  <article>
-    <div>
-      <span>Published</span>
+<section class="summary-grid" aria-label="Results summary">
+  <article class="summary-card">
+    <span class="card-icon violet"><span class="material-symbols-outlined">layers</span></span>
+    <div class="summary-copy">
+      <span class="summary-label">Published Results</span>
       <strong>{{ reportLoaded() ? publishedCount : '—' }}</strong>
-      <small>Visible to students</small>
     </div>
-    <span class="metric-icon green material-symbols-outlined">verified</span>
+    @if (reportLoaded()) { <span class="trend neutral-trend">of {{ totalResults }} results</span> }
+  </article>
+  <article class="summary-card">
+    <span class="card-icon amber"><span class="material-symbols-outlined">pending_actions</span></span>
+    <div class="summary-copy">
+      <span class="summary-label">Pending Approval</span>
+      <strong>{{ reportLoaded() ? pendingCount : '—' }}</strong>
+    </div>
+  </article>
+  <article class="summary-card">
+    <span class="card-icon red"><span class="material-symbols-outlined">warning</span></span>
+    <div class="summary-copy">
+      <span class="summary-label">Backlogs</span>
+      <strong>{{ reportLoaded() ? backlogCount : '—' }}</strong>
+    </div>
+    @if (reportLoaded()) { <span class="trend neutral-trend">Requires attention</span> }
+  </article>
+  <article class="summary-card">
+    <span class="card-icon violet"><span class="material-symbols-outlined">bar_chart</span></span>
+    <div class="summary-copy">
+      <span class="summary-label">Academic Progress</span>
+      <strong>{{ reportLoaded() ? avgProgress + '%' : '—' }}</strong>
+    </div>
   </article>
 </section>
 
-<!-- Report table -->
-<section class="directory">
-  <div class="directory-header">
-    <div>
-      <h2>Results Directory</h2>
-      <p>Approve, publish, lock or view full transcripts per student.</p>
-    </div>
-  </div>
-
-  @if (reportError()) {
-    <div class="empty">
-      <span class="material-symbols-outlined">error</span>
-      <strong>{{ reportError() }}</strong>
-      <button type="button" class="secondary retry-btn" (click)="loadReport()">Retry</button>
-    </div>
-  } @else if (loadingReport()) {
-    <div class="empty">
-      <span class="material-symbols-outlined spin">progress_activity</span>
-      <strong>Loading results…</strong>
-    </div>
-  } @else if (!reportLoaded()) {
-    <div class="empty">
-      <span class="material-symbols-outlined">analytics</span>
-      <strong>Select a semester and load the report</strong>
-      <p>Results will appear here once you apply filters above.</p>
-    </div>
-  } @else if (!reportRows().length) {
-    <div class="empty">
-      <span class="material-symbols-outlined">description</span>
-      <strong>No results found</strong>
-      <p>No semester results exist for the selected filters. Use Generate All to create them.</p>
-    </div>
-  } @else {
-    <div class="table-scroll">
-      <table>
-        <thead>
-          <tr>
-            <th>Student</th>
-            <th>Enrolment No.</th>
-            <th>SGPA</th>
-            <th>Credits Earned</th>
-            <th>Pass / Fail / Absent</th>
-            <th>Status</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (row of reportRows(); track row.semester_result_id) {
-            <tr>
-              <td>{{ row.student_name }}</td>
-              <td class="mono">{{ row.enrollment_no }}</td>
-              <td class="numeric">{{ row.sgpa !== null ? (row.sgpa | number:'1.2-2') : '—' }}</td>
-              <td class="numeric">{{ row.total_credits_earned | number:'1.0-1' }} / {{ row.total_credits_registered | number:'1.0-1' }}</td>
-              <td class="counts">
-                <span class="badge pass">{{ row.pass_count }} P</span>
-                <span class="badge fail">{{ row.fail_count }} F</span>
-                <span class="badge absent">{{ row.absent_count }} A</span>
-              </td>
-              <td><span class="status-chip" [attr.data-status]="row.status">{{ statusLabel(row.status) }}</span></td>
-              <td class="actions-cell">
-                @if (row.status === 'draft' || row.status === 'under_review') {
-                  <button type="button" class="act-btn approve"
-                    [disabled]="actioning() === row.semester_result_id"
-                    (click)="approveResult(row.semester_result_id)">
-                    {{ actioning() === row.semester_result_id ? '…' : 'Approve' }}
-                  </button>
-                }
-                @if (row.status === 'approved') {
-                  <button type="button" class="act-btn publish"
-                    [disabled]="actioning() === row.semester_result_id"
-                    (click)="publishResult(row.semester_result_id)">
-                    {{ actioning() === row.semester_result_id ? '…' : 'Publish' }}
-                  </button>
-                }
-                @if (row.status === 'published') {
-                  <button type="button" class="act-btn lock"
-                    [disabled]="actioning() === row.semester_result_id"
-                    (click)="lockResult(row.semester_result_id)">
-                    {{ actioning() === row.semester_result_id ? '…' : 'Lock' }}
-                  </button>
-                }
-                <button type="button" class="act-btn view" (click)="openTranscript(row)">Transcript</button>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
+<nav class="tab-bar" role="tablist" aria-label="Results sections">
+  @for (tab of tabs; track tab.id) {
+    <button type="button" role="tab" class="tab-btn" [class.active]="activeTab()===tab.id" [attr.aria-selected]="activeTab()===tab.id" (click)="activeTab.set(tab.id)">
+      <span class="material-symbols-outlined">{{ tab.icon }}</span> {{ tab.label }}
+    </button>
   }
-</section>
+</nav>
 
-<!-- Transcript dialog -->
+@if (activeTab()==='directory') {
+  <section class="directory" role="tabpanel" aria-label="Result directory">
+    <div class="filter-row">
+      <div class="search-wrap">
+        <span class="material-symbols-outlined">search</span>
+        <input type="search" class="toolbar-search" [value]="dirSearch()" (input)="dirSearch.set($any($event.target).value); dirPage.set(1)" placeholder="Search by student name, enrollment no. or email" aria-label="Search results" />
+      </div>
+      <label class="filter-field">Program
+        <select class="toolbar-select" [(ngModel)]="selectedCourseId" (change)="onCourseChange()">
+          <option value="">All programs</option>
+          @for (c of courses(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
+        </select>
+      </label>
+      <label class="filter-field">Semester
+        <select class="toolbar-select" [(ngModel)]="selectedSemesterId">
+          <option value="">All semesters</option>
+          @for (s of semesters(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }
+        </select>
+      </label>
+      <label class="filter-field">Result Status
+        <select class="toolbar-select" [value]="dirStatus()" (change)="dirStatus.set($any($event.target).value); dirPage.set(1)">
+          <option value="">All statuses</option>
+          <option value="published">Published</option>
+          <option value="pending">Pending</option>
+          <option value="draft">Draft</option>
+          <option value="locked">Locked</option>
+          <option value="backlog">Backlog</option>
+        </select>
+      </label>
+      <button type="button" class="primary search-btn" (click)="loadReport()" [disabled]="loadingReport()">{{ loadingReport() ? 'Loading...' : 'Search' }}</button>
+      <button type="button" class="clear-btn" (click)="clearFilters()"><span class="material-symbols-outlined">filter_alt_off</span> Clear Filters</button>
+    </div>
+
+    <div class="second-row">
+      <button type="button" class="adv-btn" (click)="advanced.set(!advanced())" [attr.aria-expanded]="advanced()">
+        <span class="material-symbols-outlined">tune</span> Advanced Filters <span class="material-symbols-outlined">{{ advanced() ? 'expand_less' : 'expand_more' }}</span>
+      </button>
+      <button type="button" class="publish-btn" (click)="publishBulk()" [disabled]="generatingBulk()">Publish Approved</button>
+      <div class="view-switch" role="group" aria-label="Directory view">
+        <button type="button" [class.active]="viewMode()==='list'" (click)="viewMode.set('list')" title="List view" aria-label="List view"><span class="material-symbols-outlined">view_list</span></button>
+        <button type="button" [class.active]="viewMode()==='grid'" (click)="viewMode.set('grid')" title="Grid view" aria-label="Grid view"><span class="material-symbols-outlined">grid_view</span></button>
+        <button type="button" [class.active]="viewMode()==='compact'" (click)="viewMode.set('compact')" title="Compact view" aria-label="Compact view"><span class="material-symbols-outlined">view_agenda</span></button>
+      </div>
+    </div>
+
+    @if (advanced()) {
+      <div class="advanced-row">
+        <label class="filter-field">Academic year
+          <select class="toolbar-select" [(ngModel)]="selectedYearId">
+            <option value="">Select year</option>
+            @for (y of years(); track y.id) { <option [value]="y.id">{{ y.name }}</option> }
+          </select>
+        </label>
+      </div>
+    }
+
+    @if (actionError()) {
+      <p class="page-error" role="alert">{{ actionError() }}</p>
+    }
+
+    @if (bulkResults().length) {
+      <section class="bulk-summary" aria-label="Bulk generation summary">
+        <strong>Bulk generation result</strong>
+        <ul>
+          @for (r of bulkResults(); track r.studentId) {
+            <li [class.error-row]="r.error">
+              Student #{{ r.studentId }} —
+              @if (r.error) { <span class="err">{{ r.error }}</span> }
+              @else { Result #{{ r.semesterResultId }} generated }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    @if (reportError()) {
+      <div class="empty">
+        <span class="material-symbols-outlined">error</span>
+        <strong>{{ reportError() }}</strong>
+        <button type="button" class="secondary retry-btn" (click)="loadReport()">Retry</button>
+      </div>
+    } @else if (loadingReport()) {
+      <div class="empty">
+        <span class="material-symbols-outlined spin">progress_activity</span>
+        <strong>Loading results...</strong>
+      </div>
+    } @else if (!reportLoaded()) {
+      <div class="empty">
+        <span class="material-symbols-outlined">analytics</span>
+        <strong>Select a semester and load the report</strong>
+        <p>Results will appear here once you apply filters above.</p>
+      </div>
+    } @else if (!filteredRows.length) {
+      <div class="empty">
+        <span class="material-symbols-outlined">description</span>
+        <strong>No results found</strong>
+        <p>No semester results match the selected filters. Use Process Results to create them.</p>
+      </div>
+    } @else {
+      @if (viewMode() === 'grid') {
+        <div class="result-grid">
+          @for (row of pagedRows; track row.semester_result_id) {
+            <article class="result-card">
+              <div class="student-cell">
+                <span class="att-avatar">{{ initials(row.student_name) }}</span>
+                <div class="student-info"><span class="student-name">{{ row.student_name }}</span><span class="student-sub">{{ row.enrollment_no }}</span></div>
+              </div>
+              <p>{{ programName }} · {{ semesterName }}</p>
+              <p>SGPA <strong>{{ row.sgpa !== null ? (row.sgpa | number:'1.2-2') : '—' }}</strong></p>
+              <div class="card-foot">
+                <span [class]="'status-pill ' + resultStatusClass(row.status)"><i></i>{{ statusLabel(row.status) }}</span>
+                <button type="button" class="act-btn view" (click)="openTranscript(row)" aria-label="View transcript"><span class="material-symbols-outlined">visibility</span></button>
+              </div>
+            </article>
+          }
+        </div>
+      } @else {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Results">
+          <table class="result-table" [class.compact]="viewMode()==='compact'">
+            <thead>
+              <tr>
+                <th class="col-check"><input type="checkbox" aria-label="Select all" /></th>
+                <th>Student</th>
+                <th class="col-prog">Program / Semester</th>
+                <th class="col-num">SGPA</th>
+                <th class="col-num">CGPA</th>
+                <th>Grade</th>
+                <th>Result Status</th>
+                <th class="col-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of pagedRows; track row.semester_result_id) {
+                <tr>
+                  <td class="col-check"><input type="checkbox" [attr.aria-label]="'Select ' + row.student_name" /></td>
+                  <td>
+                    <div class="student-cell">
+                      <span class="att-avatar">{{ initials(row.student_name) }}</span>
+                      <div class="student-info">
+                        <span class="student-name">{{ row.student_name }}</span>
+                        <span class="student-sub">{{ row.enrollment_no }}</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="col-prog"><span class="prog-name">{{ programName }}</span><span class="student-sub">{{ semesterName }}</span></td>
+                  <td class="col-num">{{ row.sgpa !== null ? (row.sgpa | number:'1.2-2') : '—' }}</td>
+                  <td class="col-num">—</td>
+                  <td><span [class]="gradeBadgeClass($any(row).grade_letter ?? '')">{{ $any(row).grade_letter ?? '—' }}</span></td>
+                  <td><span [class]="'status-pill ' + resultStatusClass(row.status)"><i></i>{{ statusLabel(row.status) }}</span></td>
+                  <td class="col-actions">
+                    <div class="row-actions">
+                      <button type="button" class="act-btn view" (click)="openTranscript(row)" title="View transcript" aria-label="View transcript"><span class="material-symbols-outlined">visibility</span></button>
+                      <button type="button" class="act-btn" disabled title="Edit" aria-label="Edit"><span class="material-symbols-outlined">edit</span></button>
+                      <span class="menu-wrap">
+                        <button type="button" class="act-btn" title="More actions" aria-label="More actions" [attr.aria-expanded]="menuFor()===row.semester_result_id" (click)="toggleMenu(row.semester_result_id)"><span class="material-symbols-outlined">more_vert</span></button>
+                        @if (menuFor()===row.semester_result_id) {
+                          <div class="row-menu" role="menu">
+                            @if (row.status==='draft' || row.status==='under_review') { <button type="button" role="menuitem" (click)="menuFor.set(null); approveResult(row.semester_result_id)">Approve</button> }
+                            @if (row.status==='approved') { <button type="button" role="menuitem" (click)="menuFor.set(null); publishResult(row.semester_result_id)">Publish</button> }
+                            @if (row.status==='published') { <button type="button" role="menuitem" (click)="menuFor.set(null); lockResult(row.semester_result_id)">Lock</button> }
+                            <button type="button" role="menuitem" (click)="menuFor.set(null); openTranscript(row)">View transcript</button>
+                          </div>
+                        }
+                      </span>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      <nav class="pagination" aria-label="Result pages">
+        <span class="pagination-info">Showing {{ rangeStart }}–{{ rangeEnd }} of {{ filteredRows.length | number }} results</span>
+        <div class="pagination-controls">
+          <button type="button" class="page-btn" [disabled]="dirPage()<=1" (click)="dirPage.set(dirPage()-1)">&lsaquo; Previous</button>
+          @for (p of pageItems; track $index) {
+            @if (p === '…') { <span class="page-ellipsis">…</span> }
+            @else { <button type="button" class="page-btn" [class.active]="p===dirPage()" (click)="dirPage.set(+p)">{{ p }}</button> }
+          }
+          <button type="button" class="page-btn" [disabled]="dirPage()>=totalPages" (click)="dirPage.set(dirPage()+1)">Next &rsaquo;</button>
+        </div>
+      </nav>
+    }
+  </section>
+} @else {
+  <div class="coming-soon">
+    <span class="material-symbols-outlined">construction</span>
+    <h3>{{ activeTabLabel }} - Coming Soon</h3>
+    <p>This section is under development and will be available shortly.</p>
+  </div>
+}
+
 <dialog #transcriptDialog class="transcript-dialog" aria-labelledby="transcript-title">
   <header class="dialog-header">
     <span class="dialog-icon material-symbols-outlined">school</span>
@@ -209,22 +260,22 @@
   </header>
   <div class="transcript-body">
     @if (loadingTranscript()) {
-      <p class="loading-msg">Loading transcript…</p>
+      <p class="loading-msg">Loading transcript...</p>
     } @else if (transcriptError()) {
       <p class="error-msg" role="alert">{{ transcriptError() }}</p>
     } @else if (transcript(); as t) {
       @if (t.cgpa) {
         <div class="cgpa-bar">
           <span>Cumulative GPA</span>
-          <strong>{{ t.cgpa.cgpa !== null ? (t.cgpa.cgpa | number:'1.2-2') : '—' }}</strong>
+          <strong>{{ t.cgpa.cgpa !== null ? (t.cgpa.cgpa | number:'1.2-2') : '---' }}</strong>
           <span class="cgpa-credits">{{ t.cgpa.total_credits_earned | number:'1.0-1' }} / {{ t.cgpa.total_credits_registered | number:'1.0-1' }} credits</span>
         </div>
       }
       @for (sem of t.semesters; track sem.id) {
         <details open class="sem-block">
           <summary>
-            {{ sem.academic_year_name }} · {{ sem.semester_name }}
-            @if (sem.sgpa !== null) { · SGPA {{ sem.sgpa | number:'1.2-2' }} }
+            {{ sem.academic_year_name }} . {{ sem.semester_name }}
+            @if (sem.sgpa !== null) { . SGPA {{ sem.sgpa | number:'1.2-2' }} }
             <span class="status-chip sm" [attr.data-status]="sem.status">{{ statusLabel(sem.status) }}</span>
           </summary>
           <div class="table-scroll inner">
@@ -238,9 +289,9 @@
                     <td>{{ sg.subject_name }}</td>
                     <td class="mono">{{ sg.subject_code }}</td>
                     <td class="numeric">{{ sg.credits }}</td>
-                    <td class="numeric">{{ sg.percentage !== null ? (sg.percentage | number:'1.1-1') + '%' : '—' }}</td>
-                    <td class="grade">{{ sg.grade_letter ?? '—' }}</td>
-                    <td class="numeric">{{ sg.grade_points !== null ? (sg.grade_points | number:'1.1-1') : '—' }}</td>
+                    <td class="numeric">{{ sg.percentage !== null ? (sg.percentage | number:'1.1-1') + '%' : '---' }}</td>
+                    <td class="grade">{{ sg.grade_letter ?? '---' }}</td>
+                    <td class="numeric">{{ sg.grade_points !== null ? (sg.grade_points | number:'1.1-1') : '---' }}</td>
                     <td class="numeric">{{ sg.credits_earned }}</td>
                     <td><span class="status-chip sm" [attr.data-result]="sg.result_status">{{ resultLabel(sg.result_status) }}</span></td>
                   </tr>
@@ -259,7 +310,6 @@
   </div>
 </dialog>
 
-<!-- Grade scale dialog -->
 <dialog #scaleDialog class="scale-dialog" aria-labelledby="scale-title">
   <header class="dialog-header">
     <div>
@@ -270,7 +320,7 @@
   </header>
   <div class="scale-body">
     @if (loadingScales()) {
-      <p>Loading scales…</p>
+      <p>Loading scales...</p>
     } @else {
       @for (scale of scales(); track scale.id) {
         <h3>{{ scale.name }} @if (scale.is_default) { <span class="default-badge">Default</span> }</h3>

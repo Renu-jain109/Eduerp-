@@ -1,4 +1,4 @@
-﻿import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { StudentService } from '../../core/services/student.service';
@@ -8,8 +8,15 @@ import { AcademicYearService } from '../../core/services/academic-year.service';
 import { Examination, ExaminationInput, AdmitCard } from '../../core/models/examination.model';
 import { AcademicYearRef, Course, SemesterRef } from '../../core/models/student.model';
 import { SuccessToastComponent, SuccessToastService } from '../../shared/success-toast';
+import { ScheduleTab } from './tabs/schedule-tab';
+import { QuestionPapersTab } from './tabs/question-papers-tab';
+import { EligibilityTab } from './tabs/eligibility-tab';
+import { AdmitCardsTab } from './tabs/admit-cards-tab';
+import { ReportsTab } from './tabs/reports-tab';
+import { AuditLogTab } from './tabs/audit-log-tab';
+import { printAdmitCard } from './tabs/exam-utils';
 
-@Component({ selector: 'app-examinations', imports: [ReactiveFormsModule, SuccessToastComponent], templateUrl: './examinations.html', styleUrl: './examinations.css' })
+@Component({ selector: 'app-examinations', imports: [ReactiveFormsModule, SuccessToastComponent, ScheduleTab, QuestionPapersTab, EligibilityTab, AdmitCardsTab, ReportsTab, AuditLogTab], templateUrl: './examinations.html', styleUrl: './examinations.css' })
 export class Examinations {
     private readonly yearContext = inject(AcademicYearService);
     private listRequest = 0;
@@ -17,6 +24,20 @@ export class Examinations {
     readonly view = signal<'list' | 'grid' | 'schedule'>('list');
     readonly viewMode = signal<'list' | 'grid' | 'schedule'>('list');
     readonly activeTab = signal('directory');
+    readonly menuFor = signal<number | null>(null);
+    /** Bumped whenever the directory reloads so tab workspaces refresh the selected examination. */
+    readonly tabVersion = signal(0);
+    readonly tabs = [
+      { id: 'directory', label: 'Examination Directory', icon: 'calendar_month' },
+      { id: 'schedule-tab', label: 'Exam Schedule', icon: 'event_note' },
+      { id: 'question-papers', label: 'Question Papers', icon: 'description' },
+      { id: 'eligibility', label: 'Eligibility', icon: 'verified_user' },
+      { id: 'admit-cards', label: 'Admit Cards', icon: 'badge' },
+      { id: 'reports', label: 'Reports', icon: 'bar_chart' },
+      { id: 'audit-log', label: 'Audit Log', icon: 'history' },
+    ];
+    tabKey(event: KeyboardEvent, index: number) { const keys: Record<string, number> = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: this.tabs.length - 1 }; if (!(event.key in keys)) return; event.preventDefault(); const next = this.tabs[(keys[event.key] + this.tabs.length) % this.tabs.length]; this.activeTab.set(next.id); document.getElementById('exam-tab-' + next.id)?.focus(); }
+    toggleMenu(id: number) { this.menuFor.update(current => current === id ? null : id); }
     readonly loading = signal(false); readonly saving = signal(false); readonly error = signal(''); readonly formError = signal(''); readonly years = signal<AcademicYearRef[]>([]); readonly courses = signal<Course[]>([]); readonly semesters = signal<SemesterRef[]>([]); readonly subjects = signal<Choice[]>([]); readonly faculty = signal<Choice[]>([]); readonly records = signal<Examination[]>([]); readonly selected = signal<Examination | null>(null); readonly cards = signal<AdmitCard[]>([]); readonly summary = signal<{ total: number; scheduled: number; completed: number } | null>(null); readonly page = signal(1); readonly total = signal(0); readonly pages = signal(1); readonly editing = signal<number | null>(null);
     readonly summaryFilter = signal<'all' | 'scheduled' | 'completed' | 'ongoing'>('all');
     readonly showAdvancedFilters = signal(false);
@@ -64,6 +85,7 @@ export class Examinations {
 
     load() {
       const request = ++this.listRequest;
+      this.tabVersion.update(v => v + 1);
       this.loading.set(true);
       this.error.set('');
       this.api.list({ ...this.filters.getRawValue(), page: this.page() }).subscribe({
@@ -119,5 +141,6 @@ export class Examinations {
     revoke(card: AdmitCard) { const e = this.selected(); if (!e || !confirm('Revoke this admit card?')) return; this.api.revoke(e.id, card.id).subscribe({ next: () => { this.toast.success('Admit card revoked.'); this.showCards(); }, error: x => this.formError.set(x.error?.message || 'Unable to revoke admit card.') }); }
     transition(e: Examination, status: string) { this.api.transition(e.id, status).subscribe({ next: () => { this.toast.success('Examination status updated.'); this.load(); }, error: x => this.error.set(x.error?.message || 'Unable to update status.') }); }
     exportTimetable() { this.api.timetable(this.filters.getRawValue()).subscribe({ next: r => { if (!r.data.length) { this.error.set('There are no matching schedules to export.'); return; } const keys = ['code', 'title', 'academic_year_name', 'course_name', 'semester_name', 'subject_name', 'exam_date', 'start_time', 'end_time', 'room']; const escape = (v: string | null | undefined) => '"' + String(v ?? '').replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"'; const csv = [keys.join(','), ...r.data.map(row => keys.map(k => escape(row[k])).join(','))].join('\r\n'); const url = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' })); const a = document.createElement('a'); a.href = url; a.download = 'examination-timetable.csv'; a.click(); URL.revokeObjectURL(url); }, error: e => this.error.set(e.error?.message || 'Unable to export timetable.') }); }
-    printCard(card: AdmitCard) { const e = this.selected(); if (!e || card.status !== 'issued') return; const w = window.open('', '_blank'); if (!w) { this.formError.set('Allow pop-ups to print admit cards.'); return; } const d = w.document; d.title = 'EduERP Admit Card'; for (const text of ['EduERP — Examination Admit Card', e.title, `${e.code} · ${e.academic_year_name}`, `${card.full_name} · ${card.student_id}`, `Admit card: ${card.admit_card_number}`, ...(e.schedules || []).map(s => `${s.subject_name}: ${s.exam_date} ${s.start_time}–${s.end_time} ${s.room || ''}`)]) { const p = d.createElement('p'); p.textContent = text; d.body.appendChild(p); } w.print(); }
+    printCard(card: AdmitCard) { const e = this.selected(); if (!e || card.status !== 'issued') return; if (!printAdmitCard(e, card)) this.formError.set('Allow pop-ups to print admit cards.'); }
+    initialYear() { return this.filters.controls.academic_year_id.value; }
 }

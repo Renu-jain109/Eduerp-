@@ -1,166 +1,128 @@
-﻿<app-success-toast />
+<app-success-toast />
 
 <!-- Breadcrumb -->
-<nav class="breadcrumb">Admin Portal <span>›</span> Academic Management <span>›</span> <strong>Examinations</strong></nav>
+<nav class="breadcrumb" aria-label="Breadcrumb">Admin Portal <span>/</span> Academic Management <span>/</span> <strong>Examinations</strong></nav>
 
 <!-- Hero Banner -->
 <header class="hero-card">
+  <div class="hero-icon" aria-hidden="true"><span class="material-symbols-outlined">calendar_month</span></div>
   <div class="hero-left">
     <span class="hero-eyebrow">ACADEMIC MANAGEMENT</span>
     <h1>Examinations</h1>
     <p>Plan and manage examinations, design question papers, schedule exams, manage eligibility and publish results efficiently.</p>
   </div>
   <div class="hero-actions">
-    <button type="button" class="secondary" (click)="exportTimetable()">
-      <span class="material-symbols-outlined">add</span> Add Hero Banner
-    </button>
     <button type="button" class="primary" (click)="open(editor)">
       <span class="material-symbols-outlined">add</span> Create Examination
     </button>
-  </div>
-  <div class="hero-deco" aria-hidden="true">
-    <span class="material-symbols-outlined hero-deco-icon">assignment</span>
   </div>
 </header>
 
 <!-- Summary Cards -->
 <section class="summaries" aria-label="Examination summary">
-  <!-- Total Examinations -->
-  <button type="button" class="summary-card total-card"
-    [class.selected]="summaryFilter()==='all'"
-    [attr.aria-pressed]="summaryFilter()==='all'"
-    (click)="filterSummary('all')">
+  <button type="button" class="summary-card total-card" [class.selected]="summaryFilter()==='all'" [attr.aria-pressed]="summaryFilter()==='all'" (click)="filterSummary('all')">
+    <span class="metric-icon material-symbols-outlined">calendar_month</span>
     <span class="summary-copy">
       <span class="summary-label">Total Examinations</span>
       <strong>{{summary()?.total ?? '—'}}</strong>
-      <small>+20% vs last semester</small>
     </span>
-    <span class="metric-icon material-symbols-outlined">calendar_today</span>
   </button>
-
-  <!-- Upcoming Exams -->
-  <button type="button" class="summary-card upcoming-card"
-    [class.selected]="summaryFilter()==='scheduled'"
-    [attr.aria-pressed]="summaryFilter()==='scheduled'"
-    (click)="filterSummary('scheduled')">
+  <button type="button" class="summary-card upcoming-card" [class.selected]="summaryFilter()==='scheduled'" [attr.aria-pressed]="summaryFilter()==='scheduled'" (click)="filterSummary('scheduled')">
+    <span class="metric-icon material-symbols-outlined">event_available</span>
     <span class="summary-copy">
       <span class="summary-label">Upcoming Exams</span>
       <strong>{{summary()?.scheduled ?? '—'}}</strong>
-      <small>+12% vs last semester</small>
     </span>
-    <span class="metric-icon material-symbols-outlined">event</span>
   </button>
-
-  <!-- Ongoing Exams -->
-  <button type="button" class="summary-card ongoing-card"
-    [class.selected]="summaryFilter()==='ongoing'"
-    [attr.aria-pressed]="summaryFilter()==='ongoing'"
-    (click)="filterSummary('ongoing')">
+  <button type="button" class="summary-card ongoing-card" [class.selected]="summaryFilter()==='ongoing'" [attr.aria-pressed]="summaryFilter()==='ongoing'" (click)="filterSummary('ongoing')">
+    <span class="metric-icon material-symbols-outlined">edit_document</span>
     <span class="summary-copy">
       <span class="summary-label">Ongoing Exams</span>
       <strong>{{ongoingCount}}</strong>
-      <small>Currently active</small>
     </span>
-    <span class="metric-icon material-symbols-outlined">pending_actions</span>
   </button>
-
-  <!-- Total Candidates -->
-  <button type="button" class="summary-card candidates-card" aria-pressed="false">
+  <button type="button" class="summary-card candidates-card" aria-pressed="false" disabled>
+    <span class="metric-icon material-symbols-outlined">groups</span>
     <span class="summary-copy">
       <span class="summary-label">Total Candidates</span>
-      <strong>0</strong>
-      <small>Registered candidates</small>
+      <strong>—</strong>
     </span>
-    <span class="metric-icon material-symbols-outlined">group</span>
   </button>
-
-  <!-- Completed Exams -->
-  <button type="button" class="summary-card completed-card"
-    [class.selected]="summaryFilter()==='completed'"
-    [attr.aria-pressed]="summaryFilter()==='completed'"
-    (click)="filterSummary('completed')">
+  <button type="button" class="summary-card completed-card" [class.selected]="summaryFilter()==='completed'" [attr.aria-pressed]="summaryFilter()==='completed'" (click)="filterSummary('completed')">
+    <span class="metric-icon material-symbols-outlined">task_alt</span>
     <span class="summary-copy">
       <span class="summary-label">Completed Exams</span>
       <strong>{{summary()?.completed ?? '—'}}</strong>
-      <small>+5% vs last semester</small>
     </span>
-    <span class="metric-icon material-symbols-outlined">task_alt</span>
   </button>
 </section>
 
 <!-- Tab Bar -->
 <nav class="tab-bar" role="tablist" aria-label="Examination sections">
-  <button role="tab" type="button" class="tab-btn" [class.active]="activeTab()==='directory'" (click)="activeTab.set('directory')" [attr.aria-selected]="activeTab()==='directory'">Examination Directory</button>
-  <button role="tab" type="button" class="tab-btn" [class.active]="activeTab()==='schedule-tab'" (click)="activeTab.set('schedule-tab')" [attr.aria-selected]="activeTab()==='schedule-tab'">Exam Schedule</button>
-  <button role="tab" type="button" class="tab-btn" [class.active]="activeTab()==='question-papers'" (click)="activeTab.set('question-papers')" [attr.aria-selected]="activeTab()==='question-papers'">Question Papers</button>
-  <button role="tab" type="button" class="tab-btn" [class.active]="activeTab()==='eligibility'" (click)="activeTab.set('eligibility')" [attr.aria-selected]="activeTab()==='eligibility'">Eligibility</button>
-  <button role="tab" type="button" class="tab-btn" [class.active]="activeTab()==='admit-cards'" (click)="activeTab.set('admit-cards')" [attr.aria-selected]="activeTab()==='admit-cards'">Admit Cards</button>
-  <button role="tab" type="button" class="tab-btn" [class.active]="activeTab()==='reports'" (click)="activeTab.set('reports')" [attr.aria-selected]="activeTab()==='reports'">Reports</button>
-  <button role="tab" type="button" class="tab-btn" [class.active]="activeTab()==='audit-log'" (click)="activeTab.set('audit-log')" [attr.aria-selected]="activeTab()==='audit-log'">Audit Log</button>
+  @for(tab of tabs; track tab.id; let i = $index){
+    <button role="tab" type="button" class="tab-btn" [id]="'exam-tab-' + tab.id" [class.active]="activeTab()===tab.id" (click)="activeTab.set(tab.id)" (keydown)="tabKey($event, i)" [attr.aria-selected]="activeTab()===tab.id" [attr.tabindex]="activeTab()===tab.id ? 0 : -1">
+      <span class="material-symbols-outlined">{{tab.icon}}</span> {{tab.label}}
+    </button>
+  }
 </nav>
 
-<!-- Tab Panels -->
-@if(activeTab() !== 'directory'){
-  <div class="coming-soon-panel" role="tabpanel">
-    <span class="material-symbols-outlined coming-soon-icon">construction</span>
-    <h2>Coming Soon</h2>
-    <p>This section is under development and will be available soon.</p>
-  </div>
+@switch (activeTab()) {
+  @case ('schedule-tab') { <app-exam-schedule-tab role="tabpanel" [years]="years()" [courses]="courses()" [initialYear]="initialYear()" [version]="tabVersion()" (edit)="open(editor, $event)" /> }
+  @case ('question-papers') { <app-exam-question-papers-tab role="tabpanel" /> }
+  @case ('eligibility') { <app-exam-eligibility-tab role="tabpanel" [years]="years()" [courses]="courses()" [initialYear]="initialYear()" /> }
+  @case ('admit-cards') { <app-exam-admit-cards-tab role="tabpanel" [years]="years()" [courses]="courses()" [initialYear]="initialYear()" [version]="tabVersion()" /> }
+  @case ('reports') { <app-exam-reports-tab role="tabpanel" [years]="years()" [courses]="courses()" [initialYear]="initialYear()" /> }
+  @case ('audit-log') { <app-exam-audit-log-tab role="tabpanel" /> }
 }
 
 @if(activeTab() === 'directory'){
-<section class="directory" role="tabpanel">
-  <div class="directory-heading">
-    <div>
-      <h2>Examinations Directory</h2>
-      <p>Schedule, filter, and manage institutional exams and evaluation workflows.</p>
-    </div>
-    <div class="view-switch" role="group" aria-label="Directory view">
-      <button type="button" [class.active]="view()==='list'" (click)="setView('list')" title="List view">
-        <span class="material-symbols-outlined">view_list</span>
-      </button>
-      <button type="button" [class.active]="view()==='grid'" (click)="setView('grid')" title="Grid view">
-        <span class="material-symbols-outlined">grid_view</span>
-      </button>
-      <button type="button" [class.active]="view()==='schedule'" (click)="setView('schedule')" title="Schedule view">
-        <span class="material-symbols-outlined">calendar_month</span>
-      </button>
-    </div>
-  </div>
-
-  <!-- Toolbar -->
+<section class="directory" role="tabpanel" aria-label="Examination directory">
   <form class="toolbar" [formGroup]="filters" (ngSubmit)="search()">
     <div class="toolbar-main-row">
-      <input type="search" formControlName="search" class="toolbar-search" placeholder="Search by examination name or code…" />
-
-      <select aria-label="Program" formControlName="course_id" class="toolbar-select">
-        <option value="">All programs</option>
-        @for(x of courses(); track x.id){ <option [value]="x.id">{{x.name}}</option> }
-      </select>
-
-      <select aria-label="Semester" formControlName="semester_id" class="toolbar-select">
-        <option value="">All semesters</option>
-        @for(x of semesters(); track x.id){ <option [value]="x.id">{{x.name}}</option> }
-      </select>
-
-      <select aria-label="Status" formControlName="status" class="toolbar-select">
-        <option value="">All statuses</option>
-        <option value="draft">Draft</option>
-        <option value="scheduled">Scheduled</option>
-        <option value="ongoing">Ongoing</option>
-        <option value="completed">Completed</option>
-        <option value="cancelled">Cancelled</option>
-      </select>
-
-      <button class="primary" type="submit">Search</button>
-
-      <button class="toolbar-ghost" type="button" (click)="reset()">
+      <div class="search-wrap">
+        <span class="material-symbols-outlined">search</span>
+        <input type="search" formControlName="search" class="toolbar-search" placeholder="Search by examination name or code…" aria-label="Search examinations" />
+      </div>
+      <label class="filter-field">Program
+        <select formControlName="course_id" class="toolbar-select">
+          <option value="">All programs</option>
+          @for(x of courses(); track x.id){ <option [value]="x.id">{{x.name}}</option> }
+        </select>
+      </label>
+      <label class="filter-field">Semester
+        <select formControlName="semester_id" class="toolbar-select">
+          <option value="">All semesters</option>
+          @for(x of semesters(); track x.id){ <option [value]="x.id">{{x.name}}</option> }
+        </select>
+      </label>
+      <label class="filter-field">Status
+        <select formControlName="status" class="toolbar-select">
+          <option value="">All statuses</option>
+          <option value="draft">Draft</option>
+          <option value="scheduled">Scheduled</option>
+          <option value="ongoing">Ongoing</option>
+          <option value="completed">Completed</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+      </label>
+      <button class="primary search-btn" type="submit">Search</button>
+      <button class="secondary clear-btn" type="button" (click)="reset()">
         <span class="material-symbols-outlined">filter_alt_off</span> Clear Filters
       </button>
+    </div>
 
-      <button class="secondary toolbar-advanced-btn" type="button" (click)="toggleAdvancedFilters()">
-        Advanced Filters <span class="material-symbols-outlined">{{showAdvancedFilters() ? 'expand_less' : 'expand_more'}}</span>
+    <div class="toolbar-second-row">
+      <button class="secondary toolbar-advanced-btn" type="button" (click)="toggleAdvancedFilters()" [attr.aria-expanded]="showAdvancedFilters()">
+        <span class="material-symbols-outlined">tune</span> Advanced Filters <span class="material-symbols-outlined">{{showAdvancedFilters() ? 'expand_less' : 'expand_more'}}</span>
       </button>
+      <button class="secondary export-btn" type="button" (click)="exportTimetable()">
+        <span class="material-symbols-outlined">download</span> Export timetable
+      </button>
+      <div class="view-switch" role="group" aria-label="Directory view">
+        <button type="button" [class.active]="view()==='list'" (click)="setView('list')" title="List view" aria-label="List view"><span class="material-symbols-outlined">view_list</span></button>
+        <button type="button" [class.active]="view()==='grid'" (click)="setView('grid')" title="Grid view" aria-label="Grid view"><span class="material-symbols-outlined">grid_view</span></button>
+        <button type="button" [class.active]="view()==='schedule'" (click)="setView('schedule')" title="Schedule view" aria-label="Schedule view"><span class="material-symbols-outlined">view_agenda</span></button>
+      </div>
     </div>
 
     @if(showAdvancedFilters()){
@@ -169,7 +131,6 @@
         <option value="">All academic years</option>
         @for(x of years(); track x.id){ <option [value]="x.id">{{x.name}}</option> }
       </select>
-
       <select aria-label="Exam type" formControlName="exam_type" class="toolbar-select">
         <option value="">All exam types</option>
         <option value="mid_semester">Mid semester</option>
@@ -177,13 +138,11 @@
         <option value="practical">Practical</option>
         <option value="supplementary">Supplementary</option>
       </select>
-
       <select aria-label="Sort by" formControlName="sortBy" class="toolbar-select">
         <option value="created_at">Newest</option>
         <option value="title">Title</option>
         <option value="code">Code</option>
       </select>
-
       <select aria-label="Sort order" formControlName="sortOrder" class="toolbar-select">
         <option value="desc">Descending</option>
         <option value="asc">Ascending</option>
@@ -203,8 +162,8 @@
       <p>Create an examination or change your filters.</p>
     </div>
   } @else if(view()==='list'){
-    <div class="table-scroll">
-      <table>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Examinations">
+      <table class="exam-table">
         <thead>
           <tr>
             <th class="col-check"><input type="checkbox" aria-label="Select all" /></th>
@@ -213,7 +172,7 @@
             <th class="col-schedule">Schedule</th>
             <th>Status</th>
             <th class="col-candidates">Candidates</th>
-            <th>Actions</th>
+            <th class="col-actions">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -225,47 +184,39 @@
                 <span class="exam-type-icon material-symbols-outlined">{{examTypeIcon(e.exam_type)}}</span>
                 <div>
                   <strong>{{e.title}}</strong>
-                  <span class="code-badge">{{e.code}}</span>
-                  <span class="type-badge">{{e.exam_type.replaceAll('_', ' ')}}</span>
+                  <small>{{e.code}}</small>
                 </div>
               </div>
             </td>
             <td class="col-program">
-              <span class="program-name">{{e.course_name}}</span><br>
+              <span class="program-name">{{e.course_name}}</span>
               <small>{{e.semester_name}}</small>
             </td>
             <td class="col-schedule">
-              <span>{{formatDate(e.first_date)}}</span>
-              @if(e.schedules && e.schedules.length){
-                <br><small>{{e.schedules[0].start_time}}–{{e.schedules[0].end_time}}</small>
-              } @else {
-                <br><small>—</small>
-              }
-            </td>
-            <td>
-              <span class="status-pill" [attr.data-status]="e.status">
-                <span class="status-dot"></span>{{e.status}}
+              <span class="sched-cell">
+                <span class="material-symbols-outlined">calendar_today</span>
+                <span>{{formatDate(e.first_date)}}<small>{{e.schedule_count}} subject {{e.schedule_count === 1 ? 'schedule' : 'schedules'}}</small></span>
               </span>
             </td>
-            <td class="col-candidates">
-              <span class="material-symbols-outlined" style="font-size:15px;vertical-align:middle;color:#d97706">group</span>
-              {{e.schedule_count ?? 0}}
-            </td>
             <td>
+              <span class="status-pill" [attr.data-status]="e.status"><span class="status-dot"></span>{{e.status}}</span>
+            </td>
+            <td class="col-candidates"><span class="cand-cell"><span class="material-symbols-outlined">groups</span> —</span></td>
+            <td class="col-actions">
               <div class="row-actions">
-                <button type="button" class="icon-btn" (click)="details(e, detailsDialog)" title="View details">
-                  <span class="material-symbols-outlined">visibility</span>
-                </button>
-                @if(e.status==='draft' || e.status==='scheduled'){
-                  <button type="button" class="icon-btn" (click)="open(editor, e)" title="Edit examination">
-                    <span class="material-symbols-outlined">edit</span>
-                  </button>
-                }
-                <button type="button" class="icon-btn icon-btn-kebab" title="More actions"
-                  (click)="$event.stopPropagation()"
-                  [attr.aria-label]="'More actions for ' + e.title">
-                  <span class="material-symbols-outlined">more_vert</span>
-                </button>
+                <button type="button" class="icon-btn" (click)="details(e, detailsDialog)" title="View details" aria-label="View details"><span class="material-symbols-outlined">visibility</span></button>
+                <button type="button" class="icon-btn" (click)="open(editor, e)" title="Edit examination" aria-label="Edit examination" [disabled]="e.status!=='draft' && e.status!=='scheduled'"><span class="material-symbols-outlined">edit</span></button>
+                <span class="menu-wrap">
+                  <button type="button" class="icon-btn" title="More actions" [attr.aria-label]="'More actions for ' + e.title" [attr.aria-expanded]="menuFor()===e.id" (click)="toggleMenu(e.id)"><span class="material-symbols-outlined">more_vert</span></button>
+                  @if(menuFor()===e.id){
+                    <div class="row-menu" role="menu">
+                      @if(e.status==='scheduled'){ <button type="button" role="menuitem" (click)="menuFor.set(null); transition(e,'ongoing')">Start examination</button> }
+                      @if(e.status==='ongoing'){ <button type="button" role="menuitem" (click)="menuFor.set(null); transition(e,'completed')">Complete examination</button> }
+                      @if(e.status==='draft' || e.status==='scheduled'){ <button type="button" role="menuitem" class="danger" (click)="menuFor.set(null); cancel(e)">Cancel examination</button> }
+                      @if(e.status==='completed' || e.status==='cancelled'){ <button type="button" role="menuitem" (click)="menuFor.set(null); details(e, detailsDialog)">View details</button> }
+                    </div>
+                  }
+                </span>
               </div>
             </td>
           </tr>
@@ -295,19 +246,17 @@
 
   <!-- Pagination -->
   <footer class="pagination-footer">
-    <span class="pagination-info">
-      Showing {{rangeStart}}–{{rangeEnd}} of {{total()}} examinations
-    </span>
+    <span class="pagination-info">Showing {{rangeStart}}–{{rangeEnd}} of {{total()}} examinations</span>
     <div class="pagination-controls">
-      <button type="button" class="page-btn" [disabled]="page()<=1" (click)="changePage(page()-1)">Previous</button>
-      @for(p of pageNumbers; track p){
+      <button type="button" class="page-btn" [disabled]="page()<=1" (click)="changePage(page()-1)">&lsaquo; Previous</button>
+      @for(p of pageNumbers; track $index){
         @if(p === '...'){
           <span class="page-ellipsis">…</span>
         } @else {
           <button type="button" class="page-btn page-num" [class.active]="page()===p" (click)="changePage(+p)">{{p}}</button>
         }
       }
-      <button type="button" class="page-btn" [disabled]="page()>=pages()" (click)="changePage(page()+1)">Next</button>
+      <button type="button" class="page-btn" [disabled]="page()>=pages()" (click)="changePage(page()+1)">Next &rsaquo;</button>
     </div>
   </footer>
 </section>
