@@ -198,6 +198,16 @@
       valid email address.</span> }
     <label for="p-mobile">Mobile</label>
     <input id="p-mobile" formControlName="mobile" placeholder="+91 98765 43210">
+    <label for="p-relationship-type">Relationship <span class="req">*</span></label>
+    <select id="p-relationship-type" formControlName="relationship_type">
+      <option value="">Select relationship</option>
+      <option value="father">Father</option>
+      <option value="mother">Mother</option>
+      <option value="guardian">Guardian</option>
+      <option value="other">Other</option>
+    </select>
+    @if (addEditForm.controls.relationship_type.touched && addEditForm.controls.relationship_type.invalid) { <span
+      class="field-error">Select a relationship type.</span> }
     @if (editing()) {
     <label for="p-status">Status</label>
     <select id="p-status" formControlName="status">
