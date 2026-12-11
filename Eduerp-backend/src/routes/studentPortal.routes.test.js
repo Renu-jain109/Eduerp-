@@ -22,6 +22,7 @@ test('My Program requires a student session and scopes enrollment by session ide
   }));
   t.mock.method(db, 'execute', async (sql, parameters) => {
     if (sql.includes('FROM auth_sessions')) return [[{ id: Number(parameters[1]), full_name: 'Fixture', role: parameters[2] }]];
+    if (sql.includes('FROM system_settings')) return [[]];
     if (sql.includes('JOIN students st ON st.identity_id=u.identity_id')) {
       requested.push(parameters);
       return [parameters[0] === 31 ? [{ id: 7, course_id: 9, semester_id: 3, title: 'Fixture Program',

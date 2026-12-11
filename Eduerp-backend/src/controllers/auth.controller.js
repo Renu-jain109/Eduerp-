@@ -2,6 +2,7 @@
 const crypto = require('node:crypto');
 const model = require('../models/auth.model');
 const session = require('../middleware/session');
+const systemSettings = require('../models/systemSettings.model');
 const { recordAuthentication } = require('../models/activityLog.model');
 const roles = ['admin', 'student', 'faculty', 'parent'];
 const dummyHash = '$2b$12$C6UzMDM.H6dfI/f/IKcEe.9nCUs8X13Kp0OIYK8yOb3o8k9i0GBCi';
@@ -22,6 +23,11 @@ async function login(req, res, next) {
       await recordAuthentication(req, { action: 'signed_in', outcome: 'failed', description: 'Sign-in was rejected.' });
       return res.status(401).json({ success: false, message: 'Invalid credentials or account unavailable.' });
     }
+    const gate = await systemSettings.portalGate(user.role);
+    if (gate) {
+      await recordAuthentication(req, { action: 'signed_in', outcome: 'failed', description: 'Sign-in was blocked by the portal availability setting.' });
+      return res.status(gate.status).json({ success: false, message: gate.message, code: 'PORTAL_UNAVAILABLE' });
+    }
     if (!await session.create(user, res)) {
       await recordAuthentication(req, { action: 'signed_in', outcome: 'failed', description: 'A sign-in session could not be established.' });
       return res.status(401).json({ success: false, message: 'Invalid credentials or account unavailable.' });
@@ -33,6 +39,8 @@ async function login(req, res, next) {
 async function activate(req, res, next) {
   if (!validRequest(req.body, true)) return res.status(400).json({ success: false, message: 'Invalid request. A 12-character password and activation code are required.' });
   try {
+    const policyError = await systemSettings.passwordPolicyError(req.body.password);
+    if (policyError) return res.status(400).json({ success: false, message: policyError });
     const hash = crypto.createHash('sha256').update(req.body.activationCode.toLowerCase()).digest('hex');
     const passwordHash = await bcrypt.hash(req.body.password, 12);
     const activated = await model.activate(req.body.role, req.body.identifier.trim(), hash, passwordHash);

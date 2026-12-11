@@ -203,7 +203,7 @@
       </div>
       @if(year.is_current && year.status === 'inactive'){<span class="data-warning">Inactive current year</span>}
       <div class="row-actions"><button class="details-button" type="button" [disabled]="!datesSafe(year)"
-          (click)="openForm(year,true)">{{ directoryView() === 'timeline' ? 'Inspect Calendar ?' : 'Semesters & Details'
+          (click)="openForm(year,true)">{{ directoryView() === 'timeline' ? 'Inspect Calendar' : 'Semesters & Details'
           }}</button>@if(directoryView() === 'grid'){<button class="set-current" type="button"
           [disabled]="saving() || !!year.is_current || year.status !== 'active'"
           [title]="year.is_current ? 'Already the current academic year' : year.status !== 'active' ? 'Activate this academic year first' : 'Set current academic year'"

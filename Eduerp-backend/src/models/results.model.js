@@ -70,9 +70,9 @@ async function generateSemesterResult(studentId, semesterId, academicYearId, aut
     if (!scaleRow) throw fail(500, 'No default grading scale configured.');
     const scaleId = scaleRow.id;
 
-    // Get semester details to find semester_number
+    // Get semester details
     const [[sem]] = await c.execute(
-      'SELECT s.id, s.semester_number FROM semesters s WHERE s.id = ?',
+      'SELECT s.id FROM semesters s WHERE s.id = ?',
       [semesterId]
     );
     if (!sem) throw fail(404, 'Semester not found.');
@@ -80,11 +80,11 @@ async function generateSemesterResult(studentId, semesterId, academicYearId, aut
     // Get course subjects for this course+semester
     const [subjects] = await c.execute(
       `SELECT cs.id course_subject_id, cs.subject_id, s.name subject_name,
-              COALESCE(cs.credits, 3) credits
+              COALESCE(s.credits, 3) credits
        FROM course_subjects cs
        JOIN subjects s ON s.id = cs.subject_id
-       WHERE cs.course_id = ? AND cs.semester_number = ? AND cs.status = 'active'`,
-      [student.course_id, sem.semester_number]
+       WHERE cs.course_id = ? AND cs.semester_id = ? AND cs.status = 'active'`,
+      [student.course_id, semesterId]
     );
 
     // Upsert semester_result

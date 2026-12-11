@@ -1,1 +1,205 @@
-<p>roles-permissions works!</p>
+<nav class="breadcrumb" aria-label="Breadcrumb"><span>Admin Portal</span><span aria-hidden="true">/</span><span>System Settings</span><span aria-hidden="true">/</span><span aria-current="page">Roles &amp; Permissions</span></nav>
+
+<header class="hero">
+  <span class="hero-icon material-symbols-outlined" aria-hidden="true">shield_person</span>
+  <div class="hero-text">
+    <h1>Roles &amp; Permissions</h1>
+    <p>Define roles, map permissions, and control institutional access across the EduERP platform.</p>
+  </div>
+</header>
+
+<app-success-toast></app-success-toast>
+
+@if (error()) {
+<section class="notice" role="alert"><span class="material-symbols-outlined" aria-hidden="true">info</span>
+  <div><strong>{{ error() }}</strong><button type="button" (click)="retry()">Retry</button></div>
+</section>
+}
+
+<section class="summary" aria-label="Roles summary" [attr.aria-busy]="!summary()">
+  <article><span class="ico violet material-symbols-outlined" aria-hidden="true">groups</span><div><span>Total Roles</span><strong>{{ summary() ? num(summary()!.total_roles) : '–' }}</strong><small>All defined institutional roles</small></div></article>
+  <article><span class="ico green material-symbols-outlined" aria-hidden="true">check_circle</span><div><span>Active Roles</span><strong>{{ summary() ? num(summary()!.active_roles) : '–' }}</strong><small>Currently active and in use</small></div></article>
+  <article><span class="ico violet material-symbols-outlined" aria-hidden="true">layers</span><div><span>Permission Groups</span><strong>{{ summary() ? num(summary()!.permission_groups) : '–' }}</strong><small>Grouped access permissions</small></div></article>
+  <article><span class="ico violet material-symbols-outlined" aria-hidden="true">group</span><div><span>Assigned Users</span><strong>{{ summary() ? num(summary()!.assigned_users) : '–' }}</strong><small>Users mapped to roles</small></div></article>
+</section>
+
+<section class="panel" aria-labelledby="dir-title">
+  <div class="panel-head">
+    <div class="panel-title"><span class="ico violet material-symbols-outlined" aria-hidden="true">layers</span>
+      <div><h2 id="dir-title">Role Access Directory</h2><p>Manage institutional roles, their permissions, and user access.</p></div></div>
+    <div class="toolbar">
+      <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search roles</span>
+        <input type="search" placeholder="Search roles by name or description..." [value]="search()" (input)="onSearch($any($event.target).value)"></label>
+      <label class="select"><span class="sr-only">Status</span><span class="material-symbols-outlined" aria-hidden="true">filter_alt</span>
+        <select (change)="setFilter('status', $any($event.target).value)"><option value="" [selected]="!status()">All Status</option><option value="active" [selected]="status() === 'active'">Active</option><option value="inactive" [selected]="status() === 'inactive'">Inactive</option></select></label>
+      <label class="select"><span class="sr-only">Scope</span><span class="material-symbols-outlined" aria-hidden="true">layers</span>
+        <select (change)="setFilter('scope', $any($event.target).value)"><option value="" [selected]="!scope()">All Scopes</option>@for (s of scopes; track s.value) {<option [value]="s.value" [selected]="s.value === scope()">{{ s.label }}</option>}</select></label>
+      <label class="select"><span class="sr-only">Sort</span><span class="material-symbols-outlined" aria-hidden="true">swap_vert</span>
+        <select (change)="setFilter('sort', $any($event.target).value)">
+          <option value="updated:desc" [selected]="sort() === 'updated:desc'">Sort: Updated (Latest)</option>
+          <option value="updated:asc" [selected]="sort() === 'updated:asc'">Sort: Updated (Oldest)</option>
+          <option value="name:asc" [selected]="sort() === 'name:asc'">Sort: Name (A–Z)</option>
+          <option value="name:desc" [selected]="sort() === 'name:desc'">Sort: Name (Z–A)</option>
+          <option value="users:desc" [selected]="sort() === 'users:desc'">Sort: Users (High–Low)</option>
+          <option value="users:asc" [selected]="sort() === 'users:asc'">Sort: Users (Low–High)</option>
+        </select></label>
+      @if (hasFilters()) {<button type="button" class="clear" (click)="clear()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>Clear</button>}
+      <button type="button" class="primary" (click)="openForm()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Add Role</button>
+    </div>
+  </div>
+
+  <div class="table-wrap" [attr.aria-busy]="loading()">
+    <table>
+      <thead><tr>
+        <th scope="col"><button type="button" class="th-sort" (click)="toggleSort('name')">Role Name <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span></button></th>
+        <th scope="col">Description</th>
+        <th scope="col"><button type="button" class="th-sort" (click)="toggleSort('users')">Users Assigned <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span></button></th>
+        <th scope="col">Permission Scope</th>
+        <th scope="col">Status</th>
+        <th scope="col"><button type="button" class="th-sort" (click)="toggleSort('updated')">Last Updated <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span></button></th>
+        <th scope="col" class="c-act">Actions</th>
+      </tr></thead>
+      <tbody>
+        @if (loading() && !roles().length) {
+          @for (n of [1,2,3]; track n) {<tr class="skeleton"><td colspan="7"><span></span></td></tr>}
+        }
+        @for (r of roles(); track r.id) {
+        <tr>
+          <td data-label="Role"><span class="role-cell"><span class="role-ico material-symbols-outlined" aria-hidden="true">{{ roleIcon(r.scope) }}</span><strong>{{ r.name }}</strong>@if (r.is_system) {<span class="sys" title="System role">System</span>}</span></td>
+          <td data-label="Description" class="desc">{{ r.description || 'No description added.' }}</td>
+          <td data-label="Users"><span class="users"><span class="material-symbols-outlined" aria-hidden="true">group</span>{{ num(r.users_assigned) }}</span></td>
+          <td data-label="Scope"><span class="scope s-{{ r.scope }}"><span class="material-symbols-outlined" aria-hidden="true">{{ scopeIcon(r.scope) }}</span>{{ scopeLabel(r.scope) }}</span></td>
+          <td data-label="Status"><span class="status st-{{ r.status }}"><span class="material-symbols-outlined" aria-hidden="true">{{ r.status === 'active' ? 'check' : 'pause_circle' }}</span>{{ r.status === 'active' ? 'Active' : 'Inactive' }}</span></td>
+          <td data-label="Updated" class="updated">{{ fmtDate(r.updated_at) }}<small>by {{ r.updated_by_name }}</small></td>
+          <td class="c-act"><span class="actions">
+            <button type="button" class="btn" (click)="openView(r)" [attr.aria-label]="'View ' + r.name"><span class="material-symbols-outlined" aria-hidden="true">visibility</span>View</button>
+            <button type="button" class="btn" (click)="openForm(r)" [attr.aria-label]="'Edit ' + r.name"><span class="material-symbols-outlined" aria-hidden="true">edit</span>Edit</button>
+            <button type="button" class="btn" (click)="openPermissions(r)" [attr.aria-label]="'Permissions for ' + r.name"><span class="material-symbols-outlined" aria-hidden="true">shield</span>Permissions</button>
+            @if (r.status === 'inactive') {
+              <button type="button" class="btn activate" [disabled]="saving()" (click)="setStatus(r, 'active')"><span class="material-symbols-outlined" aria-hidden="true">play_arrow</span>Activate</button>
+            } @else {
+              <span class="more"><button type="button" class="btn icon" (click)="toggleMenu($event, r.id)" [attr.aria-expanded]="menuFor() === r.id" aria-haspopup="menu" [attr.aria-label]="'More actions for ' + r.name"><span class="material-symbols-outlined" aria-hidden="true">more_horiz</span></button>
+                @if (menuFor() === r.id) {<span class="menu" role="menu">
+                  <button type="button" role="menuitem" (click)="openDuplicate(r)"><span class="material-symbols-outlined" aria-hidden="true">content_copy</span>Duplicate role</button>
+                  @if (!r.is_system) {<button type="button" role="menuitem" class="warn" (click)="setStatus(r, 'inactive')"><span class="material-symbols-outlined" aria-hidden="true">pause_circle</span>Deactivate</button>}
+                </span>}</span>
+            }
+          </span></td>
+        </tr>
+        } @empty {
+          @if (!loading()) {<tr class="empty"><td colspan="7"><span class="material-symbols-outlined" aria-hidden="true">shield_person</span><strong>{{ error() ? 'Roles could not be loaded' : hasFilters() ? 'No roles match your filters' : 'No roles yet' }}</strong></td></tr>}
+        }
+      </tbody>
+    </table>
+  </div>
+  <footer class="pager"><span>{{ rangeText() }}</span>
+    <nav aria-label="Pagination"><button type="button" class="pg wide" [disabled]="pagination().page === 1" (click)="go(pagination().page - 1)">Previous</button>
+      @for (p of pages(); track p) {<button type="button" class="pg" [class.current]="p === pagination().page" [attr.aria-current]="p === pagination().page ? 'page' : null" (click)="go(p)">{{ p }}</button>}
+      <button type="button" class="pg wide" [disabled]="pagination().page >= pagination().totalPages" (click)="go(pagination().page + 1)">Next</button></nav>
+  </footer>
+</section>
+
+<div class="duo">
+  <section class="panel" aria-labelledby="matrix-title">
+    <div class="panel-head tight"><div class="panel-title"><span class="ico violet material-symbols-outlined" aria-hidden="true">shield</span>
+      <div><h2 id="matrix-title">Permission Matrix (Preview)</h2><p>A quick view of module access across active roles.</p></div></div></div>
+    @if (matrixError()) {<p class="inline-error" role="alert">{{ matrixError() }} <button type="button" (click)="loadMatrix()">Retry</button></p>}
+    @else if (matrix(); as m) {
+    <div class="table-wrap matrix-wrap">
+      <table class="matrix">
+        <thead><tr><th scope="col">Module / Permission</th>@for (r of m.roles; track r.id) {<th scope="col" class="c-mid">{{ r.name }}</th>}</tr></thead>
+        <tbody>@for (row of m.rows; track row.group_id) {
+          <tr><th scope="row">{{ row.name }}</th>@for (a of row.access; track $index) {<td class="c-mid"><span class="mark" [class.yes]="a" [attr.aria-label]="a ? 'Allowed' : 'Not allowed'"><span class="material-symbols-outlined" aria-hidden="true">{{ a ? 'check' : 'close' }}</span></span></td>}</tr>
+        } @empty {<tr class="empty"><td [attr.colspan]="m.roles.length + 1">No permission groups yet.</td></tr>}</tbody>
+      </table>
+    </div>
+    } @else {<p class="muted">Loading matrix…</p>}
+  </section>
+
+  <section class="panel" aria-labelledby="act-title">
+    <div class="panel-head tight"><div class="panel-title"><span class="ico violet material-symbols-outlined" aria-hidden="true">history</span>
+      <div><h2 id="act-title">Recent Role Activity</h2><p>Latest changes in roles, permissions, and access.</p></div></div></div>
+    @if (eventsError()) {<p class="inline-error" role="alert">{{ eventsError() }} <button type="button" (click)="loadEvents()">Retry</button></p>}
+    @else {
+    <ol class="feed">
+      @for (e of events(); track e.id) {
+      <li><span class="feed-ico tone-{{ eventMeta(e.action).tone }} material-symbols-outlined" aria-hidden="true">{{ eventMeta(e.action).icon }}</span>
+        <div class="feed-body"><strong>{{ eventMeta(e.action).title }}: “{{ e.role_name }}”</strong><p>{{ e.description }}</p></div>
+        <div class="feed-when">{{ fmtDate(e.created_at) }}<small>by {{ e.performer_name || 'System' }}</small></div></li>
+      } @empty {<li class="muted-row">No role activity recorded yet.</li>}
+    </ol>
+    }
+  </section>
+</div>
+
+<dialog #formDialog class="dlg erp-record-editor" aria-labelledby="form-title">
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">shield_person</span>
+    <div><h2 id="form-title">{{ editing() ? 'Edit Role - ' + editing()!.name : 'Add Role' }}</h2><p>{{ editing() ? 'Update the details of this role' : 'Create a role, then assign its permissions' }}</p></div>
+    <button type="button" aria-label="Close" (click)="close(formDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <div class="dlg-body">
+      <label class="full" for="role-name"><span class="erp-field-label">Role Name <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">badge</span><input id="role-name" formControlName="name" maxlength="80" placeholder="e.g. Exam Officer"></span>
+        @if (form.controls.name.touched && form.controls.name.invalid) {<span class="error">Enter a name of 2 to 80 characters.</span>}
+        @if (editing()?.is_system) {<span class="hint">System roles cannot be renamed or rescoped.</span>}</label>
+      <label for="role-scope"><span class="erp-field-label">Permission Scope</span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">layers</span><select id="role-scope" formControlName="scope">@for (s of scopes; track s.value) {<option [value]="s.value">{{ s.label }}</option>}</select></span></label>
+      <label for="role-status"><span class="erp-field-label">Status</span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">toggle_on</span><select id="role-status" formControlName="status"><option value="active">Active</option><option value="inactive" [disabled]="!!editing()?.is_system">Inactive</option></select></span></label>
+      <label class="full" for="role-desc"><span class="erp-optional-label"><span>Description</span><span class="erp-optional">Optional</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">notes</span><textarea id="role-desc" rows="3" maxlength="500" formControlName="description" placeholder="What can this role do?"></textarea></span></label>
+      @if (formError()) {<p class="error-box full" role="alert">{{ formError() }}</p>}
+    </div>
+    <div class="dialog-actions"><button type="button" (click)="close(formDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Cancel</span></button><button type="submit" [disabled]="saving()"><span class="material-symbols-outlined" aria-hidden="true">check</span><span>{{ saving() ? 'Saving...' : editing() ? 'Save Changes' : 'Create Role' }}</span></button></div>
+  </form>
+</dialog>
+
+<dialog #viewDialog class="dlg erp-record-editor" aria-labelledby="view-title">
+  @if (selected(); as s) {
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">{{ roleIcon(s.scope) }}</span>
+    <div><h2 id="view-title">{{ s.name }}</h2><p>{{ s.description || 'No description added.' }}</p></div>
+    <button type="button" aria-label="Close" (click)="close(viewDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <div class="dlg-body details">
+    <p><span>Scope</span><span class="scope s-{{ s.scope }}">{{ scopeLabel(s.scope) }}</span></p>
+    <p><span>Status</span><span class="status st-{{ s.status }}">{{ s.status === 'active' ? 'Active' : 'Inactive' }}</span></p>
+    <p><span>Users Assigned</span><b>{{ num(s.users_assigned) }}</b></p>
+    <p><span>Role Type</span><b>{{ s.is_system ? 'System role' : 'Custom role' }}</b></p>
+    <p class="full"><span>Module Access ({{ grantedCount(s) }} of {{ s.permissions.length || '…' }})</span></p>
+    <div class="chips full">@for (p of s.permissions; track p.group_id) { @if (p.can_view) {<span class="chip">{{ p.name }}</span>} } @empty {<span class="muted">Loading…</span>}
+      @if (s.permissions.length && !grantedCount(s)) {<span class="muted">No module access granted yet.</span>}</div>
+    <p class="full"><span>Last Updated</span><b>{{ fmtDate(s.updated_at) }} by {{ s.updated_by_name }}</b></p>
+  </div>
+  <div class="dialog-actions"><button type="button" (click)="close(viewDialog); openPermissions(s)"><span class="material-symbols-outlined" aria-hidden="true">shield</span><span>Permissions</span></button><button type="button" class="solid" (click)="close(viewDialog)"><span>Close</span></button></div>
+  }
+</dialog>
+
+<dialog #permDialog class="dlg wide erp-record-editor" aria-labelledby="perm-title">
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">shield</span>
+    <div><h2 id="perm-title">Permissions - {{ permRole()?.name }}</h2><p>Choose what this role can do in each module.</p></div>
+    <button type="button" aria-label="Close" (click)="close(permDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <div class="perm-body">
+    @if (permLoading()) {<p class="muted">Loading permissions…</p>}
+    @else if (draft().length) {
+    <table class="perm-table">
+      <thead><tr><th scope="col">Module</th>@for (a of actions; track a.key) {<th scope="col" class="c-mid"><label class="chk"><input type="checkbox" [checked]="columnAll(a.key)" (change)="toggleColumn(a.key)" [attr.aria-label]="'Toggle ' + a.label + ' for all modules'"><span>{{ a.label }}</span></label></th>}<th scope="col" class="c-mid">All</th></tr></thead>
+      @for (g of groupedDraft(); track g.category) {
+      <tbody><tr class="cat"><th colspan="6" scope="colgroup">{{ g.category }}</th></tr>
+        @for (row of g.rows; track row.group_id) {
+        <tr><th scope="row">{{ row.name }}</th>
+          @for (a of actions; track a.key) {<td class="c-mid" [attr.data-label]="a.label"><input type="checkbox" [checked]="row[a.key]" (change)="toggleCell(row, a.key)" [attr.aria-label]="a.label + ' ' + row.name"></td>}
+          <td class="c-mid" data-label="All"><button type="button" class="all-btn" (click)="toggleRowAll(row)" [attr.aria-label]="'Toggle all for ' + row.name"><span class="material-symbols-outlined" aria-hidden="true">done_all</span></button></td></tr>
+        }
+      </tbody>}
+    </table>
+    }
+    @if (formError()) {<p class="error-box" role="alert">{{ formError() }}</p>}
+  </div>
+  <div class="dialog-actions"><button type="button" (click)="close(permDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Cancel</span></button><button type="button" class="solid" [disabled]="saving() || permLoading() || !draft().length" (click)="savePermissions()"><span class="material-symbols-outlined" aria-hidden="true">check</span><span>{{ saving() ? 'Saving...' : 'Save Permissions' }}</span></button></div>
+</dialog>
+
+<dialog #dupDialog class="dlg small erp-record-editor" aria-labelledby="dup-title">
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">content_copy</span>
+    <div><h2 id="dup-title">Duplicate role</h2><p>Copies the details and permissions of {{ dupSource()?.name }}.</p></div>
+    <button type="button" aria-label="Close" (click)="close(dupDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <div class="dlg-body one">
+    <label for="dup-name"><span class="erp-field-label">New role name</span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">badge</span><input id="dup-name" maxlength="80" [value]="dupName()" (input)="dupName.set($any($event.target).value)"></span></label>
+    @if (formError()) {<p class="error-box" role="alert">{{ formError() }}</p>}
+  </div>
+  <div class="dialog-actions"><button type="button" (click)="close(dupDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Cancel</span></button><button type="button" class="solid" [disabled]="saving()" (click)="duplicate()"><span class="material-symbols-outlined" aria-hidden="true">check</span><span>{{ saving() ? 'Saving...' : 'Duplicate' }}</span></button></div>
+</dialog>

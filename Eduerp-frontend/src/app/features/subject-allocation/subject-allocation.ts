@@ -54,6 +54,22 @@ export class SubjectAllocation {
     );
   });
 
+  readonly yearFilterValue = signal('');
+  readonly courseFilterValue = signal('');
+  readonly yearOptions = computed(() => [...new Set(this.items().map(i => i.academic_year_name))].sort());
+  readonly courseOptions = computed(() => [...new Set(this.items().map(i => i.course_name))].sort());
+  readonly rows = computed(() => {
+    const year = this.yearFilterValue();
+    const course = this.courseFilterValue();
+    return this.items().filter(i => (!year || i.academic_year_name === year) && (!course || i.course_name === course));
+  });
+
+  clearAll() {
+    this.yearFilterValue.set('');
+    this.courseFilterValue.set('');
+    this.clear();
+  }
+
   setView(mode: 'list' | 'grid' | 'card') {
     this.viewMode.set(mode);
   }

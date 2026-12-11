@@ -13,12 +13,9 @@ td small { display: block; margin-top: 3px; color: var(--muted); }
 .progression-dashboard { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 14px; }
 .progression-main, .progression-sidebar { min-width: 0; }
 .progression-hero {
-  display: flex; align-items: center; width: 100%; min-height: 184px;
+  display: flex; align-items: center; width: 100%; min-height: clamp(150px, 14vw, 210px);
   padding: 22px 30px; border: 1px solid #e4d6fa; border-radius: 20px; overflow: hidden;
-  background:
-    linear-gradient(90deg, #f4ebff 5%, #f4ebff 39%, #f4ebff00 72%),
-    url('/images/academic-progression-graduation-hero.jpg') right 38% / auto 118% no-repeat,
-    #f4ebff;
+  background: #f4ebff url('/images/admin-images/academic-progression-hero-banner.png') right center / cover no-repeat;
 }
 .progression-hero h1 { font-size: clamp(1.7rem, 2.5vw, 2.3rem); margin: 4px 0 7px; letter-spacing: -.035em; line-height: 1.1; color: #1d1041; }
 .hero-copy { display: flex; align-items: center; gap: 14px; max-width: 57%; }

@@ -2,6 +2,7 @@
 const db = require('../config/db');
 const crypto = require('node:crypto');
 const { recordAuthentication } = require('../models/activityLog.model');
+const systemSettings = require('../models/systemSettings.model');
 const cookieName = 'eduerp_session';
 function secret() {
   const value = process.env.JWT_SECRET;
@@ -11,6 +12,7 @@ function secret() {
 function options() { return { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/' }; }
 async function create(user, res) {
   const id = crypto.randomBytes(32).toString('hex');
+  const minutes = await systemSettings.sessionMinutes();
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
@@ -18,10 +20,10 @@ async function create(user, res) {
       WHERE u.id=? AND u.status='active' AND u.activated_at IS NOT NULL AND i.status='active' AND r.name=?
         AND (r.name<>'faculty' OR EXISTS (SELECT 1 FROM faculty f WHERE f.identity_id=i.id AND f.status='active' AND f.employment_status='active')) FOR UPDATE`, [user.id, user.role]);
     if (rows.length !== 1) { await connection.rollback(); return false; }
-    const token = jwt.sign({ role: user.role, jti: id }, secret(), { subject: String(user.id), expiresIn: '1h', algorithm: 'HS256' });
-    await connection.execute('INSERT INTO auth_sessions (id, user_id, expires_at) VALUES (?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 HOUR))', [id, user.id]);
+    const token = jwt.sign({ role: user.role, jti: id }, secret(), { subject: String(user.id), expiresIn: `${minutes}m`, algorithm: 'HS256' });
+    await connection.execute('INSERT INTO auth_sessions (id, user_id, expires_at) VALUES (?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? MINUTE))', [id, user.id, String(minutes)]);
     await connection.commit();
-    res.cookie(cookieName, token, { ...options(), maxAge: 3600000 });
+    res.cookie(cookieName, token, { ...options(), maxAge: minutes * 60000 });
     return true;
   } catch (error) { await connection.rollback(); throw error; } finally { connection.release(); }
 }
@@ -38,6 +40,10 @@ async function authenticate(req, res, next) {
       AND (r.name<>'faculty' OR EXISTS (SELECT 1 FROM faculty f WHERE f.identity_id=i.id AND f.status='active' AND f.employment_status='active'))`, [payload.jti, payload.sub, payload.role]);
     if (rows.length !== 1) return res.status(401).json({ success: false, message: 'Session unavailable.' });
     req.auth = { id: rows[0].id, name: rows[0].full_name, role: rows[0].role, sessionId: payload.jti };
+    if (!req.originalUrl.startsWith('/api/auth/')) {
+      const gate = await systemSettings.portalGate(rows[0].role);
+      if (gate) return res.status(gate.status).json({ success: false, message: gate.message, code: 'PORTAL_UNAVAILABLE' });
+    }
     next();
   } catch (err) {
     if (err.name === 'JsonWebTokenError' || err.name === 'TokenExpiredError' || err.message === 'Invalid token') return res.status(401).json({ success: false, message: 'Invalid session.' });

@@ -1,1 +1,158 @@
-<p>academic-calendar works!</p>
+﻿<nav class="breadcrumb" aria-label="Breadcrumb"><span>Admin Portal</span><span aria-hidden="true">/</span><span>Academic Management</span><span aria-hidden="true">/</span><span aria-current="page">Academic Calendar</span></nav>
+<header class="hero">
+  <div class="hero-text"><span class="hero-icon material-symbols-outlined" aria-hidden="true">calendar_month</span>
+    <div><span class="eyebrow">ACADEMIC MANAGEMENT</span>
+      <h1>Academic Calendar</h1>
+      <p>Plan, schedule and manage all key academic events, holidays and institutional activities for the academic year.</p>
+    </div>
+  </div>
+  <button class="primary" type="button" (click)="openForm()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Add Event</button>
+</header>
+
+<section class="summary" aria-label="Calendar summary">
+  <article><span class="ico violet material-symbols-outlined" aria-hidden="true">calendar_month</span><div><span>Total Events</span><strong>{{ stats().total }}</strong></div></article>
+  <article><span class="ico green material-symbols-outlined" aria-hidden="true">check_circle</span><div><span>Upcoming</span><strong>{{ stats().upcoming }}</strong></div></article>
+  <article><span class="ico violet material-symbols-outlined" aria-hidden="true">event_available</span><div><span>Completed</span><strong>{{ stats().completed }}</strong></div></article>
+  <article><span class="ico red material-symbols-outlined" aria-hidden="true">warning</span><div><span>Holidays</span><strong>{{ stats().holidays }}</strong></div></article>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div class="panel-title"><h2>Academic Calendar</h2><p>View and manage academic events, examinations, holidays and other key dates.</p></div>
+    <div class="view-toggle" role="group" aria-label="Calendar view">
+      <button type="button" [class.selected]="view() === 'list'" [attr.aria-pressed]="view() === 'list'" (click)="view.set('list')"><span class="material-symbols-outlined" aria-hidden="true">view_list</span>List View</button>
+      <button type="button" [class.selected]="view() === 'calendar'" [attr.aria-pressed]="view() === 'calendar'" (click)="view.set('calendar')"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Calendar View</button>
+      <button type="button" [class.selected]="view() === 'timeline'" [attr.aria-pressed]="view() === 'timeline'" (click)="view.set('timeline')"><span class="material-symbols-outlined" aria-hidden="true">timeline</span>Timeline View</button>
+    </div>
+  </div>
+
+  <div class="filters">
+    <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search event by title</span><input type="search" placeholder="Search event by title..." [value]="search()" (input)="setFilter('search', $any($event.target).value)"></label>
+    <label class="field"><span>Academic Year</span><select [value]="year()" (change)="setFilter('year', $any($event.target).value)">@for (y of years; track y) {<option [value]="y" [selected]="y === year()">{{ y.replace('-', '–') }}</option>}</select></label>
+    <label class="field"><span>Event Type</span><select (change)="setFilter('type', $any($event.target).value)"><option value="" [selected]="!type()">All Types</option>@for (t of types; track t) {<option [value]="t" [selected]="t === type()">{{ t }}</option>}</select></label>
+    <label class="field"><span>Status</span><select (change)="setFilter('status', $any($event.target).value)"><option value="" [selected]="!status()">All Statuses</option>@for (s of statuses; track s) {<option [value]="s" [selected]="s === status()">{{ s }}</option>}</select></label>
+    <button class="clear" type="button" (click)="clear()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>Clear Filters</button>
+  </div>
+
+  @if (view() === 'list') {
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th class="c-num">#</th><th>Event Title</th><th>Event Type</th><th>Start Date</th><th>End Date</th><th>Status</th><th class="c-act">Actions</th></tr></thead>
+      <tbody>
+        @for (e of pageItems(); track e.id; let i = $index) {
+        <tr>
+          <td data-label="#">{{ (page() - 1) * 5 + i + 1 }}</td>
+          <td data-label="Event"><span class="title-cell"><span class="type-ico t-{{ e.type }} material-symbols-outlined" aria-hidden="true">{{ icon(e.type) }}</span><strong>{{ e.title }}</strong></span></td>
+          <td data-label="Type"><span class="tag t-{{ e.type }}">{{ e.type }}</span></td>
+          <td data-label="Start">{{ fmt(e.start) }}</td>
+          <td data-label="End">{{ fmt(e.end) }}</td>
+          <td data-label="Status"><span class="status s-{{ e.status }}"><span class="material-symbols-outlined" aria-hidden="true">{{ statusIcon(e.status) }}</span>{{ e.status }}</span></td>
+          <td class="c-act"><span class="actions">
+            <button type="button" class="icon-btn" (click)="openView(e)" [attr.aria-label]="'View ' + e.title" title="View"><span class="material-symbols-outlined">visibility</span></button>
+            <button type="button" class="icon-btn" (click)="openForm(e)" [attr.aria-label]="'Edit ' + e.title" title="Edit"><span class="material-symbols-outlined">edit</span></button>
+            <button type="button" class="icon-btn danger" (click)="askDelete(e)" [attr.aria-label]="'Delete ' + e.title" title="Delete"><span class="material-symbols-outlined">delete</span></button>
+          </span></td>
+        </tr>
+        } @empty { <tr class="empty"><td colspan="7"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span><strong>No events found</strong></td></tr> }
+      </tbody>
+    </table>
+  </div>
+  <footer class="pager"><span>{{ rangeText() }}</span>
+    <nav aria-label="Pagination"><button type="button" class="pg wide" [disabled]="page() === 1" (click)="go(page() - 1)">Previous</button>
+      @for (p of pages(); track p) {<button type="button" class="pg" [class.current]="p === page()" [attr.aria-current]="p === page() ? 'page' : null" (click)="go(p)">{{ p }}</button>}
+      <button type="button" class="pg wide" [disabled]="page() === pageCount()" (click)="go(page() + 1)">Next</button></nav>
+  </footer>
+  }
+
+  @if (view() === 'calendar') {
+  <div class="cal">
+    <div class="cal-bar"><h3>{{ monthLabel() }}</h3>
+      <div class="cal-nav"><button type="button" class="icon-btn" (click)="shift(-1)" aria-label="Previous month"><span class="material-symbols-outlined">chevron_left</span></button><button type="button" class="today" (click)="today()">Today</button><button type="button" class="icon-btn" (click)="shift(1)" aria-label="Next month"><span class="material-symbols-outlined">chevron_right</span></button></div>
+    </div>
+    <div class="legend">@for (t of types; track t) {<span><i class="dot t-{{ t }}"></i>{{ t }}</span>}</div>
+    <div class="grid" role="grid">
+      @for (w of weekdays; track w) {<div class="wd" role="columnheader">{{ w }}</div>}
+      @for (c of cells(); track c.iso) {
+      <div class="cell" [class.other]="c.other" [class.today]="c.today" role="gridcell">
+        <span class="num">{{ c.day }}</span>
+        @for (e of c.events.slice(0, 2); track e.id) {<button type="button" class="chip t-{{ e.type }}" (click)="openView(e)" [title]="e.title">{{ e.title }}</button>}
+        @if (c.events.length > 2) {<span class="more">+{{ c.events.length - 2 }} more</span>}
+        <span class="dots" aria-hidden="true">@for (e of c.events.slice(0, 3); track e.id) {<i class="dot t-{{ e.type }}"></i>}</span>
+      </div>
+      }
+    </div>
+  </div>
+  }
+
+  @if (view() === 'timeline') {
+  <div class="tl">
+    @for (g of timeline(); track g.label) {
+    <section class="tl-group"><h3><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>{{ g.label }}</h3>
+      <ol>
+        @for (e of g.items; track e.id) {
+        <li class="tl-item"><span class="tl-node t-{{ e.type }}"></span>
+          <article class="tl-card">
+            <div class="tl-date"><strong>{{ day(e.start) }}</strong><span>{{ mon(e.start) }}</span></div>
+            <div class="tl-body">
+              <div class="tl-top"><span class="type-ico t-{{ e.type }} material-symbols-outlined" aria-hidden="true">{{ icon(e.type) }}</span><strong>{{ e.title }}</strong><span class="tag t-{{ e.type }}">{{ e.type }}</span><span class="status s-{{ e.status }}"><span class="material-symbols-outlined" aria-hidden="true">{{ statusIcon(e.status) }}</span>{{ e.status }}</span></div>
+              <p>{{ range(e) }} &bull; {{ e.audience }}@if (e.location) { &bull; {{ e.location }} }</p>
+            </div>
+            <span class="actions"><button type="button" class="icon-btn" (click)="openView(e)" [attr.aria-label]="'View ' + e.title"><span class="material-symbols-outlined">visibility</span></button><button type="button" class="icon-btn" (click)="openForm(e)" [attr.aria-label]="'Edit ' + e.title"><span class="material-symbols-outlined">edit</span></button></span>
+          </article>
+        </li>
+        }
+      </ol>
+    </section>
+    } @empty { <div class="empty-box"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span><strong>No events found</strong></div> }
+  </div>
+  }
+</section>
+
+<dialog #formDialog class="dlg erp-record-editor" aria-labelledby="form-title">
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">event</span>
+    <div><h2 id="form-title">{{ editing() ? 'Edit Event' : 'Add Event' }}</h2><p>{{ editing() ? 'Update the details of this calendar event' : 'Schedule an academic event, examination or holiday' }}</p></div>
+    <button type="button" aria-label="Close" (click)="close(formDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <div class="dlg-body">
+      <label class="full" for="ev-title"><span class="erp-field-label">Event Title <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">title</span><input id="ev-title" formControlName="title" maxlength="120" placeholder="e.g. Semester I Classes Begin"></span>
+        @if (form.controls.title.touched && form.controls.title.invalid) {<span class="error">Enter a title of up to 120 characters.</span>}</label>
+      <label for="ev-type"><span class="erp-field-label">Event Type</span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">category</span><select id="ev-type" formControlName="type">@for (t of types; track t) {<option [value]="t">{{ t }}</option>}</select></span></label>
+      <label for="ev-status"><span class="erp-field-label">Status</span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">toggle_on</span><select id="ev-status" formControlName="status">@for (s of statuses; track s) {<option [value]="s">{{ s }}</option>}</select></span></label>
+      <label for="ev-start"><span class="erp-field-label">Start Date <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">event</span><input id="ev-start" type="date" formControlName="start"></span>
+        @if (form.controls.start.touched && form.controls.start.invalid) {<span class="error">Start date is required.</span>}</label>
+      <label for="ev-end"><span class="erp-field-label">End Date <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">event_available</span><input id="ev-end" type="date" formControlName="end"></span>
+        @if (form.controls.end.touched && form.controls.end.invalid) {<span class="error">End date is required.</span>}</label>
+      <label for="ev-aud"><span class="erp-field-label">Audience</span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">groups</span><select id="ev-aud" formControlName="audience">@for (a of audiences; track a) {<option [value]="a">{{ a }}</option>}</select></span></label>
+      <label for="ev-loc"><span class="erp-optional-label"><span>Location / Venue</span><span class="erp-optional">Optional</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">location_on</span><input id="ev-loc" formControlName="location" maxlength="120" placeholder="e.g. Main Auditorium"></span></label>
+      <label class="full" for="ev-desc"><span class="erp-optional-label"><span>Description</span><span class="erp-optional">Optional</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">notes</span><textarea id="ev-desc" rows="3" formControlName="description" placeholder="Optional notes"></textarea></span></label>
+      @if (formError()) {<p class="error full" role="alert">{{ formError() }}</p>}
+    </div>
+    <div class="dialog-actions"><button type="button" (click)="close(formDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Cancel</span></button><button type="submit"><span class="material-symbols-outlined" aria-hidden="true">check</span><span>{{ editing() ? 'Save Changes' : 'Save Event' }}</span></button></div>
+  </form>
+</dialog>
+
+<dialog #viewDialog class="dlg erp-record-editor" aria-labelledby="view-title">
+  @if (selected(); as s) {
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">{{ icon(s.type) }}</span>
+    <div><h2 id="view-title">{{ s.title }}</h2><p>{{ range(s) }}</p></div>
+    <button type="button" aria-label="Close" (click)="close(viewDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <div class="dlg-body details">
+    <p><span>Type</span><span class="tag t-{{ s.type }}">{{ s.type }}</span></p>
+    <p><span>Status</span><span class="status s-{{ s.status }}">{{ s.status }}</span></p>
+    <p><span>Start</span><b>{{ fmt(s.start) }}</b></p>
+    <p><span>End</span><b>{{ fmt(s.end) }}</b></p>
+    <p><span>Audience</span><b>{{ s.audience }}</b></p>
+    <p><span>Location</span><b>{{ s.location || 'Not specified' }}</b></p>
+    <p class="full"><span>Description</span><b>{{ s.description || 'No description added.' }}</b></p>
+  </div>
+  <div class="dialog-actions"><button type="button" (click)="close(viewDialog); openForm(s)"><span class="material-symbols-outlined" aria-hidden="true">edit</span><span>Edit Event</span></button><button type="button" class="solid" (click)="close(viewDialog)"><span>Close</span></button></div>
+  }
+</dialog>
+
+<dialog #deleteDialog class="dlg small erp-record-editor" aria-labelledby="del-title">
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">delete</span>
+    <div><h2 id="del-title">Delete event?</h2><p>This action cannot be undone</p></div>
+    <button type="button" aria-label="Close" (click)="close(deleteDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <div class="dlg-body"><p class="full">{{ selected()?.title }} will be removed from the calendar.</p></div>
+  <div class="dialog-actions"><button type="button" (click)="close(deleteDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Cancel</span></button><button type="button" class="danger-btn" (click)="remove()"><span class="material-symbols-outlined" aria-hidden="true">delete</span><span>Delete</span></button></div>
+</dialog>

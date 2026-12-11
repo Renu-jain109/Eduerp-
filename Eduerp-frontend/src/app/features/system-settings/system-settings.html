@@ -1,1 +1,436 @@
-<p>system-settings works!</p>
+<app-success-toast />
+
+<nav class="ss-crumbs" aria-label="Breadcrumb">
+  <span class="material-symbols-outlined" aria-hidden="true">home</span><span class="sep">/</span><strong>System Settings</strong>
+</nav>
+
+<header class="ss-hero">
+  <span class="ss-hero-icon"><span class="material-symbols-outlined" aria-hidden="true">settings</span></span>
+  <div>
+    <h1>System Settings</h1>
+    <p>Configure platform preferences, institutional controls, and operational defaults.</p>
+  </div>
+</header>
+
+@if (loading()) {
+  <div class="ss-state" role="status"><span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span> Loading system settings…</div>
+} @else if (loadError()) {
+  <div class="ss-state error" role="alert">
+    <span class="material-symbols-outlined" aria-hidden="true">error</span>
+    <div><strong>{{ loadError() }}</strong></div>
+    <button type="button" class="ss-btn ss-btn-line" (click)="load()">Retry</button>
+  </div>
+} @else if (data(); as d) {
+
+  <section class="ss-status" aria-label="Configuration summary">
+    <article>
+      <div class="ss-status-head">
+        <span class="ss-status-icon"><span class="material-symbols-outlined" aria-hidden="true">settings</span></span>
+        <div><strong>Configuration Health</strong><small>System configuration status</small></div>
+        <span class="ss-pill" [class]="'ss-pill ' + d.summary.health.status" [title]="missingChecks()">{{ healthLabel(d.summary.health.status) }}</span>
+      </div>
+      <div class="ss-health">
+        <span class="ss-health-value">{{ d.summary.health.percent }}%</span>
+        <span class="ss-meter" role="progressbar" aria-label="Configuration health" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="d.summary.health.percent"><i [style.width.%]="d.summary.health.percent"></i></span>
+      </div>
+    </article>
+    <article>
+      <div class="ss-status-head">
+        <span class="ss-status-icon"><span class="material-symbols-outlined" aria-hidden="true">shield</span></span>
+        <div><strong>Security Policies</strong><small>Access, roles &amp; security controls</small></div>
+        <span class="ss-pill active">Active</span>
+      </div>
+      <p class="ss-status-line"><b>{{ d.summary.security_policies }}</b> Policies Configured</p>
+    </article>
+    <article>
+      <div class="ss-status-head">
+        <span class="ss-status-icon"><span class="material-symbols-outlined" aria-hidden="true">notifications</span></span>
+        <div><strong>Notification Rules</strong><small>System &amp; user notifications</small></div>
+        <span class="ss-pill" [class]="'ss-pill ' + (d.summary.notification_rules ? 'active' : 'incomplete')">{{ d.summary.notification_rules ? 'Active' : 'Off' }}</span>
+      </div>
+      <p class="ss-status-line"><b>{{ d.summary.notification_rules }}</b> Rules Enabled</p>
+    </article>
+    <article>
+      <div class="ss-status-head">
+        <span class="ss-status-icon"><span class="material-symbols-outlined" aria-hidden="true">database</span></span>
+        <div><strong>Backup Status</strong><small>Data backup &amp; recovery</small></div>
+        <span class="ss-pill" [class]="'ss-pill backup-' + d.summary.backup.status">{{ backupLabel(d.summary.backup.status) }}</span>
+      </div>
+      <p class="ss-status-line ss-last"><span class="material-symbols-outlined" aria-hidden="true">schedule</span> Last Backup: {{ formatDateTime(d.summary.backup.last_backup_at) }}</p>
+    </article>
+  </section>
+
+  <div class="ss-layout">
+    <aside class="ss-nav" aria-label="Settings sections">
+      <div class="ss-nav-title"><span class="material-symbols-outlined" aria-hidden="true">settings</span> System Settings</div>
+      <ul>
+        @for (item of navItems; track item.id) {
+          <li><button type="button" [class.on]="active() === item.id" [attr.aria-current]="active() === item.id ? 'true' : null" (click)="goTo(item.id)">
+            <span class="material-symbols-outlined" aria-hidden="true">{{ item.icon }}</span> {{ item.label }}
+          </button></li>
+        }
+      </ul>
+    </aside>
+
+    <div class="ss-content">
+
+      <!-- Institution profile -->
+      <section class="ss-card ss-wide" id="ss-institution" aria-labelledby="ss-institution-title">
+        <header class="ss-card-head">
+          <span class="ss-card-icon"><span class="material-symbols-outlined" aria-hidden="true">account_balance</span></span>
+          <div><h2 id="ss-institution-title">Institution Profile</h2><p>Manage your institution's basic information, branding, and regional settings.</p></div>
+          <span class="ss-pill" [class]="'ss-pill ' + (d.configured.institution ? 'active' : 'incomplete')">{{ d.configured.institution ? 'Configured' : 'Not configured' }}</span>
+        </header>
+        <div class="ss-card-body ss-profile">
+          <div class="ss-profile-main">
+            <div class="ss-logo-row">
+              <span class="ss-logo">
+                @if (logoUrl(); as src) { <img [src]="src" alt="Institution logo"> } @else { <span class="ss-logo-fallback">{{ initials(draft.institution.name) }}</span> }
+              </span>
+              <div class="ss-logo-text">
+                <strong>{{ draft.institution.name || 'Institution name not set' }}</strong>
+                <small>{{ draft.institution.established_year ? 'EST. ' + draft.institution.established_year : 'Establishment year not set' }}</small>
+              </div>
+              <div class="ss-logo-actions">
+                <label class="ss-btn ss-btn-line" [class.disabled]="logoBusy()">
+                  <span class="material-symbols-outlined" aria-hidden="true">upload</span> Change Logo
+                  <input type="file" accept="image/png,image/jpeg" class="sr-only" [disabled]="logoBusy()" (change)="chooseLogo($event)">
+                </label>
+                <button type="button" class="ss-btn ss-btn-line danger" [disabled]="logoBusy() || !d.logo.has_logo" (click)="removeLogo()">
+                  <span class="material-symbols-outlined" aria-hidden="true">delete</span> Remove
+                </button>
+              </div>
+            </div>
+            <small class="ss-hint">Recommended: 512 × 512 px (PNG, JPG), up to 512 KB.</small>
+            @if (logoError()) { <p class="ss-error" role="alert">{{ logoError() }}</p> }
+
+            <div class="ss-fields three">
+              <label>Institution Name <em>*</em><input type="text" maxlength="150" placeholder="Enter institution name" [(ngModel)]="draft.institution.name"></label>
+              <label>Institution Code <em>*</em><input type="text" maxlength="30" placeholder="e.g. EIS001" [(ngModel)]="draft.institution.code"></label>
+              <label>Institution Type
+                <select [(ngModel)]="draft.institution.type">
+                  <option value="school">School</option><option value="college">College</option>
+                  <option value="university">University</option><option value="institute">Institute</option>
+                </select>
+              </label>
+              <label>Time Zone
+                <select [(ngModel)]="draft.institution.time_zone">
+                  @for (zone of zoneOptions(); track zone.value) { <option [value]="zone.value">{{ zone.label }}</option> }
+                </select>
+              </label>
+              <label>Date Format
+                <select [(ngModel)]="draft.institution.date_format">
+                  @for (format of dateFormats; track format) { <option [value]="format">{{ format }}</option> }
+                </select>
+              </label>
+              <label>Language
+                <select [(ngModel)]="draft.institution.language">
+                  @for (language of languages; track language.value) { <option [value]="language.value">{{ language.label }}</option> }
+                </select>
+              </label>
+              <label>Established Year
+                <input type="number" min="1800" step="1" placeholder="e.g. 2010" [(ngModel)]="draft.institution.established_year">
+              </label>
+            </div>
+          </div>
+
+          <div class="ss-profile-side">
+            <div class="ss-side-head"><strong>Institution Status</strong>
+              <span class="ss-pill" [class]="'ss-pill ' + (draft.institution.maintenance_mode ? 'attention' : 'active')">{{ draft.institution.maintenance_mode ? 'Maintenance' : 'Active' }}</span>
+            </div>
+            <ul class="ss-toggles">
+              <li><span class="material-symbols-outlined" aria-hidden="true">family_restroom</span><label for="ss-parent">Enable Parent Portal</label>
+                <span class="ss-switch"><input id="ss-parent" type="checkbox" [(ngModel)]="draft.institution.portals.parent"><i></i></span></li>
+              <li><span class="material-symbols-outlined" aria-hidden="true">school</span><label for="ss-student">Enable Student Portal</label>
+                <span class="ss-switch"><input id="ss-student" type="checkbox" [(ngModel)]="draft.institution.portals.student"><i></i></span></li>
+              <li><span class="material-symbols-outlined" aria-hidden="true">badge</span><label for="ss-staff">Enable Staff Portal</label>
+                <span class="ss-switch"><input id="ss-staff" type="checkbox" [(ngModel)]="draft.institution.portals.staff"><i></i></span></li>
+              <li><span class="material-symbols-outlined" aria-hidden="true">construction</span>
+                <label for="ss-maint">Maintenance Mode <span class="material-symbols-outlined info" aria-hidden="true" title="While on, only administrators can sign in or use the system.">info</span></label>
+                <span class="ss-switch"><input id="ss-maint" type="checkbox" [(ngModel)]="draft.institution.maintenance_mode"><i></i></span></li>
+            </ul>
+            <small class="ss-hint">Administrators are never blocked by these switches.</small>
+          </div>
+        </div>
+        @if (errors().institution) { <p class="ss-error pad" role="alert">{{ errors().institution }}</p> }
+        <footer class="ss-card-foot">
+          <button type="button" class="ss-btn ss-btn-line" [disabled]="!isDirty('institution') || saving() === 'institution'" (click)="discard('institution')">Discard Changes</button>
+          <button type="button" class="ss-btn ss-btn-solid" [disabled]="!isDirty('institution') || saving() === 'institution'" (click)="save('institution')">
+            <span class="material-symbols-outlined" aria-hidden="true">save</span> {{ saving() === 'institution' ? 'Saving…' : 'Save Profile' }}
+          </button>
+        </footer>
+      </section>
+
+      <div class="ss-pair">
+
+        <!-- Access & security -->
+        <section class="ss-card" id="ss-security" aria-labelledby="ss-security-title">
+          <header class="ss-card-head">
+            <span class="ss-card-icon"><span class="material-symbols-outlined" aria-hidden="true">shield</span></span>
+            <div><h2 id="ss-security-title">Access &amp; Security</h2><p>Manage authentication, roles, and access controls.</p></div>
+            <span class="ss-pill" [class]="'ss-pill ' + (d.configured.security ? 'active' : 'incomplete')">{{ d.configured.security ? 'Active' : 'Defaults' }}</span>
+            <button type="button" class="ss-chevron" [attr.aria-expanded]="!isCollapsed('security')" aria-label="Toggle Access and Security" (click)="toggleCollapse('security')"><span class="material-symbols-outlined" aria-hidden="true">{{ isCollapsed('security') ? 'chevron_right' : 'expand_more' }}</span></button>
+          </header>
+          @if (!isCollapsed('security')) {
+            <div class="ss-card-body">
+              <div class="ss-row">
+                <div><strong>Two-Factor Authentication (2FA)</strong><small>Not available yet. It needs a second sign-in factor that is not built.</small></div>
+                <span class="ss-switch disabled"><input type="checkbox" disabled aria-label="Two-factor authentication unavailable"><i></i></span>
+              </div>
+              <div class="ss-fields two">
+                <label>Session Timeout
+                  <select [(ngModel)]="draft.security.session_timeout_minutes">
+                    @for (minutes of d.options.session_minutes; track minutes) { <option [ngValue]="minutes">{{ sessionLabel(minutes) }}</option> }
+                  </select>
+                </label>
+                <label>Minimum Password Length
+                  <select [(ngModel)]="draft.security.password_min_length">
+                    @for (length of passwordLengths; track length) { <option [ngValue]="length">{{ length }} characters</option> }
+                  </select>
+                </label>
+              </div>
+              <div class="ss-chips" role="group" aria-label="Password rules">
+                <span class="ss-chips-label">Password Policy</span>
+                <button type="button" class="ss-chip" [class.on]="draft.security.password_require_uppercase" [attr.aria-pressed]="draft.security.password_require_uppercase" (click)="draft.security.password_require_uppercase = !draft.security.password_require_uppercase">1 Uppercase</button>
+                <button type="button" class="ss-chip" [class.on]="draft.security.password_require_number" [attr.aria-pressed]="draft.security.password_require_number" (click)="draft.security.password_require_number = !draft.security.password_require_number">1 Number</button>
+                <button type="button" class="ss-chip" [class.on]="draft.security.password_require_special" [attr.aria-pressed]="draft.security.password_require_special" (click)="draft.security.password_require_special = !draft.security.password_require_special">1 Special Char</button>
+              </div>
+              <small class="ss-hint">Password rules apply when a new account is activated. The timeout applies to new sign-ins.</small>
+            </div>
+            @if (errors().security) { <p class="ss-error pad" role="alert">{{ errors().security }}</p> }
+            <footer class="ss-card-foot">
+              <button type="button" class="ss-btn ss-btn-line" [disabled]="!isDirty('security') || saving() === 'security'" (click)="discard('security')">Discard</button>
+              <button type="button" class="ss-btn ss-btn-solid" [disabled]="!isDirty('security') || saving() === 'security'" (click)="save('security')">{{ saving() === 'security' ? 'Saving…' : 'Save Security' }}</button>
+            </footer>
+          }
+        </section>
+
+        <!-- Notification preferences -->
+        <section class="ss-card" id="ss-notifications" aria-labelledby="ss-notifications-title">
+          <header class="ss-card-head">
+            <span class="ss-card-icon"><span class="material-symbols-outlined" aria-hidden="true">notifications</span></span>
+            <div><h2 id="ss-notifications-title">Notification Preferences</h2><p>Configure system and communication notifications.</p></div>
+            <span class="ss-pill" [class]="'ss-pill ' + (d.configured.notifications ? 'active' : 'incomplete')">{{ d.configured.notifications ? 'Active' : 'Defaults' }}</span>
+            <button type="button" class="ss-chevron" [attr.aria-expanded]="!isCollapsed('notifications')" aria-label="Toggle Notification Preferences" (click)="toggleCollapse('notifications')"><span class="material-symbols-outlined" aria-hidden="true">{{ isCollapsed('notifications') ? 'chevron_right' : 'expand_more' }}</span></button>
+          </header>
+          @if (!isCollapsed('notifications')) {
+            <div class="ss-card-body">
+              <div class="ss-channels">
+                <div class="ss-channel"><span>Email Notifications</span><span class="ss-switch"><input type="checkbox" aria-label="Email notifications" [(ngModel)]="draft.notifications.channels.email"><i></i></span></div>
+                <div class="ss-channel"><span>SMS Notifications</span><span class="ss-switch disabled"><input type="checkbox" disabled aria-label="SMS notifications unavailable"><i></i></span><small>No SMS gateway</small></div>
+                <div class="ss-channel"><span>In-App Notifications</span><span class="ss-switch"><input type="checkbox" aria-label="In-app notifications" [(ngModel)]="draft.notifications.channels.in_app"><i></i></span></div>
+              </div>
+              <label class="ss-inline">Notification Channel Priority
+                <select [ngModel]="priorityKey" (ngModelChange)="setPriority($event)">
+                  @for (order of orders; track order.key) { <option [value]="order.key">{{ order.label }}</option> }
+                </select>
+              </label>
+              <fieldset class="ss-rules">
+                <legend>Notify about</legend>
+                @for (rule of ruleKeys; track rule) {
+                  <label class="ss-rule"><input type="checkbox" [(ngModel)]="draft.notifications.rules[rule]"> <span>{{ ruleLabels[rule] }}</span></label>
+                }
+              </fieldset>
+            </div>
+            @if (errors().notifications) { <p class="ss-error pad" role="alert">{{ errors().notifications }}</p> }
+            <footer class="ss-card-foot">
+              <button type="button" class="ss-btn ss-btn-line" [disabled]="!isDirty('notifications') || saving() === 'notifications'" (click)="discard('notifications')">Discard</button>
+              <button type="button" class="ss-btn ss-btn-solid" [disabled]="!isDirty('notifications') || saving() === 'notifications'" (click)="save('notifications')">{{ saving() === 'notifications' ? 'Saving…' : 'Save Preferences' }}</button>
+            </footer>
+          }
+        </section>
+
+        <!-- Academic defaults -->
+        <section class="ss-card" id="ss-academic" aria-labelledby="ss-academic-title">
+          <header class="ss-card-head">
+            <span class="ss-card-icon"><span class="material-symbols-outlined" aria-hidden="true">school</span></span>
+            <div><h2 id="ss-academic-title">Academic Defaults</h2><p>Set default academic and operational parameters.</p></div>
+            <span class="ss-pill" [class]="'ss-pill ' + (d.configured.academic ? 'active' : 'incomplete')">{{ d.configured.academic ? 'Configured' : 'Not configured' }}</span>
+            <button type="button" class="ss-chevron" [attr.aria-expanded]="!isCollapsed('academic')" aria-label="Toggle Academic Defaults" (click)="toggleCollapse('academic')"><span class="material-symbols-outlined" aria-hidden="true">{{ isCollapsed('academic') ? 'chevron_right' : 'expand_more' }}</span></button>
+          </header>
+          @if (!isCollapsed('academic')) {
+            <div class="ss-card-body">
+              <div class="ss-fields two">
+                <label>Default Academic Year
+                  <select [(ngModel)]="draft.academic.default_academic_year_id">
+                    <option [ngValue]="null">Not set</option>
+                    @for (year of d.options.academic_years; track year.id) { <option [ngValue]="year.id">{{ year.name }}{{ year.is_current ? ' (current)' : '' }}</option> }
+                  </select>
+                </label>
+                <label>Grading System
+                  <select [(ngModel)]="draft.academic.grading_scale_id">
+                    <option [ngValue]="null">Not set</option>
+                    @for (scale of d.options.grading_scales; track scale.id) { <option [ngValue]="scale.id">{{ scale.name }}</option> }
+                  </select>
+                </label>
+                <label>Default Class Type
+                  <select [(ngModel)]="draft.academic.default_class_type">
+                    <option value="regular">Regular</option><option value="online">Online</option><option value="hybrid">Hybrid</option>
+                  </select>
+                </label>
+                <label>Attendance Calculation
+                  <select [(ngModel)]="draft.academic.attendance_calculation">
+                    <option value="working_days">By Working Days</option><option value="total_days">By Total Days</option><option value="lectures">By Lectures</option>
+                  </select>
+                </label>
+              </div>
+              @if (!d.options.academic_years.length || !d.options.grading_scales.length) {
+                <small class="ss-hint">Create an academic year and a grading scale first to choose them here.</small>
+              }
+            </div>
+            @if (errors().academic) { <p class="ss-error pad" role="alert">{{ errors().academic }}</p> }
+            <footer class="ss-card-foot">
+              <button type="button" class="ss-btn ss-btn-line" [disabled]="!isDirty('academic') || saving() === 'academic'" (click)="discard('academic')">Discard</button>
+              <button type="button" class="ss-btn ss-btn-solid" [disabled]="!isDirty('academic') || saving() === 'academic'" (click)="save('academic')">{{ saving() === 'academic' ? 'Saving…' : 'Save Defaults' }}</button>
+            </footer>
+          }
+        </section>
+
+        <!-- Email & integrations -->
+        <section class="ss-card" id="ss-email" aria-labelledby="ss-email-title">
+          <header class="ss-card-head">
+            <span class="ss-card-icon"><span class="material-symbols-outlined" aria-hidden="true">mail</span></span>
+            <div><h2 id="ss-email-title">Email &amp; Integrations</h2><p>Configure email settings and third-party integrations.</p></div>
+            <span class="ss-pill" [class]="'ss-pill ' + (d.configured.email ? 'active' : 'incomplete')">{{ d.configured.email ? 'Configured' : 'Not configured' }}</span>
+            <button type="button" class="ss-chevron" [attr.aria-expanded]="!isCollapsed('email')" aria-label="Toggle Email and Integrations" (click)="toggleCollapse('email')"><span class="material-symbols-outlined" aria-hidden="true">{{ isCollapsed('email') ? 'chevron_right' : 'expand_more' }}</span></button>
+          </header>
+          @if (!isCollapsed('email')) {
+            <div class="ss-card-body">
+              <div class="ss-fields two">
+                <label>SMTP Provider
+                  <select [ngModel]="draft.email.provider" (ngModelChange)="setProvider($event)">
+                    <option value="custom">Custom SMTP</option><option value="gmail">Gmail</option><option value="outlook">Outlook / Microsoft 365</option>
+                  </select>
+                </label>
+                <label>SMTP Host <em>*</em><input type="text" maxlength="255" placeholder="smtp.example.com" [(ngModel)]="draft.email.host"></label>
+                <label>Port
+                  <select [(ngModel)]="draft.email.port">
+                    @for (port of d.options.smtp_ports; track port) { <option [ngValue]="port">{{ port }}</option> }
+                  </select>
+                </label>
+                <label class="ss-check"><input type="checkbox" [(ngModel)]="draft.email.secure"> Use implicit SSL/TLS (port 465)</label>
+                <label>Username<input type="text" maxlength="190" autocomplete="off" [(ngModel)]="draft.email.username"></label>
+                <div class="ss-field">
+                  <label for="ss-smtp-password">Password</label>
+                  <input id="ss-smtp-password" type="password" maxlength="200" autocomplete="new-password" [placeholder]="d.settings.email.has_password && !draft.email.clear_password ? 'Saved. Type to replace' : 'Enter password'" [(ngModel)]="draft.email.password">
+                  @if (d.settings.email.has_password) {
+                    <label class="ss-check small" for="ss-clear-pass"><input id="ss-clear-pass" type="checkbox" [(ngModel)]="draft.email.clear_password"> Remove saved password</label>
+                  }
+                </div>
+                <label>Sender Name<input type="text" maxlength="100" placeholder="e.g. Institution Office" [(ngModel)]="draft.email.from_name"></label>
+                <label>Sender Email <em>*</em><input type="email" maxlength="190" placeholder="no-reply@example.com" [(ngModel)]="draft.email.from_email"></label>
+              </div>
+              <div class="ss-inline-actions">
+                <button type="button" class="ss-btn ss-btn-line" [disabled]="testing()" (click)="testEmail()">
+                  <span class="material-symbols-outlined" aria-hidden="true">{{ testing() ? 'progress_activity' : 'send' }}</span> {{ testing() ? 'Testing…' : 'Test Connection' }}
+                </button>
+                @if (testResult(); as result) { <span class="ss-test" [class.bad]="!result.ok" role="status">{{ result.message }}</span> }
+              </div>
+              @if (errors().email) { <p class="ss-error" role="alert">{{ errors().email }}</p> }
+              <div class="ss-foot-inline">
+                <button type="button" class="ss-btn ss-btn-line" [disabled]="!isDirty('email') || saving() === 'email'" (click)="discard('email')">Discard</button>
+                <button type="button" class="ss-btn ss-btn-solid" [disabled]="!isDirty('email') || saving() === 'email'" (click)="save('email')">{{ saving() === 'email' ? 'Saving…' : 'Save Email Settings' }}</button>
+              </div>
+
+              <h3 class="ss-sub">Integrations</h3>
+              <div class="ss-integrations">
+                <div class="ss-integration" [class.on]="draft.integrations.google_workspace.enabled">
+                  <div class="ss-int-head"><span class="material-symbols-outlined" aria-hidden="true">workspaces</span><strong>Google Workspace</strong>
+                    <span class="ss-switch"><input type="checkbox" aria-label="Enable Google Workspace" [(ngModel)]="draft.integrations.google_workspace.enabled"><i></i></span></div>
+                  <small>{{ integrationStatus(draft.integrations.google_workspace.enabled) }}</small>
+                  @if (draft.integrations.google_workspace.enabled) { <input type="text" maxlength="190" placeholder="school.edu" aria-label="Google Workspace domain" [(ngModel)]="draft.integrations.google_workspace.domain"> }
+                </div>
+                <div class="ss-integration" [class.on]="draft.integrations.microsoft_365.enabled">
+                  <div class="ss-int-head"><span class="material-symbols-outlined" aria-hidden="true">grid_view</span><strong>Microsoft 365</strong>
+                    <span class="ss-switch"><input type="checkbox" aria-label="Enable Microsoft 365" [(ngModel)]="draft.integrations.microsoft_365.enabled"><i></i></span></div>
+                  <small>{{ integrationStatus(draft.integrations.microsoft_365.enabled) }}</small>
+                  @if (draft.integrations.microsoft_365.enabled) { <input type="text" maxlength="190" placeholder="Tenant ID or domain" aria-label="Microsoft 365 tenant" [(ngModel)]="draft.integrations.microsoft_365.tenant_id"> }
+                </div>
+                <div class="ss-integration" [class.on]="draft.integrations.payment_gateway.enabled">
+                  <div class="ss-int-head"><span class="material-symbols-outlined" aria-hidden="true">credit_card</span><strong>Payment Gateway</strong>
+                    <span class="ss-switch"><input type="checkbox" aria-label="Enable payment gateway" [(ngModel)]="draft.integrations.payment_gateway.enabled"><i></i></span></div>
+                  <small>{{ integrationStatus(draft.integrations.payment_gateway.enabled) }}</small>
+                  @if (draft.integrations.payment_gateway.enabled) {
+                    <select aria-label="Payment provider" [(ngModel)]="draft.integrations.payment_gateway.provider">
+                      <option value="razorpay">Razorpay</option><option value="payu">PayU</option><option value="stripe">Stripe</option><option value="other">Other</option>
+                    </select>
+                    <input type="text" maxlength="100" placeholder="Merchant ID" aria-label="Merchant ID" [(ngModel)]="draft.integrations.payment_gateway.merchant_id">
+                  }
+                </div>
+              </div>
+              <small class="ss-hint">Switching an integration on records its identifier. Secrets and API keys are not stored here.</small>
+            </div>
+            @if (errors().integrations) { <p class="ss-error pad" role="alert">{{ errors().integrations }}</p> }
+            <footer class="ss-card-foot">
+              <button type="button" class="ss-btn ss-btn-line" [disabled]="!isDirty('integrations') || saving() === 'integrations'" (click)="discard('integrations')">Discard</button>
+              <button type="button" class="ss-btn ss-btn-solid" [disabled]="!isDirty('integrations') || saving() === 'integrations'" (click)="save('integrations')">{{ saving() === 'integrations' ? 'Saving…' : 'Save Integrations' }}</button>
+            </footer>
+          }
+        </section>
+      </div>
+
+      <!-- Backup & maintenance -->
+      <section class="ss-card ss-wide" id="ss-backup" aria-labelledby="ss-backup-title">
+        <header class="ss-card-head">
+          <span class="ss-card-icon"><span class="material-symbols-outlined" aria-hidden="true">database</span></span>
+          <div><h2 id="ss-backup-title">Backup &amp; Maintenance</h2><p>Manage data backups, retention, and system maintenance.</p></div>
+          <span class="ss-pill" [class]="'ss-pill backup-' + d.summary.backup.status">{{ backupLabel(d.summary.backup.status) }}</span>
+          <button type="button" class="ss-chevron" [attr.aria-expanded]="!isCollapsed('backup')" aria-label="Toggle Backup and Maintenance" (click)="toggleCollapse('backup')"><span class="material-symbols-outlined" aria-hidden="true">{{ isCollapsed('backup') ? 'chevron_right' : 'expand_more' }}</span></button>
+        </header>
+        @if (!isCollapsed('backup')) {
+          <div class="ss-card-body">
+            <div class="ss-backup-row">
+              <label>Backup Frequency
+                <select [(ngModel)]="draft.backup.frequency">
+                  <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
+                </select>
+              </label>
+              <label>Backup Retention
+                <select [(ngModel)]="draft.backup.retention_days">
+                  @for (days of d.options.backup_retention; track days) { <option [ngValue]="days">{{ days }} Days</option> }
+                </select>
+              </label>
+              <div class="ss-auto"><span>Auto Backup</span><span class="ss-switch"><input type="checkbox" aria-label="Auto backup" [(ngModel)]="draft.backup.auto_backup"><i></i></span></div>
+              <div class="ss-last-backup">
+                <span>Last Backup</span>
+                <strong><span class="material-symbols-outlined" aria-hidden="true">schedule</span> {{ formatDateTime(d.summary.backup.last_backup_at) }}
+                  @if (d.summary.backup.status === 'up_to_date') { <span class="material-symbols-outlined ok" aria-hidden="true">check_circle</span> }</strong>
+                @if (d.summary.backup.last_size_bytes !== null) { <small>{{ size(d.summary.backup.last_size_bytes) }}</small> }
+              </div>
+              <button type="button" class="ss-btn ss-btn-line strong" [disabled]="backingUp()" (click)="runBackup()">
+                <span class="material-symbols-outlined" aria-hidden="true">{{ backingUp() ? 'progress_activity' : 'download' }}</span> {{ backingUp() ? 'Backing up…' : 'Run Backup Now' }}
+              </button>
+            </div>
+            @if (backupError()) { <p class="ss-error" role="alert">{{ backupError() }}</p> }
+            @if (d.settings.backup.auto_backup) {
+              <small class="ss-hint">Automatic backups run while the server is on. Backups older than the retention period are deleted.</small>
+            }
+            @if (backupRuns().length) {
+              <div class="ss-runs" tabindex="0" role="region" aria-label="Recent backups">
+                <table>
+                  <thead><tr><th>Started</th><th>Type</th><th>Status</th><th>Size</th><th>Note</th></tr></thead>
+                  <tbody>
+                    @for (run of backupRuns(); track run.id) {
+                      <tr>
+                        <td>{{ formatDateTime(run.started_at) }}</td>
+                        <td>{{ run.trigger_type === 'manual' ? 'Manual' : 'Scheduled' }}</td>
+                        <td><span class="ss-pill" [class]="'ss-pill run-' + run.status">{{ run.status }}</span></td>
+                        <td>{{ size(run.size_bytes) }}</td>
+                        <td>{{ run.error_message || (run.status === 'completed' && !run.file_available ? 'File removed by retention' : '') }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </div>
+          @if (errors().backup) { <p class="ss-error pad" role="alert">{{ errors().backup }}</p> }
+          <footer class="ss-card-foot">
+            <button type="button" class="ss-btn ss-btn-line" [disabled]="!isDirty('backup') || saving() === 'backup'" (click)="discard('backup')">Discard</button>
+            <button type="button" class="ss-btn ss-btn-solid" [disabled]="!isDirty('backup') || saving() === 'backup'" (click)="save('backup')">{{ saving() === 'backup' ? 'Saving…' : 'Save Backup Settings' }}</button>
+          </footer>
+        }
+      </section>
+    </div>
+  </div>
+}

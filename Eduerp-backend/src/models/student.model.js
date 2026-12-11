@@ -263,14 +263,29 @@ async function update(id, data) {
     // Get current student to know identity_id
     const [[current]] = await connection.execute('SELECT * FROM students WHERE id = ? FOR UPDATE', [id]);
     if (!current) throw Object.assign(new Error('Student not found.'), { notFound: true });
-    const contextChanged = ['department_id', 'course_id', 'academic_year_id', 'semester_id', 'section_id', 'batch_id']
-      .some(field => Object.hasOwn(data, field) && String(current[field] ?? '') !== String(data[field] || ''));
+    const changed = field => Object.hasOwn(data, field) && String(current[field] ?? '') !== String(data[field] || '');
+    // Program, academic year and semester moves go through the enrollment workflow.
+    const cohortChanged = ['department_id', 'course_id', 'academic_year_id', 'semester_id'].some(changed);
+    // Section and batch can change in place when the cohort stays the same.
+    const groupChanged = ['section_id', 'batch_id'].some(changed);
+    const contextChanged = cohortChanged || groupChanged;
     const lifecycleChanged = data.enrollment_status !== undefined && data.enrollment_status !== current.enrollment_status &&
       [data.enrollment_status, current.enrollment_status].some(status => ['graduated', 'withdrawn'].includes(status));
-    if ((contextChanged || lifecycleChanged) && await ready(connection, 'student_enrollment_periods')) {
+    const periodsReady = await ready(connection, 'student_enrollment_periods');
+    if ((cohortChanged || lifecycleChanged) && periodsReady) {
       throw fail(409, 'Use the enrollment workflow to transfer, withdraw or graduate a student.');
     }
+    if (groupChanged && !['enrolled', 'suspended'].includes(current.enrollment_status)) {
+      throw fail(409, 'Section and batch can only be changed for enrolled or suspended students.');
+    }
     if (contextChanged) await checkPlacement({ ...current, ...data }, connection);
+    if (groupChanged && periodsReady) {
+      // Keep the open enrollment period in step with the student record.
+      const section = Object.hasOwn(data, 'section_id') ? data.section_id || null : current.section_id;
+      const batch = Object.hasOwn(data, 'batch_id') ? data.batch_id || null : current.batch_id;
+      await connection.execute('UPDATE student_enrollment_periods SET section_id = ?, batch_id = ? WHERE open_student_id = ?',
+        [section, batch, id]);
+    }
 
     // Update institutional_identities fields if present
     const idFields = [];

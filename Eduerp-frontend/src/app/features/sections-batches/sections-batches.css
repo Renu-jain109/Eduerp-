@@ -20,7 +20,7 @@
   padding: 16px 26px;
   overflow: hidden;
   border-radius: 18px;
-  background: url('/images/sections-and-batches-hero-banner.png') center / 100% 100% no-repeat;
+  background: url('/images/admin-images/sections-and-batches-hero-banner.png') center / 100% 100% no-repeat;
 }
 
 .hero-copy {
@@ -972,7 +972,7 @@ dialog.section-edit-dialog .batch-view-header { min-height: 68px; gap: 12px; pad
 
 .visual-directory .table-scroll.section-matrix table {
   width: 100%;
-  min-width: 690px;
+  min-width: 760px;
   table-layout: fixed;
 }
 
@@ -982,12 +982,15 @@ dialog.section-edit-dialog .batch-view-header { min-height: 68px; gap: 12px; pad
   vertical-align: middle;
 }
 
-.section-matrix th:nth-child(1) { width: calc((100% - 282px) * .25); }
-.section-matrix th:nth-child(2) { width: calc((100% - 282px) * .28); }
-.section-matrix th:nth-child(3) { width: calc((100% - 282px) * .22); }
-.section-matrix th:nth-child(5) { width: 96px; }
-.section-matrix th:nth-child(6) { width: 74px; }
+.section-matrix th:nth-child(1) { width: calc((100% - 330px) * .25); }
+.section-matrix th:nth-child(2) { width: calc((100% - 330px) * .28); }
+.section-matrix th:nth-child(3) { width: calc((100% - 330px) * .22); }
+.section-matrix th:nth-child(5) { width: 112px; }
+.section-matrix th:nth-child(6) { width: 106px; }
 .section-matrix th:nth-child(7) { width: 112px; }
+.section-matrix th { white-space: nowrap; }
+.visual-directory .section-matrix td:nth-child(6) { overflow-wrap: normal; white-space: nowrap; }
+.visual-directory .section-matrix .badge { white-space: nowrap; }
 
 .visual-directory .section-matrix td {
   line-height: 1.3;

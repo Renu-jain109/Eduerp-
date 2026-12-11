@@ -39,7 +39,7 @@
 @media (max-width: 800px) { .progression-tabs { grid-template-columns: repeat(2, minmax(0,1fr)); } .progression-directory .academic-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } .progression-directory .filter-reset { justify-self: start; } .workflow-stepper { grid-template-columns: repeat(3,minmax(0,1fr)); } .workflow-stepper li::after { display: none; } .workflow-evaluation, .workflow-preview, .progression-policy-panel .policy-fieldset { grid-template-columns: 1fr; } .workflow-timeline .progression-steps { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 590px) {
   .progression-sidebar { grid-template-columns: 1fr; }
-  .progression-hero { padding: 16px 14px; background-image: linear-gradient(90deg, #f4ebff 25%, #f4ebffed 58%, #f4ebff36 100%), url('/images/academic-progression-graduation-hero.jpg'); }
+  .progression-hero { padding: 16px 14px; background-image: linear-gradient(90deg, #f4ebff 25%, #f4ebffed 58%, #f4ebff36 100%), url('/images/admin-images/academic-progression-hero-banner.png'); }
   .hero-copy { max-width: 90%; gap: 10px; }
   .progression-metrics { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .progression-metrics article { min-height: 95px; padding: 11px; }

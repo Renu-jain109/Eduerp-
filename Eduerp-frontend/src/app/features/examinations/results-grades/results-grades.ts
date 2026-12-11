@@ -1,4 +1,4 @@
-﻿import { DecimalPipe, TitleCasePipe } from '@angular/common';
+﻿import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, ViewChild, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -13,7 +13,7 @@ import { SemesterRef, Course } from '../../../core/models/student.model';
 
 @Component({
   selector: 'app-results-grades',
-  imports: [DecimalPipe, TitleCasePipe, FormsModule, SuccessToastComponent],
+  imports: [DecimalPipe, FormsModule, SuccessToastComponent],
   templateUrl: './results-grades.html',
   styleUrl: './results-grades.css',
 })

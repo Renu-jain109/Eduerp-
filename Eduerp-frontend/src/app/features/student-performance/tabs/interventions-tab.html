@@ -1,0 +1,165 @@
+<section class="card" aria-label="Intervention filters">
+  <form class="filter-bar" (ngSubmit)="load(1)" role="search">
+    <label class="field grow">Search student
+      <input type="search" name="search" [(ngModel)]="search" (ngModelChange)="onSearchInput()" maxlength="100" placeholder="Student name or ID" />
+    </label>
+    <label class="field">Program
+      <select name="course" [(ngModel)]="courseId" (ngModelChange)="onCourseChange()">
+        <option value="">All programs</option>
+        @for (c of lookups.courses(); track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }
+      </select>
+    </label>
+    <label class="field">Semester
+      <select name="semester" [(ngModel)]="semesterId" [disabled]="courseId === ''">
+        <option value="">All semesters</option>
+        @for (s of lookups.semesters(); track s.id) { <option [ngValue]="s.id">{{ s.name }}</option> }
+      </select>
+    </label>
+    <label class="field">Concern
+      <select name="category" [(ngModel)]="category">
+        <option value="">All concerns</option>
+        @for (c of categories; track c) { <option [value]="c">{{ categoryLabels[c] }}</option> }
+      </select>
+    </label>
+    <label class="field">Intervention status
+      <select name="status" [(ngModel)]="status">
+        <option value="">All statuses</option>
+        @for (s of statuses; track s) { <option [value]="s">{{ statusLabels[s] }}</option> }
+      </select>
+    </label>
+    <label class="field">Assigned staff
+      <select name="assigned" [(ngModel)]="assignedTo">
+        <option value="">All staff</option>
+        @for (s of staff(); track s.id) { <option [ngValue]="s.id">{{ s.name }}</option> }
+      </select>
+    </label>
+    <div class="actions">
+      <button type="submit" class="primary">Search</button>
+      <button type="button" class="secondary" (click)="clear()">Clear Filters</button>
+      <button type="button" class="primary" (click)="openCreate()" [disabled]="blocked()">Add Intervention</button>
+    </div>
+  </form>
+  @if (filterStudent(); as s) { <p class="muted">Showing records for <strong>{{ s.name }}</strong> ({{ s.code }}). Use Clear Filters to see all.</p> }
+</section>
+
+@if (notice()) { <div class="banner ok" role="status">{{ notice() }}</div> }
+@if (error()) { <div class="banner error" role="alert">{{ error() }} <button type="button" class="link-btn" (click)="load(pagination().page)">Retry</button></div> }
+
+<section class="card" aria-label="Interventions" [attr.aria-busy]="loading()">
+  @if (blocked()) {
+    <div class="state"><span class="material-symbols-outlined" aria-hidden="true">lock</span><strong>Intervention storage is not deployed</strong>The database tables are not created yet. Apply migration 121_student_interventions.sql after approval to enable this tab.</div>
+  } @else if (loading()) {
+    <div class="state" role="status">Loading interventions...</div>
+  } @else if (rows().length === 0 && !error()) {
+    <div class="state"><span class="material-symbols-outlined" aria-hidden="true">forum</span><strong>No interventions found</strong>Use Add Intervention to record one.</div>
+  } @else if (rows().length) {
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th scope="col">Student ID</th><th scope="col">Student</th><th scope="col">Concern</th><th scope="col">Context</th><th scope="col">Assigned</th><th scope="col">Status</th><th scope="col">Follow-up</th><th scope="col">Updated</th><th scope="col">Actions</th></tr></thead>
+        <tbody>
+          @for (r of rows(); track r.id) {
+            <tr>
+              <td>{{ r.studentCode }}</td><td><strong>{{ r.studentName }}</strong></td>
+              <td>{{ categoryLabels[r.category] }}</td><td>{{ r.context || '-' }}</td><td>{{ r.assignedName || 'Unassigned' }}</td>
+              <td><span class="chip" [attr.data-v]="r.status">{{ statusLabels[r.status] }}</span></td>
+              <td>{{ r.followUpDate ? r.followUpDate.slice(0, 10) : '-' }}</td>
+              <td>{{ r.updatedAt.slice(0, 10) }}</td>
+              <td>
+                <button type="button" class="link-btn" (click)="openEdit(r)" [attr.aria-label]="'Edit intervention for ' + r.studentName">Edit</button>
+                <button type="button" class="link-btn" (click)="openHistory(r)" [attr.aria-label]="'View history for ' + r.studentName">History</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <span>Page {{ pagination().page }} of {{ pagination().totalPages }} · {{ pagination().total }} records</span>
+      <span class="actions">
+        <button type="button" class="secondary" (click)="go(-1)" [disabled]="pagination().page <= 1">Previous</button>
+        <button type="button" class="secondary" (click)="go(1)" [disabled]="pagination().page >= pagination().totalPages">Next</button>
+      </span>
+    </div>
+  }
+</section>
+
+<dialog #formDialog aria-labelledby="int-form-title">
+  <div class="dialog-head">
+    <h2 id="int-form-title">{{ editing() ? 'Edit Intervention' : 'Add Intervention / Remark' }}</h2>
+    <button type="button" (click)="closeForm()" aria-label="Close dialog">×</button>
+  </div>
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <div class="dialog-body">
+      <div class="form-grid">
+        <div class="full">
+          @if (editing()) {
+            <p><strong>{{ formStudent()?.name }}</strong> ({{ formStudent()?.code }})</p>
+          } @else {
+            <app-student-picker label="Student" [selected]="formStudent()" (picked)="formStudent.set($event)" />
+          }
+        </div>
+        <label class="field">Concern category
+          <select formControlName="category" [attr.aria-invalid]="invalid('category')">
+            <option value="">Select category</option>
+            @for (c of categories; track c) { <option [value]="c">{{ categoryLabels[c] }}</option> }
+          </select>
+          @if (invalid('category')) { <span class="error">Choose a category.</span> }
+        </label>
+        <label class="field">Related subject / term
+          <input formControlName="context" maxlength="200" placeholder="e.g. Mathematics, Semester 3" [attr.aria-invalid]="invalid('context')" />
+        </label>
+        <label class="field full">Academic observation / remark
+          <textarea formControlName="remark" maxlength="2000" [attr.aria-invalid]="invalid('remark')"></textarea>
+          @if (invalid('remark')) { <span class="error">Enter at least 3 characters.</span> }
+        </label>
+        <label class="field full">Recommended support action
+          <textarea formControlName="recommendedAction" maxlength="2000"></textarea>
+        </label>
+        <label class="field">Responsible staff
+          <select formControlName="assignedTo">
+            <option value="">Unassigned</option>
+            @for (s of staff(); track s.id) { <option [ngValue]="s.id">{{ s.name }}</option> }
+          </select>
+        </label>
+        <label class="field">Follow-up date
+          <input type="date" formControlName="followUpDate" [attr.aria-invalid]="invalid('followUpDate')" />
+          @if (invalid('followUpDate')) { <span class="error">Date cannot be in the past.</span> }
+        </label>
+        <label class="field">Status
+          <select formControlName="status">
+            @for (s of statuses; track s) { <option [value]="s">{{ statusLabels[s] }}</option> }
+          </select>
+        </label>
+        @if (editing()) {
+          <label class="field">Change note (kept in history)
+            <input formControlName="note" maxlength="1000" />
+          </label>
+        }
+      </div>
+      <p class="muted">Remarks are visible to administrators only. They are not shown to students, parents or faculty.</p>
+      @if (formError()) { <p class="error-text" role="alert">{{ formError() }}</p> }
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="secondary" (click)="closeForm()">Cancel</button>
+      <button type="submit" class="primary" [disabled]="saving()">{{ saving() ? 'Saving...' : editing() ? 'Save changes' : 'Save intervention' }}</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog #historyDialog aria-labelledby="int-history-title">
+  <div class="dialog-head">
+    <h2 id="int-history-title">History: {{ historyFor()?.studentName }}</h2>
+    <button type="button" (click)="closeHistory()" aria-label="Close dialog">×</button>
+  </div>
+  <div class="dialog-body">
+    @if (historyLoading()) { <div class="state" role="status">Loading...</div> }
+    @else {
+      @for (h of history(); track h.id) {
+        <p style="margin: 8px 0"><span class="chip">{{ h.action.replace('_', ' ') }}</span>
+          {{ h.fromStatus ? h.fromStatus + ' → ' : '' }}{{ h.toStatus }} · {{ h.changedBy || 'Unknown user' }} · {{ h.changedAt.slice(0, 16).replace('T', ' ') }}
+          @if (h.note) { <br /><span class="muted">{{ h.note }}</span> }</p>
+      } @empty { <p class="muted">No history recorded.</p> }
+    }
+  </div>
+  <div class="dialog-foot"><button type="button" class="secondary" (click)="closeHistory()">Close</button></div>
+</dialog>

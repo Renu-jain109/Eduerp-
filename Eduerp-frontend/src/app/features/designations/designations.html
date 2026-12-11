@@ -1,4 +1,4 @@
-﻿<app-success-toast></app-success-toast>
+<app-success-toast></app-success-toast>
 <header class="hero">
     <div class="hero-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -81,7 +81,7 @@
                             ' + item.hierarchy_rank : item.category}}{{item.academic_level ? ' • ' + item.academic_level
                             : ''}}</small></td>
                     <td>{{item.description || '—'}}</td>
-                    <td>{{item.assigned_faculty}}</td>
+                    <td><span class="faculty-count">{{item.assigned_faculty}}</span></td>
                     <td><span class="badge" [class.active]="item.status==='active'">{{item.status}}</span></td>
                     <td>
                         <div class="actions"><button aria-label="View designation" (click)="show(item)"><span
@@ -93,24 +93,27 @@
                     </td>
                 </tr>}</tbody>
         </table>
-    </div>}@else if(view()==='grid'){<div class="grid">@for(item of items();track item.id){<article class="card">
+    </div>}@else if(view()==='grid'){<div class="grid">@for(item of items();track item.id){<article class="card" [class.inactive]="item.status==='inactive'">
             <div class="card-top">
                 <div class="card-tags"><span class="code">{{item.code}}</span><span
                         class="card-rank">{{item.hierarchy_rank ? 'Rank ' + item.hierarchy_rank :
-                        item.category}}{{item.academic_level ? ' ? ' + item.academic_level : ''}}</span></div><span
+                        item.category}}{{item.academic_level ? ' • ' + item.academic_level : ''}}</span></div><span
                     class="badge" [class.active]="item.status==='active'">{{item.status}}</span>
             </div>
-            <h3>{{item.name}}</h3>
+            <div class="card-title-row">
+                <span class="card-icon material-symbols-outlined" aria-hidden="true">badge</span>
+                <h3>{{item.name}}</h3>
+            </div>
             <p class="card-description">{{item.description || 'No description provided.'}}</p>
             <div class="faculty-share">
                 <div><span>Faculty Share</span><strong>{{item.assigned_faculty}} faculty @if(facultyShare(item) !==
-                        null){({{facultyShare(item)}}%)}</strong></div>
+                        null){<em>{{facultyShare(item)}}%</em>}</strong></div>
                 <div class="share-track" role="progressbar" aria-label="Share of assigned faculty"
                     [attr.aria-valuenow]="facultyShare(item)" aria-valuemin="0" aria-valuemax="100"><span
                         [style.width.%]="facultyShare(item) ?? 0"></span></div>
             </div>
-            <div class="actions"><button class="card-inspect" (click)="show(item)">Inspect</button><button
-                    class="card-edit" (click)="open(item)">Edit</button><button
+            <div class="actions"><button class="card-inspect" (click)="show(item)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span>Inspect</button><button
+                    class="card-edit" (click)="open(item)"><span class="material-symbols-outlined" aria-hidden="true">edit</span>Edit</button><button
                     [class.card-deactivate]="item.status==='active'" [class.card-activate]="item.status==='inactive'"
                     (click)="confirm(item)">{{item.status==='active'?'Deactivate':'Activate'}}</button></div>
         </article>}</div>}@else{<div class="hierarchy">

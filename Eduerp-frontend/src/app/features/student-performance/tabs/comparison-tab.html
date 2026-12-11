@@ -1,0 +1,110 @@
+<div class="split">
+  <section class="card" aria-label="Student and term selection">
+    <h2>Compare terms</h2>
+    <app-student-picker label="Search student" [selected]="current()" (picked)="select($event)" />
+    @if (loadingTerms()) { <p class="muted" role="status">Loading published terms...</p> }
+    @if (current() && !loadingTerms() && terms().length < 2 && !error()) {
+      <p class="banner info" style="margin-top: 12px">This student needs at least two published terms to compare.</p>
+    }
+    @if (terms().length >= 2) {
+      <form (ngSubmit)="compare()" style="display: grid; gap: 12px; margin-top: 12px">
+        <label class="field">Academic year
+          <select name="year" [(ngModel)]="yearId">
+            <option value="">All years</option>
+            @for (y of years(); track y.id) { <option [ngValue]="y.id">{{ y.name }}</option> }
+          </select>
+        </label>
+        <label class="field">First term (previous)
+          <select name="first" [(ngModel)]="first" [attr.aria-invalid]="formError && first === ''">
+            <option value="">Select term</option>
+            @for (t of visibleTerms(); track t.id) { <option [ngValue]="t.id">{{ t.semester }} ({{ t.academicYear }})</option> }
+          </select>
+        </label>
+        <label class="field">Second term (current)
+          <select name="second" [(ngModel)]="second" [attr.aria-invalid]="formError && second === ''">
+            <option value="">Select term</option>
+            @for (t of visibleTerms(); track t.id) { <option [ngValue]="t.id">{{ t.semester }} ({{ t.academicYear }})</option> }
+          </select>
+        </label>
+        @if (formError) { <span class="error-text" role="alert">{{ formError }}</span> }
+        <button type="submit" class="primary" [disabled]="comparing()">{{ comparing() ? 'Comparing...' : 'Compare Performance' }}</button>
+      </form>
+    }
+  </section>
+
+  <div>
+    @if (error()) { <div class="banner error" role="alert">{{ error() }}</div> }
+    @if (!result() && !error()) {
+      <section class="card"><div class="state"><span class="material-symbols-outlined" aria-hidden="true">compare_arrows</span><strong>No comparison yet</strong>Choose a student and two published terms.</div></section>
+    }
+    @if (result(); as r) {
+      <section class="card">
+        <div class="actions" style="justify-content: space-between">
+          <h2 style="margin: 0">{{ r.profile.name }}</h2>
+          <button type="button" class="secondary" (click)="exportCsv()">Export CSV</button>
+        </div>
+        @if (!r.sameGradingScale) {
+          <p class="banner info" style="margin-top: 12px">These terms use different grading scales ({{ r.previous.gradingScale }} and {{ r.current.gradingScale }}). SGPA change is not calculated.</p>
+        }
+        <div class="table-scroll" style="margin-top: 12px">
+          <table>
+            <thead><tr><th scope="col">Metric</th><th scope="col" class="num">{{ r.previous.label }}</th><th scope="col" class="num">{{ r.current.label }}</th><th scope="col" class="num">Change</th></tr></thead>
+            <tbody>
+              @for (m of r.metrics; track m.key) {
+                <tr>
+                  <td>{{ m.label }}</td>
+                  <td class="num">{{ m.previous === null ? 'Not available' : (m.previous | number: '1.0-2') }}</td>
+                  <td class="num">{{ m.current === null ? 'Not available' : (m.current | number: '1.0-2') }}</td>
+                  <td class="num">{{ m.change === null ? '-' : (m.change > 0 ? '+' : '') + (m.change | number: '1.0-2') }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Subject-wise comparison</h2>
+        @if (r.subjectChanges.length === 0) {
+          <p class="muted">The two terms have no subjects in common, so no subject-level change is shown.</p>
+        } @else {
+          <div class="bars" role="img" aria-label="Subject percentage in both terms">
+            @for (s of r.subjectChanges; track s.code) {
+              <div class="bar" style="flex-direction: row; align-items: flex-end; gap: 2px">
+                <i class="alt" style="height: 100%" [style.height.%]="barHeight(s.previous, 100)"></i>
+                <i [style.height.%]="barHeight(s.current, 100)"></i>
+              </div>
+            }
+          </div>
+          <div class="bar-labels">@for (s of r.subjectChanges; track s.code) { <span [title]="s.name">{{ s.code }}</span> }</div>
+          <p class="muted">Light bar: {{ r.previous.label }}. Dark bar: {{ r.current.label }}.</p>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th scope="col">Subject</th><th scope="col" class="num">Previous %</th><th scope="col" class="num">Current %</th><th scope="col" class="num">Change</th></tr></thead>
+              <tbody>
+                @for (s of r.subjectChanges; track s.code) {
+                  <tr><td>{{ s.code }} - {{ s.name }}</td><td class="num">{{ s.previous ?? '-' }}</td><td class="num">{{ s.current ?? '-' }}</td><td class="num">{{ s.change === null ? '-' : (s.change > 0 ? '+' : '') + s.change }}</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <section class="card">
+        <h2>Insights</h2>
+        @for (m of r.metrics; track m.key) {
+          @if (trend(m.change, m.key === 'backlogs') !== 'na') {
+            <p style="margin: 6px 0">
+              <span class="chip" [class.ok]="trend(m.change, m.key === 'backlogs') === 'up'" [class.bad]="trend(m.change, m.key === 'backlogs') === 'down'">
+                {{ trend(m.change, m.key === 'backlogs') === 'up' ? 'Improved' : trend(m.change, m.key === 'backlogs') === 'down' ? 'Declined' : 'No change' }}</span>
+              {{ m.label }}: {{ m.previous }} to {{ m.current }}
+            </p>
+          } @else if (m.note) { <p class="muted">{{ m.label }}: {{ m.note }}</p> }
+          @else { <p class="muted">{{ m.label }}: not enough data in both terms.</p> }
+        }
+        <p class="muted">Attendance for each term uses that semester's start and end dates.</p>
+      </section>
+    }
+  </div>
+</div>

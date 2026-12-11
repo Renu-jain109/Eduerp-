@@ -259,7 +259,7 @@
             @for (subject of curriculumSubjects(); track subject.id) {
               <li><button type="button" [attr.aria-pressed]="curriculumSubject()?.id === subject.id" (click)="curriculumSubjectId.set(subject.id)">
                 <span class="material-symbols-outlined" aria-hidden="true">{{ subject.subject_type === 'theory' ? 'menu_book' : 'science' }}</span>
-                <span><strong>{{ subject.name }}</strong><small>{{ subject.code }} · {{ typeLabel(subject.subject_type) }}</small></span>
+                <span><strong>{{ subject.name }}</strong><small>{{ subject.code }} &middot; {{ typeLabel(subject.subject_type) }}</small></span>
                 <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
               </button></li>
             } @empty { <li class="curriculum-empty">No subjects match this search on the current page.</li> }

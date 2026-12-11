@@ -1,369 +1,295 @@
 <app-success-toast />
 
-<header class="allocation-hero">
-  <div class="hero-content">
-    <span class="eyebrow">ACADEMIC MANAGEMENT</span>
-    <h1>Subject Allocation</h1>
-    <p>Assign faculty to active curriculum and teaching groups.</p>
+<div class="sa">
+  <nav class="sa-crumbs" aria-label="Breadcrumb">Admin Portal <span>/</span> Academic Management <span>/</span> <strong>Subject Allocation</strong></nav>
+
+  <div class="sa-hero">
+    <div class="sa-hero-text">
+      <span class="sa-eyebrow"><span class="material-symbols-outlined" aria-hidden="true">layers</span> ACADEMIC MANAGEMENT</span>
+      <h1>Subject Allocation</h1>
+      <p>Assign subjects to faculty for a specific course, semester and section.</p>
+    </div>
+    <button class="sa-cta" type="button" (click)="open()"><span class="material-symbols-outlined" aria-hidden="true">add</span> Allocate Subject</button>
   </div>
 
-  <div class="hero-art" aria-hidden="true">
-    <svg viewBox="0 0 240 120">
-      <defs>
-        <linearGradient id="capGradient" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#c084fc" />
-          <stop offset="100%" stop-color="#6200ea" />
-        </linearGradient>
-      </defs>
-
-      <ellipse cx="120" cy="108" rx="92" ry="8" fill="#c4b5fd" opacity=".5" />
-      <rect x="45" y="78" width="150" height="25" rx="8" fill="#7c3aed" />
-      <rect x="54" y="82" width="132" height="17" rx="4" fill="#fff" />
-      <rect x="58" y="55" width="125" height="23" rx="6" fill="#a855f7" />
-      <rect x="65" y="59" width="110" height="15" rx="3" fill="#f5f3ff" />
-      <path d="M78 28 L78 49 Q120 72 162 49 L162 28Z" fill="#6d28d9" />
-      <path d="M35 26 L120 2 L205 26 L120 52Z" fill="url(#capGradient)" />
-      <path d="M35 26 L120 52 L205 26 L205 31 L120 57 L35 31Z" fill="#5b21b6" />
-      <path d="M192 30 V60" stroke="#7c3aed" stroke-width="4" />
-      <circle cx="192" cy="62" r="5" fill="#a855f7" />
-    </svg>
-  </div>
-
-  <button class="primary create-button" type="button" (click)="open()">
-    <span class="plus">+</span> Create Allocation
-  </button>
-</header>
-
-<section class="summary-grid" aria-label="Allocation summary" [attr.aria-busy]="summaryLoading()">
-
-  <article class="card summary-card">
-    <div class="metric-icon">
-      <svg viewBox="0 0 24 24">
-        <path d="m12 3 10 5-10 5L2 8z M2 12l10 5 10-5 M2 16l10 5 10-5" />
-      </svg>
-    </div>
-    <div class="metric-content">
-      <span>Total Allocations</span>
-      <strong>
-        {{ summary()?.total ?? (summaryLoading() ? '…' : 'Unavailable') }}
-      </strong>
-    </div>
-  </article>
-
-  <article class="card summary-card">
-    <div class="metric-icon green">
-      <svg viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="9" />
-        <path d="m7 12 3 3 7-8" />
-      </svg>
-    </div>
-    <div class="metric-content">
-      <span>Active Allocations</span>
-      <strong>
-        {{ summary()?.active ?? (summaryLoading() ? '…' : 'Unavailable') }}
-      </strong>
-    </div>
-    @if (summary()) {
-    <span class="percentage green">{{ activePercentage() }}%</span>
-    }
-  </article>
-
-  <article class="card summary-card">
-    <div class="metric-icon">
-      <svg viewBox="0 0 24 24">
-        <rect x="4" y="3" width="16" height="5" rx="1" />
-        <path d="M5 8v13h14V8 M9 12h6" />
-      </svg>
-    </div>
-    <div class="metric-content">
-      <span>Archived Allocations</span>
-      <strong>
-        {{ archivedCount() ?? (summaryLoading() ? '…' : 'Unavailable') }}
-      </strong>
-    </div>
-    @if (summary()) {
-    <span class="percentage">{{ archivedPercentage() }}%</span>
-    }
-  </article>
-
-  <article class="card summary-card">
-    <div class="metric-icon">
-      <svg viewBox="0 0 24 24">
-        <circle cx="9" cy="7" r="4" />
-        <path d="M2 21v-3a7 7 0 0 1 14 0v3 M17 3a4 4 0 0 1 0 8 M18 14a6 6 0 0 1 4 6" />
-      </svg>
-    </div>
-    <div class="metric-content">
-      <span>Assigned Faculty</span>
-      <strong>
-        {{ summary()?.faculty ?? (summaryLoading() ? '…' : 'Unavailable') }}
-      </strong>
-    </div>
-  </article>
-</section>
-@if (summaryError()) {
-<p class="error">
-  Allocation summary could not be refreshed.
-  <button type="button" (click)="refreshSummary()">Retry</button>
-</p>
-}
-
-<section class="panel allocation-directory">
-
-  <div class="directory-header">
-    <div class="directory-title">
-      <div class="metric-icon">
-        <svg viewBox="0 0 24 24">
-          <path d="M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-        </svg>
-      </div>
-
-      <div>
-        <h2>Allocation Directory</h2>
-        <p>{{ facultyFilter() ? 'Showing allocations for the selected faculty member.' : 'Review assignments and manage their status.' }}</p>
-      </div>
-    </div>
-    <div class="view-switch" role="group" aria-label="Allocation view">@for(option of ['list','grid','card'];track option){<button type="button" [class.selected]="view() === option" [attr.aria-pressed]="view() === option" (click)="view.set($any(option))"><span class="material-symbols-outlined" aria-hidden="true">{{option === 'list' ? 'view_list' : option === 'grid' ? 'grid_view' : 'view_agenda'}}</span>{{option === 'list' ? 'List View' : option === 'grid' ? 'Grid View' : 'Card View'}}</button>}</div>
-  </div>
-
-  <div class="toolbar">
-    <label class="search-field">
-      Search
-      <input #searchInput type="search" [value]="search()" (input)="search.set(searchInput.value)"
-        (keydown.enter)="apply()" placeholder="Faculty or subject">
-    </label>
-
-    <button class="primary" type="button" (click)="apply()">
-      Search
-    </button>
-
-    <label>
-      Status
-      <select #statusInput [value]="status()" (change)="status.set(statusInput.value); apply()">
-        <option value="">All statuses</option>
-        <option value="active">Active</option>
-        <option value="inactive">Archived</option>
-      </select>
-    </label>
-
-    <label>
-      Sort by
-      <select #sortInput [value]="sort()" (change)="sort.set(sortInput.value); apply()">
-        <option value="created_at">Created</option>
-        <option value="faculty">Faculty</option>
-        <option value="subject">Subject</option>
-        <option value="course">Course</option>
-      </select>
-    </label>
-
-    <button class="secondary reset-button" type="button" (click)="clear()">
-      Clear filters
-    </button>
-  </div>
-
-  @if (error()) {
-  <p class="error" role="alert">
-    {{ error() }}
-    <button type="button" (click)="load()">Retry</button>
-  </p>
+  <section class="sa-stats" aria-label="Allocation summary" [attr.aria-busy]="summaryLoading()">
+    <article class="sa-stat">
+      <span class="sa-stat-icon violet"><span class="material-symbols-outlined" aria-hidden="true">layers</span></span>
+      <div><span class="sa-stat-label">Total Allocations</span><strong>{{ summary()?.total ?? (summaryLoading() ? '…' : '—') }}</strong></div>
+    </article>
+    <article class="sa-stat">
+      <span class="sa-stat-icon blue"><span class="material-symbols-outlined" aria-hidden="true">groups</span></span>
+      <div><span class="sa-stat-label">Faculty Assigned</span><strong>{{ summary()?.faculty ?? (summaryLoading() ? '…' : '—') }}</strong></div>
+    </article>
+    <article class="sa-stat">
+      <span class="sa-stat-icon green"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span></span>
+      <div><span class="sa-stat-label">Archived Allocations</span><strong>{{ archivedCount() ?? (summaryLoading() ? '…' : '—') }}</strong></div>
+    </article>
+    <article class="sa-stat">
+      <span class="sa-stat-icon amber"><span class="material-symbols-outlined" aria-hidden="true">layers</span></span>
+      <div><span class="sa-stat-label">Active Allocations</span><strong>{{ summary()?.active ?? (summaryLoading() ? '…' : '—') }}</strong></div>
+    </article>
+  </section>
+  @if (summaryError()) {
+    <p class="error">Allocation summary could not be refreshed. <button type="button" (click)="refreshSummary()">Retry</button></p>
   }
 
-  @if(view() === 'list'){<div class="table-container">
-    <table>
-      <thead>
-        <tr>
-          <th>Faculty</th>
-          <th>Subject</th>
-          <th>Course / Semester</th>
-          <th>Section / Batch</th>
-          <th>Academic Year</th>
-          <th>Status</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-
-      <tbody>
-        @if (loading()) {
-        <tr>
-          <td colspan="7" class="table-message">
-            Loading allocations...
-          </td>
-        </tr>
-        } @else if (error()) {
-        <tr>
-          <td colspan="7" class="table-message">
-            Unable to load allocations.
-          </td>
-        </tr>
-        } @else if (!items().length) {
-        <tr>
-          <td colspan="7">
-            <div class="empty-state">
-              <div class="metric-icon">
-                <svg viewBox="0 0 24 24">
-                  <rect x="4" y="4" width="16" height="16" rx="3" />
-                  <path d="M8 12h8 M12 8v8" />
-                </svg>
-              </div>
-
-              <h2>No allocations found</h2>
-              <p>Create an allocation or change your filters.</p>
-
-              <button class="primary" type="button" (click)="open()">
-                + Create Allocation
-              </button>
-            </div>
-          </td>
-        </tr>
-        } @else {
-        @for (item of items(); track item.id) {
-        <tr>
-          <td>
-            <div class="faculty-cell">
-              <div class="faculty-avatar">
-                {{ item.faculty_name.slice(0, 1).toUpperCase() }}
-              </div>
-
-              <div>
-                <strong>{{ item.faculty_name }}</strong>
-                <small>{{ item.faculty_code }}</small>
-              </div>
-            </div>
-          </td>
-
-          <td>
-            <strong>{{ item.subject_name }}</strong>
-            <small>{{ item.subject_code }}</small>
-          </td>
-
-          <td>
-            {{ item.course_name }}
-            <small>{{ item.semester_name }}</small>
-          </td>
-
-          <td>
-            {{ item.section_name }}
-            <small>{{ item.batch_name || 'Entire section' }}</small>
-          </td>
-
-          <td>{{ item.academic_year_name }}</td>
-
-          <td>
-            <span class="badge" [class.active]="item.status === 'active'" [class.archived]="item.status !== 'active'">
-              {{ item.status === 'active' ? 'Active' : 'Archived' }}
-            </span>
-          </td>
-
-          <td>
-            <div class="table-actions">
-              <button class="secondary" type="button" (click)="selected.set(item); details.showModal()">
-                View
-              </button>
-
-              <button class="secondary" type="button" [disabled]="item.status !== 'active'" (click)="open(item)">
-                Edit
-              </button>
-
-              <button class="secondary archive-action" type="button"
-                (click)="confirm(item, item.status === 'active' ? 'archive' : 'restore')">
-                {{ item.status === 'active' ? 'Archive' : 'Restore' }}
-              </button>
-            </div>
-          </td>
-        </tr>
-        }
-        }
-      </tbody>
-    </table>
-  </div>
-
-  } @else if(loading()){<div class="view-message" role="status">Loading allocations...</div>} @else if(error()){<div class="view-message" role="alert">Unable to load allocations.</div>} @else if(!items().length){<div class="empty-state"><h2>No allocations found</h2><p>Create an allocation or change your filters.</p><button class="primary" type="button" (click)="open()">+ Create Allocation</button></div>} @else {
-  <div class="allocation-grid" [class.compact-grid]="view() === 'grid'" [class.premium-cards]="view() === 'card'">@for(item of items();track item.id){<article class="allocation-card" [class.grid-tile]="view() === 'grid'">
-  <div class="allocation-card-header"><span class="allocation-icon material-symbols-outlined" aria-hidden="true">menu_book</span><div class="allocation-heading"><h3>{{item.subject_name}}</h3><span>{{item.subject_code}}</span></div><span class="badge" [class.active]="item.status === 'active'" [class.archived]="item.status !== 'active'">{{item.status === 'active' ? 'Active' : 'Archived'}}</span></div>
-  <div class="allocation-card-body"><span class="card-watermark material-symbols-outlined" aria-hidden="true">school</span><div class="allocation-info"><span>Faculty</span><strong>{{item.faculty_name}} ({{item.faculty_code}})</strong></div><div class="allocation-info"><span>Department</span><strong>{{item.department_name}}</strong></div><div class="allocation-info"><span>Course</span><strong>{{item.course_name}}</strong></div><div class="allocation-info"><span>Semester</span><strong>{{item.semester_name}}</strong></div><div class="allocation-info"><span>Academic year</span><strong>{{item.academic_year_name}}</strong></div><div class="allocation-info"><span>Section</span><strong>{{item.section_name}}</strong></div><div class="allocation-info"><span>Batch</span><strong>{{item.batch_name || 'Entire section'}}</strong></div></div>
-  <div class="allocation-card-footer"><button type="button" [attr.aria-label]="'View '+item.subject_name" (click)="selected.set(item); details.showModal()"><span class="material-symbols-outlined" aria-hidden="true">visibility</span>View</button><button type="button" [disabled]="item.status !== 'active'" [attr.aria-label]="'Edit '+item.subject_name" (click)="open(item)"><span class="material-symbols-outlined" aria-hidden="true">edit</span>Edit</button><button type="button" class="archive-action" [attr.aria-label]="(item.status === 'active' ? 'Archive ' : 'Restore ') + item.subject_name" (click)="confirm(item, item.status === 'active' ? 'archive' : 'restore')"><span class="material-symbols-outlined" aria-hidden="true">{{item.status === 'active' ? 'archive' : 'unarchive'}}</span>{{item.status === 'active' ? 'Archive' : 'Restore'}}</button></div></article>}
-  </div>}
-
-  <footer class="directory-footer">
-    <span>
-      {{ total() === null ? 'Count unavailable' : total() + ' allocations' }}
-    </span>
-
-    <div class="pagination">
-      <span>10 records per page</span>
-
-      <button class="secondary" type="button" [disabled]="page() <= 1 || loading()" (click)="move(-1)">
-        Previous
-      </button>
-
-      <span class="current-page">{{ page() }}</span>
-
-      <span>of {{ pages() || 1 }}</span>
-
-      <button class="secondary" type="button" [disabled]="page() >= pages() || loading()" (click)="move(1)">
-        Next
-      </button>
+  <section class="sa-panel" aria-label="Subject allocation directory">
+    <div class="sa-panel-head">
+      <div class="sa-panel-title">
+        <h2>Subject Allocation Directory</h2>
+        <p>{{ facultyFilter() ? 'Showing allocations for the selected faculty member.' : 'View, filter and manage all subject allocations.' }}</p>
+      </div>
+      <div class="sa-views" role="group" aria-label="Allocation view">
+        <button type="button" [class.on]="view() === 'list'" [attr.aria-pressed]="view() === 'list'" (click)="view.set('list')"><span class="material-symbols-outlined" aria-hidden="true">view_list</span> List View</button>
+        <button type="button" [class.on]="view() === 'grid'" [attr.aria-pressed]="view() === 'grid'" (click)="view.set('grid')"><span class="material-symbols-outlined" aria-hidden="true">grid_view</span> Grid View</button>
+        <button type="button" [class.on]="view() === 'card'" [attr.aria-pressed]="view() === 'card'" (click)="view.set('card')"><span class="material-symbols-outlined" aria-hidden="true">view_timeline</span> Timeline View</button>
+      </div>
     </div>
-  </footer>
 
-</section>
-<dialog #editor class="allocation-editor" aria-labelledby="allocation-editor-title">
-  <div class="editor-heading"><div><h2 id="allocation-editor-title">{{editing()?'Edit Allocation':'Create Allocation'}}</h2><p>Assign a faculty member to the appropriate teaching group.</p></div><button class="editor-close" type="button" (click)="editor.close()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
-  <form [formGroup]="form" (ngSubmit)="save()">
-    <fieldset class="allocation-fields" [disabled]="dropdownLoading()">
-      <label>Department *<select formControlName="department_id">
-          <option value="">Select department</option>@for(x of departments();track x.id){<option [value]="x.id">
-            {{x.name}}</option>}
-        </select></label>
-      <label>Academic year *<select formControlName="academic_year_id">
-          <option value="">Select year</option>@for(x of years();track x.id){<option [value]="x.id">{{x.name}}</option>}
-        </select></label>
-      <label>Course *<select formControlName="course_id">
-          <option value="">Select course</option>@for(x of courses();track x.id){<option [value]="x.id">{{x.name}}
-          </option>}
-        </select></label>
-      <label>Semester *<select formControlName="semester_id">
-          <option value="">Select semester</option>@for(x of semesters();track x.id){<option [value]="x.id">{{x.name}}
-          </option>}
-        </select></label>
-      <label>Section *<select formControlName="section_id">
-          <option value="">Select section</option>@for(x of sections();track x.id){<option [value]="x.id">{{x.name}}
-          </option>}
-        </select></label>
-      <label>Batch (optional)<select formControlName="batch_id">
-          <option value="">Entire section</option>@for(x of batches();track x.id){<option [value]="x.id">{{x.name}}
-          </option>}
-        </select></label>
-      <label>Subject *<select formControlName="course_subject_id">
-          <option value="">Select subject</option>@for(x of subjects();track x.id){<option [value]="x.id">{{x.name}} ·
-            {{x.code}}</option>}
-        </select></label>
-      <label>Faculty *<select formControlName="faculty_id">
-          <option value="">Select faculty</option>@for(x of faculty();track x.id){<option [value]="x.id">{{x.full_name}}
-            · {{x.faculty_code}}</option>}
-        </select></label>
-    </fieldset>@if(dropdownLoading()){<p role="status">Loading choices…</p>}@if(form.touched && form.invalid){<p
-      class="error">Complete all required fields.</p>}@if(formError()){<p class="error" role="alert">{{formError()}}</p>
-    }<div class="actions"><button class="secondary" type="button" (click)="editor.close()">Cancel</button><button
-        class="primary" type="submit" [disabled]="saving()||dropdownLoading()">{{saving()?'Saving…':'Save
-        Allocation'}}</button></div>
+    <div class="sa-filters">
+      <div class="sa-search">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input #searchInput type="search" [value]="search()" (input)="search.set(searchInput.value)" (keydown.enter)="apply()" placeholder="Search by subject, faculty, course or section..." aria-label="Search allocations">
+      </div>
+      <button class="sa-btn sa-btn-solid" type="button" (click)="apply()">Search</button>
+      <label class="sa-field">Academic Year
+        <select #yearFilter [value]="yearFilterValue()" (change)="yearFilterValue.set(yearFilter.value)">
+          <option value="">All years</option>
+          @for (y of yearOptions(); track y) { <option [value]="y">{{ y }}</option> }
+        </select>
+      </label>
+      <label class="sa-field">Course
+        <select #courseFilter [value]="courseFilterValue()" (change)="courseFilterValue.set(courseFilter.value)">
+          <option value="">All Courses</option>
+          @for (c of courseOptions(); track c) { <option [value]="c">{{ c }}</option> }
+        </select>
+      </label>
+      <label class="sa-field">Status
+        <select #statusInput [value]="status()" (change)="status.set(statusInput.value); apply()">
+          <option value="">All Status</option>
+          <option value="active">Active</option>
+          <option value="inactive">Archived</option>
+        </select>
+      </label>
+      <button class="sa-btn sa-btn-soft" type="button" (click)="clearAll()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span> Clear Filters</button>
+    </div>
+
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }} <button type="button" (click)="load()">Retry</button></p>
+    }
+
+    @if (loading()) {
+      <div class="sa-message" role="status">Loading allocations...</div>
+    } @else if (error()) {
+      <div class="sa-message" role="alert">Unable to load allocations.</div>
+    } @else if (!rows().length) {
+      <div class="sa-message">
+        <strong>No allocations found</strong>
+        <span>Allocate a subject or change your filters.</span>
+        <button class="sa-btn sa-btn-solid" type="button" (click)="open()">+ Allocate Subject</button>
+      </div>
+    } @else if (view() === 'list') {
+      <div class="sa-table-wrap" tabindex="0" role="region" aria-label="Subject allocations">
+        <table class="sa-table">
+          <thead>
+            <tr>
+              <th class="c-num">#</th><th>Subject</th><th class="c-course">Course</th><th class="c-sem">Semester</th><th class="c-sec">Section</th>
+              <th>Faculty</th><th class="c-type">Allocation Type</th><th>Status</th><th class="c-act">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of rows(); track item.id; let i = $index) {
+              <tr>
+                <td class="c-num">{{ (page() - 1) * 10 + i + 1 }}</td>
+                <td class="c-subject"><strong>{{ item.subject_name }}</strong><small>{{ item.subject_code }}</small></td>
+                <td class="c-course">{{ item.course_name }}</td>
+                <td class="c-sem">{{ item.semester_name }}</td>
+                <td class="c-sec">{{ item.section_name }}</td>
+                <td>
+                  <span class="sa-person"><span class="sa-avatar">{{ initials(item.faculty_name) }}</span><span class="sa-person-name">{{ item.faculty_name }}</span></span>
+                </td>
+                <td class="c-type"><span class="sa-type" [class.practical]="item.batch_name">{{ item.batch_name ? 'Practical' : 'Theory' }}</span></td>
+                <td><span class="sa-status" [class.off]="item.status !== 'active'"><i></i>{{ item.status === 'active' ? 'Active' : 'Archived' }}</span></td>
+                <td class="c-act">
+                  <span class="sa-actions">
+                    <button type="button" class="sa-icon" [attr.aria-label]="'View ' + item.subject_name" title="View" (click)="selected.set(item); details.showModal()"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+                    <button type="button" class="sa-icon" [attr.aria-label]="'Edit ' + item.subject_name" title="Edit" [disabled]="item.status !== 'active'" (click)="open(item)"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
+                    <button type="button" class="sa-icon danger" [attr.aria-label]="(item.status === 'active' ? 'Archive ' : 'Restore ') + item.subject_name" [title]="item.status === 'active' ? 'Archive' : 'Restore'" (click)="confirm(item, item.status === 'active' ? 'archive' : 'restore')"><span class="material-symbols-outlined" aria-hidden="true">{{ item.status === 'active' ? 'delete' : 'restore_from_trash' }}</span></button>
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      @if (view() === 'grid') {
+        <div class="sa-grid">
+          @for (item of rows(); track item.id) {
+            <article class="sa-gcard" [class.off]="item.status !== 'active'">
+              <div class="sa-gcard-head">
+                <span class="sa-gcard-icon"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span></span>
+                <div class="sa-gcard-title"><strong>{{ item.subject_name }}</strong><small>{{ item.subject_code }}</small></div>
+                <span class="sa-status" [class.off]="item.status !== 'active'"><i></i>{{ item.status === 'active' ? 'Active' : 'Archived' }}</span>
+              </div>
+              <dl class="sa-gcard-info">
+                <div><dt>Course</dt><dd>{{ item.course_name }}</dd></div>
+                <div><dt>Semester</dt><dd>{{ item.semester_name }}</dd></div>
+                <div><dt>Section</dt><dd>{{ item.section_name }}</dd></div>
+                <div><dt>Batch</dt><dd>{{ item.batch_name || 'Entire section' }}</dd></div>
+                <div class="wide"><dt>Academic Year</dt><dd>{{ item.academic_year_name }}</dd></div>
+              </dl>
+              <div class="sa-gcard-foot">
+                <span class="sa-person"><span class="sa-avatar">{{ initials(item.faculty_name) }}</span><span class="sa-person-name strong">{{ item.faculty_name }}</span></span>
+                <span class="sa-type" [class.practical]="item.batch_name">{{ item.batch_name ? 'Practical' : 'Theory' }}</span>
+              </div>
+              <div class="sa-gcard-actions">
+                <button type="button" class="sa-act" (click)="selected.set(item); details.showModal()"><span class="material-symbols-outlined" aria-hidden="true">visibility</span> View</button>
+                <button type="button" class="sa-act" [disabled]="item.status !== 'active'" (click)="open(item)"><span class="material-symbols-outlined" aria-hidden="true">edit</span> Edit</button>
+                <button type="button" class="sa-act danger" (click)="confirm(item, item.status === 'active' ? 'archive' : 'restore')"><span class="material-symbols-outlined" aria-hidden="true">{{ item.status === 'active' ? 'delete' : 'restore_from_trash' }}</span> {{ item.status === 'active' ? 'Archive' : 'Restore' }}</button>
+              </div>
+            </article>
+          }
+        </div>
+      } @else {
+        <ol class="sa-timeline">
+          @for (item of rows(); track item.id; let i = $index) {
+            <li class="sa-tl-item" [class.off]="item.status !== 'active'">
+              <span class="sa-tl-dot" aria-hidden="true"><span class="material-symbols-outlined">{{ item.status === 'active' ? 'check' : 'inventory_2' }}</span></span>
+              <div class="sa-tl-card">
+                <div class="sa-tl-top">
+                  <div class="sa-tl-title">
+                    <span class="sa-tl-year">{{ item.academic_year_name }}</span>
+                    <strong>{{ item.subject_name }}</strong>
+                    <small>{{ item.subject_code }} · {{ item.department_name }}</small>
+                  </div>
+                  <span class="sa-type" [class.practical]="item.batch_name">{{ item.batch_name ? 'Practical' : 'Theory' }}</span>
+                  <span class="sa-status" [class.off]="item.status !== 'active'"><i></i>{{ item.status === 'active' ? 'Active' : 'Archived' }}</span>
+                </div>
+                <dl class="sa-tl-info">
+                  <div><dt>Course</dt><dd>{{ item.course_name }}</dd></div>
+                  <div><dt>Semester</dt><dd>{{ item.semester_name }}</dd></div>
+                  <div><dt>Section</dt><dd>{{ item.section_name }} · {{ item.batch_name || 'Entire section' }}</dd></div>
+                </dl>
+                <div class="sa-tl-foot">
+                  <span class="sa-person"><span class="sa-avatar">{{ initials(item.faculty_name) }}</span><span class="sa-person-name strong">{{ item.faculty_name }}</span><small class="sa-code">{{ item.faculty_code }}</small></span>
+                  <span class="sa-actions">
+                    <button type="button" class="sa-icon" [attr.aria-label]="'View ' + item.subject_name" title="View" (click)="selected.set(item); details.showModal()"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+                    <button type="button" class="sa-icon" [attr.aria-label]="'Edit ' + item.subject_name" title="Edit" [disabled]="item.status !== 'active'" (click)="open(item)"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
+                    <button type="button" class="sa-icon danger" [attr.aria-label]="(item.status === 'active' ? 'Archive ' : 'Restore ') + item.subject_name" [title]="item.status === 'active' ? 'Archive' : 'Restore'" (click)="confirm(item, item.status === 'active' ? 'archive' : 'restore')"><span class="material-symbols-outlined" aria-hidden="true">{{ item.status === 'active' ? 'delete' : 'restore_from_trash' }}</span></button>
+                  </span>
+                </div>
+              </div>
+            </li>
+          }
+        </ol>
+      }
+    }
+
+    <div class="sa-foot">
+      <span class="sa-count">{{ total() === null ? 'Count unavailable' : 'Showing ' + firstRecord() + ' – ' + lastRecord() + ' of ' + total() + ' allocations' }}</span>
+      <div class="sa-pager">
+        <button class="sa-btn sa-btn-line" type="button" [disabled]="page() <= 1 || loading()" (click)="move(-1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span> Previous</button>
+        <span class="sa-page-now">Page {{ page() }} of {{ pages() || 1 }}</span>
+        <button class="sa-btn sa-btn-line" type="button" [disabled]="page() >= pages() || loading()" (click)="move(1)">Next <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<dialog #editor class="sa-dlg" aria-labelledby="allocation-editor-title">
+  <div class="sa-dlg-head">
+    <span class="sa-dlg-icon"><span class="material-symbols-outlined" aria-hidden="true">assignment_ind</span></span>
+    <div>
+      <h2 id="allocation-editor-title">{{editing() ? 'Edit Allocation' : 'Create Allocation'}}</h2>
+      <p>Assign a faculty member to the appropriate teaching group.</p>
+    </div>
+    <button class="sa-dlg-close" type="button" (click)="editor.close()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+  </div>
+  <form class="sa-dlg-body" [formGroup]="form" (ngSubmit)="save()">
+    <fieldset class="sa-dlg-grid" [disabled]="dropdownLoading()">
+      <label>Department <em>*</em>
+        <span class="sa-fld"><span class="sa-fld-icon"><span class="material-symbols-outlined" aria-hidden="true">account_balance</span></span>
+          <select formControlName="department_id"><option value="">Select department</option>@for(x of departments();track x.id){<option [value]="x.id">{{x.name}}</option>}</select></span>
+      </label>
+      <label>Academic year <em>*</em>
+        <span class="sa-fld"><span class="sa-fld-icon"><span class="material-symbols-outlined" aria-hidden="true">event</span></span>
+          <select formControlName="academic_year_id"><option value="">Select year</option>@for(x of years();track x.id){<option [value]="x.id">{{x.name}}</option>}</select></span>
+      </label>
+      <label>Course <em>*</em>
+        <span class="sa-fld"><span class="sa-fld-icon"><span class="material-symbols-outlined" aria-hidden="true">school</span></span>
+          <select formControlName="course_id"><option value="">Select course</option>@for(x of courses();track x.id){<option [value]="x.id">{{x.name}}</option>}</select></span>
+      </label>
+      <label>Semester <em>*</em>
+        <span class="sa-fld"><span class="sa-fld-icon"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span></span>
+          <select formControlName="semester_id"><option value="">Select semester</option>@for(x of semesters();track x.id){<option [value]="x.id">{{x.name}}</option>}</select></span>
+      </label>
+      <label>Section <em>*</em>
+        <span class="sa-fld"><span class="sa-fld-icon"><span class="material-symbols-outlined" aria-hidden="true">groups</span></span>
+          <select formControlName="section_id"><option value="">Select section</option>@for(x of sections();track x.id){<option [value]="x.id">{{x.name}}</option>}</select></span>
+      </label>
+      <label>Batch (optional)
+        <span class="sa-fld"><span class="sa-fld-icon"><span class="material-symbols-outlined" aria-hidden="true">group_work</span></span>
+          <select formControlName="batch_id"><option value="">Entire section</option>@for(x of batches();track x.id){<option [value]="x.id">{{x.name}}</option>}</select></span>
+      </label>
+      <label>Subject <em>*</em>
+        <span class="sa-fld"><span class="sa-fld-icon"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span></span>
+          <select formControlName="course_subject_id"><option value="">Select subject</option>@for(x of subjects();track x.id){<option [value]="x.id">{{x.name}} · {{x.code}}</option>}</select></span>
+      </label>
+      <label>Faculty <em>*</em>
+        <span class="sa-fld"><span class="sa-fld-icon"><span class="material-symbols-outlined" aria-hidden="true">person</span></span>
+          <select formControlName="faculty_id"><option value="">Select faculty</option>@for(x of faculty();track x.id){<option [value]="x.id">{{x.full_name}} · {{x.faculty_code}}</option>}</select></span>
+      </label>
+    </fieldset>
+    @if(dropdownLoading()){<p class="sa-dlg-note" role="status">Loading choices…</p>}
+    @if(form.touched && form.invalid){<p class="error">Complete all required fields.</p>}
+    @if(formError()){<p class="error" role="alert">{{formError()}}</p>}
+    <div class="sa-dlg-foot">
+      <button class="sa-dlg-cancel" type="button" (click)="editor.close()"><span class="material-symbols-outlined" aria-hidden="true">close</span> Cancel</button>
+      <button class="sa-dlg-save" type="submit" [disabled]="saving()||dropdownLoading()"><span class="material-symbols-outlined" aria-hidden="true">check</span> {{saving() ? 'Saving…' : 'Save Allocation'}}</button>
+    </div>
   </form>
-</dialog>
-<dialog #details>
-  <h2>Allocation Details</h2>@if(selected();as item){<dl>
-    <dt>Faculty</dt>
-    <dd>{{item.faculty_name}} ({{item.faculty_code}})</dd>
-    <dt>Subject</dt>
-    <dd>{{item.subject_name}} ({{item.subject_code}})</dd>
-    <dt>Academic scope</dt>
-    <dd>{{item.department_name}} · {{item.course_name}} · {{item.semester_name}} · {{item.academic_year_name}}</dd>
-    <dt>Teaching group</dt>
-    <dd>{{item.section_name}} · {{item.batch_name||'Entire section'}}</dd>
-    <dt>Status</dt>
-    <dd>{{item.status}}</dd>
-  </dl>}<div class="actions"><button class="secondary" type="button" (click)="details.close()">Close</button></div>
-</dialog>
-<dialog #confirmation>
+</dialog><dialog #details class="sa-dlg sa-view" aria-labelledby="allocation-details-title">
+  <div class="sa-dlg-head">
+    <span class="sa-dlg-icon"><span class="material-symbols-outlined" aria-hidden="true">badge</span></span>
+    <div>
+      <h2 id="allocation-details-title">Allocation Details</h2>
+      <p>Subject, faculty and teaching group assignment</p>
+    </div>
+    <button class="sa-dlg-close" type="button" (click)="details.close()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+  </div>
+  @if (selected(); as item) {
+    <div class="sa-view-body">
+      <section class="sa-view-top">
+        <span class="sa-view-avatar">{{ initials(item.faculty_name) }}</span>
+        <div class="sa-view-who">
+          <strong>{{ item.faculty_name }}</strong>
+          <small>{{ item.faculty_code }}</small>
+        </div>
+        <span class="sa-status" [class.off]="item.status !== 'active'"><i></i>{{ item.status === 'active' ? 'Active' : 'Archived' }}</span>
+      </section>
+
+      <section class="sa-view-subject">
+        <span class="sa-fld-icon static"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span></span>
+        <div><strong>{{ item.subject_name }}</strong><small>{{ item.subject_code }}</small></div>
+        <span class="sa-type" [class.practical]="item.batch_name">{{ item.batch_name ? 'Practical' : 'Theory' }}</span>
+      </section>
+
+      <dl class="sa-view-grid">
+        <div><dt>Department</dt><dd>{{ item.department_name }}</dd></div>
+        <div><dt>Course</dt><dd>{{ item.course_name }}</dd></div>
+        <div><dt>Semester</dt><dd>{{ item.semester_name }}</dd></div>
+        <div><dt>Academic Year</dt><dd>{{ item.academic_year_name }}</dd></div>
+        <div><dt>Section</dt><dd>{{ item.section_name }}</dd></div>
+        <div><dt>Batch</dt><dd>{{ item.batch_name || 'Entire section' }}</dd></div>
+      </dl>
+    </div>
+  }
+  <div class="sa-dlg-foot sa-view-foot">
+    <button class="sa-dlg-cancel" type="button" (click)="details.close()"><span class="material-symbols-outlined" aria-hidden="true">close</span> Close</button>
+  </div>
+</dialog><dialog #confirmation>
   <h2>{{statusAction()==='archive'?'Archive':'Restore'}} allocation?</h2>
   <p>{{selected()?.faculty_name}} · {{selected()?.subject_name}}</p>@if(formError()){<p class="error" role="alert">
     {{formError()}}</p>}<div class="actions"><button class="secondary" type="button" (click)="confirmation.close()"
