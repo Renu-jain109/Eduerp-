@@ -10,7 +10,6 @@
       <p>Manage and track institutional notifications across user roles.</p>
     </div>
   </div>
-  <img class="notification-illustration" src="images/admin-images/Notifications-banner-hero.svg" alt="" aria-hidden="true">
 </header>
 
 @if (error()) { <p class="notice" role="alert">{{ error() }} <button type="button" (click)="load()">Retry</button></p> }
@@ -30,213 +29,296 @@
   }
 </section>
 
-<section class="table-panel notification-directory">
-  <div class="panel-heading">
-    <div>
-      <h2>Notifications Directory</h2>
-      <p>Search, filter and review delivered notifications.</p>
-    </div>
-    <div class="notification-heading-actions">
-      <div class="view-switch" role="group" aria-label="Notification view">
-        @for (mode of ['list', 'card']; track mode) {
-        <button type="button" [class.selected]="view() === mode" [attr.aria-pressed]="view() === mode"
-          (click)="view.set($any(mode))">
-          <span class="material-symbols-outlined">{{ mode === 'list' ? 'view_list' : 'grid_view' }}</span>
-          {{ mode === 'list' ? 'List View' : 'Card View' }}
+<div class="notifications-main-grid">
+  <section class="table-panel notification-directory">
+    <div class="panel-heading">
+      <div>
+        <h2>Notifications Directory</h2>
+        <p>Search, filter and review delivered notifications.</p>
+      </div>
+      <div class="notification-heading-actions">
+        <div class="view-switch" role="group" aria-label="Notification view">
+          @for (mode of ['list', 'card']; track mode) {
+          <button type="button" [class.selected]="view() === mode" [attr.aria-pressed]="view() === mode"
+            (click)="view.set($any(mode))">
+            <span class="material-symbols-outlined">{{ mode === 'list' ? 'view_list' : 'grid_view' }}</span>
+            {{ mode === 'list' ? 'List View' : 'Card View' }}
+          </button>
+          }
+        </div>
+        <button type="button" class="mark-all-button" [disabled]="busy() || !unread()" (click)="markAll()">
+          <span class="material-symbols-outlined" aria-hidden="true">done_all</span> Mark All as Read
         </button>
-        }
+        <button type="button" class="refresh-button" [disabled]="loading()" (click)="refresh()">
+          <span class="material-symbols-outlined" aria-hidden="true">refresh</span> Refresh
+        </button>
       </div>
-      <button type="button" class="mark-all-button" [disabled]="busy() || !unread()" (click)="markAll()">
-        <span class="material-symbols-outlined" aria-hidden="true">done_all</span> Mark All as Read
-      </button>
-      <button type="button" class="refresh-button" [disabled]="loading()" (click)="refresh()">
-        <span class="material-symbols-outlined" aria-hidden="true">refresh</span> Refresh
+    </div>
+
+    <div class="toolbar">
+      <label class="search"><span class="sr-only">Search Notifications</span>
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m16 16 4 4"></path>
+        </svg>
+        <input #searchInput type="search" placeholder="Search by title, message or source event" [value]="search()"
+          (input)="search.set(searchInput.value)" (keydown.enter)="apply()">
+      </label>
+      <button class="primary" type="button" (click)="apply()">Search</button>
+      <label>Category
+        <select [value]="category()" (change)="category.set($any($event.target).value); apply()">
+          <option value="">All categories</option>
+          @for (item of categories; track item) { <option [value]="item">{{ categoryLabel(item) }}</option> }
+        </select>
+      </label>
+      <label>Read State
+        <select [value]="onlyUnread() ? 'unread' : ''"
+          (change)="onlyUnread.set($any($event.target).value === 'unread'); apply()">
+          <option value="">All</option>
+          <option value="unread">Unread only</option>
+        </select>
+      </label>
+      <button class="reset-button" type="button" (click)="clearFilters()">
+        <span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span> Clear Filters
       </button>
     </div>
-  </div>
 
-  <div class="toolbar">
-    <label class="search"><span class="sr-only">Search Notifications</span>
-      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-        stroke-linecap="round" aria-hidden="true">
-        <circle cx="11" cy="11" r="7"></circle>
-        <path d="m16 16 4 4"></path>
-      </svg>
-      <input #searchInput type="search" placeholder="Search by title, message or source event" [value]="search()"
-        (input)="search.set(searchInput.value)" (keydown.enter)="apply()">
-    </label>
-    <button class="primary" type="button" (click)="apply()">Search</button>
-    <label>Category
-      <select [value]="category()" (change)="category.set($any($event.target).value); apply()">
-        <option value="">All categories</option>
-        @for (item of categories; track item) { <option [value]="item">{{ categoryLabel(item) }}</option> }
-      </select>
-    </label>
-    <label>Read State
-      <select [value]="onlyUnread() ? 'unread' : ''"
-        (change)="onlyUnread.set($any($event.target).value === 'unread'); apply()">
-        <option value="">All</option>
-        <option value="unread">Unread only</option>
-      </select>
-    </label>
-    <button class="reset-button" type="button" (click)="clearFilters()">
-      <span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span> Clear Filters
-    </button>
-  </div>
+    @if (view() === 'list') {
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Notification Title</th>
+            <th>Category</th>
+            <th>Created</th>
+            <th>Read State</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading()) { <tr>
+            <td colspan="5" class="empty">Loading notifications...</td>
+          </tr> }
+          @else if (error()) { <tr>
+            <td colspan="5" class="empty">Notifications are unavailable.</td>
+          </tr> }
+          @else if (!items().length) {
+          <tr>
+            <td colspan="5">
+              <div class="erp-empty-state">
+                <span class="erp-empty-icon material-symbols-outlined" aria-hidden="true">notifications_off</span>
+                <strong>No notifications found</strong>
+                <p>Delivered notifications will appear here.</p>
+              </div>
+            </td>
+          </tr>
+          } @else {
+          @for (item of items(); track item.id) {
+          <tr class="record-row" [class.unread-row]="!item.read_at">
+            <td data-label="Title"><strong>{{ item.title }}</strong><small class="notification-message">{{ item.message
+                }}</small></td>
+            <td data-label="Category"><span class="notification-category-pill">{{ categoryLabel(item.category) }}</span>
+            </td>
+            <td data-label="Created">{{ item.created_at | date:'dd MMM yyyy, hh:mm a' }}</td>
+            <td data-label="Read State"><span class="notification-state" [class.is-unread]="!item.read_at">{{
+                item.read_at
+                ? 'Read' : 'Unread' }}</span></td>
+            <td data-label="Actions">
+              <div class="actions">
+                <button type="button" title="View details" [attr.aria-label]="'View ' + item.title"
+                  (click)="open(item)"><span class="material-symbols-outlined">visibility</span></button>
+                @if (!item.read_at) { <button type="button" title="Mark as read"
+                  [attr.aria-label]="'Mark ' + item.title + ' as read'" [disabled]="busy()" (click)="mark(item)"><span
+                    class="material-symbols-outlined">done</span></button> }
+              </div>
+            </td>
+          </tr>
+          }
+          }
+        </tbody>
+      </table>
+    </div>
+    } @else if (loading()) {
+    <div class="empty">Loading notifications...</div>
+    } @else if (error()) {
+    <div class="empty">Notifications are unavailable.</div>
+    } @else if (!items().length) {
+    <div class="erp-empty-state">
+      <span class="erp-empty-icon material-symbols-outlined" aria-hidden="true">notifications_off</span>
+      <strong>No notifications found</strong>
+      <p>Delivered notifications will appear here.</p>
+    </div>
+    } @else {
+    <div class="notification-cards">
+      @for (item of items(); track item.id) {
+      <article class="notification-card" [class.unread-row]="!item.read_at">
+        <div class="notification-card-head">
+          <span class="notification-card-icon material-symbols-outlined" aria-hidden="true">{{ item.category ===
+            'notice'
+            ? 'campaign' : 'bolt' }}</span>
+          <div><strong>{{ item.title }}</strong><small>{{ item.created_at | date:'dd MMM yyyy, hh:mm a' }}</small></div>
+          <span class="notification-state" [class.is-unread]="!item.read_at">{{ item.read_at ? 'Read' : 'Unread'
+            }}</span>
+        </div>
+        <p class="notification-card-message">{{ item.message }}</p>
+        <div class="notification-card-foot">
+          <span class="notification-category-pill">{{ categoryLabel(item.category) }}</span>
+          <button type="button" class="notification-open" (click)="open(item)">View Details</button>
+        </div>
+      </article>
+      }
+    </div>
+    }
 
-  @if (view() === 'list') {
-  <div class="table-scroll">
-    <table>
-      <thead>
-        <tr>
-          <th>Notification Title</th>
-          <th>Category</th>
-          <th>Created</th>
-          <th>Read State</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        @if (loading()) { <tr>
-          <td colspan="5" class="empty">Loading notifications...</td>
-        </tr> }
-        @else if (error()) { <tr>
-          <td colspan="5" class="empty">Notifications are unavailable.</td>
-        </tr> }
-        @else if (!items().length) {
-        <tr>
-          <td colspan="5">
-            <div class="erp-empty-state">
-              <span class="erp-empty-icon material-symbols-outlined" aria-hidden="true">notifications_off</span>
-              <strong>No notifications found</strong>
-              <p>Delivered notifications will appear here.</p>
-            </div>
-          </td>
-        </tr>
-        } @else {
-        @for (item of items(); track item.id) {
-        <tr class="record-row" [class.unread-row]="!item.read_at">
-          <td data-label="Title"><strong>{{ item.title }}</strong><small class="notification-message">{{ item.message
-              }}</small></td>
-          <td data-label="Category"><span class="notification-category-pill">{{ categoryLabel(item.category) }}</span>
-          </td>
-          <td data-label="Created">{{ item.created_at | date:'dd MMM yyyy, hh:mm a' }}</td>
-          <td data-label="Read State"><span class="notification-state" [class.is-unread]="!item.read_at">{{ item.read_at
-              ? 'Read' : 'Unread' }}</span></td>
-          <td data-label="Actions">
-            <div class="actions">
-              <button type="button" title="View details" [attr.aria-label]="'View ' + item.title"
-                (click)="open(item)"><span class="material-symbols-outlined">visibility</span></button>
-              @if (!item.read_at) { <button type="button" title="Mark as read"
-                [attr.aria-label]="'Mark ' + item.title + ' as read'" [disabled]="busy()" (click)="mark(item)"><span
-                  class="material-symbols-outlined">done</span></button> }
-            </div>
-          </td>
-        </tr>
-        }
-        }
-      </tbody>
-    </table>
-  </div>
-  } @else if (loading()) {
-  <div class="empty">Loading notifications...</div>
-  } @else if (error()) {
-  <div class="empty">Notifications are unavailable.</div>
-  } @else if (!items().length) {
-  <div class="erp-empty-state">
-    <span class="erp-empty-icon material-symbols-outlined" aria-hidden="true">notifications_off</span>
-    <strong>No notifications found</strong>
-    <p>Delivered notifications will appear here.</p>
-  </div>
-  } @else {
-  <div class="notification-cards">
-    @for (item of items(); track item.id) {
-    <article class="notification-card" [class.unread-row]="!item.read_at">
-      <div class="notification-card-head">
-        <span class="notification-card-icon material-symbols-outlined" aria-hidden="true">{{ item.category === 'notice'
-          ? 'campaign' : 'bolt' }}</span>
-        <div><strong>{{ item.title }}</strong><small>{{ item.created_at | date:'dd MMM yyyy, hh:mm a' }}</small></div>
+    <div class="table-footer">
+      <span>{{ total() }} matching notification(s)</span>
+      <div>
+        <button type="button" [disabled]="loading() || page() <= 1" (click)="move(-1)">Previous</button>
+        <span>Page {{ page() }} of {{ pages() }}</span>
+        <button type="button" [disabled]="loading() || page() >= pages()" (click)="move(1)">Next</button>
+      </div>
+    </div>
+  </section>
+
+  <dialog #detailsDialog class="notification-dialog erp-record-editor" aria-labelledby="notification-details-title">
+    <header class="erp-editor-heading">
+      <span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">notifications</span>
+      <div>
+        <h2 id="notification-details-title">Notification Details</h2>
+        <p>Review this delivered notification.</p>
+      </div>
+      <button type="button" aria-label="Close" (click)="close()">&times;</button>
+    </header>
+    @if (selected(); as item) {
+    <div class="notification-details-body">
+      <section class="notification-overview">
+        <span class="material-symbols-outlined notification-overview-icon" aria-hidden="true">{{ item.category ===
+          'notice' ? 'campaign' : 'bolt' }}</span>
+        <div class="notification-overview-content">
+          <h3>{{ item.title }}</h3>
+          <time [attr.datetime]="item.created_at">{{ item.created_at | date:'dd MMM yyyy, hh:mm a' }}</time>
+        </div>
         <span class="notification-state" [class.is-unread]="!item.read_at">{{ item.read_at ? 'Read' : 'Unread' }}</span>
-      </div>
-      <p class="notification-card-message">{{ item.message }}</p>
-      <div class="notification-card-foot">
-        <span class="notification-category-pill">{{ categoryLabel(item.category) }}</span>
-        <button type="button" class="notification-open" (click)="open(item)">View Details</button>
-      </div>
-    </article>
+      </section>
+      <section aria-labelledby="notification-message-title">
+        <h3 class="notification-section-title" id="notification-message-title">Message</h3>
+        <div class="notification-message-body">
+          <p>{{ item.message }}</p>
+        </div>
+      </section>
+      <section aria-labelledby="notification-meta-title">
+        <h3 class="notification-section-title" id="notification-meta-title">Notification Information</h3>
+        <dl class="notification-meta-grid">
+          <div>
+            <dt>Category</dt>
+            <dd>{{ categoryLabel(item.category) }}</dd>
+          </div>
+          <div>
+            <dt>Read State</dt>
+            <dd>{{ item.read_at ? 'Read' : 'Unread' }}</dd>
+          </div>
+          <div>
+            <dt>Created</dt>
+            <dd>{{ item.created_at | date:'medium' }}</dd>
+          </div>
+          <div>
+            <dt>Read At</dt>
+            <dd>{{ item.read_at | date:'medium' }}</dd>
+          </div>
+        </dl>
+      </section>
+      @if (safePath(item.navigation_path); as path) {
+      <a class="notification-link" [routerLink]="path">Open related page<span class="material-symbols-outlined"
+          aria-hidden="true">arrow_forward</span></a>
+      }
+      @if (!item.read_at) {
+      <button type="button" class="notification-mark-button" [disabled]="busy()" (click)="mark(item)">
+        <span class="material-symbols-outlined" aria-hidden="true">done</span> Mark as Read
+      </button>
+      }
+    </div>
+    <footer class="notification-dialog-footer">
+      <button type="button" (click)="close()">Done</button>
+    </footer>
     }
-  </div>
-  }
+  </dialog>
 
-  <div class="table-footer">
-    <span>{{ total() }} matching notification(s)</span>
-    <div>
-      <button type="button" [disabled]="loading() || page() <= 1" (click)="move(-1)">Previous</button>
-      <span>Page {{ page() }} of {{ pages() }}</span>
-      <button type="button" [disabled]="loading() || page() >= pages()" (click)="move(1)">Next</button>
-    </div>
-  </div>
-</section>
-
-<dialog #detailsDialog class="notification-dialog erp-record-editor" aria-labelledby="notification-details-title">
-  <header class="erp-editor-heading">
-    <span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">notifications</span>
-    <div>
-      <h2 id="notification-details-title">Notification Details</h2>
-      <p>Review this delivered notification.</p>
-    </div>
-    <button type="button" aria-label="Close" (click)="close()">&times;</button>
-  </header>
-  @if (selected(); as item) {
-  <div class="notification-details-body">
-    <section class="notification-overview">
-      <span class="material-symbols-outlined notification-overview-icon" aria-hidden="true">{{ item.category ===
-        'notice' ? 'campaign' : 'bolt' }}</span>
-      <div class="notification-overview-content">
+  <aside class="notification-side-column" aria-label="Notification details and preferences">
+    <article class="side-panel-card">
+      <div class="side-panel-head">
+        <span class="material-symbols-outlined" aria-hidden="true">description</span>
+        <div>
+          <h2>Notification Detail</h2>
+          <p>View full details of a selected notification.</p>
+        </div>
+      </div>
+      @if (selected(); as item) {
+      <div class="side-detail-body">
+        <span class="side-cat-pill">{{ categoryLabel(item.category) }}</span>
         <h3>{{ item.title }}</h3>
-        <time [attr.datetime]="item.created_at">{{ item.created_at | date:'dd MMM yyyy, hh:mm a' }}</time>
+        <p class="side-detail-msg">{{ item.message }}</p>
+        <div class="side-detail-meta">
+          <span>Created: {{ item.created_at | date:'medium' }}</span>
+          <span>Status: {{ item.read_at ? 'Read' : 'Unread' }}</span>
+        </div>
       </div>
-      <span class="notification-state" [class.is-unread]="!item.read_at">{{ item.read_at ? 'Read' : 'Unread' }}</span>
-    </section>
-    <section aria-labelledby="notification-message-title">
-      <h3 class="notification-section-title" id="notification-message-title">Message</h3>
-      <div class="notification-message-body">
-        <p>{{ item.message }}</p>
+      } @else {
+      <div class="side-empty-state">
+        <span class="material-symbols-outlined" aria-hidden="true">mark_email_unread</span>
+        <strong>Select a notification</strong>
+        <p>Click the view (eye) icon from the list to see complete details here.</p>
       </div>
-    </section>
-    <section aria-labelledby="notification-meta-title">
-      <h3 class="notification-section-title" id="notification-meta-title">Notification Information</h3>
-      <dl class="notification-meta-grid">
+      }
+    </article>
+
+    <article class="side-panel-card">
+      <div class="side-panel-head">
+        <span class="material-symbols-outlined" aria-hidden="true">settings</span>
         <div>
-          <dt>Category</dt>
-          <dd>{{ categoryLabel(item.category) }}</dd>
+          <h2>Notification Preferences</h2>
+          <p>Configure default notification settings.</p>
         </div>
-        <div>
-          <dt>Read State</dt>
-          <dd>{{ item.read_at ? 'Read' : 'Unread' }}</dd>
-        </div>
-        <div>
-          <dt>Created</dt>
-          <dd>{{ item.created_at | date:'medium' }}</dd>
-        </div>
-        <div>
-          <dt>Read At</dt>
-          <dd>{{ item.read_at | date:'medium' }}</dd>
-        </div>
-      </dl>
-    </section>
-    @if (safePath(item.navigation_path); as path) {
-    <a class="notification-link" [routerLink]="path">Open related page<span class="material-symbols-outlined"
-        aria-hidden="true">arrow_forward</span></a>
-    }
-    @if (!item.read_at) {
-    <button type="button" class="notification-mark-button" [disabled]="busy()" (click)="mark(item)">
-      <span class="material-symbols-outlined" aria-hidden="true">done</span> Mark as Read
-    </button>
-    }
-  </div>
-  <footer class="notification-dialog-footer">
-    <button type="button" (click)="close()">Done</button>
-  </footer>
-  }
-</dialog>
+      </div>
+      <div class="pref-list">
+        <label class="pref-row">
+          <div>
+            <strong>Email Notifications</strong>
+            <small>Receive important updates via email.</small>
+          </div>
+          <input type="checkbox" [checked]="preferences().email_notifications"
+            (change)="togglePreference('email_notifications')" />
+        </label>
+        <label class="pref-row">
+          <div>
+            <strong>In-App Notifications</strong>
+            <small>Show notifications inside the portal.</small>
+          </div>
+          <input type="checkbox" [checked]="preferences().in_app_notifications"
+            (change)="togglePreference('in_app_notifications')" />
+        </label>
+        <label class="pref-row">
+          <div>
+            <strong>Notice Alerts</strong>
+            <small>Get alerts for new notices and announcements.</small>
+          </div>
+          <input type="checkbox" [checked]="preferences().notice_alerts" (change)="togglePreference('notice_alerts')" />
+        </label>
+        <label class="pref-row">
+          <div>
+            <strong>Academic Alerts</strong>
+            <small>Exam, result and timetable updates.</small>
+          </div>
+          <input type="checkbox" [checked]="preferences().academic_alerts"
+            (change)="togglePreference('academic_alerts')" />
+        </label>
+      </div>
+      @if (prefsError()) {
+      <p class="pref-error" role="alert">{{ prefsError() }}</p>
+      }
+      <button type="button" class="pref-save-btn" [disabled]="prefsSaving()" (click)="savePreferences()">
+        {{ prefsSaving() ? 'Saving...' : 'Update Preferences' }}
+      </button>
+    </article>
+  </aside>
+</div>
