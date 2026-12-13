@@ -1,19 +1,19 @@
-import { Component, inject, signal, effect, DestroyRef, computed } from '@angular/core';
+import { Component, OnInit, inject, signal, DestroyRef, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { StudentPortalService, StudentSubject, MySubjectsResponse } from '../../../core/services/student-portal.service';
+import { StudentPortalService, StudentSubject } from '../../../core/services/student-portal.service';
 import { StudentService } from '../../../core/services/student.service';
+
+type SubjectsTab = 'list' | 'syllabus' | 'progress';
+type ViewMode = 'card' | 'list';
 
 interface SubjectsState {
   loading: boolean;
   error: string | null;
   subjects: StudentSubject[];
-  enrollmentInfo: {
-    course_id: number;
-    semester_id: number;
-    section_id: number | null;
-    batch_id: number | null;
-  } | null;
+  academicYearName: string | null;
+  semesterName: string | null;
 }
 
 @Component({
@@ -23,30 +23,36 @@ interface SubjectsState {
   templateUrl: './my-subjects.html',
   styleUrl: './my-subjects.css'
 })
-export class MySubjects {
+export class MySubjects implements OnInit {
   private readonly portalService = inject(StudentPortalService);
   private readonly studentService = inject(StudentService);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly state = signal<SubjectsState>({
     loading: true,
     error: null,
     subjects: [],
-    enrollmentInfo: null
+    academicYearName: null,
+    semesterName: null
   });
 
+  readonly activeTab = signal<SubjectsTab>('list');
+  readonly viewMode = signal<ViewMode>('card');
   readonly searchQuery = signal('');
   readonly filterType = signal<'all' | 'theory' | 'practical' | 'theory_practical'>('all');
+  readonly selectedSubject = signal<StudentSubject | null>(null);
 
   readonly filteredSubjects = computed(() => {
     let subjects = this.state().subjects;
-    const query = this.searchQuery().toLowerCase();
+    const query = this.searchQuery().trim().toLowerCase();
     const type = this.filterType();
 
     if (query) {
       subjects = subjects.filter(s =>
         s.name.toLowerCase().includes(query) ||
-        s.code.toLowerCase().includes(query)
+        s.code.toLowerCase().includes(query) ||
+        (s.faculty_name && s.faculty_name.toLowerCase().includes(query))
       );
     }
 
@@ -61,93 +67,78 @@ export class MySubjects {
     this.filteredSubjects().reduce((sum, s) => sum + (s.credits || 0), 0)
   );
 
-  readonly coreSubjects = computed(() =>
-    this.filteredSubjects().filter(s => !s.is_elective).length
-  );
-
-  readonly electiveSubjects = computed(() =>
-    this.filteredSubjects().filter(s => s.is_elective).length
-  );
-
-  constructor() {
-    effect(() => {
-      this.loadSubjects();
-    }, { allowSignalWrites: true });
+  ngOnInit(): void {
+    this.loadSubjects();
   }
 
-  private loadSubjects(): void {
-    const state = this.state();
-    if (state.loading) {
-      this.portalService.getMySubjects()
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({
-          next: (res) => {
-            this.state.set({
-              loading: false,
-              error: null,
-              subjects: res.data.subjects,
-              enrollmentInfo: {
-                course_id: res.data.course_id,
-                semester_id: res.data.semester_id,
-                section_id: res.data.section_id,
-                batch_id: res.data.batch_id
-              }
-            });
-          },
-          error: (err) => {
-            console.error('Failed to load subjects:', err);
-            this.state.set({
-              loading: false,
-              error: 'Failed to load your subjects. Please try again.',
-              subjects: [],
-              enrollmentInfo: null
-            });
-          }
-        });
-    }
+  loadSubjects(): void {
+    this.state.update(s => ({ ...s, loading: true, error: null }));
+
+    this.studentService.getMyProfile()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (profileRes) => {
+          this.state.update(s => ({
+            ...s,
+            academicYearName: profileRes.data?.academic_year_name ?? null,
+            semesterName: profileRes.data?.semester_name ?? null
+          }));
+        },
+        error: () => {
+          // Profile labels are optional; subjects still load
+        }
+      });
+
+    this.portalService.getMySubjects()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => {
+          this.state.update(s => ({
+            ...s,
+            loading: false,
+            error: null,
+            subjects: res.data?.subjects ?? []
+          }));
+        },
+        error: (err) => {
+          console.error('Failed to load subjects:', err);
+          const msg = err?.status === 404
+            ? 'No active enrollment found for your account.'
+            : 'Unable to load your enrolled subjects. Please try again.';
+          this.state.update(s => ({
+            ...s,
+            loading: false,
+            error: msg
+          }));
+        }
+      });
   }
 
-  retry(): void {
-    this.state.set({
-      loading: true,
-      error: null,
-      subjects: [],
-      enrollmentInfo: null
-    });
+  setTab(tab: SubjectsTab): void {
+    this.activeTab.set(tab);
   }
 
-  getSubjectTypeLabel(type: string): string {
-    const labels: Record<string, string> = {
-      theory: 'Theory',
-      practical: 'Practical',
-      theory_practical: 'Theory & Practical'
-    };
-    return labels[type] || type;
+  setViewMode(mode: ViewMode): void {
+    this.viewMode.set(mode);
   }
 
-  getSubjectTypeColor(type: string): string {
-    const colors: Record<string, string> = {
-      theory: '#8b39ef',
-      practical: '#0284c7',
-      theory_practical: '#7c3aed'
-    };
-    return colors[type] || '#999';
+  onSearch(event: Event): void {
+    this.searchQuery.set((event.target as HTMLInputElement).value);
   }
 
-  getSubjectTypeBackground(type: string): string {
-    const colors: Record<string, string> = {
-      theory: '#e7d4ff',
-      practical: '#dbeafe',
-      theory_practical: '#ede9fe'
-    };
-    return colors[type] || '#f0f0f0';
+  onTypeChange(event: Event): void {
+    this.filterType.set((event.target as HTMLSelectElement).value as any);
   }
 
-  getSubjectClassification(subject: StudentSubject): string {
-    return subject.is_elective ? 'Elective' : 'Core';
+  openDetails(subject: StudentSubject): void {
+    this.selectedSubject.set(subject);
   }
 
-  getSubjectClassificationColor(isElective: boolean): string {
-    return isElective ? '#bb8af7' : '#8b39ef';
+  closeDetails(): void {
+    this.selectedSubject.set(null);
+  }
+
+  navigateTo(path: string): void {
+    this.router.navigate([path]);
   }
 }
