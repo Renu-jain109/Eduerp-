@@ -80,6 +80,7 @@ app.use('/api/faculty-reports', require('./routes/facultyReport.routes'));
 app.use('/api/student-performance', require('./routes/studentPerformance.routes'));
 app.use('/api/admission-reports', require('./routes/admissionReports.routes'));
 app.use('/api/syllabus', require('./routes/syllabus.routes'));
+app.use('/api/faculty-teaching', require('./routes/facultyTeaching.routes'));
 app.use('/api/system-settings', require('./routes/systemSettings.routes'));
 app.use('/api/mentor-allocations', require('./routes/mentorAllocation.routes'));
 app.use('/api/academic-requests', require('./routes/academicRequest.routes'));

@@ -2,23 +2,20 @@ import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import { catchError, map, of, switchMap } from 'rxjs';
 
-import { AuthService } from '../../../core/services/auth.service';
 import { DashboardService } from '../../../core/services/dashboard.service';
-import { SubjectAllocationService, Allocation } from '../../../core/services/subject-allocation.service';
-import { AttendanceService } from '../../../core/services/attendance.service';
-import { FacultyService } from '../../../core/services/faculty.service';
-import { SyllabusService, SyllabusUnit, StudyMaterial, CourseOutcome, SyllabusSummary } from '../../../core/services/syllabus.service';
+import { SyllabusService, StudyMaterial } from '../../../core/services/syllabus.service';
+import {
+  FacultyTeachingService, LectureLog, LessonPlan, OutcomeRow, ProgressReport, SubjectOverview,
+  TeachingProgress, TeachingSubject, TeachingUnit,
+} from '../../../core/services/faculty-teaching.service';
 
-export type TabView = 'grid' | 'tracker' | 'outcomes';
+export type Section = 'syllabus' | 'planner' | 'copo' | 'resources' | 'history' | 'report';
+export type SyllabusView = 'units' | 'topics' | 'resources';
+type Modal = 'plan' | 'lecture' | 'material' | null;
 
-export interface SubjectCard {
-  allocation: Allocation;
-  summary: SyllabusSummary;
-  attendancePct: number | null;
-  outcomes: CourseOutcome[];
-}
+const SUBJECT_ICONS: Record<string, string> = { theory: 'book', practical: 'flask', theory_practical: 'layers' };
 
 @Component({
   selector: 'app-my-subjects',
@@ -28,381 +25,258 @@ export interface SubjectCard {
   styleUrl: './my-subjects.css',
 })
 export class MySubjects implements OnInit {
-  readonly materialFile = signal<File | null>(null);
-  selectMaterialFile(event: Event): void { const file=(event.target as HTMLInputElement).files?.[0] ?? null; this.materialFile.set(file); if(file && !this.newMaterialName().trim()) this.newMaterialName.set(file.name); }
-  private readonly auth     = inject(AuthService);
-  private readonly dash     = inject(DashboardService);
-  private readonly allocSvc = inject(SubjectAllocationService);
-  private readonly attendSvc= inject(AttendanceService);
-  private readonly facSvc   = inject(FacultyService);
-  private readonly sylSvc   = inject(SyllabusService);
-  private readonly dr       = inject(DestroyRef);
+  private readonly dash = inject(DashboardService);
+  private readonly teaching = inject(FacultyTeachingService);
+  private readonly syllabus = inject(SyllabusService);
+  private readonly dr = inject(DestroyRef);
 
-  /* ── Filters ── */
-  readonly activeTab      = signal<TabView>('grid');
-  readonly selectedYearId = signal('');
-  readonly selectedSemId  = signal('');
-  readonly programFilter  = signal('');
-  readonly typeFilter     = signal('');
-  readonly searchQuery    = signal('');
-  readonly trackerPage    = signal(1);
-  readonly pageSize       = 10;
-  academicYears: { id: number; label: string }[] = [];
-  readonly yearsLoading   = signal(true);
-  readonly dataLoading    = signal(true);
-  readonly currentYearLabel = signal('—');
-  readonly facId          = signal<number | null>(null);
+  readonly sections: { id: Section; label: string }[] = [
+    { id: 'syllabus', label: 'Syllabus Overview' }, { id: 'planner', label: 'Lesson Planner' },
+    { id: 'copo', label: 'CO-PO Mapping' }, { id: 'resources', label: 'Study Resources' },
+    { id: 'history', label: 'Lecture History' }, { id: 'report', label: 'Progress Report' },
+  ];
 
-  /* ── Cards ── */
-  readonly cards = signal<SubjectCard[]>([]);
+  /* filters + data */
+  readonly years = signal<{ id: number; name: string }[]>([]);
+  readonly yearId = signal('');
+  readonly semesterId = signal('');
+  readonly loading = signal(true);
+  readonly error = signal('');
+  readonly subjects = signal<TeachingSubject[]>([]);
+  readonly progress = signal<TeachingProgress | null>(null);
+  readonly selectedId = signal<number | null>(null);
+  readonly section = signal<Section>('syllabus');
+  readonly view = signal<SyllabusView>('units');
 
-  /* ── Syllabus popup ── */
-  readonly syllabusOpen    = signal(false);
-  readonly syllabusCard    = signal<SubjectCard | null>(null);
-  readonly syllabusUnits   = signal<SyllabusUnit[]>([]);
-  readonly syllabusMats    = signal<StudyMaterial[]>([]);
-  readonly syllabusLoading = signal(false);
-  readonly newMaterialName = signal('');
-  readonly newMaterialType = signal<'course_note' | 'lecture_note' | 'reference' | 'assignment'>('course_note');
-  readonly newMaterialUnit = signal<number | null>(null);
-  readonly addingMaterial  = signal(false);
+  readonly overview = signal<SubjectOverview | null>(null);
+  readonly plans = signal<LessonPlan[]>([]);
+  readonly lectures = signal<LectureLog[]>([]);
+  readonly outcomes = signal<OutcomeRow[]>([]);
+  readonly materials = signal<StudyMaterial[]>([]);
+  readonly report = signal<ProgressReport | null>(null);
+  readonly panelLoading = signal(false);
+  readonly expanded = signal<Set<number>>(new Set());
 
-  /* ── Add Unit popup ── */
-  readonly addUnitOpen      = signal(false);
-  readonly addUnitAllocId   = signal<number | null>(null);
-  readonly addUnitAllocLabel= signal('');
-  readonly addUnitTitle     = signal('');
-  readonly addUnitHours     = signal(0);
-  readonly addUnitOutcomeId = signal<number | null>(null);
-  readonly addUnitMaterial  = signal('');
-  readonly addUnitOutcomes  = signal<CourseOutcome[]>([]);
-  readonly addingUnit       = signal(false);
-  readonly addUnitError     = signal('');
+  /* modal + forms */
+  readonly modal = signal<Modal>(null);
+  readonly saving = signal(false);
+  readonly formError = signal('');
+  readonly toast = signal('');
+  planForm = { title: '', planned_date: '', unit_id: null as number | null, topic_id: null as number | null, objectives: '', planned_minutes: 60 };
+  lectureForm = { lesson_plan_id: null as number | null, lecture_date: '', unit_id: null as number | null, topic_id: null as number | null, duration_minutes: 60, summary: '', complete_topic: false };
+  materialForm = { name: '', type: 'course_note', unit_id: null as number | null, file: null as File | null };
+  newTopic: Record<number, string> = {};
 
-  /* ── KPI ── */
-  readonly assignedCount  = computed(() => this.cards().length);
-  readonly totalCredits   = computed(() => this.cards().reduce((s, c) => s + 4, 0)); // 4cr default
-  readonly weeklyHrsTotal = computed(() => this.cards().reduce((s, c) => s + 4, 0));
-  readonly avgSyllabus    = computed(() => {
-    const c = this.cards(); if (!c.length) return 0;
-    return Math.round(c.reduce((s, x) => s + x.summary.completion_pct, 0) / c.length);
+  /* derived */
+  readonly semesters = computed(() => {
+    const seen = new Map<number, string>();
+    this.subjects().forEach(s => seen.set(s.semester_id, s.semester_name));
+    return [...seen].map(([id, name]) => ({ id, name }));
+  });
+  readonly visibleSubjects = computed(() => {
+    const sem = this.semesterId();
+    return this.subjects().filter(s => !sem || String(s.semester_id) === sem);
+  });
+  readonly selected = computed(() => this.subjects().find(s => s.allocation_id === this.selectedId()) ?? null);
+  readonly ring = computed(() => {
+    const p = this.progress();
+    if (!p || !p.total_units) return 'conic-gradient(var(--fp-line) 0 100%)';
+    const a = (p.completed / p.total_units) * 100, b = a + (p.in_progress / p.total_units) * 100;
+    return `conic-gradient(var(--fp-green) 0 ${a}%, var(--fp-purple) ${a}% ${b}%, var(--fp-amber) ${b}% 100%)`;
+  });
+  readonly completionRing = computed(() => {
+    const pct = this.overview()?.summary.completion_pct ?? 0;
+    return `conic-gradient(var(--fp-green) 0 ${pct}%, var(--fp-line) ${pct}% 100%)`;
+  });
+  readonly pendingPlans = computed(() => this.plans().filter(p => p.status === 'planned'));
+  readonly timeline = computed(() => {
+    const items = [
+      ...this.plans().map(p => ({ kind: 'plan' as const, date: p.planned_date, title: p.title, detail: p.unit_title ?? '', status: p.status as string })),
+      ...this.lectures().map(l => ({ kind: 'lecture' as const, date: l.lecture_date, title: l.topic_title || l.unit_title || 'Lecture', detail: l.summary ?? '', status: 'delivered' })),
+    ];
+    return items.sort((a, b) => a.date.localeCompare(b.date));
+  });
+  readonly selectedUnitTopics = computed(() => {
+    const u = this.overview()?.units.find(x => x.id === this.planForm.unit_id);
+    return u?.topics ?? [];
   });
 
-  /* ── Filtered for tracker ── */
-  readonly filteredCards = computed(() => {
-    const q = this.searchQuery().toLowerCase();
-    const prog = this.programFilter();
-    return this.cards().filter(c => {
-      if (prog && c.allocation.course_name !== prog) return false;
-      if (q && !c.allocation.subject_code.toLowerCase().includes(q) &&
-               !c.allocation.subject_name.toLowerCase().includes(q)) return false;
-      return true;
+  ngOnInit() {
+    this.dash.getAcademicYears().pipe(takeUntilDestroyed(this.dr), catchError(() => of([]))).subscribe(years => {
+      this.years.set(years.map(y => ({ id: y.id, name: y.name })));
+      const cur = years.find(y => y.is_current === true || Number(y.is_current) === 1) ?? years[0];
+      this.yearId.set(cur ? String(cur.id) : '');
+      this.loadSubjects();
     });
-  });
+  }
 
-  readonly trackerRows = computed(() => {
-    const all = this.filteredCards();
-    const start = (this.trackerPage() - 1) * this.pageSize;
-    return all.slice(start, start + this.pageSize);
-  });
+  iconFor(s: TeachingSubject) { return SUBJECT_ICONS[s.subject_type] ?? 'book'; }
+  typeLabel(s: { subject_type: string }) { return s.subject_type === 'practical' ? 'Lab' : s.subject_type === 'theory_practical' ? 'Theory + Lab' : 'Theory'; }
+  statusLabel(s: string) { return s === 'completed' ? 'Completed' : s === 'in_progress' ? 'In Progress' : 'Pending'; }
 
-  readonly trackerTotalPages = computed(() =>
-    Math.max(1, Math.ceil(this.filteredCards().length / this.pageSize))
-  );
-
-  readonly uniquePrograms = computed(() =>
-    [...new Set(this.cards().map(c => c.allocation.course_name))]
-  );
-
-  /* ── toast ── */
-  readonly toastMsg = signal('');
-
-  ngOnInit() { this.loadYears(); }
-
-  loadYears() {
-    this.yearsLoading.set(true);
-    this.dash.getAcademicYears().pipe(takeUntilDestroyed(this.dr)).subscribe({
-      next: years => {
-        this.yearsLoading.set(false);
-        this.academicYears = years.map(y => ({ id: y.id, label: y.name }));
-        const cur = years.find(y => y.is_current === true || Number(y.is_current) === 1) ?? years[0];
-        this.selectedYearId.set(cur ? String(cur.id) : '');
-        this.currentYearLabel.set(cur?.name ?? '—');
-        this.resolveFaculty();
+  loadSubjects() {
+    this.loading.set(true); this.error.set('');
+    this.teaching.subjects(this.yearId() || undefined).pipe(takeUntilDestroyed(this.dr)).subscribe({
+      next: r => {
+        this.subjects.set(r.subjects); this.progress.set(r.progress); this.loading.set(false);
+        const keep = r.subjects.find(s => s.allocation_id === this.selectedId());
+        const next = keep ?? this.visibleSubjects()[0] ?? null;
+        this.selectedId.set(next?.allocation_id ?? null);
+        if (next) this.loadPanel(); else this.overview.set(null);
       },
-      error: () => { this.yearsLoading.set(false); this.resolveFaculty(); }
+      error: e => { this.loading.set(false); this.error.set(e?.error?.message || 'Could not load your subjects.'); },
     });
   }
 
-  private resolveFaculty() {
-    const uid = this.auth.user()?.id;
-    if (!uid) { this.loadCards(null); return; }
-    this.facSvc.list({ identity_id: uid }).pipe(
-      takeUntilDestroyed(this.dr), catchError(() => of(null))
-    ).subscribe(res => {
-      const id = res?.data?.[0]?.id ?? null;
-      this.facId.set(id);
-      this.loadCards(id);
-    });
+  onYear(id: string) { this.yearId.set(id); this.selectedId.set(null); this.loadSubjects(); }
+  onSemester(id: string) {
+    this.semesterId.set(id);
+    const first = this.visibleSubjects()[0];
+    this.selectedId.set(first?.allocation_id ?? null);
+    if (first) this.loadPanel(); else this.overview.set(null);
+  }
+  selectSubject(s: TeachingSubject) { this.selectedId.set(s.allocation_id); this.expanded.set(new Set()); this.loadPanel(); }
+  setSection(s: Section) { this.section.set(s); this.loadPanel(); }
+
+  /** Load everything the active section needs for the selected subject. */
+  loadPanel() {
+    const id = this.selectedId(); if (!id) return;
+    this.panelLoading.set(true);
+    const done = () => this.panelLoading.set(false);
+    const fail = (m: string) => (e: any) => { this.showToast(e?.error?.message || m); done(); return of(null); };
+    this.teaching.overview(id).pipe(takeUntilDestroyed(this.dr), catchError(fail('Could not load the syllabus.'))).subscribe(o => { if (o) this.overview.set(o); this.afterOverview(id, done); });
   }
 
-  private loadCards(facultyId: number | null) {
-    this.dataLoading.set(true);
-    const q: Record<string, string | number> = { status: 'active', limit: 100 };
-    if (this.selectedYearId()) q['academic_year_id'] = this.selectedYearId();
-    if (facultyId) q['faculty_id'] = facultyId;
-    if (this.selectedSemId()) q['semester_id'] = this.selectedSemId();
+  private afterOverview(id: number, done: () => void) {
+    const s = this.section(); const fail = (e: any) => { this.showToast(e?.error?.message || 'Could not load this section.'); done(); return of(null); };
+    const v = this.view();
+    if (s === 'planner') this.teaching.plans(id).pipe(catchError(fail)).subscribe(p => { if (p) this.plans.set(p); this.loadLecturesForTimeline(id, done); });
+    else if (s === 'history') this.teaching.lectures(id).pipe(catchError(fail)).subscribe(l => { if (l) this.lectures.set(l); done(); });
+    else if (s === 'copo') this.teaching.outcomes(id).pipe(catchError(fail)).subscribe(o => { if (o) this.outcomes.set(o); done(); });
+    else if (s === 'report') this.teaching.report(id).pipe(catchError(fail)).subscribe(r => { if (r) this.report.set(r); done(); });
+    else if (s === 'resources' || v === 'resources') this.syllabus.getMaterials(id).pipe(catchError(fail)).subscribe(m => { if (m) this.materials.set(m.data); done(); });
+    else done();
+  }
+  private loadLecturesForTimeline(id: number, done: () => void) {
+    this.teaching.lectures(id).pipe(catchError(() => of(null))).subscribe(l => { if (l) this.lectures.set(l); done(); });
+  }
+  setView(v: SyllabusView) { this.view.set(v); if (v === 'resources') this.loadPanel(); }
 
-    this.allocSvc.list(q).pipe(
-      takeUntilDestroyed(this.dr), catchError(() => of(null))
-    ).subscribe(res => {
-      const allocs: Allocation[] = res?.data ?? [];
-      if (!allocs.length) { this.cards.set([]); this.dataLoading.set(false); return; }
-      this.buildCards(allocs);
+  /* syllabus */
+  toggleExpand(u: TeachingUnit) {
+    this.expanded.update(s => { const n = new Set(s); n.has(u.id) ? n.delete(u.id) : n.add(u.id); return n; });
+  }
+  syncMaster() {
+    const id = this.selectedId(); if (!id) return;
+    this.teaching.syncMaster(id).pipe(takeUntilDestroyed(this.dr)).subscribe({
+      next: r => { this.showToast(r.added ? `${r.added} unit(s) loaded from the approved syllabus.` : 'Already up to date.'); this.loadSubjects(); },
+      error: e => this.showToast(e?.error?.message || 'Could not load the approved syllabus.'),
     });
   }
+  toggleUnit(u: TeachingUnit) {
+    this.syllabus.toggleUnit(u.id).pipe(takeUntilDestroyed(this.dr)).subscribe({
+      next: () => this.loadSubjects(), error: e => this.showToast(e?.error?.message || 'Could not update the unit.'),
+    });
+  }
+  toggleTopic(topicId: number) { this.teaching.toggleTopic(topicId).pipe(takeUntilDestroyed(this.dr)).subscribe({ next: () => this.loadSubjects(), error: e => this.showToast(e?.error?.message || 'Could not update the topic.') }); }
+  addTopic(u: TeachingUnit) {
+    const title = (this.newTopic[u.id] ?? '').trim(); if (!title) return;
+    this.teaching.addTopic(u.id, title).pipe(takeUntilDestroyed(this.dr)).subscribe({
+      next: () => { this.newTopic[u.id] = ''; this.loadSubjects(); }, error: e => this.showToast(e?.error?.message || 'Could not add the topic.'),
+    });
+  }
+  deleteTopic(topicId: number) { this.teaching.deleteTopic(topicId).pipe(takeUntilDestroyed(this.dr)).subscribe({ next: () => this.loadSubjects(), error: e => this.showToast(e?.error?.message || 'Could not remove the topic.') }); }
 
-  private buildCards(allocs: Allocation[]) {
-    const summaryReqs = allocs.map(a =>
-      this.sylSvc.getSummary(a.id).pipe(catchError(() =>
-        of({ success: true, data: { total_units:0, completed_units:0, total_hours:0, completed_hours:0, completion_pct:0 } })
-      ))
-    );
-    const attendReqs = allocs.map(a =>
-      this.attendSvc.summary({ allocation_id: a.id }).pipe(catchError(() => of(null)))
-    );
-    const outcomeReqs = allocs.map(a =>
-      this.sylSvc.getOutcomes(a.course_subject_id).pipe(catchError(() => of({ success: true, data: [] })))
-    );
+  /* modals */
+  openModal(m: Exclude<Modal, null>, plan?: LessonPlan) {
+    this.formError.set('');
+    const today = new Date().toISOString().slice(0, 10);
+    if (m === 'plan') this.planForm = { title: '', planned_date: today, unit_id: null, topic_id: null, objectives: '', planned_minutes: 60 };
+    if (m === 'lecture') this.lectureForm = { lesson_plan_id: plan?.id ?? null, lecture_date: plan?.planned_date ?? today, unit_id: plan?.unit_id ?? null, topic_id: plan?.topic_id ?? null, duration_minutes: plan?.planned_minutes ?? 60, summary: '', complete_topic: false };
+    if (m === 'material') this.materialForm = { name: '', type: 'course_note', unit_id: null, file: null };
+    this.modal.set(m);
+  }
+  closeModal() { this.modal.set(null); }
 
-    forkJoin([...summaryReqs, ...attendReqs, ...outcomeReqs])
-      .pipe(takeUntilDestroyed(this.dr))
-      .subscribe(results => {
-        const n = allocs.length;
-        const summaries = results.slice(0, n) as any[];
-        const attends   = results.slice(n, 2*n) as any[];
-        const outcomes  = results.slice(2*n) as any[];
-
-        const built: SubjectCard[] = allocs.map((a, i) => ({
-          allocation:    a,
-          summary:       summaries[i]?.data ?? { total_units:0, completed_units:0, total_hours:0, completed_hours:0, completion_pct:0 },
-          attendancePct: attends[i]?.data?.percentage ?? null,
-          outcomes:      outcomes[i]?.data ?? [],
-        }));
-        this.cards.set(built);
-        this.dataLoading.set(false);
+  savePlan() {
+    const id = this.selectedId(); const f = this.planForm;
+    if (!id || !f.title.trim() || !f.planned_date) { this.formError.set('Title and date are required.'); return; }
+    this.saving.set(true);
+    this.teaching.createPlan(id, { title: f.title, planned_date: f.planned_date, unit_id: f.unit_id, topic_id: f.topic_id, objectives: f.objectives, planned_minutes: f.planned_minutes })
+      .pipe(takeUntilDestroyed(this.dr)).subscribe({
+        next: () => { this.saving.set(false); this.closeModal(); this.showToast('Lesson plan added.'); this.section.set('planner'); this.loadPanel(); },
+        error: e => { this.saving.set(false); this.formError.set(e?.error?.message || 'Could not save the lesson plan.'); },
       });
   }
-
-  onYearChange(id: string) {
-    this.selectedYearId.set(id);
-    this.currentYearLabel.set(this.academicYears.find(y => String(y.id) === id)?.label ?? '—');
-    this.loadCards(this.facId());
-  }
-
-  onSemChange(id: string) { this.selectedSemId.set(id); this.loadCards(this.facId()); }
-
-  /* ── Open Syllabus popup ── */
-  openSyllabus(card: SubjectCard) {
-    this.syllabusCard.set(card);
-    this.syllabusUnits.set([]);
-    this.syllabusMats.set([]);
-    this.syllabusOpen.set(true);
-    this.syllabusLoading.set(true);
-
-    forkJoin([
-      this.sylSvc.getUnits(card.allocation.id).pipe(catchError(() => of({ success:true, data:[] }))),
-      this.sylSvc.getMaterials(card.allocation.id).pipe(catchError(() => of({ success:true, data:[] }))),
-    ]).pipe(takeUntilDestroyed(this.dr)).subscribe(([u, m]) => {
-      this.syllabusUnits.set((u as any).data ?? []);
-      this.syllabusMats.set((m as any).data ?? []);
-      this.syllabusLoading.set(false);
+  saveLecture() {
+    const id = this.selectedId(); const f = this.lectureForm;
+    if (!id || !f.lecture_date) { this.formError.set('Lecture date is required.'); return; }
+    this.saving.set(true);
+    this.teaching.logLecture(id, { ...f }).pipe(takeUntilDestroyed(this.dr)).subscribe({
+      next: () => { this.saving.set(false); this.closeModal(); this.showToast('Lecture logged.'); this.loadSubjects(); },
+      error: e => { this.saving.set(false); this.formError.set(e?.error?.message || 'Could not log the lecture.'); },
     });
   }
+  cancelPlan(p: LessonPlan) { this.teaching.updatePlan(p.id, { status: 'cancelled' }).pipe(takeUntilDestroyed(this.dr)).subscribe({ next: () => this.loadPanel(), error: e => this.showToast(e?.error?.message || 'Could not cancel the plan.') }); }
+  deletePlan(p: LessonPlan) { this.teaching.deletePlan(p.id).pipe(takeUntilDestroyed(this.dr)).subscribe({ next: () => this.loadPanel(), error: e => this.showToast(e?.error?.message || 'Could not delete the plan.') }); }
 
-  closeSyllabus() { this.syllabusOpen.set(false); this.syllabusCard.set(null); }
-
-  toggleUnit(unit: SyllabusUnit) {
-    this.sylSvc.toggleUnit(unit.id).pipe(
-      takeUntilDestroyed(this.dr), catchError(e => { this.showToast('Failed to toggle unit.'); return of(null); })
-    ).subscribe(res => {
-      if (!res) return;
-      this.syllabusUnits.update(list =>
-        list.map(u => u.id === unit.id ? { ...u, is_completed: u.is_completed ? 0 : 1 } as SyllabusUnit : u)
-      );
-      // Refresh summary on card
-      const card = this.syllabusCard();
-      if (card) {
-        this.sylSvc.getSummary(card.allocation.id).pipe(catchError(() => of(null)))
-          .subscribe(s => {
-            if (!s) return;
-            this.cards.update(list => list.map(c =>
-              c.allocation.id === card.allocation.id ? { ...c, summary: (s as any).data } : c
-            ));
-            this.syllabusCard.update(c => c ? { ...c, summary: (s as any).data } : c);
-          });
-      }
-    });
+  pickFile(ev: Event) {
+    const file = (ev.target as HTMLInputElement).files?.[0] ?? null;
+    this.materialForm.file = file;
+    if (file && !this.materialForm.name.trim()) this.materialForm.name = file.name;
   }
-
-  /* ── Add Material ── */
-  addMaterial() {
-    const name = this.newMaterialName().trim();
-    if (!name) return;
-    const card = this.syllabusCard();
-    if (!card) return;
-    this.addingMaterial.set(true);
-    this.sylSvc.addMaterial(card.allocation.id, {
-      filename: name,
-      material_type: this.newMaterialType(),
-      unit_id: this.newMaterialUnit() || null,
-    }).pipe(switchMap(res => { const file=this.materialFile(); return file ? this.sylSvc.uploadMaterial(res.data.id,file).pipe(map(() => res),catchError(() => { this.showToast('Material created, but the file upload failed. Remove it and try again.'); return of(res); })) : of(res); }), takeUntilDestroyed(this.dr), catchError(e => {
-      this.showToast(e?.error?.message || 'Failed to add material.');
-      this.addingMaterial.set(false);
-      return of(null);
-    })).subscribe(res => {
-      this.addingMaterial.set(false);
-      if (!res) return;
-      this.syllabusMats.update(list => [(res as any).data, ...list]);
-      this.newMaterialName.set('');
-      this.newMaterialUnit.set(null);
-      this.materialFile.set(null);
-    });
-  }
-
-  removeMaterial(mat: StudyMaterial) {
-    this.sylSvc.removeMaterial(mat.id).pipe(
-      takeUntilDestroyed(this.dr), catchError(() => { this.showToast('Failed to remove material.'); return of(null); })
-    ).subscribe(res => {
-      if (res) this.syllabusMats.update(list => list.filter(m => m.id !== mat.id));
-    });
-  }
-
-  /* ── Add Unit popup ── */
-  openAddUnit(card: SubjectCard) {
-    this.addUnitAllocId.set(card.allocation.id);
-    this.addUnitAllocLabel.set(`${card.allocation.subject_code} — ${card.allocation.subject_name}`);
-    this.addUnitTitle.set('');
-    this.addUnitHours.set(0);
-    this.addUnitOutcomeId.set(null);
-    this.addUnitMaterial.set('');
-    this.addUnitError.set('');
-    this.addUnitOutcomes.set(card.outcomes);
-    this.addUnitOpen.set(true);
-  }
-
-  openAddUnitGlobal() {
-    // Opens with first card as default
-    const first = this.cards()[0];
-    if (first) this.openAddUnit(first);
-  }
-
-  closeAddUnit() { this.addUnitOpen.set(false); }
-
-  submitAddUnit() {
-    const title = this.addUnitTitle().trim();
-    if (!title) { this.addUnitError.set('Unit title is required.'); return; }
-    const allocId = this.addUnitAllocId();
-    if (!allocId) return;
-    this.addingUnit.set(true);
-    this.addUnitError.set('');
-
-    this.sylSvc.addUnit(allocId, {
-      title,
-      lecture_hours: this.addUnitHours(),
-      course_outcome_id: this.addUnitOutcomeId() || null,
-    }).pipe(
+  saveMaterial() {
+    const id = this.selectedId(); const f = this.materialForm;
+    if (!id || !f.name.trim()) { this.formError.set('A material name is required.'); return; }
+    this.saving.set(true);
+    this.syllabus.addMaterial(id, { filename: f.name, material_type: f.type, unit_id: f.unit_id }).pipe(
+      switchMap(res => f.file ? this.syllabus.uploadMaterial(res.data.id, f.file).pipe(map(() => res)) : of(res)),
       takeUntilDestroyed(this.dr),
-      catchError(e => {
-        this.addUnitError.set(e?.error?.message || 'Failed to add unit.');
-        this.addingUnit.set(false);
-        return of(null);
-      })
-    ).subscribe(res => {
-      this.addingUnit.set(false);
-      if (!res) return;
-      this.closeAddUnit();
-      // Optionally open syllabus for that card
-      const card = this.cards().find(c => c.allocation.id === allocId);
-      if (card) this.openSyllabus(card);
-      this.showToast('Unit added successfully.');
-      // Refresh summary
-      this.sylSvc.getSummary(allocId).pipe(catchError(() => of(null)))
-        .subscribe(s => {
-          if (!s) return;
-          this.cards.update(list => list.map(c =>
-            c.allocation.id === allocId ? { ...c, summary: (s as any).data } : c
-          ));
-        });
+    ).subscribe({
+      next: () => { this.saving.set(false); this.closeModal(); this.showToast('Material uploaded.'); this.section.set('resources'); this.loadPanel(); },
+      error: e => { this.saving.set(false); this.formError.set(e?.error?.message || 'Could not upload the material.'); },
+    });
+  }
+  removeMaterial(m: StudyMaterial) { this.syllabus.removeMaterial(m.id).pipe(takeUntilDestroyed(this.dr)).subscribe({ next: () => this.loadPanel(), error: e => this.showToast(e?.error?.message || 'Could not remove the material.') }); }
+  downloadMaterial(m: StudyMaterial) {
+    this.teaching.materialBlob(m.id).pipe(takeUntilDestroyed(this.dr)).subscribe({
+      next: blob => this.saveBlob(blob, m.filename), error: () => this.showToast('No file is attached to this material yet.'),
     });
   }
 
-  /* ── Helpers ── */
-  formatPct(v: number | null): string { return v !== null ? `${v.toFixed(1)}%` : '—'; }
-  pctClass(v: number | null): string {
-    if (v === null) return '';
-    return v >= 85 ? 'ms-pct--green' : v >= 75 ? 'ms-pct--yellow' : 'ms-pct--red';
+  /* quick actions */
+  viewTimeline() { this.section.set('planner'); this.loadPanel(); }
+  getReports() { this.section.set('report'); this.loadPanel(); }
+
+  /* downloads: CSV of the syllabus / the progress report */
+  downloadSyllabus() {
+    const o = this.overview(); if (!o) return;
+    const rows = o.units.map(u => [u.master_unit_no ?? '', u.title, u.lecture_hours, this.statusLabel(u.status), `${u.topics_done}/${u.topics_total}`, u.outcome_code ?? '']);
+    this.saveCsv(`${o.subject.subject_code}-syllabus.csv`, ['Unit', 'Title', 'Hours', 'Status', 'Topics done', 'CO'], rows);
   }
-  progressColor(pct: number): string {
-    return pct >= 75 ? '#7c3aed' : pct >= 40 ? '#f59e0b' : '#ef4444';
+  downloadReport() {
+    const r = this.report(); if (!r) return;
+    const d = r.delivery;
+    const rows: (string | number)[][] = [
+      ...r.units.map(u => [u.title, this.statusLabel(u.status), u.lecture_hours, `${u.topics_done}/${u.topics_total}`, u.lectures, u.materials]),
+      [], ['Lectures logged', d.lectures_logged], ['Hours delivered', d.hours_delivered], ['Plans pending', d.plans_planned],
+      ['Plans overdue', d.plans_overdue], ['Attendance sessions', d.attendance_sessions], ['Materials', d.materials], ['Students', d.students],
+    ];
+    this.saveCsv(`${r.subject.subject_code}-progress-report.csv`, ['Unit', 'Status', 'Hours', 'Topics done', 'Lectures', 'Materials'], rows);
+  }
+  download() {
+    if (this.section() === 'report') this.downloadReport(); else this.downloadSyllabus();
+  }
+  private saveCsv(name: string, header: string[], rows: (string | number)[][]) {
+    const esc = (v: string | number) => { const s = String(v ?? ''); return /^[=+\-@]/.test(s) ? `'${s}` : s; };
+    const q = (v: string | number) => `"${esc(v).replace(/"/g, '""')}"`;
+    const csv = [header, ...rows].map(r => r.map(q).join(',')).join('\n');
+    this.saveBlob(new Blob([csv], { type: 'text/csv' }), name);
+  }
+  private saveBlob(blob: Blob, name: string) {
+    const url = URL.createObjectURL(blob); const a = document.createElement('a');
+    a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url);
   }
 
-  prevPage() { if (this.trackerPage() > 1) this.trackerPage.update(p => p - 1); }
-  nextPage() { if (this.trackerPage() < this.trackerTotalPages()) this.trackerPage.update(p => p + 1); }
-  pageRange(): number[] {
-    const total = this.trackerTotalPages(), cur = this.trackerPage(), pages: number[] = [];
-    for (let i = Math.max(1, cur - 2); i <= Math.min(total, cur + 2); i++) pages.push(i);
-    return pages;
-  }
-
-  showToast(msg: string) {
-    this.toastMsg.set(msg);
-    setTimeout(() => { if (this.toastMsg() === msg) this.toastMsg.set(''); }, 4000);
-  }
-
-  exportCSV() {
-    const rows = this.filteredCards();
-    const header = 'Code,Subject,Course,Semester,Section,Batch,Attendance%,Syllabus%,Units Done';
-    const lines = rows.map(c => [
-      c.allocation.subject_code, c.allocation.subject_name,
-      c.allocation.course_name, c.allocation.semester_name,
-      c.allocation.section_name, c.allocation.batch_name ?? '',
-      this.formatPct(c.attendancePct), `${c.summary.completion_pct}%`,
-      `${c.summary.completed_units}/${c.summary.total_units}`
-    ].join(','));
-    const blob = new Blob([header + '\n' + lines.join('\n')], { type: 'text/csv' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'my-subjects.csv';
-    a.click();
-  }
-
-  /* ── Add unit from syllabus popup ── */
-  openAddUnitFromSyllabus() {
-    const card = this.syllabusCard();
-    if (card) this.openAddUnit(card);
-  }
-
-  get syllabusCompletedCount() {
-    return this.syllabusUnits().filter(u => u.is_completed).length;
-  }
-
-  get syllabusTotalHours() {
-    return this.syllabusUnits().reduce((s, u) => s + u.lecture_hours, 0);
-  }
-
-  get syllabusCompletedHours() {
-    return this.syllabusUnits().filter(u => u.is_completed).reduce((s, u) => s + u.lecture_hours, 0);
-  }
-
-  get syllabusComputedPct() {
-    const t = this.syllabusUnits().length;
-    if (!t) return this.syllabusCard()?.summary.completion_pct ?? 0;
-    return Math.round((this.syllabusUnits().filter(u => u.is_completed).length / t) * 100);
-  }
-
-  setMaterialType(v: string) {
-    const allowed = ['course_note','lecture_note','reference','assignment'] as const;
-    if ((allowed as readonly string[]).includes(v)) this.newMaterialType.set(v as typeof allowed[number]);
-  }
+  showToast(msg: string) { this.toast.set(msg); setTimeout(() => { if (this.toast() === msg) this.toast.set(''); }, 4000); }
 }

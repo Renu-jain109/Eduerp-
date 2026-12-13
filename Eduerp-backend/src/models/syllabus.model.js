@@ -126,6 +126,7 @@ async function deleteUnit(unitId, userId) {
     );
     if (!unit) throw fail(404, 'Unit not found.');
     await assertOwnership(conn, unit.allocation_id, userId);
+    if (unit.master_unit_no) throw fail(403, 'Units from the approved master syllabus cannot be deleted.');
 
     // Check no materials reference this unit
     const [mats] = await conn.execute(

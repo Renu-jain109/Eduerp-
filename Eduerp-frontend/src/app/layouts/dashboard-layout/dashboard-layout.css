@@ -1,4 +1,4 @@
-﻿:host { display: block; font-family: var(--font-family, 'Poppins', sans-serif); color: var(--text-primary, #0f172a); }
+:host { display: block; font-family: var(--font-family, 'Poppins', sans-serif); color: var(--text-primary, #0f172a); }
 *, *::before, *::after { box-sizing: border-box; }
 .shell { --sidebar-width: 292px; --header-height: 72px; min-height: 100dvh; background: #f8fafc; }
 .shell.collapsed { --sidebar-width: 76px; }

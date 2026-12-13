@@ -240,3 +240,8 @@ button { font: inherit; }
   .aa-table-wrap { overflow: visible; }
   .aa-table { min-width: 0; }
 }
+
+/* Hero banner artwork: text sits on the light left side, artwork stays on the right. */
+.aa-hero { min-height: 180px; border-color: #e4d9fb; background: linear-gradient(90deg, #f7f2ff 0%, rgba(247, 242, 255, .94) 30%, rgba(247, 242, 255, .55) 46%, rgba(247, 242, 255, 0) 62%), url('/images/admin-images/attendace-analysis-hero-banner.png') right center / cover no-repeat, #efe6ff; box-shadow: 0 6px 22px -10px rgba(109, 40, 217, .28); }
+@media (max-width: 900px) { .aa-hero { background: linear-gradient(90deg, #f7f2ff 0%, rgba(247, 242, 255, .9) 60%, rgba(247, 242, 255, .7) 100%), url('/images/admin-images/attendace-analysis-hero-banner.png') 78% center / cover no-repeat, #efe6ff; } }
+@media print { .aa-hero { background: #f5f0ff; } }

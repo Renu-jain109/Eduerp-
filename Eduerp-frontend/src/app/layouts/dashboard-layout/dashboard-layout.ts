@@ -2,13 +2,14 @@ import { Component, computed, effect, ElementRef, HostListener, inject, signal, 
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { DOCUMENT, DatePipe, NgTemplateOutlet, TitleCasePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Observable, Subject, catchError, distinctUntilChanged, filter, map, of, startWith, switchMap, timer } from 'rxjs';
 import { API_BASE_URL } from '../../core/api-config';
 import { AcademicYearService } from '../../core/services/academic-year.service';
 import { DashboardService, DashboardYear } from '../../core/services/dashboard.service';
 import { AuthService, Role } from '../../core/services/auth.service';
 import { PermissionService } from '../../core/services/permission.service';
+import { TimetableEntry, TimetableService } from '../../core/services/timetable.service';
 import { authGuard } from '../../core/guards/auth.guard';
 
 interface NavItem { label: string; icon: string; path?: string; available?: boolean; }
@@ -95,7 +96,47 @@ const navigation: Record<Role, NavSection[]> = {
   ],
   faculty: [
     { label: 'OVERVIEW', items: [overview] },
-    { label: 'ACADEMICS', items: [{ label: 'My Subjects', icon: 'library_books', path: '/faculty/my-subjects', available: true }, { label: 'My Classes', icon: 'co_present' }, { label: 'Students', icon: 'school', path: '/faculty/students', available: true }, { label: 'Attendance', icon: 'fact_check' }, { label: 'Timetable', icon: 'calendar_month', path: '/faculty/timetable', available: true }, { label: 'Examinations', icon: 'quiz' }, { label: 'Assignments', icon: 'assignment' }, { label: 'Notices', icon: 'campaign', path: '/faculty/notices', available: true }, { label: 'Messages', icon: 'forum', path: '/faculty/messages', available: true }, { label: 'Notifications', icon: 'notifications', path: '/faculty/notifications', available: true }, { label: 'Shared Documents', icon: 'folder', path: '/faculty/shared-documents', available: true }] }
+    {
+      label: 'MY ACADEMICS', items: [
+        { label: 'My Subjects & Syllabus', icon: 'library_books', path: '/faculty/my-subjects', available: true },
+        { label: 'Academic Calendar', icon: 'event' },
+        { label: 'My Classes', icon: 'co_present' },
+        { label: 'My Students', icon: 'school', path: '/faculty/students', available: true },
+        { label: 'My Timetable', icon: 'calendar_month', path: '/faculty/timetable', available: true },
+      ]
+    },
+    {
+      label: 'TEACHING & ASSESSMENT', items: [
+        { label: 'Lesson Planning', icon: 'edit_calendar' },
+        { label: 'Class Attendance', icon: 'fact_check' },
+        { label: 'Examination Duties', icon: 'quiz' },
+        { label: 'Manage Assignments', icon: 'assignment' },
+        { label: 'Teaching Resources', icon: 'menu_book' },
+        { label: 'Internal Assessments', icon: 'rule' },
+        { label: 'Results & Grading', icon: 'grading' },
+      ]
+    },
+    {
+      label: 'STUDENT SERVICES & DUTIES', items: [
+        { label: 'My Mentees', icon: 'diversity_3' },
+        { label: 'Academic Requests', icon: 'contact_support' },
+        { label: 'My Documents', icon: 'folder', path: '/faculty/shared-documents', available: true },
+        { label: 'My Responsibilities', icon: 'assignment_ind' },
+      ]
+    },
+    {
+      label: 'ANALYTICS', items: [
+        { label: 'Student Performance', icon: 'monitoring' },
+        { label: 'My Teaching Workload', icon: 'work_history' },
+      ]
+    },
+    {
+      label: 'COMMUNICATION', items: [
+        { label: 'Notices & Announcements', icon: 'campaign', path: '/faculty/notices', available: true },
+        { label: 'My Notifications', icon: 'notifications', path: '/faculty/notifications', available: true },
+        { label: 'My Messages', icon: 'forum', path: '/faculty/messages', available: true },
+      ]
+    },
   ],
   student: [
     { label: 'OVERVIEW', items: [{ ...overview, icon: 'dashboard', path: '/student/dashboard', available: true }] },
@@ -146,7 +187,7 @@ const navigation: Record<Role, NavSection[]> = {
   selector: 'app-dashboard-layout',
   imports: [NgTemplateOutlet, TitleCasePipe, DatePipe, RouterOutlet, RouterLink, RouterLinkActive],
   templateUrl: './dashboard-layout.html',
-  styleUrl: './dashboard-layout.css'
+  styleUrls: ['./dashboard-layout.css', './faculty-shell.css']
 })
 export class DashboardLayout {
   readonly auth = inject(AuthService);
@@ -157,6 +198,7 @@ export class DashboardLayout {
   private readonly academicYears = inject(AcademicYearService);
   private readonly dashboard = inject(DashboardService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly timetable = inject(TimetableService);
 
   readonly collapsed = signal(false);
   readonly mobileOpen = signal(false);
@@ -184,6 +226,8 @@ export class DashboardLayout {
         section = navigation.admin.find(group => group.items.some(item => item.path === currentUrl));
       } else if (this.role() === 'student') {
         section = navigation.student.find(group => group.items.some(item => item.path === currentUrl));
+      } else if (this.role() === 'faculty') {
+        section = navigation.faculty.find(group => group.items.some(item => item.path === currentUrl));
       }
 
       if (section) this.expandedGroups.update(current => new Set([...current, section!.label]));
@@ -205,7 +249,11 @@ export class DashboardLayout {
       'SYSTEM & SECURITY': 'shield',
       'MY ACADEMICS': 'school',
       'LEARNING & ASSESSMENT': 'menu_book',
-      'STUDENT SERVICES': 'support_agent'
+      'STUDENT SERVICES': 'support_agent',
+      'OVERVIEW': 'space_dashboard',
+      'TEACHING & ASSESSMENT': 'cast_for_education',
+      'STUDENT SERVICES & DUTIES': 'volunteer_activism',
+      'ANALYTICS': 'insights'
     } as Record<string, string>)[label] || 'grid_view';
   }
 
@@ -348,7 +396,7 @@ export class DashboardLayout {
   });
 
   readonly moduleQuery = signal('');
-  readonly searchTerm = computed(() => this.role() === 'admin' ? this.moduleQuery().trim().toLowerCase() : '');
+  readonly searchTerm = computed(() => this.role() === 'admin' || this.role() === 'faculty' ? this.moduleQuery().trim().toLowerCase() : '');
 
   readonly visibleSections = computed(() => {
     const term = this.searchTerm();
@@ -365,11 +413,53 @@ export class DashboardLayout {
 
   @HostListener('document:keydown', ['$event'])
   focusModuleSearch(event: KeyboardEvent): void {
-    if (this.role() !== 'admin' || event.defaultPrevented || !event.ctrlKey || event.key.toLowerCase() !== 'k') return;
+    if ((this.role() !== 'admin' && this.role() !== 'faculty') || event.defaultPrevented || !event.ctrlKey || event.key.toLowerCase() !== 'k') return;
     event.preventDefault();
     if (this.mobile()) this.mobileOpen.set(true);
     else this.collapsed.set(false);
     requestAnimationFrame(() => this.moduleSearch()?.nativeElement.focus());
+  }
+
+  /* Faculty navbar: the faculty member's next timetabled class today (the server scopes /timetable to the signed-in faculty). */
+  private readonly facultyNextClassState = toSignal(
+    toObservable(this.role).pipe(
+      switchMap(role => role !== 'faculty' ? of(null) : timer(0, 300_000).pipe(
+        switchMap(() => this.timetable.list().pipe(
+          map(r => ({ state: 'ready' as const, entries: Array.isArray(r.data) ? r.data : [] })),
+          catchError(() => of({ state: 'error' as const, entries: [] as TimetableEntry[] })),
+          startWith({ state: 'loading' as const, entries: [] as TimetableEntry[] }),
+        )),
+      )),
+    ),
+    { initialValue: null },
+  );
+
+  readonly facultyNextClass = computed<{ title: string; value: string; live: boolean } | null>(() => {
+    const s = this.facultyNextClassState();
+    if (!s) return null;
+    if (s.state === 'loading') return { title: 'Next Class', value: 'Loading…', live: false };
+    if (s.state === 'error') return { title: 'Next Class', value: 'Unavailable', live: false };
+    const now = new Date();
+    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const next = s.entries
+      .filter(e => Number(e.weekday) === now.getDay() && e.status !== 'inactive'
+        && (!e.publication_status || e.publication_status === 'published')
+        && (!e.effective_from || e.effective_from <= day) && (!e.effective_to || e.effective_to >= day)
+        && e.end_time.slice(0, 5) > hm)
+      .sort((a, b) => a.start_time.localeCompare(b.start_time))[0];
+    if (!next) return { title: 'Next Class', value: 'No more classes today', live: false };
+    const [h, m] = next.start_time.split(':').map(Number);
+    const time = `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''} ${h >= 12 ? 'PM' : 'AM'}`;
+    const named = next as TimetableEntry & { subject_code?: string; subject_name?: string };
+    const live = next.start_time.slice(0, 5) <= hm;
+    return { title: live ? 'Class in Progress' : 'Next Class', value: `${named.subject_code || named.subject_name || 'Class'} · ${live ? 'Now' : time}`, live };
+  });
+
+  /* Faculty navbar search filters the sidebar modules; Enter opens the first available match. */
+  facultySearchEnter(): void {
+    const first = this.visibleSections().flatMap(s => s.items).find(i => this.isAvailable(i) && !!i.path);
+    if (first?.path) { void this.router.navigateByUrl(first.path); this.moduleQuery.set(''); }
   }
 
   isAvailable(item: NavItem): boolean {
