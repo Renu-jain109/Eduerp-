@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Component,ElementRef,OnInit,ViewChild,computed,inject,signal } from '@angular/core';
 import { HttpClient,HttpErrorResponse,HttpParams } from '@angular/common/http';
 import { FormBuilder,ReactiveFormsModule,Validators } from '@angular/forms';
-import { catchError,expand,forkJoin,map,of,reduce } from 'rxjs';
+import { Subscription,catchError,expand,forkJoin,map,of,reduce } from 'rxjs';
 import { API_BASE_URL } from '../../core/api-config';
 import { openRecordLink } from '../../core/open-record-link';
 import { Faculty as FacultyRecord,FacultyInput } from '../../core/models/faculty.model';
@@ -13,13 +13,16 @@ import { DesignationService } from '../../core/services/designation.service';
 import { Designation } from '../../core/models/designation.model';
 import { SuccessToastComponent,SuccessToastService } from '../../shared/success-toast';
 import { SubjectAllocationService, Allocation, Choice } from '../../core/services/subject-allocation.service';
+import { FacultyRoster } from '../../core/models/faculty-detail.model';
+import { FacultyRosterPanel } from './faculty-roster-panel';
+import { FacultyActivityPanel } from './faculty-activity-panel';
 
 type LocalChoice={id:number;name:string;status:string};
 type ChoicePage={success:boolean;data:LocalChoice[];pagination:{page:number;totalPages:number}};
 
 @Component({
   selector:'app-faculty',
-  imports:[ReactiveFormsModule,RouterLink,SuccessToastComponent],
+  imports:[ReactiveFormsModule,RouterLink,SuccessToastComponent,FacultyRosterPanel,FacultyActivityPanel],
   templateUrl:'./faculty.html',
   styleUrls:['../academic-structure/academic-structure.css','../academic-structure/academic-cards.css','../admin-directory.css','./faculty.css']
 })
@@ -534,8 +537,27 @@ export class Faculty implements OnInit {
     return map[s] ?? s;
   }
 
+  readonly detailRoster = signal<FacultyRoster|null>(null);
+  readonly detailRosterLoading = signal(false);
+  readonly detailRosterError = signal('');
+  private detailRosterSub?: Subscription;
+
+  /** Loads the real roster (allocations, timetable, duties, mentees) for the faculty shown in the detail dialog. */
+  loadDetailRoster(): void {
+    const item = this.selected();
+    this.detailRosterSub?.unsubscribe();
+    if (!item) return;
+    this.detailRosterLoading.set(true); this.detailRosterError.set('');
+    this.detailRosterSub = this.service.roster(item.id).subscribe({
+      next: r => { this.detailRoster.set(r.data); this.detailRosterLoading.set(false); },
+      error: e => { this.detailRosterError.set(e?.error?.message || 'Could not load the faculty roster.'); this.detailRosterLoading.set(false); }
+    });
+  }
+
   open(item?: FacultyRecord, view = false): void {
     this.selected.set(item ?? null);
+    this.detailRoster.set(null); this.detailRosterError.set('');
+    if (view) this.loadDetailRoster(); else { this.detailRosterSub?.unsubscribe(); this.detailRosterLoading.set(false); }
     this.mode.set(view ? 'view' : item ? 'edit' : 'add');
     this.formError.set('');
     this.dialogTab.set('basic');

@@ -293,3 +293,31 @@
   .dependency-card > span { display: none; }
   .version-history li:not(.builder-empty) { grid-template-columns: auto minmax(0, 1fr); }
 }
+
+/* Hero banner image (1736x295, ratio about 5.9:1) */
+.academic-hero {
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: clamp(150px, 14vw, 210px);
+  padding: 16px 28px;
+  border: 1px solid #e2d8fa;
+  background: #f4ebff url('/images/admin-images/curriculum-management-hero-banner.png') no-repeat right center / cover;
+}
+.academic-hero .hero-copy { position: relative; z-index: 1; max-width: 520px; }
+.academic-hero > button { position: relative; z-index: 1; }
+@media (max-width: 1060px) {
+  .academic-hero {
+    grid-template-columns: minmax(0, 1fr) auto;
+    background-image: linear-gradient(90deg, rgba(248, 244, 255, .96) 0%, rgba(248, 244, 255, .8) 55%, rgba(248, 244, 255, .3) 100%), url('/images/admin-images/curriculum-management-hero-banner.png');
+    background-position: center, 75% center;
+    background-size: cover, cover;
+  }
+}
+@media (max-width: 600px) {
+  .academic-hero {
+    grid-template-columns: 1fr;
+    min-height: 0;
+    padding: 16px;
+    background-image: linear-gradient(rgba(248, 244, 255, .9), rgba(248, 244, 255, .9)), url('/images/admin-images/curriculum-management-hero-banner.png');
+    background-position: center, center;
+  }
+}

@@ -1,1 +1,359 @@
-<p>fee-collection works!</p>
+<nav class="breadcrumb" aria-label="Breadcrumb"><span>Admin Portal</span><span aria-hidden="true">/</span><span>Fees &amp; Finance</span><span aria-hidden="true">/</span><span aria-current="page">Fee Collection</span></nav>
+
+<header class="fr-hero">
+  <div class="fr-hero-main">
+    <span class="fr-hero-icon" aria-hidden="true"><span class="material-symbols-outlined">account_balance_wallet</span></span>
+    <div class="fr-hero-text">
+      <span class="fr-eyebrow">FEES &amp; FINANCE</span>
+      <h1>Fee Collection</h1>
+      <p>Manage student fee payments, dues, collection channels and payment confirmation efficiently.</p>
+    </div>
+  </div>
+  <button type="button" class="primary" (click)="openCollect()" [disabled]="!options()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Collect Payment</button>
+</header>
+
+<app-success-toast></app-success-toast>
+
+@if (error()) {
+<div class="fr-alert" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span class="msg">{{ error() }}</span>
+  <button type="button" (click)="reloadAll()">Retry</button></div>
+}
+
+<section class="stats" aria-label="Fee summary" [attr.aria-busy]="!summary()">
+  <article class="s-violet"><span class="ico material-symbols-outlined" aria-hidden="true">database</span><div><strong>{{ summary() ? compact(summary()!.total_collected) : '–' }}</strong><span>Total Collected</span></div></article>
+  <article class="s-violet"><span class="ico material-symbols-outlined" aria-hidden="true">assignment</span><div><strong>{{ summary() ? compact(summary()!.pending_dues) : '–' }}</strong><span>Pending Dues</span></div></article>
+  <article class="s-green"><span class="ico material-symbols-outlined" aria-hidden="true">sync_alt</span><div><strong>{{ summary() ? num(summary()!.transactions_today) : '–' }}</strong><span>Transactions Today</span></div></article>
+  <article class="s-red"><span class="ico material-symbols-outlined" aria-hidden="true">warning_amber</span><div><strong>{{ summary() ? num(summary()!.overdue_accounts) : '–' }}</strong><span>Overdue Accounts</span></div></article>
+</section>
+
+<div class="tabs" role="tablist" aria-label="Fee collection sections">
+  @for (t of tabs; track t.id) {
+  <button type="button" role="tab" [class.selected]="tab() === t.id" [attr.aria-selected]="tab() === t.id" (click)="setTab(t.id)"><span class="material-symbols-outlined" aria-hidden="true">{{ t.icon }}</span><span class="tab-label">{{ t.label }}</span></button>
+  }
+</div>
+
+<section class="panel" [attr.aria-busy]="loading()">
+  <!-- filter bar -->
+  <form class="toolbar" (submit)="onEnter($event)" role="search">
+    <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search</span>
+      <input type="search" name="q" [placeholder]="tab() === 'log' ? 'Search student, receipt or note...' : tab() === 'dues' ? 'Search student, enrollment ID or fee...' : 'Search student or receipt number...'" [value]="draft().search" (input)="setField('search', $any($event.target).value)"></label>
+    @if (tab() === 'desk' || tab() === 'dues') {
+    <label class="field inline"><span>Program</span><select name="course" (change)="setField('course', $any($event.target).value)"><option value="" [selected]="!draft().course">All Programs</option>@for (p of options()?.programs ?? []; track p.id) {<option [value]="p.id" [selected]="'' + p.id === draft().course">{{ p.name }}</option>}</select></label>
+    }
+    @if (tab() === 'desk' || tab() === 'reconciliation') {
+    <label class="field inline"><span>Collection Mode</span><select name="mode" (change)="setField('mode', $any($event.target).value)"><option value="" [selected]="!draft().mode">All Modes</option>@for (m of modes; track m) {<option [value]="m" [selected]="m === draft().mode">{{ modeLabel(m) }}</option>}</select></label>
+    }
+    @if (tab() !== 'log') {
+    <label class="field inline"><span>Academic Year</span><select name="year" (change)="setField('year', $any($event.target).value)" [disabled]="!options()?.academic_years?.length"><option value="" [selected]="!draft().year">All Years</option>@for (y of options()?.academic_years ?? []; track y.id) {<option [value]="y.id" [selected]="'' + y.id === draft().year">{{ y.name }}</option>}</select></label>
+    }
+    @if (tab() === 'desk') {
+    <label class="field inline"><span>Payment Status</span><select name="st" (change)="setField('status', $any($event.target).value)"><option value="" [selected]="!draft().status">All Statuses</option>@for (s of paymentStatuses; track s.value) {<option [value]="s.value" [selected]="s.value === draft().status">{{ s.label }}</option>}</select></label>
+    }
+    @if (tab() === 'dues') {
+    <label class="field inline"><span>Due Status</span><select name="dst" (change)="setField('status', $any($event.target).value)">@for (s of dueStatuses; track s.value) {<option [value]="s.value" [selected]="s.value === draft().status">{{ s.label }}</option>}</select></label>
+    }
+    @if (tab() === 'reconciliation') {
+    <label class="field inline"><span>Reconciliation</span><select name="rec" (change)="setField('reconciled', $any($event.target).value)"><option value="no" [selected]="draft().reconciled !== 'yes'">Not reconciled</option><option value="yes" [selected]="draft().reconciled === 'yes'">Reconciled</option></select></label>
+    }
+    @if (tab() === 'log') {
+    <label class="field inline"><span>Action</span><select name="act" (change)="setField('action', $any($event.target).value)"><option value="" [selected]="!draft().action">All Actions</option>@for (a of actionOptions; track a) {<option [value]="a" [selected]="a === draft().action">{{ eventMeta(a).title }}</option>}</select></label>
+    }
+    @if (tab() === 'log' || tab() === 'reconciliation') {
+    <label class="field inline"><span>From</span><input type="date" name="from" [value]="draft().from" (change)="setField('from', $any($event.target).value)"></label>
+    <label class="field inline"><span>To</span><input type="date" name="to" [value]="draft().to" (change)="setField('to', $any($event.target).value)"></label>
+    }
+    <button type="submit" class="primary small search-btn"><span class="material-symbols-outlined" aria-hidden="true">filter_alt</span>Apply</button>
+    <button type="button" class="ghost" (click)="reset()"><span class="material-symbols-outlined" aria-hidden="true">refresh</span>Reset</button>
+    @if (tab() === 'desk') {<button type="button" class="ghost" (click)="exportCsv()"><span class="material-symbols-outlined" aria-hidden="true">download</span>Export</button>}
+    @if (tab() === 'dues') {<button type="button" class="ghost" (click)="openDue()" [disabled]="!options()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Add Due</button>}
+  </form>
+
+  <!-- COLLECTION DESK -->
+  @if (tab() === 'desk') {
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th><button type="button" class="th-sort" (click)="toggleSort('student')">Student <span class="material-symbols-outlined" aria-hidden="true">{{ sortIcon('student') }}</span></button></th>
+        <th>Enrollment ID</th>
+        <th><button type="button" class="th-sort" (click)="toggleSort('program')">Program <span class="material-symbols-outlined" aria-hidden="true">{{ sortIcon('program') }}</span></button></th>
+        <th><button type="button" class="th-sort" (click)="toggleSort('amount')">Amount Paid <span class="material-symbols-outlined" aria-hidden="true">{{ sortIcon('amount') }}</span></button></th>
+        <th><button type="button" class="th-sort" (click)="toggleSort('mode')">Payment Mode <span class="material-symbols-outlined" aria-hidden="true">{{ sortIcon('mode') }}</span></button></th>
+        <th><button type="button" class="th-sort" (click)="toggleSort('paid_on')">Paid On <span class="material-symbols-outlined" aria-hidden="true">{{ sortIcon('paid_on') }}</span></button></th>
+        <th>Receipt No.</th><th>Status</th><th class="c-act">Actions</th>
+      </tr></thead>
+      <tbody>
+        @if (loading() && !payments().length) { @for (n of [1,2,3]; track n) {<tr class="skeleton"><td colspan="9"><span></span></td></tr>} }
+        @for (r of payments(); track r.id) {
+        <tr [class.is-reversed]="r.status === 'reversed'">
+          <td data-label="Student"><span class="person"><span class="avatar sq" [style.background]="avatarColor(r.student_id)" aria-hidden="true">{{ initials(r.student_name) }}</span><span><strong>{{ r.student_name }}</strong><small>{{ r.semester_name }}</small></span></span></td>
+          <td data-label="Enrollment ID" class="nowrap">{{ r.enrollment_id }}</td>
+          <td data-label="Program">{{ r.course_name }}</td>
+          <td data-label="Amount Paid" class="amount">{{ inr(r.amount) }}</td>
+          <td data-label="Payment Mode"><span class="mode-chip"><span class="material-symbols-outlined" aria-hidden="true">{{ modeIcon(r.mode) }}</span>{{ modeLabel(r.mode) }}</span></td>
+          <td data-label="Paid On">{{ fmtStamp(r.paid_at) }}</td>
+          <td data-label="Receipt No."><span class="receipt-chip">{{ r.receipt_no || 'No receipt' }}</span></td>
+          <td data-label="Status"><span class="status pay-{{ r.effective_status }}"><span class="dot"></span>{{ paymentLabel(r.effective_status) }}</span></td>
+          <td class="c-act"><span class="actions">
+            <button type="button" class="icon-btn" (click)="openView(r)" [attr.aria-label]="'View ' + r.receipt_no" title="View receipt"><span class="material-symbols-outlined">visibility</span></button>
+            <button type="button" class="icon-btn" (click)="openEdit(r)" [disabled]="r.status !== 'received' || r.reconciled" [attr.aria-label]="'Edit ' + r.receipt_no" title="Edit reference or note"><span class="material-symbols-outlined">edit</span></button>
+            <span class="more"><button type="button" class="icon-btn" (click)="toggleMenu($event, r.id)" [attr.aria-expanded]="menuFor() === r.id" aria-haspopup="menu" [attr.aria-label]="'More actions for ' + r.receipt_no"><span class="material-symbols-outlined">more_vert</span></button>
+              @if (menuFor() === r.id) {<span class="menu" role="menu">
+                <button type="button" role="menuitem" (click)="openView(r)"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>View receipt</button>
+                @if (r.status === 'received') {
+                  <button type="button" role="menuitem" (click)="reconcile(!r.reconciled, [r.id])"><span class="material-symbols-outlined" aria-hidden="true">{{ r.reconciled ? 'pending' : 'task_alt' }}</span>{{ r.reconciled ? 'Mark not reconciled' : 'Mark reconciled' }}</button>
+                  <button type="button" role="menuitem" class="warn" [disabled]="r.reconciled" (click)="askReverse(r)"><span class="material-symbols-outlined" aria-hidden="true">undo</span>Reverse payment</button>
+                }
+              </span>}</span>
+          </span></td>
+        </tr>
+        } @empty { @if (!loading()) {<tr class="empty"><td colspan="9"><span class="material-symbols-outlined" aria-hidden="true">payments</span><strong>{{ error() ? 'Payments could not be loaded' : (hasFilters() ? 'No payments match your filters' : 'No payments collected yet') }}</strong></td></tr>} }
+      </tbody>
+    </table>
+  </div>
+  }
+
+  <!-- PENDING DUES -->
+  @if (tab() === 'dues') {
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th><button type="button" class="th-sort" (click)="toggleSort('student')">Student <span class="material-symbols-outlined" aria-hidden="true">{{ sortIcon('student') }}</span></button></th>
+        <th>Enrollment ID</th>
+        <th><button type="button" class="th-sort" (click)="toggleSort('program')">Program <span class="material-symbols-outlined" aria-hidden="true">{{ sortIcon('program') }}</span></button></th>
+        <th>Fee</th>
+        <th><button type="button" class="th-sort" (click)="toggleSort('due_date')">Due Date <span class="material-symbols-outlined" aria-hidden="true">{{ sortIcon('due_date') }}</span></button></th>
+        <th><button type="button" class="th-sort" (click)="toggleSort('amount')">Amount <span class="material-symbols-outlined" aria-hidden="true">{{ sortIcon('amount') }}</span></button></th>
+        <th>Paid</th>
+        <th><button type="button" class="th-sort" (click)="toggleSort('balance')">Balance <span class="material-symbols-outlined" aria-hidden="true">{{ sortIcon('balance') }}</span></button></th>
+        <th>Status</th><th class="c-act">Actions</th>
+      </tr></thead>
+      <tbody>
+        @if (loading() && !dues().length) { @for (n of [1,2,3]; track n) {<tr class="skeleton"><td colspan="10"><span></span></td></tr>} }
+        @for (d of dues(); track d.id) {
+        <tr>
+          <td data-label="Student"><span class="person"><span class="avatar sq" [style.background]="avatarColor(d.student_id)" aria-hidden="true">{{ initials(d.student_name) }}</span><span><strong>{{ d.student_name }}</strong><small>{{ d.semester_name }}</small></span></span></td>
+          <td data-label="Enrollment ID" class="nowrap">{{ d.enrollment_id }}</td>
+          <td data-label="Program">{{ d.course_name }}</td>
+          <td data-label="Fee" class="fee-cell">{{ d.title }}<small class="sub">AY {{ d.academic_year_name }}</small></td>
+          <td data-label="Due Date" class="nowrap">{{ fmtDate(d.due_date) }}</td>
+          <td data-label="Amount" class="amount">{{ inr(d.amount) }}</td>
+          <td data-label="Paid" class="amount">{{ inr(d.amount_paid) }}</td>
+          <td data-label="Balance" class="amount" [class.late]="d.state === 'overdue'">{{ inr(d.balance) }}</td>
+          <td data-label="Status"><span class="status due-{{ d.state }}"><span class="dot"></span>{{ dueLabel(d.state) }}@if (d.days_overdue) { · {{ d.days_overdue }}d }</span></td>
+          <td class="c-act"><span class="actions">
+            @if (d.status === 'open' && d.balance > 0) {<button type="button" class="btn solid" (click)="openCollect(d)"><span class="material-symbols-outlined" aria-hidden="true">payments</span>Collect</button>}
+            <button type="button" class="icon-btn" (click)="openDue(d)" [disabled]="d.status !== 'open'" [attr.aria-label]="'Edit ' + d.title" title="Edit due"><span class="material-symbols-outlined">edit</span></button>
+            <span class="more"><button type="button" class="icon-btn" (click)="toggleMenu($event, d.id)" [attr.aria-expanded]="menuFor() === d.id" aria-haspopup="menu" [attr.aria-label]="'More actions for ' + d.title"><span class="material-symbols-outlined">more_vert</span></button>
+              @if (menuFor() === d.id) {<span class="menu" role="menu">
+                <button type="button" role="menuitem" class="warn" [disabled]="d.status !== 'open' || d.amount_paid > 0" (click)="askCancelDue(d)"><span class="material-symbols-outlined" aria-hidden="true">cancel</span>Cancel due</button>
+              </span>}</span>
+          </span></td>
+        </tr>
+        } @empty { @if (!loading()) {<tr class="empty"><td colspan="10"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span><strong>{{ error() ? 'Dues could not be loaded' : (hasFilters() ? 'No dues match your filters' : 'No pending dues') }}</strong></td></tr>} }
+      </tbody>
+    </table>
+  </div>
+  }
+
+  <!-- PAYMENT LOG -->
+  @if (tab() === 'log') {
+  <ol class="feed">
+    @for (e of events(); track e.id) {
+    <li><span class="feed-ico tone-{{ eventMeta(e.action).tone }} material-symbols-outlined" aria-hidden="true">{{ eventMeta(e.action).icon }}</span>
+      <div class="feed-body"><strong>{{ eventMeta(e.action).title }}@if (e.amount !== null) { · {{ inr(e.amount) }} }</strong><p>{{ e.student_name }} · {{ e.enrollment_id }}@if (e.receipt_no) { · {{ e.receipt_no }} } · {{ e.description }}</p></div>
+      <div class="feed-when">{{ fmtStamp(e.created_at) }}<small>by {{ e.performer_name || 'System' }}</small></div></li>
+    } @empty { @if (!loading()) {<li class="empty-row"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>No activity recorded yet.</li>} }
+  </ol>
+  }
+
+  <!-- RECONCILIATION -->
+  @if (tab() === 'reconciliation') {
+  @if (recon(); as r) {
+  <div class="recon-tiles" aria-label="Reconciliation by mode">
+    <article class="rtile total"><span>All modes</span><strong>{{ inr(r.totals.received) }}</strong><small>{{ r.totals.unmatched }} of {{ r.totals.payments }} payments not reconciled · {{ inr(r.totals.pending) }} to match</small></article>
+    @for (m of r.modes; track m.mode) {<article class="rtile"><span><span class="material-symbols-outlined" aria-hidden="true">{{ modeIcon(m.mode) }}</span>{{ modeLabel(m.mode) }}</span><strong>{{ inr(m.received) }}</strong><small>{{ m.unmatched }} of {{ m.payments }} not reconciled · {{ inr(m.pending) }} to match</small></article>}
+  </div>
+  }
+  @if (selectedIds().length) {
+  <div class="bulk" role="group" aria-label="Bulk actions"><strong>{{ selectedIds().length }} selected</strong>
+    @if (applied().reconciled !== 'yes') {<button type="button" class="ghost" [disabled]="saving()" (click)="reconcile(true)"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span>Mark reconciled</button>}
+    @else {<button type="button" class="ghost" [disabled]="saving()" (click)="reconcile(false)"><span class="material-symbols-outlined" aria-hidden="true">pending</span>Mark not reconciled</button>}
+    <button type="button" class="link" (click)="selectedIds.set([])">Clear selection</button></div>
+  }
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th class="c-chk"><input type="checkbox" [checked]="allSelected()" (change)="toggleAll()" aria-label="Select all on this page"></th>
+        <th>Student</th><th>Receipt No.</th><th>Mode</th><th>Reference No.</th>
+        <th><button type="button" class="th-sort" (click)="toggleSort('amount')">Amount <span class="material-symbols-outlined" aria-hidden="true">{{ sortIcon('amount') }}</span></button></th>
+        <th>Paid On</th><th>Reconciled</th>
+      </tr></thead>
+      <tbody>
+        @if (loading() && !payments().length) { @for (n of [1,2,3]; track n) {<tr class="skeleton"><td colspan="8"><span></span></td></tr>} }
+        @for (r of payments(); track r.id) {
+        <tr [class.is-selected]="selectedIds().includes(r.id)">
+          <td class="c-chk"><input type="checkbox" [checked]="selectedIds().includes(r.id)" (change)="toggleRow(r.id)" [attr.aria-label]="'Select ' + r.receipt_no"></td>
+          <td data-label="Student"><span class="person"><span class="avatar sq" [style.background]="avatarColor(r.student_id)" aria-hidden="true">{{ initials(r.student_name) }}</span><span><strong>{{ r.student_name }}</strong><small>{{ r.enrollment_id }}</small></span></span></td>
+          <td data-label="Receipt No."><span class="receipt-chip">{{ r.receipt_no }}</span></td>
+          <td data-label="Mode"><span class="mode-chip"><span class="material-symbols-outlined" aria-hidden="true">{{ modeIcon(r.mode) }}</span>{{ modeLabel(r.mode) }}</span></td>
+          <td data-label="Reference No." class="nowrap">{{ r.reference_no || '—' }}</td>
+          <td data-label="Amount" class="amount">{{ inr(r.amount) }}</td>
+          <td data-label="Paid On">{{ fmtStamp(r.paid_at) }}</td>
+          <td data-label="Reconciled"><span class="status" [class.pay-paid]="r.reconciled" [class.due-pending]="!r.reconciled"><span class="dot"></span>{{ r.reconciled ? 'Matched ' + fmtDate((r.reconciled_at || '').slice(0, 10)) : 'Not matched' }}</span></td>
+        </tr>
+        } @empty { @if (!loading()) {<tr class="empty"><td colspan="8"><span class="material-symbols-outlined" aria-hidden="true">sync_alt</span><strong>{{ applied().reconciled === 'yes' ? 'No reconciled payments in this view' : 'Everything in this view is reconciled' }}</strong></td></tr>} }
+      </tbody>
+    </table>
+  </div>
+  }
+
+  <footer class="pager"><span>{{ rangeText() }}</span>
+    <nav aria-label="Pagination">
+      <button type="button" class="pg" [disabled]="pagination().page === 1" (click)="go(pagination().page - 1)" aria-label="Previous page"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+      @for (p of pageNumbers(); track p) {<button type="button" class="pg" [class.current]="p === pagination().page" [attr.aria-current]="p === pagination().page ? 'page' : null" (click)="go(p)">{{ p }}</button>}
+      <button type="button" class="pg" [disabled]="pagination().page >= pagination().totalPages" (click)="go(pagination().page + 1)" aria-label="Next page"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+    </nav>
+  </footer>
+</section>
+
+<!-- Collect payment -->
+<dialog #collectDialog class="dlg erp-record-editor" aria-labelledby="fc-collect-title">
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">payments</span>
+    <div><h2 id="fc-collect-title">Collect Payment</h2><p>Record a fee payment against a student's due</p></div>
+    <button type="button" aria-label="Close" (click)="close(collectDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <form [formGroup]="collectForm" (ngSubmit)="saveCollect()">
+    <div class="dlg-body">
+      <label class="full" for="fc-find"><span class="erp-field-label">Find student</span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">search</span><input id="fc-find" type="search" placeholder="Type a name or enrollment ID" (input)="findPayers($any($event.target).value)" autocomplete="off"></span></label>
+      <label class="full" for="fc-student"><span class="erp-field-label">Student <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">school</span>
+        <select id="fc-student" formControlName="student_id" (change)="onPayerPicked($any($event.target).value)"><option value="">{{ payerChoices().length ? 'Select a student' : 'No student has a pending due' }}</option>@for (s of payerChoices(); track s.id) {<option [value]="s.id">{{ s.name }} · {{ s.enrollment_id }} · owes {{ inr(s.outstanding) }}</option>}</select></span>
+        <span class="hint">Only students with a pending due are listed.</span></label>
+      <label class="full" for="fc-due"><span class="erp-field-label">Fee due <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">receipt</span>
+        <select id="fc-due" formControlName="due_id" (change)="onDuePicked($any($event.target).value)"><option value="">{{ dueChoices().length ? 'Select the due' : 'Select a student first' }}</option>@for (d of dueChoices(); track d.id) {<option [value]="d.id">{{ d.title }} · balance {{ inr(d.balance) }} · due {{ fmtDate(d.due_date) }}</option>}</select></span></label>
+      @if (collectDue(); as due) {<p class="due-strip full"><span><b>{{ inr(due.amount) }}</b> total</span><span><b>{{ inr(due.amount_paid) }}</b> paid</span><span class="left"><b>{{ inr(due.balance) }}</b> balance</span>@if (due.state === 'overdue') {<span class="late">Overdue by {{ due.days_overdue }} day{{ due.days_overdue === 1 ? '' : 's' }}</span>}</p>}
+      <label for="fc-amount"><span class="erp-field-label">Amount (₹) <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">currency_rupee</span><input id="fc-amount" type="number" min="0.01" step="0.01" formControlName="amount" placeholder="0.00"></span>
+        @if (collectDue()) {<button type="button" class="link small" (click)="payFull()">Pay full balance ({{ inr(balanceLeft()) }})</button>}
+        @if (collectForm.controls.amount.touched && collectForm.controls.amount.invalid) {<span class="error">Enter an amount greater than zero.</span>}</label>
+      <label for="fc-mode"><span class="erp-field-label">Payment mode <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">account_balance_wallet</span>
+        <select id="fc-mode" formControlName="mode" (change)="onModePicked($any($event.target).value)">@for (m of modes; track m) {<option [value]="m">{{ modeLabel(m) }}</option>}</select></span></label>
+      <label for="fc-ref"><span class="erp-field-label">{{ needsReference() ? 'Reference no.' : 'Reference no. (optional)' }} @if (needsReference()) {<span class="erp-required" aria-hidden="true">*</span>}</span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">tag</span><input id="fc-ref" formControlName="reference_no" maxlength="80" [placeholder]="needsReference() ? 'UPI / transaction / cheque number' : 'Not needed for cash'"></span></label>
+      <label for="fc-paid"><span class="erp-field-label">Paid on <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">event</span><input id="fc-paid" type="datetime-local" formControlName="paid_at"></span></label>
+      <label class="full" for="fc-note"><span class="erp-optional-label"><span>Note</span><span class="erp-optional">Optional</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">notes</span><textarea id="fc-note" rows="2" maxlength="500" formControlName="note"></textarea></span></label>
+      @if (formError()) {<p class="error-box full" role="alert">{{ formError() }}</p>}
+    </div>
+    <div class="dialog-actions"><button type="button" (click)="close(collectDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Cancel</span></button><button type="submit" [disabled]="saving()"><span class="material-symbols-outlined" aria-hidden="true">check</span><span>{{ saving() ? 'Saving...' : 'Collect Payment' }}</span></button></div>
+  </form>
+</dialog>
+
+<!-- Add or edit due -->
+<dialog #dueDialog class="dlg erp-record-editor" aria-labelledby="fc-due-title">
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">assignment_late</span>
+    <div><h2 id="fc-due-title">{{ editingDue() ? 'Edit due' : 'Add Due' }}</h2><p>{{ editingDue() ? editingDue()!.student_name + ' · ' + editingDue()!.enrollment_id : 'Raise a fee due for a student' }}</p></div>
+    <button type="button" aria-label="Close" (click)="close(dueDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <form [formGroup]="dueForm" (ngSubmit)="saveDue()">
+    <div class="dlg-body">
+      @if (!editingDue()) {
+      <label class="full" for="fd-find"><span class="erp-field-label">Find student</span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">search</span><input id="fd-find" type="search" placeholder="Type a name or enrollment ID" (input)="findDueStudents($any($event.target).value)" autocomplete="off"></span></label>
+      <label class="full" for="fd-student"><span class="erp-field-label">Student <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">school</span>
+        <select id="fd-student" formControlName="student_id" (change)="onDueStudentPicked($any($event.target).value)"><option value="">{{ dueStudents().length ? 'Select a student' : 'No eligible students found' }}</option>@for (s of dueStudents(); track s.id) {<option [value]="s.id">{{ s.name }} · {{ s.enrollment_id }} · {{ s.course_name }}</option>}</select></span>
+        <span class="hint">Only enrolled, active students are listed.</span></label>
+      }
+      @if (!editingDue()) {
+        <label class="full" for="fd-structure"><span class="erp-field-label">Fee structure (optional)</span>
+          <select id="fd-structure" [value]="selectedStructure" (change)="chooseStructure($any($event.target).value)"><option value="">Manual due</option>@for (structure of dueStructures(); track structure.id) {<option [value]="structure.id">{{ structure.name }} · {{ structure.course_name || 'All programs' }} · {{ inr(structure.amount) }}</option>}</select>
+          <span class="hint">The applicable current amount is confirmed by the server when the due is created.</span>
+        </label>
+      }
+      <label class="full" for="fd-title"><span class="erp-field-label">Fee <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">receipt</span><input id="fd-title" formControlName="title" maxlength="150" placeholder="e.g. Semester 3 Tuition Fee" [readOnly]="!!selectedStructure && !editingDue()"></span>
+        @if (dueForm.controls.title.touched && dueForm.controls.title.invalid) {<span class="error">Enter a fee name of 2 to 150 characters.</span>}</label>
+      <label for="fd-amount"><span class="erp-field-label">Amount (₹) <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">currency_rupee</span><input id="fd-amount" type="number" min="0.01" step="0.01" formControlName="amount" placeholder="0.00" [readOnly]="!!selectedStructure && !editingDue()"></span>
+        @if (dueForm.controls.amount.touched && dueForm.controls.amount.invalid) {<span class="error">Enter an amount greater than zero.</span>}</label>
+      <label for="fd-date"><span class="erp-field-label">Due date <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">event</span><input id="fd-date" type="date" formControlName="due_date"></span>
+        @if (dueForm.controls.due_date.touched && dueForm.controls.due_date.invalid) {<span class="error">Due date is required.</span>}</label>
+      <label class="full" for="fd-year"><span class="erp-field-label">Academic Year</span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">calendar_month</span>
+        <select id="fd-year" formControlName="academic_year_id" [attr.disabled]="editingDue() ? '' : null"><option value="">Student's year</option>@for (y of options()?.academic_years ?? []; track y.id) {<option [value]="y.id">{{ y.name }}</option>}</select></span></label>
+      <label class="full" for="fd-note"><span class="erp-optional-label"><span>Note</span><span class="erp-optional">Optional</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">notes</span><textarea id="fd-note" rows="2" maxlength="500" formControlName="note"></textarea></span></label>
+      @if (formError()) {<p class="error-box full" role="alert">{{ formError() }}</p>}
+    </div>
+    <div class="dialog-actions"><button type="button" (click)="close(dueDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Cancel</span></button><button type="submit" [disabled]="saving()"><span class="material-symbols-outlined" aria-hidden="true">check</span><span>{{ saving() ? 'Saving...' : editingDue() ? 'Save Changes' : 'Add Due' }}</span></button></div>
+  </form>
+</dialog>
+
+<!-- Receipt -->
+<dialog #viewDialog class="dlg erp-record-editor" aria-labelledby="fc-view-title">
+  @if (detail(); as d) {
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">receipt_long</span>
+    <div><h2 id="fc-view-title">{{ d.receipt_no }}</h2><p>{{ d.student_name }} · {{ d.enrollment_id }}</p></div>
+    <button type="button" aria-label="Close" (click)="close(viewDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <div class="dlg-body details">
+    <p><span>Amount paid</span><b class="big">{{ inr(d.amount) }}</b></p>
+    <p><span>Status</span><span class="status pay-{{ d.effective_status }}"><span class="dot"></span>{{ paymentLabel(d.effective_status) }}</span></p>
+    <p><span>Fee</span><b>{{ d.due_title }}</b></p>
+    <p><span>Program</span><b>{{ d.course_name }} · {{ d.semester_name }}</b></p>
+    <p><span>Payment mode</span><span class="mode-chip"><span class="material-symbols-outlined" aria-hidden="true">{{ modeIcon(d.mode) }}</span>{{ modeLabel(d.mode) }}</span></p>
+    <p><span>Reference no.</span><b>{{ d.reference_no || '—' }}</b></p>
+    <p><span>Paid on</span><b>{{ fmtStamp(d.paid_at) }}</b></p>
+    <p><span>Reconciliation</span><b>{{ d.reconciled ? 'Matched on ' + fmtDate((d.reconciled_at || '').slice(0, 10)) : 'Not matched yet' }}</b></p>
+    <p><span>Due total</span><b>{{ inr(d.due_amount) }}</b></p>
+    <p><span>Balance after payments</span><b [class.late]="d.due_balance > 0">{{ inr(d.due_balance) }}</b></p>
+    @if (d.note) {<p class="full"><span>Note</span><b>{{ d.note }}</b></p>}
+    @if (d.status === 'reversed' || d.status === 'refunded') {<p class="full"><span>{{ d.status === 'refunded' ? 'Refunded' : 'Reversed' }} on {{ fmtStamp(d.reversed_at) }}</span><b>{{ d.reversal_reason }}</b></p>}
+    <div class="full sub-head"><h3>Payments against this due ({{ d.history.length }})</h3></div>
+    <ul class="mini full">@for (h of d.history; track h.id) {<li [class.current]="h.id === d.id"><span class="mode-chip"><span class="material-symbols-outlined" aria-hidden="true">{{ modeIcon(h.mode) }}</span></span><div><strong>{{ h.receipt_no || 'No receipt' }} · {{ inr(h.amount) }}</strong><small>{{ fmtStamp(h.paid_at) }}</small></div><span class="status" [class.pay-paid]="h.status === 'received'" [class.pay-reversed]="h.status !== 'received'"><span class="dot"></span>{{ h.status === 'received' ? 'Received' : h.status === 'refunded' ? 'Refunded' : h.status === 'failed' ? 'Failed' : 'Reversed' }}</span></li>}</ul>
+  </div>
+  <div class="dialog-actions">
+    @if (d.status === 'received') {
+      <button type="button" [disabled]="d.reconciled" (click)="close(viewDialog); openEdit(d)"><span class="material-symbols-outlined" aria-hidden="true">edit</span><span>Edit</span></button>
+      <button type="button" class="danger-outline" [disabled]="d.reconciled" (click)="close(viewDialog); askReverse(d)"><span class="material-symbols-outlined" aria-hidden="true">undo</span><span>Reverse</span></button>
+    }
+    <button type="button" class="solid" (click)="close(viewDialog)"><span>Close</span></button>
+  </div>
+  } @else {
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">receipt_long</span><div><h2 id="fc-view-title">Receipt</h2><p>{{ detailLoading() ? 'Loading…' : 'Payment details' }}</p></div>
+    <button type="button" aria-label="Close" (click)="close(viewDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <div class="dlg-body one"><p class="plain">{{ detailLoading() ? 'Loading the receipt…' : formError() || 'Nothing to show.' }}</p></div>
+  }
+</dialog>
+
+<!-- Edit payment -->
+<dialog #editDialog class="dlg small erp-record-editor" aria-labelledby="fc-edit-title">
+  @if (editingPayment(); as p) {
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">edit</span>
+    <div><h2 id="fc-edit-title">Edit {{ p.receipt_no }}</h2><p>Amount and mode are fixed. Reverse the payment to change them.</p></div>
+    <button type="button" aria-label="Close" (click)="close(editDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <form [formGroup]="editForm" (ngSubmit)="saveEdit()">
+    <div class="dlg-body one">
+      <label for="fe-ref"><span class="erp-field-label">Reference no.</span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">tag</span><input id="fe-ref" formControlName="reference_no" maxlength="80"></span></label>
+      <label for="fe-note"><span class="erp-optional-label"><span>Note</span><span class="erp-optional">Optional</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">notes</span><textarea id="fe-note" rows="3" maxlength="500" formControlName="note"></textarea></span></label>
+      @if (formError()) {<p class="error-box" role="alert">{{ formError() }}</p>}
+    </div>
+    <div class="dialog-actions"><button type="button" (click)="close(editDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Cancel</span></button><button type="submit" [disabled]="saving()"><span class="material-symbols-outlined" aria-hidden="true">check</span><span>{{ saving() ? 'Saving...' : 'Save Changes' }}</span></button></div>
+  </form>
+  }
+</dialog>
+
+<!-- Reverse payment -->
+<dialog #reverseDialog class="dlg small erp-record-editor" aria-labelledby="fc-rev-title">
+  @if (reversing(); as p) {
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">undo</span>
+    <div><h2 id="fc-rev-title">Reverse payment?</h2><p>{{ p.receipt_no }} · {{ inr(p.amount) }} · {{ p.student_name }}</p></div>
+    <button type="button" aria-label="Close" (click)="close(reverseDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <div class="dlg-body one">
+    <p class="plain">The payment is marked as reversed and the amount returns to the student's pending due. The receipt stays in the log.</p>
+    <label for="fr-reason"><span class="erp-field-label">Reason <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">notes</span><textarea id="fr-reason" rows="3" maxlength="200" [value]="reasonText()" (input)="reasonText.set($any($event.target).value)" placeholder="e.g. Entered twice"></textarea></span></label>
+    @if (formError()) {<p class="error-box" role="alert">{{ formError() }}</p>}
+  </div>
+  <div class="dialog-actions"><button type="button" (click)="close(reverseDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Back</span></button><button type="button" class="solid danger-solid" [disabled]="saving()" (click)="runReverse()"><span>{{ saving() ? 'Saving...' : 'Reverse payment' }}</span></button></div>
+  }
+</dialog>
+
+<!-- Cancel due -->
+<dialog #cancelDialog class="dlg small erp-record-editor" aria-labelledby="fc-cancel-title">
+  @if (cancelling(); as d) {
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">cancel</span>
+    <div><h2 id="fc-cancel-title">Cancel this due?</h2><p>{{ d.title }} · {{ inr(d.amount) }} · {{ d.student_name }}</p></div>
+    <button type="button" aria-label="Close" (click)="close(cancelDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <div class="dlg-body one"><p class="plain">The due is cancelled and no longer counts as pending. It stays in the log. Only dues with nothing collected can be cancelled.</p>
+    @if (formError()) {<p class="error-box" role="alert">{{ formError() }}</p>}</div>
+  <div class="dialog-actions"><button type="button" (click)="close(cancelDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Back</span></button><button type="button" class="solid danger-solid" [disabled]="saving()" (click)="runCancelDue()"><span>{{ saving() ? 'Saving...' : 'Cancel due' }}</span></button></div>
+  }
+</dialog>

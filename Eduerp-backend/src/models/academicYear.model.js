@@ -81,6 +81,8 @@ async function update(id, data) {
     const end = data.end_date === undefined ? target[0].end_date : data.end_date;
     if (new Date(end) <= new Date(start)) throw Object.assign(new Error('End date must be after start date.'), { status: 400 });
     if (data.name !== undefined || data.start_date !== undefined || data.end_date !== undefined) validateYearNameDates(data.name ?? target[0].name, start, end);
+    // A year cannot shrink past the odd/even terms it already has (only checked when its dates change).
+    if (data.start_date !== undefined || data.end_date !== undefined) await calendarModel.assertTermsInside(connection, id, start, end);
     // If status is being set to inactive, clear current flag for this record
     if (data.status && data.status === 'inactive') {
       await connection.execute('SELECT id FROM academic_years WHERE id = ? FOR UPDATE', [id]);
@@ -140,26 +142,9 @@ async function archive(id) {
   } catch (err) { await connection.rollback(); throw err; } finally { connection.release(); }
 }
 
-async function calendarWorkingDays(years) {
-  if (!years.length) return new Map();
-  const [tables] = await db.execute("SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (?, ?)", ['academic_year_calendars', 'academic_year_calendar_days']);
-  if (tables.length !== 2) return new Map();
-  const ids = years.map(year => year.id);
-  const placeholders = ids.map(() => '?').join(', ');
-  const [rows] = await db.execute(`SELECT y.id, c.working_days_complete, DATEDIFF(y.end_date, y.start_date) + 1 AS expected, COUNT(d.calendar_date) AS classified, COALESCE(SUM(d.is_working), 0) AS working FROM academic_years y JOIN academic_year_calendars c ON c.academic_year_id = y.id LEFT JOIN academic_year_calendar_days d ON d.academic_year_id = y.id AND d.calendar_date BETWEEN y.start_date AND y.end_date WHERE y.id IN (${placeholders}) GROUP BY y.id, c.working_days_complete, y.start_date, y.end_date`, ids);
-  return new Map(rows.filter(row => row.working_days_complete && Number(row.classified) === Number(row.expected)).map(row => [String(row.id), Number(row.working)]));
-}
-async function getCalendar(id) {
-  const year = await getById(id);
-  if (!year) throw Object.assign(new Error('Academic year not found.'), { status: 404 });
-  const [tables] = await db.execute("SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (?, ?, ?)", ['academic_year_calendars', 'academic_year_milestones', 'academic_year_calendar_days']);
-  if (tables.length !== 3) return { available: false, description: null, milestones: [], working_days: null };
-  const [[calendarRows], [milestones], [dayRows]] = await Promise.all([
-    db.execute('SELECT description, working_days_complete FROM academic_year_calendars WHERE academic_year_id = ?', [id]),
-    db.execute("SELECT term, DATE_FORMAT(start_date, '%Y-%m-%d') AS start_date, DATE_FORMAT(end_date, '%Y-%m-%d') AS end_date FROM academic_year_milestones WHERE academic_year_id = ? ORDER BY term DESC", [id]),
-    db.execute('SELECT COUNT(*) AS classified, COALESCE(SUM(is_working), 0) AS working FROM academic_year_calendar_days WHERE academic_year_id = ? AND calendar_date BETWEEN ? AND ?', [id, year.start_date, year.end_date])
-  ]);
-  const expected = Math.round((Date.parse(year.end_date + 'T00:00:00Z') - Date.parse(year.start_date + 'T00:00:00Z')) / 86400000) + 1;
-  return { available: true, description: calendarRows[0]?.description ?? null, milestones, working_days: calendarRows[0]?.working_days_complete && Number(dayRows[0].classified) === expected ? Number(dayRows[0].working) : null };
-}
+// Calendar data lives in academicYearCalendar.model (terms, weekly off days, computed working days).
+const calendarModel = require('./academicYearCalendar.model');
+const calendarWorkingDays = (years) => calendarModel.workingDaysFor(years);
+async function getCalendar(id) { return calendarModel.getSummary(id); }
+
 module.exports = { list, count, getById, create, update, archive, restore, getCalendar, calendarWorkingDays, validateYearNameDates };

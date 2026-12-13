@@ -216,11 +216,11 @@ export class Parents {
     this.addEditForm.markAllAsTouched();
     if (!this.serviceAvailable() || this.saving()) return;
     const v = this.addEditForm.getRawValue();
-    if (this.addEditForm.invalid) return;
-    if (!v.relationship_type) { this.formError.set('Select a relationship.'); return; }
     if (!this.editing() && !v.email.trim() && !v.mobile.trim()) { this.formError.set('Provide an email address or mobile number.'); return; }
     const mobileDigits = v.mobile.replace(/\D/g, '');
     if (v.mobile.trim() && (!/^\+?[\d\s()-]+$/.test(v.mobile.trim()) || mobileDigits.length < 7 || mobileDigits.length > 15)) { this.formError.set('Enter a valid mobile number.'); return; }
+    if (this.addEditForm.invalid) return;
+    if (!v.relationship_type) { this.formError.set('Select a relationship.'); return; }
     this.saving.set(true); this.formError.set('');
     const editing = this.editing();
     const payload = {

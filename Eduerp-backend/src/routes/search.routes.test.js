@@ -18,6 +18,8 @@ test('record search validates the query and inherits directory permissions', asy
   let fail = false;
   t.mock.method(db, 'execute', async (sql, args) => {
     if (sql.includes('FROM auth_sessions')) return [[{ id: 1, full_name: 'Test', role: args[2] }]];
+    // Infrastructure queries made by authenticate() and the audit log are not record searches.
+    if (/FROM system_settings|INFORMATION_SCHEMA/i.test(sql)) return [[]];
     searches.push({ sql, args });
     if (fail) throw new Error('Database unavailable');
     return [sql.includes('FROM students') ? [{ id: 12, name: "O'Neil", code: 'STU12' }] : []];

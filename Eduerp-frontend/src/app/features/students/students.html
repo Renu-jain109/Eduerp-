@@ -795,7 +795,7 @@
             @if (!editing() && form.controls.semester_id.value && form.controls.academic_year_id.value && !admissionCurriculaLoading() && !admissionCurricula().length) {
               <button class="utility-button" type="button" (click)="loadAdmissionCurricula()">Refresh published curricula</button>
             }
-            @if (editing()) { <p class="field-hint">Manage academic placement and enrollment status from the student profile’s History tab.</p> }
+            @if (editing()) { <p class="field-hint">Section and batch can be changed here. To change program, academic year, semester or enrollment status, use Transfer or Withdraw in the student profile’s History tab.</p> }
           </section>
         }
         @case (2) {
@@ -980,9 +980,9 @@
             <dt>Student ID</dt>
             <dd class="mono">{{ viewing()!.student_id }}</dd>
           </div>
-          <div class="detail-item">
+          <div class="detail-item detail-item-wide">
             <dt>Email</dt>
-            <dd>{{ viewing()!.email || '—' }}</dd>
+            <dd class="detail-email">{{ viewing()!.email || '—' }}</dd>
           </div>
           <div class="detail-item">
             <dt>Mobile</dt>
@@ -1036,51 +1036,70 @@
       @if (profileTab() === 'Academic Information') {
         <section class="detail-section">
         <h3 class="detail-section-title"><span class="material-symbols-outlined" aria-hidden="true">account_tree</span> Curriculum</h3>
-        @if (progressionError()) { <p role="alert">{{ progressionError() }}</p> }
+        @if (progressionError()) { <p class="profile-feedback profile-feedback-warning" role="alert">{{ progressionError() }}</p> }
         @if (progression(); as academic) {
           @if (academic.eligibility.curriculum_id) {
-            <p>Bound curriculum ID {{ academic.eligibility.curriculum_id }}</p>
+            <dl class="detail-grid">
+              <div class="detail-item"><dt>Bound curriculum ID</dt><dd><strong>{{ academic.eligibility.curriculum_id }}</strong></dd></div>
+              <div class="detail-item"><dt>Status</dt><dd><span class="badge active">Bound</span></dd></div>
+            </dl>
           } @else if (academic.versions.length) {
-            <label for="profile-curriculum">Published curriculum</label>
-            <select id="profile-curriculum" #curriculumChoice [value]="selectedCurriculum() ?? ''" (change)="selectedCurriculum.set(+curriculumChoice.value || null)">
-              <option value="">Select curriculum</option>
-              @for (version of academic.versions; track version.id) {
-                <option [value]="version.id">{{ version.title }} · v{{ version.version_number }}</option>
-              }
-            </select>
-            <button type="button" class="primary" [disabled]="!selectedCurriculum() || profileActionWorking()" (click)="bindCurriculum()">Bind curriculum</button>
-          } @else { <p>No applicable published curriculum is available.</p> }
+            <div class="profile-form-row">
+              <label class="profile-field" for="profile-curriculum">Published curriculum
+                <select id="profile-curriculum" #curriculumChoice [value]="selectedCurriculum() ?? ''" (change)="selectedCurriculum.set(+curriculumChoice.value || null)">
+                  <option value="">Select curriculum</option>
+                  @for (version of academic.versions; track version.id) {
+                    <option [value]="version.id">{{ version.title }} · v{{ version.version_number }}</option>
+                  }
+                </select>
+              </label>
+              <button type="button" class="primary" [disabled]="!selectedCurriculum() || profileActionWorking()" (click)="bindCurriculum()">Bind curriculum</button>
+            </div>
+          } @else { <p class="profile-empty">No applicable published curriculum is available.</p> }
         }
-        <a class="utility-button" routerLink="/admin/academic-progression" (click)="closeView()">Open Academic Progression</a>
+        <div class="profile-section-actions"><a class="utility-button" routerLink="/admin/academic-progression" (click)="closeView()"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span> Open Academic Progression</a></div>
         </section>
       }
       @if (profileTab() === 'Parent & Guardian') {
         <section class="detail-section">
         <h3 class="detail-section-title"><span class="material-symbols-outlined" aria-hidden="true">family_restroom</span> Parent &amp; Guardian</h3>
         @if (viewing()!.guardian_name; as guardian) {
-          <p>Guardian contact · {{ guardian }} · {{ viewing()!.guardian_relationship || '—' }} · {{ viewing()!.guardian_mobile || '—' }} · {{ viewing()!.guardian_email || '—' }}</p>
+          <h4 class="profile-subtitle">Guardian contact</h4>
+          <dl class="detail-grid profile-subcard">
+            <div class="detail-item"><dt>Name</dt><dd><strong>{{ guardian }}</strong></dd></div>
+            <div class="detail-item"><dt>Relationship</dt><dd>{{ viewing()!.guardian_relationship || '—' }}</dd></div>
+            <div class="detail-item"><dt>Mobile</dt><dd>{{ viewing()!.guardian_mobile || '—' }}</dd></div>
+            <div class="detail-item"><dt>Email</dt><dd class="detail-email">{{ viewing()!.guardian_email || '—' }}</dd></div>
+          </dl>
         }
-        <h4>Verified parents</h4>
+        <h4 class="profile-subtitle">Verified parents</h4>
         @for (parent of viewing()!.linked_parents ?? []; track parent.id) {
-          <div class="profile-link-row"><span>{{ parent.full_name }}</span><button class="utility-button" type="button" [disabled]="profileActionWorking()" (click)="changeParentLink(parent.id, false)">Unlink</button></div>
-        } @empty { <p>{{ profileLoading() || profileError() ? 'Verified parent details are unavailable.' : 'No verified parents are linked.' }}</p> }
-        @if (viewing()!.status === 'active') {
-          <label for="find-parent">Find an existing parent</label>
-          <div class="profile-search">
-            <input id="find-parent" #parentSearch type="search" (keydown.enter)="searchParents(parentSearch.value)">
-            <button class="utility-button" type="button" (click)="searchParents(parentSearch.value)">Search</button>
+          <div class="profile-link-row">
+            <span class="profile-link-name"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span><strong>{{ parent.full_name }}</strong></span>
+            <button class="utility-button" type="button" [disabled]="profileActionWorking()" (click)="changeParentLink(parent.id, false)">Unlink</button>
           </div>
-          @if (parentSearchLoading()) { <p role="status">Searching parents…</p> }
-          @if (parentMatches().length) {
-            <label><input type="checkbox" #confirmRelationship> I have verified this parent–student relationship.</label>
-            @for (parent of parentMatches(); track parent.id) {
-              <p>{{ parent.full_name }} · {{ parent.parent_id }}
-                <button class="utility-button" type="button" [disabled]="!confirmRelationship.checked || profileActionWorking()" (click)="changeParentLink(parent.id, true)">Link verified parent</button>
-              </p>
+        } @empty { <p class="profile-empty">{{ profileLoading() || profileError() ? 'Verified parent details are unavailable.' : 'No verified parents are linked.' }}</p> }
+        @if (viewing()!.status === 'active') {
+          <h4 class="profile-subtitle">Link an existing parent</h4>
+          <div class="profile-subcard">
+            <label class="profile-field" for="find-parent">Search by name or parent ID</label>
+            <div class="profile-search">
+              <input id="find-parent" #parentSearch type="search" placeholder="Enter parent name or ID" (keydown.enter)="searchParents(parentSearch.value)">
+              <button class="utility-button" type="button" (click)="searchParents(parentSearch.value)"><span class="material-symbols-outlined" aria-hidden="true">search</span> Search</button>
+            </div>
+            @if (parentSearchLoading()) { <p class="profile-empty" role="status">Searching parents…</p> }
+            @if (parentMatches().length) {
+              <label class="profile-confirm"><input type="checkbox" #confirmRelationship> I have verified this parent–student relationship.</label>
+              @for (parent of parentMatches(); track parent.id) {
+                <div class="profile-link-row">
+                  <span class="profile-link-name"><strong>{{ parent.full_name }}</strong><small>{{ parent.parent_id }}</small></span>
+                  <button class="utility-button" type="button" [disabled]="!confirmRelationship.checked || profileActionWorking()" (click)="changeParentLink(parent.id, true)">Link verified parent</button>
+                </div>
+              }
             }
-          }
+          </div>
         }
-        <a class="utility-button" routerLink="/admin/parents" (click)="closeView()">Open Parents</a>
+        <div class="profile-section-actions"><a class="utility-button" routerLink="/admin/parents" (click)="closeView()"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span> Open Parents</a></div>
         </section>
       }
       @if (profileTab() === 'Documents') {
@@ -1090,19 +1109,31 @@
       @if (profileTab() === 'Account & Access') {
         <section class="detail-section">
         <h3 class="detail-section-title"><span class="material-symbols-outlined" aria-hidden="true">manage_accounts</span> Account &amp; Access</h3>
-        <p>{{ accountLabel(viewing()!) }}</p>
+        <dl class="detail-grid">
+          <div class="detail-item"><dt>Account status</dt><dd><ng-container *ngTemplateOutlet="studentAccountBadge; context: { $implicit: viewing()! }"></ng-container></dd></div>
+          <div class="detail-item"><dt>Login email</dt><dd class="detail-email">{{ viewing()!.email || '—' }}</dd></div>
+          <div class="detail-item detail-item-wide"><dt>Details</dt><dd><strong>{{ accountLabel(viewing()!) }}</strong></dd></div>
+        </dl>
         @if (viewing()!.status === 'active') {
+          <div class="profile-section-actions">
           @if (viewing()!.account_status === 'no_account' || viewing()!.account_status === 'pending_activation') {
-            <button type="button" class="primary" [disabled]="profileActionWorking()" (click)="manageAccount('issue')">Issue activation code</button>
+            <button type="button" class="primary" [disabled]="profileActionWorking()" (click)="manageAccount('issue')"><span class="material-symbols-outlined" aria-hidden="true">key</span> Issue activation code</button>
           }
           @if (viewing()!.account_status === 'active') {
-            <button type="button" class="primary" [disabled]="profileActionWorking()" (click)="manageAccount('suspend')">Suspend account</button>
+            <button type="button" class="primary" [disabled]="profileActionWorking()" (click)="manageAccount('suspend')"><span class="material-symbols-outlined" aria-hidden="true">block</span> Suspend account</button>
           }
           @if (viewing()!.account_status === 'suspended') {
-            <button type="button" class="primary" [disabled]="profileActionWorking()" (click)="manageAccount('reactivate')">Reactivate account</button>
+            <button type="button" class="primary" [disabled]="profileActionWorking()" (click)="manageAccount('reactivate')"><span class="material-symbols-outlined" aria-hidden="true">lock_open</span> Reactivate account</button>
           }
+          </div>
         }
-        @if (activationCode(); as code) { <p>Share this activation code privately with the verified student. <code class="profile-code">{{ code }}</code></p> }
+        @if (activationCode(); as code) {
+          <div class="profile-code-box">
+            <strong>Activation code</strong>
+            <p>Share this activation code privately with the verified student.</p>
+            <code class="profile-code">{{ code }}</code>
+          </div>
+        }
         </section>
       }
       @if (profileTab() === 'Enrollment History') {
@@ -1112,10 +1143,12 @@
         @if (progression(); as academic) {
           @if (academic.status === 'active' && ['enrolled', 'suspended'].includes(academic.enrollment_status)) {
             @if (!enrollmentAction()) {
+              <div class="profile-section-actions profile-section-actions-start">
               @if (academic.enrollment_status === 'enrolled' && academic.periods.length && !academic.periods[0].closed_at) {
-                <button type="button" class="utility-button" (click)="openEnrollmentChange('transfer')">Transfer Student</button>
+                <button type="button" class="utility-button" (click)="openEnrollmentChange('transfer')"><span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span> Transfer Student</button>
               }
-              <button type="button" class="utility-button" (click)="openEnrollmentChange('withdraw')">Withdraw Student</button>
+              <button type="button" class="utility-button" (click)="openEnrollmentChange('withdraw')"><span class="material-symbols-outlined" aria-hidden="true">person_off</span> Withdraw Student</button>
+              </div>
             } @else {
               <form class="enrollment-change" [formGroup]="enrollmentForm" (ngSubmit)="confirmEnrollmentChange()">
                 <fieldset [disabled]="profileActionWorking()">

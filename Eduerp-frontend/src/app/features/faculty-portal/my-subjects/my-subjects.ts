@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, forkJoin, of } from 'rxjs';
+import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { AuthService } from '../../../core/services/auth.service';
 import { DashboardService } from '../../../core/services/dashboard.service';
@@ -28,6 +28,8 @@ export interface SubjectCard {
   styleUrl: './my-subjects.css',
 })
 export class MySubjects implements OnInit {
+  readonly materialFile = signal<File | null>(null);
+  selectMaterialFile(event: Event): void { const file=(event.target as HTMLInputElement).files?.[0] ?? null; this.materialFile.set(file); if(file && !this.newMaterialName().trim()) this.newMaterialName.set(file.name); }
   private readonly auth     = inject(AuthService);
   private readonly dash     = inject(DashboardService);
   private readonly allocSvc = inject(SubjectAllocationService);
@@ -254,7 +256,7 @@ export class MySubjects implements OnInit {
       filename: name,
       material_type: this.newMaterialType(),
       unit_id: this.newMaterialUnit() || null,
-    }).pipe(takeUntilDestroyed(this.dr), catchError(e => {
+    }).pipe(switchMap(res => { const file=this.materialFile(); return file ? this.sylSvc.uploadMaterial(res.data.id,file).pipe(map(() => res),catchError(() => { this.showToast('Material created, but the file upload failed. Remove it and try again.'); return of(res); })) : of(res); }), takeUntilDestroyed(this.dr), catchError(e => {
       this.showToast(e?.error?.message || 'Failed to add material.');
       this.addingMaterial.set(false);
       return of(null);
@@ -264,6 +266,7 @@ export class MySubjects implements OnInit {
       this.syllabusMats.update(list => [(res as any).data, ...list]);
       this.newMaterialName.set('');
       this.newMaterialUnit.set(null);
+      this.materialFile.set(null);
     });
   }
 

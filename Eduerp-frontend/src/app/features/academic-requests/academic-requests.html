@@ -1,1 +1,481 @@
-<p>academic-requests works!</p>
+<app-success-toast />
+
+<nav class="ar-crumbs" aria-label="Breadcrumb">Admin Portal <span>/</span> Student Services <span>/</span> <strong>Academic Requests</strong></nav>
+
+<header class="ar-hero">
+  <span class="ar-hero-icon" aria-hidden="true"><span class="material-symbols-outlined">assignment</span></span>
+  <div class="ar-hero-text">
+    <span class="ar-eyebrow">STUDENT SERVICES</span>
+    <h1>Academic Requests</h1>
+    <p>Review, approve and track student academic requests such as leave, section changes, bonafide letters and other institutional services.</p>
+  </div>
+  <button type="button" class="ar-cta" (click)="setTab('queue')">
+    <span class="material-symbols-outlined" aria-hidden="true">add</span> Review Requests
+  </button>
+</header>
+
+@if (optionsError()) { <p class="ar-alert" role="alert">{{ optionsError() }}</p> }
+
+<section class="ar-stats" aria-label="Request summary">
+  <article>
+    <span class="ar-stat-icon violet"><span class="material-symbols-outlined" aria-hidden="true">assignment</span></span>
+    <div><small>Total Requests</small><strong>{{ summary()?.total ?? '—' }}</strong></div>
+  </article>
+  <article>
+    <span class="ar-stat-icon violet"><span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span></span>
+    <div><small>Pending Approval</small><strong>{{ pendingTotal() }}</strong>@if (summary()?.overdue) { <em class="ar-overdue-note">{{ summary()?.overdue }} overdue</em> }</div>
+  </article>
+  <article>
+    <span class="ar-stat-icon green"><span class="material-symbols-outlined" aria-hidden="true">check_box</span></span>
+    <div><small>Approved</small><strong>{{ summary()?.approved ?? '—' }}</strong></div>
+  </article>
+  <article>
+    <span class="ar-stat-icon red"><span class="material-symbols-outlined" aria-hidden="true">cancel</span></span>
+    <div><small>Rejected</small><strong>{{ summary()?.rejected ?? '—' }}</strong></div>
+  </article>
+</section>
+
+<section class="ar-panel">
+  <nav class="ar-tabs" role="tablist" aria-label="Academic request sections">
+    @for (item of tabs; track item.id) {
+      <button type="button" role="tab" [class.on]="tab() === item.id" [attr.aria-selected]="tab() === item.id" (click)="setTab(item.id)">
+        <span class="material-symbols-outlined" aria-hidden="true">{{ item.icon }}</span> {{ item.label }}
+        @if (item.id === 'queue' && summary() && (summary()!.pending + summary()!.under_review) > 0) { <span class="ar-badge">{{ summary()!.pending + summary()!.under_review }}</span> }
+      </button>
+    }
+  </nav>
+
+  <!-- ============ Request Inbox ============ -->
+  @if (tab() === 'inbox') {
+    <div class="ar-filters" role="search" aria-label="Request filters">
+      <div class="ar-search">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input type="search" maxlength="100" placeholder="Search by request ID, student name or ID..." aria-label="Search requests" [(ngModel)]="search" (keydown.enter)="applyInbox()">
+      </div>
+      <label class="ar-field">Request Type
+        <select [(ngModel)]="typeId"><option value="">All Types</option>@for (type of options()?.types ?? []; track type.id) { <option [value]="type.id">{{ type.name }}</option> }</select>
+      </label>
+      <label class="ar-field">Department
+        <select [(ngModel)]="departmentId"><option value="">All Departments</option>@for (item of options()?.departments ?? []; track item.id) { <option [value]="item.id">{{ item.name }}</option> }</select>
+      </label>
+      <label class="ar-field">Priority
+        <select [(ngModel)]="priority"><option value="">All Priorities</option><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option></select>
+      </label>
+      <label class="ar-field">Status
+        <select [(ngModel)]="status">
+          <option value="">All Statuses</option><option value="pending">Pending</option><option value="under_review">Under Review</option>
+          <option value="approved">Approved</option><option value="rejected">Rejected</option><option value="cancelled">Cancelled</option>
+        </select>
+      </label>
+      <button type="button" class="ar-btn ar-btn-solid" (click)="applyInbox()">Search</button>
+      <button type="button" class="ar-btn ar-btn-soft" (click)="resetInbox()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span> Clear Filters</button>
+    </div>
+    <div class="ar-toolbar">
+      <span class="ar-count">{{ inbox.total() }} request{{ inbox.total() === 1 ? '' : 's' }}</span>
+      <button type="button" class="ar-btn ar-btn-line" [disabled]="!activeTypes().length" (click)="openLog()"><span class="material-symbols-outlined" aria-hidden="true">add</span> Log Request</button>
+    </div>
+    <ng-container *ngTemplateOutlet="requestTable; context: { $implicit: inbox, isQueue: false }" />
+  }
+
+  <!-- ============ Approval Queue ============ -->
+  @if (tab() === 'queue') {
+    <div class="ar-filters" role="search" aria-label="Queue filters">
+      <div class="ar-search">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input type="search" maxlength="100" placeholder="Search the queue..." aria-label="Search the queue" [(ngModel)]="queueSearch" (keydown.enter)="applyQueue()">
+      </div>
+      <label class="ar-field">Request Type
+        <select [(ngModel)]="queueType"><option value="">All Types</option>@for (type of options()?.types ?? []; track type.id) { <option [value]="type.id">{{ type.name }}</option> }</select>
+      </label>
+      <label class="ar-field">Priority
+        <select [(ngModel)]="queuePriority"><option value="">All Priorities</option><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option></select>
+      </label>
+      <label class="ar-field">Status
+        <select [(ngModel)]="queueStatus"><option value="">Pending + Under Review</option><option value="pending">Pending</option><option value="under_review">Under Review</option></select>
+      </label>
+      <button type="button" class="ar-btn ar-btn-solid" (click)="applyQueue()">Search</button>
+      <button type="button" class="ar-btn ar-btn-soft" (click)="resetQueue()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span> Clear Filters</button>
+    </div>
+    <div class="ar-toolbar">
+      <span class="ar-count">{{ queue.total() }} waiting for a decision. High priority first, then the oldest.</span>
+    </div>
+    <ng-container *ngTemplateOutlet="requestTable; context: { $implicit: queue, isQueue: true }" />
+  }
+
+  <!-- ============ Request Types ============ -->
+  @if (tab() === 'types') {
+    <div class="ar-toolbar">
+      <span class="ar-count">Choose which kinds of request students can raise, and how quickly each should be answered.</span>
+      <button type="button" class="ar-btn ar-btn-solid" (click)="openType()"><span class="material-symbols-outlined" aria-hidden="true">add</span> New Request Type</button>
+    </div>
+    @if (typesError()) {
+      <div class="ar-state error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ typesError() }}</span>
+        <button type="button" class="ar-btn ar-btn-line" (click)="loadTypes()">Retry</button></div>
+    } @else if (typesLoading() && !typeList().length) {
+      <div class="ar-state" role="status"><span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span> Loading request types…</div>
+    } @else if (!typeList().length) {
+      <div class="ar-state"><span class="material-symbols-outlined" aria-hidden="true">grid_view</span><div><strong>No request types yet</strong><p>Add one so requests can be logged.</p></div></div>
+    } @else {
+      <div class="ar-types">
+        @for (type of typeList(); track type.id) {
+          <article class="ar-type" [class.off]="type.status === 'inactive'">
+            <div class="ar-type-head">
+              <span class="ar-type-icon"><span class="material-symbols-outlined" aria-hidden="true">{{ type.icon }}</span></span>
+              <div><strong>{{ type.name }}</strong><small>{{ type.description || 'No description' }}</small></div>
+              <span class="ar-pill" [class]="'ar-pill ' + (type.status === 'active' ? 'approved' : 'cancelled')">{{ type.status === 'active' ? 'Active' : 'Off' }}</span>
+            </div>
+            <dl>
+              <div><dt>Default priority</dt><dd><span class="ar-prio" [class]="'ar-prio ' + type.default_priority"><i></i>{{ priorityName(type.default_priority) }}</span></dd></div>
+              <div><dt>Target</dt><dd>{{ type.sla_days ? type.sla_days + ' day' + (type.sla_days === 1 ? '' : 's') : 'No target' }}</dd></div>
+              <div><dt>Requests</dt><dd>{{ type.request_count }}</dd></div>
+              <div><dt>Open now</dt><dd>{{ type.open_count }}</dd></div>
+            </dl>
+            <div class="ar-type-foot">
+              <button type="button" class="ar-btn ar-btn-line small" (click)="openType(type)"><span class="material-symbols-outlined" aria-hidden="true">edit</span> Edit</button>
+              <button type="button" class="ar-btn ar-btn-line small" [disabled]="saving()" (click)="toggleType(type)">{{ type.status === 'active' ? 'Switch off' : 'Switch on' }}</button>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  }
+
+  <!-- ============ Reports ============ -->
+  @if (tab() === 'reports') {
+    <div class="ar-filters">
+      <label class="ar-field">From<input type="date" [(ngModel)]="reportFrom"></label>
+      <label class="ar-field">To<input type="date" [(ngModel)]="reportTo"></label>
+      <button type="button" class="ar-btn ar-btn-solid" (click)="loadReport()">Apply</button>
+      <button type="button" class="ar-btn ar-btn-soft" (click)="clearReportDates()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span> All dates</button>
+    </div>
+    @if (reportError()) { <p class="ar-form-error pad" role="alert">{{ reportError() }}</p> }
+    @if (reportLoading() && !report()) {
+      <div class="ar-state" role="status"><span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span> Building the report…</div>
+    } @else if (report(); as data) {
+      <div class="ar-report" [class.busy]="reportLoading()">
+        <div class="ar-kpis">
+          <article><small>Requests in range</small><strong>{{ data.total }}</strong></article>
+          <article><small>Average time to decide</small><strong>{{ durationLabel(data.avg_decision_hours) }}</strong></article>
+          <article><small>Open past target</small><strong [class.bad]="data.overdue_open > 0">{{ data.overdue_open }}</strong></article>
+          <article><small>Approval rate</small><strong>{{ (data.totals.approved + data.totals.rejected) ? ((data.totals.approved / (data.totals.approved + data.totals.rejected)) * 100 | number: '1.0-0') + '%' : '—' }}</strong></article>
+        </div>
+
+        <div class="ar-report-grid">
+          <section class="ar-card">
+            <h3>By status</h3>
+            @for (key of ['pending', 'under_review', 'approved', 'rejected', 'cancelled']; track key) {
+              <div class="ar-bar-row">
+                <span>{{ statusName(key) }}</span>
+                <span class="ar-bar"><i [class]="'s-' + key" [style.width.%]="barWidth(totalFor(data, key), data.total)"></i></span>
+                <b>{{ totalFor(data, key) }}</b>
+              </div>
+            }
+          </section>
+          <section class="ar-card">
+            <h3>Last 6 months</h3>
+            @if (!data.monthly.length) { <p class="ar-muted">No requests in the last six months.</p> }
+            @for (item of data.monthly; track item.month) {
+              <div class="ar-bar-row">
+                <span>{{ monthLabel(item.month) }}</span>
+                <span class="ar-bar"><i class="s-month" [style.width.%]="barWidth(item.total, maxOf(monthTotals(data)))"></i></span>
+                <b>{{ item.total }}</b>
+              </div>
+            }
+          </section>
+          <section class="ar-card wide">
+            <h3>By request type</h3>
+            <div class="ar-mini-wrap" tabindex="0" role="region" aria-label="Requests by type">
+              <table class="ar-mini">
+                <thead><tr><th>Type</th><th>Total</th><th>Approved</th><th>Rejected</th><th>Open</th></tr></thead>
+                <tbody>@for (item of data.by_type; track item.id) { <tr><td>{{ item.name }}</td><td>{{ item.total }}</td><td>{{ item.approved }}</td><td>{{ item.rejected }}</td><td>{{ item.open }}</td></tr> }</tbody>
+              </table>
+            </div>
+          </section>
+          <section class="ar-card wide">
+            <h3>By department</h3>
+            @if (!data.by_department.length) { <p class="ar-muted">No requests in this range.</p> }
+            @for (item of data.by_department; track item.id) {
+              <div class="ar-bar-row">
+                <span>{{ item.name }}</span>
+                <span class="ar-bar"><i class="s-month" [style.width.%]="barWidth(item.total, maxOf(departmentTotals(data)))"></i></span>
+                <b>{{ item.total }} <small>({{ item.open }} open)</small></b>
+              </div>
+            }
+          </section>
+        </div>
+      </div>
+    }
+  }
+
+  <!-- ============ Audit Log ============ -->
+  @if (tab() === 'audit') {
+    <div class="ar-filters">
+      <div class="ar-search">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input type="search" maxlength="100" placeholder="Search by request ID, student or administrator..." aria-label="Search the audit log" [(ngModel)]="auditSearch" (keydown.enter)="loadAudit(1)">
+      </div>
+      <label class="ar-field">Event
+        <select [(ngModel)]="auditAction" (ngModelChange)="loadAudit(1)">
+          <option value="">All events</option><option value="submitted">Submitted</option><option value="under_review">Under review</option>
+          <option value="approved">Approved</option><option value="rejected">Rejected</option><option value="cancelled">Cancelled</option>
+        </select>
+      </label>
+      <button type="button" class="ar-btn ar-btn-solid" (click)="loadAudit(1)">Search</button>
+    </div>
+    @if (audit.error()) {
+      <div class="ar-state error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ audit.error() }}</span>
+        <button type="button" class="ar-btn ar-btn-line" (click)="loadAudit(audit.page())">Retry</button></div>
+    } @else if (audit.loading() && !audit.rows().length) {
+      <div class="ar-state" role="status"><span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span> Loading the audit log…</div>
+    } @else if (!audit.rows().length) {
+      <div class="ar-state"><span class="material-symbols-outlined" aria-hidden="true">history</span><div><strong>No activity yet</strong><p>Every submission and decision is recorded here.</p></div></div>
+    } @else {
+      <div class="ar-table-wrap" [class.busy]="audit.loading()" tabindex="0" role="region" aria-label="Audit log">
+        <table class="ar-table">
+          <thead><tr><th>When</th><th>Request</th><th>Student</th><th>Event</th><th>By</th><th>Note</th></tr></thead>
+          <tbody>
+            @for (event of audit.rows(); track event.id) {
+              <tr>
+                <td data-label="When" class="nowrap">{{ formatDateTime(event.created_at) }}</td>
+                <td data-label="Request"><span class="ar-id">{{ event.request_number }}</span><small class="ar-sub">{{ event.type_name }}</small></td>
+                <td data-label="Student"><span class="ar-text"><strong>{{ event.student_name }}</strong><small>{{ event.enrollment_id }}</small></span></td>
+                <td data-label="Event"><span class="ar-pill" [class]="'ar-pill ' + event.to_status">{{ actionLabel[event.action] }}</span></td>
+                <td data-label="By">{{ event.performer_name }}</td>
+                <td data-label="Note">{{ event.note || '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    <div class="ar-foot">
+      <span>Showing {{ audit.first() }}–{{ audit.last() }} of {{ audit.total() }} events</span>
+      <nav class="ar-pager" aria-label="Audit log pages">
+        <button type="button" aria-label="Previous page" [disabled]="audit.page() <= 1" (click)="loadAudit(audit.page() - 1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+        <span class="ar-page-text">Page {{ audit.page() }} of {{ audit.pages() }}</span>
+        <button type="button" aria-label="Next page" [disabled]="audit.page() >= audit.pages()" (click)="loadAudit(audit.page() + 1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+      </nav>
+    </div>
+  }
+</section>
+
+<!-- ============ Shared request table (inbox + queue) ============ -->
+<ng-template #requestTable let-list let-isQueue="isQueue">
+  @if (list.error()) {
+    <div class="ar-state error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ list.error() }}</span>
+      <button type="button" class="ar-btn ar-btn-line" (click)="isQueue ? loadQueue(list.page()) : loadInbox(list.page())">Retry</button></div>
+  } @else if (list.loading() && !list.rows().length) {
+    <div class="ar-state" role="status"><span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span> Loading requests…</div>
+  } @else if (!list.rows().length) {
+    <div class="ar-state"><span class="material-symbols-outlined" aria-hidden="true">{{ isQueue ? 'task_alt' : 'inbox' }}</span>
+      <div><strong>{{ isQueue ? 'Nothing is waiting for a decision' : 'No requests found' }}</strong>
+        <p>{{ isQueue ? 'New requests will appear here.' : 'Change the filters, or use Log Request to record one for a student.' }}</p></div></div>
+  } @else {
+    <div class="ar-table-wrap" [class.busy]="list.loading()" tabindex="0" role="region" [attr.aria-label]="isQueue ? 'Approval queue' : 'Requests'">
+      <table class="ar-table">
+        <thead><tr><th>Request ID</th><th>Student</th><th>Request Type</th><th>Submitted On</th><th>Priority</th><th>Status</th><th class="c-act">Actions</th></tr></thead>
+        <tbody>
+          @for (row of list.rows(); track row.id) {
+            <tr>
+              <td data-label="Request ID"><button type="button" class="ar-id link" (click)="openView(row)">{{ row.request_number }}</button></td>
+              <td data-label="Student">
+                <span class="ar-person"><span class="ar-avatar">{{ initials(row.student_name) }}</span>
+                  <span class="ar-text"><strong>{{ row.student_name }}</strong><small>{{ row.enrollment_id }} &bull; {{ row.course_name }}</small></span></span>
+              </td>
+              <td data-label="Request Type">
+                <span class="ar-kind"><span class="material-symbols-outlined" aria-hidden="true">{{ row.type_icon }}</span>
+                  <span class="ar-text"><strong>{{ row.type_name }}</strong><small>{{ row.subject }}</small></span></span>
+              </td>
+              <td data-label="Submitted On" class="nowrap"><span class="ar-when"><span class="material-symbols-outlined" aria-hidden="true">calendar_today</span> {{ formatDateTime(row.submitted_at) }}</span></td>
+              <td data-label="Priority"><span class="ar-prio" [class]="'ar-prio ' + row.priority"><i></i>{{ priorityName(row.priority) }}</span></td>
+              <td data-label="Status">
+                <span class="ar-pill" [class]="'ar-pill ' + row.status"><span class="material-symbols-outlined" aria-hidden="true">{{ statusSymbol(row.status) }}</span>{{ statusName(row.status) }}</span>
+                @if (row.is_overdue) { <span class="ar-late" title="Open longer than the target for this request type">Overdue</span> }
+              </td>
+              <td class="c-act" data-label="Actions">
+                <span class="ar-actions">
+                  <button type="button" class="ar-icon" title="View" [attr.aria-label]="'View ' + row.request_number" (click)="openView(row)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+                  <button type="button" class="ar-icon yes" title="Approve" [attr.aria-label]="'Approve ' + row.request_number" [disabled]="!isOpen(row)" (click)="startDecision('approve', row)"><span class="material-symbols-outlined" aria-hidden="true">check</span></button>
+                  <button type="button" class="ar-icon no" title="Reject" [attr.aria-label]="'Reject ' + row.request_number" [disabled]="!isOpen(row)" (click)="startDecision('reject', row)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+                </span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+  <div class="ar-foot">
+    <span>Showing {{ list.first() }}–{{ list.last() }} of {{ list.total() }} requests</span>
+    <nav class="ar-pager" aria-label="Request pages">
+      <button type="button" aria-label="First page" [disabled]="list.page() <= 1" (click)="goTo(list, 1, isQueue)"><span class="material-symbols-outlined" aria-hidden="true">keyboard_double_arrow_left</span></button>
+      <button type="button" aria-label="Previous page" [disabled]="list.page() <= 1" (click)="goTo(list, list.page() - 1, isQueue)"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+      @for (item of pageItems(list.page(), list.pages()); track item) {
+        <button type="button" [class.on]="item === list.page()" [attr.aria-current]="item === list.page() ? 'page' : null" (click)="goTo(list, item, isQueue)">{{ item }}</button>
+      }
+      <button type="button" aria-label="Next page" [disabled]="list.page() >= list.pages()" (click)="goTo(list, list.page() + 1, isQueue)"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+      <button type="button" aria-label="Last page" [disabled]="list.page() >= list.pages()" (click)="goTo(list, list.pages(), isQueue)"><span class="material-symbols-outlined" aria-hidden="true">keyboard_double_arrow_right</span></button>
+    </nav>
+  </div>
+</ng-template>
+
+<!-- ============ View dialog ============ -->
+<dialog #viewDialog class="ar-dlg wide" aria-labelledby="ar-view-title">
+  <header class="ar-dlg-head">
+    <span class="ar-dlg-icon"><span class="material-symbols-outlined" aria-hidden="true">assignment</span></span>
+    <div><h2 id="ar-view-title">{{ viewing()?.request_number || 'Request details' }}</h2><p>{{ viewing()?.type_name || 'Loading…' }}</p></div>
+    <button type="button" class="ar-dlg-close" aria-label="Close" (click)="closeDialog(viewDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+  </header>
+  <div class="ar-dlg-body">
+    @if (viewLoading()) { <p class="ar-hint" role="status">Loading details…</p> }
+    @if (viewError()) { <p class="ar-form-error" role="alert">{{ viewError() }}</p> }
+    @if (viewing(); as item) {
+      <div class="ar-view-top">
+        <span class="ar-person"><span class="ar-avatar big">{{ initials(item.student_name) }}</span>
+          <span class="ar-text"><strong>{{ item.student_name }}</strong><small>{{ item.enrollment_id }} &bull; {{ item.course_name }}</small></span></span>
+        <span class="ar-pill" [class]="'ar-pill ' + item.status"><span class="material-symbols-outlined" aria-hidden="true">{{ statusSymbol(item.status) }}</span>{{ statusName(item.status) }}</span>
+      </div>
+      <dl class="ar-view-grid">
+        <div class="wide"><dt>Subject</dt><dd>{{ item.subject }}</dd></div>
+        @if (item.description) { <div class="wide"><dt>Details</dt><dd class="pre">{{ item.description }}</dd></div> }
+        <div><dt>Request Type</dt><dd>{{ item.type_name }}</dd></div>
+        <div><dt>Priority</dt><dd><span class="ar-prio" [class]="'ar-prio ' + item.priority"><i></i>{{ priorityName(item.priority) }}</span></dd></div>
+        <div><dt>Department</dt><dd>{{ item.department_name }}</dd></div>
+        <div><dt>Submitted On</dt><dd>{{ formatDateTime(item.submitted_at) }}</dd></div>
+        <div><dt>Target</dt><dd>{{ item.sla_days ? item.sla_days + ' day' + (item.sla_days === 1 ? '' : 's') : 'No target' }}@if (item.is_overdue) { <span class="ar-late">Overdue</span> }</dd></div>
+        @if (item.decided_at) { <div><dt>Decided On</dt><dd>{{ formatDateTime(item.decided_at) }}</dd></div> }
+        @if (item.decided_by_name) { <div><dt>Decided By</dt><dd>{{ item.decided_by_name }}</dd></div> }
+        @if (item.decision_note) { <div class="wide"><dt>Decision Note</dt><dd class="pre">{{ item.decision_note }}</dd></div> }
+      </dl>
+      <h3 class="ar-sub-title">History</h3>
+      <ol class="ar-timeline">
+        @for (event of item.events; track event.id) {
+          <li>
+            <span class="ar-pill" [class]="'ar-pill ' + event.to_status">{{ actionLabel[event.action] }}</span>
+            <div><small>{{ formatDateTime(event.created_at) }} &middot; {{ event.performer_name }}</small>@if (event.note) { <p>{{ event.note }}</p> }</div>
+          </li>
+        }
+      </ol>
+    }
+  </div>
+  <footer class="ar-dlg-foot">
+    @if (viewing(); as item) {
+      @if (isOpen(item)) {
+        <button type="button" class="ar-btn ar-btn-line left" (click)="startDecision('cancel', item)">Cancel request</button>
+        @if (item.status === 'pending') { <button type="button" class="ar-btn ar-btn-line" (click)="startDecision('review', item)"><span class="material-symbols-outlined" aria-hidden="true">sync</span> Mark under review</button> }
+        <button type="button" class="ar-btn ar-btn-danger" (click)="startDecision('reject', item)">Reject</button>
+        <button type="button" class="ar-btn ar-btn-solid" (click)="startDecision('approve', item)"><span class="material-symbols-outlined" aria-hidden="true">check</span> Approve</button>
+      } @else {
+        <button type="button" class="ar-btn ar-btn-solid" (click)="closeDialog(viewDialog)">Close</button>
+      }
+    }
+  </footer>
+</dialog>
+
+<!-- ============ Decision dialog ============ -->
+<dialog #decideDialog class="ar-dlg small" aria-labelledby="ar-decide-title" (cancel)="saving() && $event.preventDefault()">
+  <header class="ar-dlg-head">
+    <span class="ar-dlg-icon"><span class="material-symbols-outlined" aria-hidden="true">{{ decision()?.mode === 'approve' ? 'check_circle' : decision()?.mode === 'reject' ? 'cancel' : decision()?.mode === 'cancel' ? 'block' : 'sync' }}</span></span>
+    <div><h2 id="ar-decide-title">{{ decisionTitle() }}</h2><p>{{ decision()?.number }} &middot; {{ decision()?.student }}</p></div>
+    <button type="button" class="ar-dlg-close" aria-label="Close" (click)="closeDialog(decideDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+  </header>
+  <div class="ar-dlg-body">
+    <p>{{ decision()?.type }}</p>
+    <label class="ar-form-label">{{ decision()?.mode === 'reject' ? 'Reason (required)' : 'Note (optional)' }}
+      <textarea rows="3" maxlength="500" [(ngModel)]="decisionNote" [placeholder]="decision()?.mode === 'reject' ? 'Tell the student why this was rejected' : 'Add a note to the record'"></textarea>
+    </label>
+    @if (formError()) { <p class="ar-form-error" role="alert">{{ formError() }}</p> }
+  </div>
+  <footer class="ar-dlg-foot">
+    <button type="button" class="ar-btn ar-btn-line" [disabled]="saving()" (click)="closeDialog(decideDialog)">Back</button>
+    <button type="button" class="ar-btn" [class.ar-btn-danger-solid]="decision()?.mode === 'reject' || decision()?.mode === 'cancel'" [class.ar-btn-solid]="decision()?.mode === 'approve' || decision()?.mode === 'review'" [disabled]="saving()" (click)="submitDecision()">{{ saving() ? 'Saving…' : decisionButton() }}</button>
+  </footer>
+</dialog>
+
+<!-- ============ Log request dialog ============ -->
+<dialog #logDialog class="ar-dlg wide" aria-labelledby="ar-log-title" (cancel)="saving() && $event.preventDefault()">
+  <header class="ar-dlg-head">
+    <span class="ar-dlg-icon"><span class="material-symbols-outlined" aria-hidden="true">note_add</span></span>
+    <div><h2 id="ar-log-title">Log Request</h2><p>Record a request on behalf of a student.</p></div>
+    <button type="button" class="ar-dlg-close" aria-label="Close" (click)="closeDialog(logDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+  </header>
+  <div class="ar-dlg-body">
+    <div class="ar-form-label">Student <em>*</em>
+      @if (picked(); as student) {
+        <span class="ar-picked"><span class="ar-avatar">{{ initials(student.full_name) }}</span>
+          <span class="ar-text"><strong>{{ student.full_name }}</strong><small>{{ student.enrollment_id }} &bull; {{ student.course_name }}</small></span>
+          <button type="button" class="ar-link" (click)="picked.set(null)">Change</button></span>
+      } @else {
+        <div class="ar-picker-bar">
+          <div class="ar-search small"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+            <input type="search" maxlength="100" placeholder="Search by name, email or ID..." aria-label="Search students" [(ngModel)]="studentSearch" (keydown.enter)="searchStudents()"></div>
+          <button type="button" class="ar-btn ar-btn-line small" (click)="searchStudents()">Search</button>
+        </div>
+        <ul class="ar-picker-list" [class.busy]="studentLoading()">
+          @if (!studentResults().length) { <li class="ar-picker-empty">{{ studentLoading() ? 'Loading students…' : 'No enrolled students match this search.' }}</li> }
+          @for (student of studentResults(); track student.id) {
+            <li><button type="button" (click)="picked.set(student)">
+              <span class="ar-avatar">{{ initials(student.full_name) }}</span>
+              <span class="ar-text"><strong>{{ student.full_name }}</strong><small>{{ student.enrollment_id }} &bull; {{ student.course_name }}</small></span>
+            </button></li>
+          }
+        </ul>
+      }
+    </div>
+    <div class="ar-form-grid">
+      <label class="ar-form-label">Request Type <em>*</em>
+        <select [(ngModel)]="logType" (ngModelChange)="typeChosen()">
+          <option value="">Select a type</option>
+          @for (type of activeTypes(); track type.id) { <option [ngValue]="type.id">{{ type.name }}</option> }
+        </select>
+      </label>
+      <label class="ar-form-label">Priority
+        <select [(ngModel)]="logPriority"><option value="">Type default</option><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option></select>
+      </label>
+      <label class="ar-form-label span2">Subject <em>*</em>
+        <input type="text" maxlength="150" placeholder="e.g. Bonafide letter for a bank account" [(ngModel)]="logSubject">
+      </label>
+      <label class="ar-form-label span2">Details (optional)
+        <textarea rows="3" maxlength="2000" [(ngModel)]="logDescription"></textarea>
+      </label>
+    </div>
+    @if (formError()) { <p class="ar-form-error" role="alert">{{ formError() }}</p> }
+  </div>
+  <footer class="ar-dlg-foot">
+    <button type="button" class="ar-btn ar-btn-line" [disabled]="saving()" (click)="closeDialog(logDialog)">Cancel</button>
+    <button type="button" class="ar-btn ar-btn-solid" [disabled]="saving()" (click)="submitLog()"><span class="material-symbols-outlined" aria-hidden="true">check</span> {{ saving() ? 'Saving…' : 'Log Request' }}</button>
+  </footer>
+</dialog>
+
+<!-- ============ Request type dialog ============ -->
+<dialog #typeDialog class="ar-dlg" aria-labelledby="ar-type-title" (cancel)="saving() && $event.preventDefault()">
+  <header class="ar-dlg-head">
+    <span class="ar-dlg-icon"><span class="material-symbols-outlined" aria-hidden="true">{{ typeDraft.icon }}</span></span>
+    <div><h2 id="ar-type-title">{{ editingType() ? 'Edit Request Type' : 'New Request Type' }}</h2><p>Students can only raise active request types.</p></div>
+    <button type="button" class="ar-dlg-close" aria-label="Close" (click)="closeDialog(typeDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+  </header>
+  <div class="ar-dlg-body">
+    <div class="ar-form-grid">
+      <label class="ar-form-label span2">Name <em>*</em><input type="text" maxlength="100" [(ngModel)]="typeDraft.name"></label>
+      <label class="ar-form-label span2">Description<input type="text" maxlength="300" [ngModel]="typeDraft.description ?? ''" (ngModelChange)="typeDraft.description = $event"></label>
+      <label class="ar-form-label">Icon
+        <select [(ngModel)]="typeDraft.icon">@for (icon of options()?.icons ?? [typeDraft.icon]; track icon) { <option [value]="icon">{{ iconLabel[icon] || icon }}</option> }</select>
+      </label>
+      <label class="ar-form-label">Default priority
+        <select [(ngModel)]="typeDraft.default_priority"><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option></select>
+      </label>
+      <label class="ar-form-label">Target (days)
+        <input type="number" min="1" max="90" step="1" placeholder="No target" [(ngModel)]="typeDraft.sla_days">
+      </label>
+      <label class="ar-form-label">Status
+        <select [(ngModel)]="typeDraft.status"><option value="active">Active</option><option value="inactive">Off</option></select>
+      </label>
+    </div>
+    <p class="ar-hint">The target is how many days a request may stay open before it shows as overdue.</p>
+    @if (formError()) { <p class="ar-form-error" role="alert">{{ formError() }}</p> }
+  </div>
+  <footer class="ar-dlg-foot">
+    <button type="button" class="ar-btn ar-btn-line" [disabled]="saving()" (click)="closeDialog(typeDialog)">Cancel</button>
+    <button type="button" class="ar-btn ar-btn-solid" [disabled]="saving() || !typeChanged()" (click)="submitType()"><span class="material-symbols-outlined" aria-hidden="true">check</span> {{ saving() ? 'Saving…' : 'Save' }}</button>
+  </footer>
+</dialog>

@@ -1,4 +1,4 @@
-ï»¿import { signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -124,7 +124,8 @@ describe('DashboardLayout', () => {
   it('loads the official current year and preserves a viewing selection across layouts', () => {
     user.set({ id: 4, name: 'Admin User', role: 'admin' });
     const http = TestBed.inject(HttpTestingController);
-    const years = [{ id: 1, name: '2025â€“26' }, { id: 2, name: '2026â€“27', is_current: true }];
+    const flushPermissions = () => http.match(req => req.url.endsWith('/permissions/me')).forEach(req => req.flush({ success: true, data: { role: 'admin', enforced: false, groups: {}, protectedGroups: [] } }));
+    const years = [{ id: 1, name: '2025–26' }, { id: 2, name: '2026–27', is_current: true }];
     const flushYears = () => http.expectOne(req => req.url.endsWith('/academic-years') && req.method === 'GET')
       .flush({ success: true, data: years, pagination: { page: 1, totalPages: 1 } });
 
@@ -142,6 +143,7 @@ describe('DashboardLayout', () => {
     next.detectChanges();
     flushYears();
     expect(next.componentInstance.selectedYear()?.id).toBe(1);
+    flushPermissions();
     http.verify();
   });
 
@@ -151,6 +153,7 @@ describe('DashboardLayout', () => {
       user.set({ id: 4, name: 'Admin User', role: 'admin' });
       const fixture = TestBed.createComponent(DashboardLayout);
       const http = TestBed.inject(HttpTestingController);
+    const flushPermissions = () => http.match(req => req.url.endsWith('/permissions/me')).forEach(req => req.flush({ success: true, data: { role: 'admin', enforced: false, groups: {}, protectedGroups: [] } }));
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       fixture.detectChanges();
       http.expectOne(req => req.url.endsWith('/academic-years')).flush({ success: true, data: [], pagination: { page: 1, totalPages: 0 } });
@@ -181,6 +184,7 @@ describe('DashboardLayout', () => {
       expect((fixture.nativeElement as HTMLElement).querySelector('.search-popover')?.textContent).toContain('temporarily unavailable');
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       expect(fixture.componentInstance.globalSearchOpen()).toBe(false);
+      flushPermissions();
       http.verify();
     } finally {
       vi.useRealTimers();

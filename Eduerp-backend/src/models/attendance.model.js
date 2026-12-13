@@ -118,4 +118,4 @@ async function studentDashboard(auth) {
   return { records, subjects };
 }
 
-module.exports={allocations,roster,list,summary,get,corrections,save,report,setStatus,studentDashboard};
+module.exports={allocations,roster,list,summary,get,corrections,save,report,setStatus,studentDashboard,hasArchiveColumn};

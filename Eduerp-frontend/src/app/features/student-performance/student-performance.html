@@ -1,36 +1,37 @@
-<main class="performance-page">
-  <nav class="breadcrumbs" aria-label="Breadcrumb"><span>Admin Portal</span><span>/</span><span>Academic Operations</span><span>/</span><strong>Student Performance</strong></nav>
-  <header class="hero">
-    <div class="hero-copy"><span class="hero-icon material-symbols-outlined" aria-hidden="true">monitoring</span><div><p class="eyebrow">Academic Operations</p><h1>Student Performance</h1><p>Track, analyse and improve individual and overall student academic performance across subjects and terms.</p></div></div>
-  </header>
-  <nav class="tabs" aria-label="Performance sections">
-    @for (tab of tabs; track tab.label; let i = $index) {
-      <button type="button" [class.active]="activeTab === i" [attr.aria-current]="activeTab === i ? 'page' : null" (click)="activeTab = i; error = ''"><span class="material-symbols-outlined" aria-hidden="true">{{ tab.icon }}</span>{{ tab.label }}</button>
-    }
-  </nav>
-  <section class="workspace">
-    @if (activeTab === 0) {
-      <form class="filters" (ngSubmit)="loadReport()">
-        <label class="search-field"><span class="sr-only">Search students</span><input name="search" [(ngModel)]="search" placeholder="Search by student name, enrollment no. or ID"></label>
-        <label>Program<select name="course" [(ngModel)]="courseId" (ngModelChange)="changeCourse()"><option value="">Select program</option>@for (course of courses(); track course.id) { <option [value]="course.id">{{ course.name }}</option> }</select></label>
-        <label>Class / Semester<select name="semester" [(ngModel)]="semesterId" (ngModelChange)="loaded = false"><option value="">Select semester</option>@for (semester of semesters(); track semester.id) { <option [value]="semester.id">{{ semester.name }}</option> }</select></label>
-        <label>Academic year<select name="year" [(ngModel)]="yearId" (ngModelChange)="loaded = false"><option value="">Select year</option>@for (year of years(); track year.id) { <option [value]="year.id">{{ year.name }}</option> }</select></label>
-        <button class="primary" type="submit" [disabled]="loading"><span class="material-symbols-outlined" aria-hidden="true">search</span> Search</button><button class="secondary" type="button" (click)="clear()">Clear Filters</button>
-      </form>
-      @if (choicesError) { <p class="error" role="alert">{{ choicesError }} <button type="button" class="text-button" (click)="loadChoices()">Retry</button></p> }
-      @if (error) { <p class="error" role="alert">{{ error }}</p> }
-      @if (loading) { <div class="empty" role="status">Loading performance records…</div> }
-      @else if (!loaded) { <div class="empty"><span class="empty-icon material-symbols-outlined" aria-hidden="true">query_stats</span><h2>Apply filters to view student performance</h2><p>Select a program, semester and academic year to view published results.</p></div> }
-      @else if (!filteredRows.length) { <div class="empty"><span class="empty-icon material-symbols-outlined" aria-hidden="true">search_off</span><h2>No published results found</h2><p>Try another search or academic selection.</p></div> }
-      @else { <div class="table-wrap"><table><thead><tr><th>Student ID</th><th>Student Name</th><th>SGPA</th><th>Result status</th><th>Actions</th></tr></thead><tbody>@for (row of filteredRows; track row.semester_result_id) { <tr><td>{{ row.enrollment_no || row.student_id }}</td><td>{{ row.student_name }}</td><td>{{ row.sgpa ?? 'Unavailable' }}</td><td><span class="badge">{{ row.status }}</span></td><td><button class="text-button" type="button" (click)="viewStudent(row)">View performance</button></td></tr> }</tbody></table></div> }
-    } @else if (activeTab === 1) {
-      <div class="section-heading"><div><h2>Student Analysis</h2><p>Review published academic results for an individual student.</p></div><button type="button" class="secondary" (click)="activeTab = 0">Select a student</button></div>
-      @if (error) { <p class="error" role="alert">{{ error }}</p> }
-      @if (loading) { <div class="empty" role="status">Loading student results…</div> }
-      @else if (transcript(); as record) { <h3>{{ selectedName }}</h3>@for (semester of record.semesters; track semester.id) { <article class="semester"><h3>{{ semester.semester_name }} <small>· {{ semester.academic_year_name }} · SGPA: {{ semester.sgpa ?? 'Unavailable' }}</small></h3><div class="table-wrap"><table><thead><tr><th>Subject</th><th>Internal</th><th>Exam</th><th>Total</th><th>Grade</th><th>Result</th></tr></thead><tbody>@for (subject of semester.subjects; track subject.id) { <tr><td>{{ subject.subject_name }} ({{ subject.subject_code }})</td><td>{{ subject.internal_marks ?? '—' }}</td><td>{{ subject.exam_marks ?? '—' }}</td><td>{{ subject.total_marks ?? '—' }}</td><td>{{ subject.grade_letter ?? '—' }}</td><td>{{ subject.result_status }}</td></tr> }</tbody></table></div></article> } @empty { <div class="empty"><p>No published semester results are available.</p></div> } }
-      @else { <div class="empty"><span class="empty-icon material-symbols-outlined" aria-hidden="true">person_search</span><h2>Select a student to begin</h2><p>Choose a student from Performance Overview to see their published results.</p></div> }
-    } @else {
-      <div class="empty"><span class="empty-icon material-symbols-outlined" aria-hidden="true">{{ tabs[activeTab].icon }}</span><h2>{{ tabs[activeTab].label }}</h2><p>This workspace is not yet available. Use the related academic records below.</p><div class="links"><a routerLink="/admin/results-grades">Results &amp; Grades</a><a routerLink="/admin/attendance">Attendance</a></div></div>
-    }
-  </section>
-</main>
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  Admin Portal <span>/</span> Academic Operations <span>/</span> <strong aria-current="page">Student Performance</strong>
+</nav>
+
+<header class="hero-card">
+  <div class="hero-icon-box" aria-hidden="true"><span class="material-symbols-outlined">bar_chart</span></div>
+  <div class="hero-left">
+    <p class="hero-eyebrow">ACADEMIC OPERATIONS</p>
+    <h1>Student Performance</h1>
+    <p class="hero-desc">Track, analyse and improve individual and overall student academic performance across subjects and terms.</p>
+  </div>
+</header>
+
+<div class="tab-bar" role="tablist" aria-label="Student performance sections" (keydown)="onTabKey($event)">
+  @for (tab of tabs; track tab.id) {
+    <button type="button" role="tab" class="tab-btn" [id]="'perf-tab-' + tab.id"
+      [class.active]="activeTab() === tab.id" [attr.aria-selected]="activeTab() === tab.id"
+      [attr.aria-controls]="'perf-panel-' + tab.id" [attr.tabindex]="activeTab() === tab.id ? 0 : -1" (click)="select(tab.id)">
+      <span class="material-symbols-outlined" aria-hidden="true">{{ tab.icon }}</span> {{ tab.label }}
+    </button>
+  }
+</div>
+
+@for (tab of tabs; track tab.id) {
+  @if (visited().has(tab.id)) {
+    <section role="tabpanel" [id]="'perf-panel-' + tab.id" [attr.aria-labelledby]="'perf-tab-' + tab.id" [hidden]="activeTab() !== tab.id" class="panel">
+      @switch (tab.id) {
+        @case ('overview') { <app-overview-tab (openStudent)="openStudent($event)" /> }
+        @case ('analysis') { <app-analysis-tab [student]="focus()" (openStudent)="openStudent($event)" /> }
+        @case ('subject') { <app-subject-tab /> }
+        @case ('comparison') { <app-comparison-tab [student]="focus()" /> }
+        @case ('reports') { <app-reports-tab [student]="focus()" /> }
+        @case ('interventions') { <app-interventions-tab [student]="focus()" /> }
+      }
+    </section>
+  }
+}

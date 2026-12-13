@@ -18,7 +18,7 @@ router.post('/sessions/:id/:action',authorize('admin'),[...id,param('action').is
 
 // ─── New routes (attendance backend step) ────────────────────────────────────
 router.get('/student/:studentId',authorize('admin','faculty','student','parent'),[param('studentId').isInt({min:1}).toInt()],c.getStudentAttendance);
-router.get('/subject/:subjectId',authorize('admin','faculty'),[param('subjectId').isInt({min:1}).toInt(),query('academicYearId').isInt({min:1}).toInt(),query('sectionId').optional().isInt({min:1}).toInt()],c.getSubjectAttendance);
+router.get('/subject/:subjectId',authorize('admin','faculty'),[param('subjectId').isInt({min:1}).toInt(),query('academicYearId').isInt({min:1}).toInt(),query('sectionId').optional().isInt({min:1}).toInt(),query('courseId').optional().isInt({min:1}).toInt()],c.getSubjectAttendance);
 router.patch('/correct/:recordId',authorize('admin','faculty'),[param('recordId').isInt({min:1}).toInt(),body('status').isIn(['present','absent','late','excused']),body('reason').isString().trim().isLength({min:1,max:500})],c.correctAttendance);
 router.get('/policy',policyController.getPolicyHandler);
 router.get('/eligibility',authorize('admin','faculty','student','parent'),[query('studentId').isInt({min:1}).toInt(),query('subjectId').isInt({min:1}).toInt(),query('academicYearId').isInt({min:1}).toInt()],policyController.checkEligibilityHandler);

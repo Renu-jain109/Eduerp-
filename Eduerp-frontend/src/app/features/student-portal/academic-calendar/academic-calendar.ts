@@ -2,6 +2,7 @@ import { Component, inject, signal, effect, DestroyRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { StudentPortalService, AcademicCalendarResponse } from '../../../core/services/student-portal.service';
+import { AcademicCalendarEventDto, AcademicCalendarService } from '../../../core/services/academic-calendar.service';
 
 interface CalendarState {
   loading: boolean;
@@ -18,7 +19,10 @@ interface CalendarState {
 })
 export class AcademicCalendar {
   private readonly portalService = inject(StudentPortalService);
+  private readonly calendarService = inject(AcademicCalendarService);
   private readonly destroyRef = inject(DestroyRef);
+
+  readonly events = signal<AcademicCalendarEventDto[]>([]);
 
   readonly state = signal<CalendarState>({
     loading: true,
@@ -44,6 +48,9 @@ export class AcademicCalendar {
               error: null,
               calendar: res.data
             });
+            this.calendarService.studentFeed()
+              .pipe(takeUntilDestroyed(this.destroyRef))
+              .subscribe({ next: ev => this.events.set(ev.data || []), error: () => this.events.set([]) });
           },
           error: (err) => {
             console.error('Failed to load calendar:', err);

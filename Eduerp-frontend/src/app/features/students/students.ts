@@ -1627,7 +1627,14 @@ export class Students implements OnDestroy {
       payload.entry_type = this.draftFiles.entryType();
       payload.document_draft_id = this.draftFiles.draft()?.id;
     }
-    const { department_id, course_id, academic_year_id, semester_id, section_id, batch_id, enrollment_status, ...editableDetails } = payload;
+    // Program, year and semester changes use the enrollment workflow; section and batch can be edited in place.
+    const { department_id, course_id, academic_year_id, semester_id, enrollment_status, ...editableDetails } = payload;
+    if (editing && [['course_id', course_id], ['academic_year_id', academic_year_id], ['semester_id', semester_id]]
+      .some(([key, value]) => Number(editing[key as 'course_id' | 'academic_year_id' | 'semester_id']) !== value)) {
+      this.saving.set(false);
+      this.formError.set('Program, academic year and semester changes use Transfer Student in the profile History tab.');
+      return;
+    }
     (editing ? this.service.update(editing.id, editableDetails) : this.service.create(payload)).subscribe({
       next: response => {
         this.saving.set(false);

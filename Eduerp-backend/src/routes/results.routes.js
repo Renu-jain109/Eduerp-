@@ -15,6 +15,20 @@ const studentIdParam = param('studentId').isInt({ min: 1 }).toInt();
 router.use(authenticate);
 
 router.get('/scales', controller.listScales);
+router.post('/scales', authorize('admin'), body('bands').isArray({ min: 2, max: 50 }), validate, controller.createScale);
+router.put('/scales/:id', authorize('admin'), id, body('bands').isArray({ min: 2, max: 50 }), validate, controller.updateScale);
+router.post('/scales/:id/default', authorize('admin'), id, validate, controller.setDefaultScale);
+
+router.get('/admin-report', authorize('admin'),
+  ...['academicYearId', 'departmentId', 'courseId', 'semesterId', 'examinationId'].map(key => query(key).optional().isInt({ min: 1 }).toInt()),
+  query('status').optional().isIn(['draft', 'under_review', 'approved', 'published', 'locked']),
+  query('page').optional().isInt({ min: 1, max: 100000 }).toInt(),
+  validate, controller.getAdminReport);
+
+router.get('/admin-report-snapshot', authorize('admin'),
+  ...['academicYearId', 'departmentId', 'courseId', 'semesterId', 'examinationId'].map(key => query(key).optional().isInt({ min: 1 }).toInt()),
+  query('status').optional().isIn(['draft', 'under_review', 'approved', 'published', 'locked']),
+  validate, controller.getAdminReportSnapshot);
 
 router.post(
   '/generate/bulk',

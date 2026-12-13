@@ -1,0 +1,105 @@
+<section class="card no-print" aria-label="Report filters">
+  <form class="filter-bar" (ngSubmit)="generate()">
+    <label class="field grow">Report type
+      <select name="type" [(ngModel)]="type">
+        @for (t of types; track t.id) { <option [value]="t.id">{{ t.label }}</option> }
+      </select>
+    </label>
+
+    @if (needsStudent()) {
+      <div class="field grow">
+        <app-student-picker label="Student" [selected]="chosen()" (picked)="pickStudent($event)" />
+      </div>
+    }
+    @if (type === 'progress') {
+      <label class="field">Previous term
+        <select name="first" [(ngModel)]="first"><option value="">Select term</option>
+          @for (t of terms(); track t.id) { <option [ngValue]="t.id">{{ t.semester }} ({{ t.academicYear }})</option> }</select>
+      </label>
+      <label class="field">Current term
+        <select name="second" [(ngModel)]="second"><option value="">Select term</option>
+          @for (t of terms(); track t.id) { <option [ngValue]="t.id">{{ t.semester }} ({{ t.academicYear }})</option> }</select>
+      </label>
+    }
+    @if (needsProgram()) {
+      <label class="field">Program
+        <select name="course" [(ngModel)]="courseId" (ngModelChange)="onCourseChange()">
+          <option value="">Select program</option>
+          @for (c of lookups.courses(); track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }
+        </select>
+      </label>
+      <label class="field">Semester
+        <select name="semester" [(ngModel)]="semesterId" (ngModelChange)="onSemesterChange()" [disabled]="courseId === ''">
+          <option value="">All semesters</option>
+          @for (s of lookups.semesters(); track s.id) { <option [ngValue]="s.id">{{ s.name }}</option> }
+        </select>
+      </label>
+      <label class="field">Section
+        <select name="section" [(ngModel)]="sectionId" [disabled]="courseId === ''">
+          <option value="">All sections</option>
+          @for (s of lookups.sections(); track s.id) { <option [ngValue]="s.id">{{ s.name }}</option> }
+        </select>
+      </label>
+      <label class="field">Academic year
+        <select name="year" [(ngModel)]="academicYearId">
+          <option value="">All years</option>
+          @for (y of lookups.years(); track y.id) { <option [ngValue]="y.id">{{ y.name }}</option> }
+        </select>
+      </label>
+    }
+    @if (type === 'subject') {
+      <label class="field">Subject
+        <select name="subject" [(ngModel)]="courseSubjectId" [disabled]="subjects().length === 0">
+          <option value="">Select subject</option>
+          @for (s of subjects(); track s.id) { <option [ngValue]="s.id">{{ s.code }} - {{ s.name }}</option> }
+        </select>
+      </label>
+    }
+    <button type="submit" class="primary" [disabled]="loading()">{{ loading() ? 'Generating...' : 'Preview Report' }}</button>
+  </form>
+</section>
+
+@if (error()) { <div class="banner error no-print" role="alert">{{ error() }}</div> }
+@if (notice()) { <div class="banner ok no-print" role="status">{{ notice() }}</div> }
+
+@if (loading()) {
+  <section class="card"><div class="state" role="status">Generating report from published records...</div></section>
+} @else if (report(); as r) {
+  <section class="card" aria-label="Report preview">
+    <div class="actions no-print" style="justify-content: flex-end; margin-bottom: 8px">
+      <button type="button" class="secondary" (click)="exportCsv()" [disabled]="r.rows.length === 0">Export CSV</button>
+      <button type="button" class="secondary" (click)="print()" title="Opens the print dialog. Choose Save as PDF as the printer to get a PDF.">Download PDF</button>
+      <button type="button" class="primary" (click)="print()">Print Report</button>
+    </div>
+    <h2>{{ r.title }}</h2>
+    <p class="muted">@for (f of r.filters; track f) { <span>{{ f }} · </span> } Generated {{ r.generatedAt }}</p>
+    <div class="stats">
+      @for (s of r.stats; track s.label) { <div class="stat"><span>{{ s.label }}</span><strong>{{ s.value }}</strong></div> }
+    </div>
+    @if (r.truncated) { <p class="banner info" style="margin-top: 12px">Only the first {{ r.rows.length }} rows are included. Narrow the filters for a complete report.</p> }
+    @if (r.rows.length === 0) {
+      <div class="state"><strong>No data for these filters</strong>No published records match this report.</div>
+    } @else {
+      <div class="table-scroll" style="margin-top: 12px">
+        <table>
+          <thead><tr>@for (c of r.columns; track c) { <th scope="col">{{ c }}</th> }</tr></thead>
+          <tbody>
+            @for (row of pageRows(); track $index) {
+              <tr>@for (cell of row; track $index) { <td>{{ cell === null ? '-' : cell }}</td> }</tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pager no-print">
+        <span>Page {{ page() }} of {{ pages() }} · {{ r.rows.length }} rows</span>
+        <span class="actions">
+          <button type="button" class="secondary" (click)="go(-1)" [disabled]="page() <= 1">Previous</button>
+          <button type="button" class="secondary" (click)="go(1)" [disabled]="page() >= pages()">Next</button>
+        </span>
+      </div>
+    }
+    @for (n of r.notes; track n) { <p class="muted">{{ n }}</p> }
+  </section>
+} @else if (!error()) {
+  <section class="card"><div class="state"><span class="material-symbols-outlined" aria-hidden="true">description</span><strong>No report generated</strong>Choose a report type and filters, then select Preview Report.</div></section>
+}

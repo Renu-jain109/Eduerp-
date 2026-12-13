@@ -1,1 +1,349 @@
-<p>student-mentoring works!</p>
+<nav class="breadcrumb" aria-label="Breadcrumb"><span>Admin Portal</span><span aria-hidden="true">/</span><span>Student Services</span><span aria-hidden="true">/</span><span aria-current="page">Student Mentoring</span></nav>
+
+<header class="fr-hero">
+  <div class="fr-hero-main">
+    <span class="fr-hero-icon" aria-hidden="true"><span class="material-symbols-outlined">diversity_3</span></span>
+    <div class="fr-hero-text">
+      <span class="fr-eyebrow">STUDENT SERVICES</span>
+      <h1>Student Mentoring</h1>
+      <p>Monitor mentoring relationships, schedule guidance sessions, record interventions and support student development institution-wide.</p>
+    </div>
+  </div>
+  <button type="button" class="primary" (click)="openCase()" [disabled]="!options()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Schedule Mentoring</button>
+</header>
+
+<app-success-toast></app-success-toast>
+
+@if (error()) {
+<div class="fr-alert" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span class="msg">{{ error() }}</span>
+  <button type="button" (click)="reloadAll()">Retry</button></div>
+}
+
+<section class="stats" aria-label="Mentoring summary" [attr.aria-busy]="!summary()">
+  <article class="s-violet"><span class="ico material-symbols-outlined" aria-hidden="true">groups</span><div><strong>{{ summary() ? num(summary()!.total) : '–' }}</strong><span>Mentoring Cases</span></div></article>
+  <article class="s-violet"><span class="ico material-symbols-outlined" aria-hidden="true">person_check</span><div><strong>{{ summary() ? num(summary()!.active_mentors) : '–' }}</strong><span>Active Mentors</span></div></article>
+  <article class="s-green"><span class="ico material-symbols-outlined" aria-hidden="true">event_upcoming</span><div><strong>{{ summary() ? num(summary()!.follow_ups_due) : '–' }}</strong><span>Follow-ups Due</span></div></article>
+  <article class="s-violet"><span class="ico material-symbols-outlined" aria-hidden="true">task_alt</span><div><strong>{{ summary() ? num(summary()!.resolved) : '–' }}</strong><span>Resolved Cases</span></div></article>
+</section>
+
+<div class="tabs five" role="tablist" aria-label="Student mentoring sections">
+  @for (t of tabs; track t.id) {
+  <button type="button" role="tab" [class.selected]="tab() === t.id" [attr.aria-selected]="tab() === t.id" (click)="setTab(t.id)"><span class="material-symbols-outlined" aria-hidden="true">{{ t.icon }}</span><span class="tab-label">{{ t.label }}</span></button>
+  }
+</div>
+
+<section class="panel" [attr.aria-busy]="loading() || tabLoading()">
+  <div class="panel-top">
+    <div class="panel-title"><span class="pt-ico material-symbols-outlined" aria-hidden="true">{{ tab() === 'directory' ? 'format_list_bulleted' : tab() === 'sessions' ? 'calendar_month' : tab() === 'plans' ? 'assignment' : tab() === 'reports' ? 'bar_chart' : 'history' }}</span>
+      <div><h2>{{ tab() === 'directory' ? 'Mentoring Directory' : tab() === 'sessions' ? 'Session Records' : tab() === 'plans' ? 'Action Plans' : tab() === 'reports' ? 'Reports' : 'Activity Log' }}</h2>
+        <p>{{ tab() === 'directory' ? 'Search and manage every mentoring case, its mentor and next follow-up.' : tab() === 'sessions' ? 'Guidance sessions held and scheduled with students.' : tab() === 'plans' ? 'Actions agreed with students to support their progress.' : tab() === 'reports' ? 'How mentoring is spread across departments, mentors and concerns.' : 'A record of every case, session and action change.' }}</p></div></div>
+    <div class="bar-actions">
+      @if (tab() === 'directory') {<button type="button" class="ghost" (click)="exportCsv()"><span class="material-symbols-outlined" aria-hidden="true">download</span>Export</button>}
+      @if (tab() === 'sessions') {<button type="button" class="primary small" (click)="openSession()" [disabled]="!options()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Record Session</button>}
+      @if (tab() === 'plans') {<button type="button" class="primary small" (click)="openPlan()" [disabled]="!options()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Add Action</button>}
+    </div>
+  </div>
+
+  <!-- filter bar -->
+  <form class="toolbar" (submit)="$event.preventDefault(); applySearch()" role="search">
+    @if (tab() !== 'reports') {
+    <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search</span>
+      <input type="search" name="q" [placeholder]="tab() === 'directory' ? 'Search by student name or enrollment ID...' : tab() === 'activity' ? 'Search by student, case or action...' : 'Search by student, mentor or title...'" [value]="searchText()" (input)="searchText.set($any($event.target).value)"></label>
+    }
+    @if (tab() === 'directory') {
+    <label class="field inline"><span>Department</span><select name="dep" (change)="setDepartment($any($event.target).value)"><option value="" [selected]="!departmentId()">All Departments</option>@for (d of options()?.departments ?? []; track d.id) {<option [value]="d.id" [selected]="'' + d.id === departmentId()">{{ d.name }}</option>}</select></label>
+    <label class="field inline"><span>Program</span><select name="prog" (change)="setProgram($any($event.target).value)"><option value="" [selected]="!programId()">All Programs</option>@for (p of programsForDepartment(); track p.id) {<option [value]="p.id" [selected]="'' + p.id === programId()">{{ p.name }}</option>}</select></label>
+    }
+    @if (tab() !== 'activity') {
+    <label class="field inline"><span>Academic Year</span><select name="year" (change)="setYear($any($event.target).value)" [disabled]="!options()?.academic_years?.length"><option value="" [selected]="!yearId()">All Years</option>@for (y of options()?.academic_years ?? []; track y.id) {<option [value]="y.id" [selected]="y.id === yearId()">AY {{ y.name }}</option>}</select></label>
+    }
+    @if (tab() === 'directory') {
+    <label class="field inline"><span>Mentoring Status</span><select name="st" (change)="setStatus($any($event.target).value)"><option value="" [selected]="!status()">All Statuses</option>@for (s of statusOptions; track s.value) {<option [value]="s.value" [selected]="s.value === status()">{{ s.label }}</option>}</select></label>
+    }
+    @if (tab() === 'sessions') {
+    <label class="field inline"><span>Status</span><select name="sst" (change)="setSessionFilter('status', $any($event.target).value)"><option value="" [selected]="!sessionStatus()">All Statuses</option>@for (s of sessionStatuses; track s) {<option [value]="s" [selected]="s === sessionStatus()">{{ cap(s) }}</option>}</select></label>
+    <label class="field inline"><span>Mode</span><select name="smode" (change)="setSessionFilter('mode', $any($event.target).value)"><option value="" [selected]="!sessionMode()">All Modes</option>@for (m of modes; track m) {<option [value]="m" [selected]="m === sessionMode()">{{ modeLabel(m) }}</option>}</select></label>
+    <label class="field inline"><span>From</span><input type="date" name="from" [value]="dateFrom()" (change)="setSessionFilter('from', $any($event.target).value)"></label>
+    <label class="field inline"><span>To</span><input type="date" name="to" [value]="dateTo()" (change)="setSessionFilter('to', $any($event.target).value)"></label>
+    }
+    @if (tab() === 'plans') {
+    <label class="field inline"><span>Status</span><select name="pst" (change)="setPlanStatus($any($event.target).value)"><option value="" [selected]="!planStatus()">All Statuses</option>@for (s of planStatusOptions; track s.value) {<option [value]="s.value" [selected]="s.value === planStatus()">{{ s.label }}</option>}</select></label>
+    }
+    @if (tab() === 'activity') {
+    <label class="field inline"><span>Action</span><select name="act" (change)="setEventAction($any($event.target).value)"><option value="" [selected]="!eventAction()">All Actions</option>@for (a of actionOptions; track a) {<option [value]="a" [selected]="a === eventAction()">{{ eventMeta(a).title }}</option>}</select></label>
+    }
+    @if (tab() !== 'reports') {<button type="submit" class="primary small search-btn"><span class="material-symbols-outlined" aria-hidden="true">search</span>Search</button>}
+    <button type="button" class="ghost" (click)="clear()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>Clear Filters</button>
+  </form>
+
+  <!-- DIRECTORY -->
+  @if (tab() === 'directory') {
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th><button type="button" class="th-sort" (click)="toggleSort('student')">Student <span class="material-symbols-outlined" aria-hidden="true">{{ sortIcon('student') }}</span></button></th>
+        <th>Enrollment ID</th>
+        <th><button type="button" class="th-sort" (click)="toggleSort('mentor')">Mentor <span class="material-symbols-outlined" aria-hidden="true">{{ sortIcon('mentor') }}</span></button></th>
+        <th><button type="button" class="th-sort" (click)="toggleSort('department')">Department / Program <span class="material-symbols-outlined" aria-hidden="true">{{ sortIcon('department') }}</span></button></th>
+        <th><button type="button" class="th-sort" (click)="toggleSort('follow_up')">Next Follow-up <span class="material-symbols-outlined" aria-hidden="true">{{ sortIcon('follow_up') }}</span></button></th>
+        <th><button type="button" class="th-sort" (click)="toggleSort('status')">Status <span class="material-symbols-outlined" aria-hidden="true">{{ sortIcon('status') }}</span></button></th>
+        <th class="c-act">Actions</th>
+      </tr></thead>
+      <tbody>
+        @if (loading() && !rows().length) { @for (n of [1,2,3]; track n) {<tr class="skeleton"><td colspan="7"><span></span></td></tr>} }
+        @for (r of rows(); track r.id) {
+        <tr>
+          <td data-label="Student"><span class="person"><span class="avatar" [style.background]="avatarColor(r.student_id)" aria-hidden="true">{{ initials(r.student_name) }}</span><span><strong>{{ r.student_name }}</strong><small>{{ r.course_name }} • {{ r.semester_name }}</small></span></span></td>
+          <td data-label="Enrollment ID"><span class="id-chip">{{ r.enrollment_id }}</span></td>
+          <td data-label="Mentor"><span class="person"><span class="avatar" [style.background]="avatarColor(r.mentor_id + 3)" aria-hidden="true">{{ initials(r.mentor_name) }}</span><span><strong>{{ r.mentor_name }}</strong><small>Faculty Mentor</small></span></span></td>
+          <td data-label="Department"><strong class="dep">{{ r.department_name }}</strong><small class="sub">{{ r.course_name }}</small></td>
+          <td data-label="Next Follow-up" class="nowrap"><span class="dur"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>{{ fmtDate(r.next_follow_up) }}</span></td>
+          <td data-label="Status"><span class="status st-{{ r.effective_status }}"><span class="material-symbols-outlined" aria-hidden="true">{{ statusIcon(r.effective_status) }}</span>{{ statusLabel(r.effective_status) }}</span></td>
+          <td class="c-act"><span class="actions">
+            <button type="button" class="icon-btn" (click)="openView(r)" [attr.aria-label]="'View ' + r.code" title="View"><span class="material-symbols-outlined">visibility</span></button>
+            <button type="button" class="icon-btn" (click)="openCase(r)" [disabled]="r.status !== 'active'" [attr.aria-label]="'Edit ' + r.code" title="Edit"><span class="material-symbols-outlined">edit</span></button>
+            <button type="button" class="icon-btn" (click)="openSession(r)" [disabled]="r.status !== 'active'" [attr.aria-label]="'Record session for ' + r.code" title="Record session"><span class="material-symbols-outlined">chat</span></button>
+          </span></td>
+        </tr>
+        } @empty { @if (!loading()) {<tr class="empty"><td colspan="7"><span class="material-symbols-outlined" aria-hidden="true">diversity_3</span><strong>{{ error() ? 'Mentoring cases could not be loaded' : hasFilters() ? 'No mentoring cases match your filters' : 'No mentoring cases yet' }}</strong></td></tr>} }
+      </tbody>
+    </table>
+  </div>
+  }
+
+  <!-- SESSIONS -->
+  @if (tab() === 'sessions') {
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Date</th><th>Student</th><th>Mentor</th><th>Mode</th><th>Summary</th><th>Status</th><th class="c-act">Actions</th></tr></thead>
+      <tbody>
+        @for (s of sessions(); track s.id) {
+        <tr>
+          <td data-label="Date" class="nowrap"><strong>{{ fmtDate(s.session_date) }}</strong>@if (s.session_time) {<small class="sub">{{ s.session_time }}@if (s.duration_minutes) { · {{ s.duration_minutes }} min }</small>}</td>
+          <td data-label="Student"><span class="person"><span class="avatar" [style.background]="avatarColor(s.case_id)" aria-hidden="true">{{ initials(s.student_name ?? '') }}</span><span><strong>{{ s.student_name }}</strong><small>{{ s.enrollment_id }} · {{ s.case_code }}</small></span></span></td>
+          <td data-label="Mentor">{{ s.mentor_name }}</td>
+          <td data-label="Mode"><span class="mode"><span class="material-symbols-outlined" aria-hidden="true">{{ modeIcon(s.mode) }}</span>{{ modeLabel(s.mode) }}</span></td>
+          <td data-label="Summary" class="summary-cell">{{ snippet(s.summary) }}</td>
+          <td data-label="Status"><span class="status sc-{{ s.status }}"><span class="dot"></span>{{ cap(s.status) }}</span></td>
+          <td class="c-act"><span class="actions">
+            @if (s.status === 'scheduled') {
+            <button type="button" class="btn" [disabled]="saving()" (click)="setSessionState(s, 'completed')"><span class="material-symbols-outlined" aria-hidden="true">check</span>Done</button>
+            <button type="button" class="btn warn" [disabled]="saving()" (click)="setSessionState(s, 'cancelled')"><span class="material-symbols-outlined" aria-hidden="true">close</span>Cancel</button>
+            } @else { <span class="muted">—</span> }
+          </span></td>
+        </tr>
+        } @empty { @if (!tabLoading()) {<tr class="empty"><td colspan="7"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span><strong>No sessions recorded</strong></td></tr>} }
+      </tbody>
+    </table>
+  </div>
+  }
+
+  <!-- ACTION PLANS -->
+  @if (tab() === 'plans') {
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Action</th><th>Student</th><th>Mentor</th><th>Due</th><th>Status</th><th class="c-act">Actions</th></tr></thead>
+      <tbody>
+        @for (p of plans(); track p.id) {
+        <tr>
+          <td data-label="Action" class="title-cell">{{ p.title }}@if (p.details) {<small class="sub">{{ snippet(p.details) }}</small>}</td>
+          <td data-label="Student"><span class="person"><span class="avatar" [style.background]="avatarColor(p.case_id)" aria-hidden="true">{{ initials(p.student_name ?? '') }}</span><span><strong>{{ p.student_name }}</strong><small>{{ p.enrollment_id }} · {{ p.case_code }}</small></span></span></td>
+          <td data-label="Mentor">{{ p.mentor_name }}</td>
+          <td data-label="Due" class="nowrap"><span class="dur" [class.late]="p.overdue"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>{{ fmtDate(p.due_date) }}</span></td>
+          <td data-label="Status"><span class="status" [class.pl-open]="p.status === 'open' && !p.overdue" [class.st-follow_up_due]="p.overdue" [class.pl-done]="p.status === 'done'" [class.sc-cancelled]="p.status === 'cancelled'"><span class="dot"></span>{{ p.overdue ? 'Overdue' : cap(p.status) }}</span></td>
+          <td class="c-act"><span class="actions">
+            @if (p.status === 'open') {
+            <button type="button" class="btn" [disabled]="saving()" (click)="setPlanState(p, 'done')"><span class="material-symbols-outlined" aria-hidden="true">check</span>Done</button>
+            <button type="button" class="btn warn" [disabled]="saving()" (click)="setPlanState(p, 'cancelled')"><span class="material-symbols-outlined" aria-hidden="true">close</span>Cancel</button>
+            } @else {<button type="button" class="btn" [disabled]="saving()" (click)="setPlanState(p, 'open')"><span class="material-symbols-outlined" aria-hidden="true">replay</span>Reopen</button>}
+          </span></td>
+        </tr>
+        } @empty { @if (!tabLoading()) {<tr class="empty"><td colspan="6"><span class="material-symbols-outlined" aria-hidden="true">assignment</span><strong>No action plans yet</strong></td></tr>} }
+      </tbody>
+    </table>
+  </div>
+  }
+
+  <!-- REPORTS -->
+  @if (tab() === 'reports') {
+    @if (reports(); as r) {
+    <div class="report-grid">
+      <article class="rcard"><h3>Case status</h3>
+        <ul class="kv">
+          <li><span><i class="sw st-active"></i>Active</span><b>{{ num(r.statuses.active) }}</b></li>
+          <li><span><i class="sw st-follow_up_due"></i>Follow-up due</span><b>{{ num(r.statuses.follow_up_due) }}</b></li>
+          <li><span><i class="sw st-resolved"></i>Resolved</span><b>{{ num(r.statuses.resolved) }}</b></li>
+          <li><span><i class="sw st-closed"></i>Closed</span><b>{{ num(r.statuses.closed) }}</b></li>
+        </ul></article>
+      <article class="rcard"><h3>Sessions</h3>
+        <ul class="kv">
+          <li><span>Total</span><b>{{ num(r.sessions.total) }}</b></li>
+          <li><span>Completed</span><b>{{ num(r.sessions.completed) }}</b></li>
+          <li><span>Scheduled</span><b>{{ num(r.sessions.scheduled) }}</b></li>
+          <li><span>Cancelled</span><b>{{ num(r.sessions.cancelled) }}</b></li>
+          <li><span>Completed in last 30 days</span><b>{{ num(r.sessions.last_30_days) }}</b></li>
+        </ul></article>
+      <article class="rcard"><h3>Action plans</h3>
+        <ul class="kv">
+          <li><span>Open</span><b>{{ num(r.plans.open) }}</b></li>
+          <li><span>Done</span><b>{{ num(r.plans.done) }}</b></li>
+          <li><span>Overdue</span><b class="late">{{ num(r.plans.overdue) }}</b></li>
+        </ul></article>
+      <article class="rcard wide"><h3>Cases by department</h3>
+        @for (d of r.by_department; track d.name) {<div class="bar-row"><span class="bl">{{ d.name }}</span><span class="bar" role="img" [attr.aria-label]="d.total + ' cases'"><span [style.width.%]="barWidth(d.total)"></span></span><b>{{ d.total }}</b></div>} @empty {<p class="muted">No cases to report.</p>}</article>
+      <article class="rcard wide"><h3>Mentor load (active cases)</h3>
+        @for (m of r.mentor_load; track m.mentor_id) {<div class="bar-row"><span class="bl">{{ m.name }}<small>{{ m.faculty_code }}</small></span><span class="bar" role="img" [attr.aria-label]="m.active + ' active cases'"><span [style.width.%]="barWidth(m.active)"></span></span><b>{{ m.active }}</b></div>} @empty {<p class="muted">No mentors have cases yet.</p>}</article>
+      <article class="rcard wide"><h3>Concerns raised</h3>
+        <div class="chips">@for (c of r.by_category; track c.category) {<span class="chip">{{ categoryLabel(c.category) }} <b>{{ c.total }}</b></span>} @empty {<p class="muted">No cases to report.</p>}</div></article>
+    </div>
+    } @else if (!tabLoading()) {<p class="empty-box"><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>No report data available.</p>}
+  }
+
+  <!-- ACTIVITY -->
+  @if (tab() === 'activity') {
+  <ol class="feed">
+    @for (e of events(); track e.id) {
+    <li><span class="feed-ico tone-{{ eventMeta(e.action).tone }} material-symbols-outlined" aria-hidden="true">{{ eventMeta(e.action).icon }}</span>
+      <div class="feed-body"><strong>{{ eventMeta(e.action).title }}: “{{ e.title }}”</strong><p>{{ e.student_name }} · {{ e.enrollment_id }}@if (e.case_code) { · {{ e.case_code }} } · {{ e.description }}</p></div>
+      <div class="feed-when">{{ fmtStamp(e.created_at) }}<small>by {{ e.performer_name || 'System' }}</small></div></li>
+    } @empty { @if (!tabLoading()) {<li class="empty-row"><span class="material-symbols-outlined" aria-hidden="true">history</span>No activity recorded yet.</li>} }
+  </ol>
+  }
+
+  @if (tab() !== 'reports') {
+  <footer class="pager"><span>{{ rangeText() }}</span>
+    <nav aria-label="Pagination">
+      <button type="button" class="pg" [disabled]="currentPage().page === 1" (click)="go(currentPage().page - 1)" aria-label="Previous page"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+      @for (p of pageNumbers(); track p) {<button type="button" class="pg" [class.current]="p === currentPage().page" [attr.aria-current]="p === currentPage().page ? 'page' : null" (click)="go(p)">{{ p }}</button>}
+      <button type="button" class="pg" [disabled]="currentPage().page >= currentPage().totalPages" (click)="go(currentPage().page + 1)" aria-label="Next page"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+    </nav>
+  </footer>
+  }
+</section>
+
+<!-- Schedule / edit case -->
+<dialog #caseDialog class="dlg erp-record-editor" aria-labelledby="sm-case-title">
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">diversity_3</span>
+    <div><h2 id="sm-case-title">{{ editing() ? 'Edit ' + editing()!.code : 'Schedule Mentoring' }}</h2><p>{{ editing() ? editing()!.student_name + ' · ' + editing()!.enrollment_id : 'Open a mentoring case for a student and set the first follow-up' }}</p></div>
+    <button type="button" aria-label="Close" (click)="close(caseDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <form [formGroup]="caseForm" (ngSubmit)="saveCase()">
+    <div class="dlg-body">
+      @if (!editing()) {
+      <label class="full" for="sm-find"><span class="erp-field-label">Find student</span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">search</span><input id="sm-find" type="search" placeholder="Type a name or enrollment ID" (input)="findStudents($any($event.target).value)" autocomplete="off"></span></label>
+      <label class="full" for="sm-student"><span class="erp-field-label">Student <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">school</span>
+        <select id="sm-student" formControlName="student_id" (change)="onStudentPicked($any($event.target).value)"><option value="">{{ studentChoices().length ? 'Select a student' : 'No eligible students found' }}</option>@for (s of studentChoices(); track s.id) {<option [value]="s.id">{{ s.name }} · {{ s.enrollment_id }} · {{ s.course_name }}</option>}</select></span>
+        <span class="hint">Only enrolled students without an open mentoring case are listed.</span></label>
+      }
+      <label for="sm-mentor"><span class="erp-field-label">Mentor <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">person</span>
+        <select id="sm-mentor" formControlName="mentor_id"><option value="">Select mentor</option>@for (m of options()?.mentors ?? []; track m.id) {<option [value]="m.id">{{ m.name }} ({{ m.faculty_code }})</option>}</select></span>
+        @if (caseForm.controls.mentor_id.touched && caseForm.controls.mentor_id.invalid) {<span class="error">Select a mentor.</span>}</label>
+      <label for="sm-year"><span class="erp-field-label">Academic Year</span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">calendar_month</span>
+        <select id="sm-year" formControlName="academic_year_id" [attr.disabled]="editing() ? '' : null"><option value="">Student's year</option>@for (y of options()?.academic_years ?? []; track y.id) {<option [value]="y.id">{{ y.name }}</option>}</select></span></label>
+      <label for="sm-cat"><span class="erp-field-label">Concern type</span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">category</span>
+        <select id="sm-cat" formControlName="category">@for (c of options()?.categories ?? ['academic']; track c) {<option [value]="c">{{ categoryLabel(c) }}</option>}</select></span></label>
+      <label for="sm-follow"><span class="erp-optional-label"><span>Next follow-up</span><span class="erp-optional">Optional</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">event</span><input id="sm-follow" type="date" formControlName="next_follow_up"></span></label>
+      <label class="full" for="sm-title"><span class="erp-field-label">Concern <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">flag</span><input id="sm-title" formControlName="title" maxlength="150" placeholder="e.g. Low internal assessment marks"></span>
+        @if (caseForm.controls.title.touched && caseForm.controls.title.invalid) {<span class="error">Enter a concern of 2 to 150 characters.</span>}</label>
+      <label class="full" for="sm-desc"><span class="erp-optional-label"><span>Details</span><span class="erp-optional">Optional</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">notes</span><textarea id="sm-desc" rows="3" maxlength="1000" formControlName="description" placeholder="Background, goals or anything the mentor should know"></textarea></span></label>
+      @if (formError()) {<p class="error-box full" role="alert">{{ formError() }}</p>}
+    </div>
+    <div class="dialog-actions"><button type="button" (click)="close(caseDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Cancel</span></button><button type="submit" [disabled]="saving()"><span class="material-symbols-outlined" aria-hidden="true">check</span><span>{{ saving() ? 'Saving...' : editing() ? 'Save Changes' : 'Schedule Mentoring' }}</span></button></div>
+  </form>
+</dialog>
+
+<!-- View case -->
+<dialog #viewDialog class="dlg wide erp-record-editor" aria-labelledby="sm-view-title">
+  @if (detail(); as d) {
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">diversity_3</span>
+    <div><h2 id="sm-view-title">{{ d.student_name }}</h2><p>{{ d.code }} · {{ d.title }}</p></div>
+    <button type="button" aria-label="Close" (click)="close(viewDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <div class="dlg-body details">
+    <p><span>Status</span><span class="status st-{{ d.effective_status }}"><span class="material-symbols-outlined" aria-hidden="true">{{ statusIcon(d.effective_status) }}</span>{{ statusLabel(d.effective_status) }}</span></p>
+    <p><span>Enrollment ID</span><b>{{ d.enrollment_id }}</b></p>
+    <p><span>Program</span><b>{{ d.course_name }} · {{ d.semester_name }}</b></p>
+    <p><span>Department</span><b>{{ d.department_name }}</b></p>
+    <p><span>Mentor</span><b>{{ d.mentor_name }} ({{ d.faculty_code }})</b></p>
+    <p><span>Concern type</span><b>{{ categoryLabel(d.category) }}</b></p>
+    <p><span>Opened</span><b>{{ fmtDate(d.opened_on) }}</b></p>
+    <p><span>Next follow-up</span><b>{{ fmtDate(d.next_follow_up) }}</b></p>
+    <p class="full"><span>Details</span><b>{{ d.description || 'No details added.' }}</b></p>
+    @if (d.resolved_on) {<p class="full"><span>{{ d.status === 'closed' ? 'Closed' : 'Resolved' }} on {{ fmtDate(d.resolved_on) }}</span><b>{{ d.resolution_note || 'No note added.' }}</b></p>}
+    <div class="full sub-head"><h3>Sessions ({{ d.sessions.length }})</h3>@if (d.status === 'active') {<button type="button" class="btn" (click)="close(viewDialog); openSession(d)"><span class="material-symbols-outlined" aria-hidden="true">add</span>Record</button>}</div>
+    <ul class="mini full">@for (s of d.sessions; track s.id) {<li><span class="mode"><span class="material-symbols-outlined" aria-hidden="true">{{ modeIcon(s.mode) }}</span></span><div><strong>{{ fmtDate(s.session_date) }}@if (s.session_time) { · {{ s.session_time }} } · {{ modeLabel(s.mode) }}</strong><small>{{ snippet(s.summary) }}</small></div><span class="status sc-{{ s.status }}"><span class="dot"></span>{{ cap(s.status) }}</span></li>} @empty {<li class="muted">No sessions yet.</li>}</ul>
+    <div class="full sub-head"><h3>Action plan ({{ d.plans.length }})</h3>@if (d.status === 'active') {<button type="button" class="btn" (click)="close(viewDialog); openPlan(d)"><span class="material-symbols-outlined" aria-hidden="true">add</span>Add</button>}</div>
+    <ul class="mini full">@for (p of d.plans; track p.id) {<li><input type="checkbox" [checked]="p.status === 'done'" [disabled]="saving() || p.status === 'cancelled' || d.status !== 'active'" (change)="togglePlan(p)" [attr.aria-label]="'Mark ' + p.title + ' as done'"><div><strong [class.struck]="p.status === 'done'">{{ p.title }}</strong><small [class.late]="p.overdue">Due {{ fmtDate(p.due_date) }}@if (p.status === 'cancelled') { · Cancelled }</small></div></li>} @empty {<li class="muted">No actions yet.</li>}</ul>
+    @if (formError()) {<p class="error-box full" role="alert">{{ formError() }}</p>}
+  </div>
+  <div class="dialog-actions">
+    @if (d.status === 'active') {
+      <button type="button" (click)="close(viewDialog); openCase(d)"><span class="material-symbols-outlined" aria-hidden="true">edit</span><span>Edit</span></button>
+      <button type="button" (click)="close(viewDialog); askConfirm(d, 'close')"><span class="material-symbols-outlined" aria-hidden="true">cancel</span><span>Close case</span></button>
+      <button type="button" class="solid" (click)="close(viewDialog); askConfirm(d, 'resolve')"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span><span>Mark resolved</span></button>
+    } @else {
+      <button type="button" class="solid" (click)="close(viewDialog); askConfirm(d, 'reopen')"><span class="material-symbols-outlined" aria-hidden="true">replay</span><span>Reopen case</span></button>
+    }
+  </div>
+  } @else {
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">diversity_3</span><div><h2 id="sm-view-title">Mentoring case</h2><p>{{ detailLoading() ? 'Loading…' : 'Case details' }}</p></div>
+    <button type="button" aria-label="Close" (click)="close(viewDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <div class="dlg-body one"><p class="plain">{{ detailLoading() ? 'Loading the case…' : formError() || 'Nothing to show.' }}</p></div>
+  }
+</dialog>
+
+<!-- Record session -->
+<dialog #sessionDialog class="dlg erp-record-editor" aria-labelledby="sm-session-title">
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">forum</span>
+    <div><h2 id="sm-session-title">Record Session</h2><p>Log a guidance session, or schedule one for later</p></div>
+    <button type="button" aria-label="Close" (click)="close(sessionDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <form [formGroup]="sessionForm" (ngSubmit)="saveSession()">
+    <div class="dlg-body">
+      <label class="full" for="ss-case"><span class="erp-field-label">Mentoring case <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">diversity_3</span>
+        <select id="ss-case" formControlName="case_id"><option value="">Select an open case</option>@for (c of openCases(); track c.id) {<option [value]="c.id">{{ c.code }} · {{ c.student_name }} · {{ c.title }}</option>}</select></span>
+        @if (sessionForm.controls.case_id.touched && sessionForm.controls.case_id.invalid) {<span class="error">Select a case.</span>}</label>
+      <label for="ss-date"><span class="erp-field-label">Date <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">event</span><input id="ss-date" type="date" formControlName="session_date"></span></label>
+      <label for="ss-time"><span class="erp-optional-label"><span>Time</span><span class="erp-optional">Optional</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">schedule</span><input id="ss-time" type="time" formControlName="session_time"></span></label>
+      <label for="ss-mode"><span class="erp-field-label">Mode</span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">groups</span><select id="ss-mode" formControlName="mode">@for (m of modes; track m) {<option [value]="m">{{ modeLabel(m) }}</option>}</select></span></label>
+      <label for="ss-status"><span class="erp-field-label">Status</span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">toggle_on</span><select id="ss-status" formControlName="status">@for (s of sessionStatuses; track s) {<option [value]="s">{{ cap(s) }}</option>}</select></span></label>
+      <label for="ss-dur"><span class="erp-optional-label"><span>Duration (minutes)</span><span class="erp-optional">Optional</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">timer</span><input id="ss-dur" type="number" min="1" max="600" formControlName="duration_minutes" placeholder="e.g. 30"></span>
+        @if (sessionForm.controls.duration_minutes.invalid) {<span class="error">Enter 1 to 600 minutes.</span>}</label>
+      <label for="ss-follow"><span class="erp-optional-label"><span>Next follow-up</span><span class="erp-optional">Optional</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">event_repeat</span><input id="ss-follow" type="date" formControlName="next_follow_up"></span></label>
+      <label class="full" for="ss-summary"><span class="erp-optional-label"><span>Summary</span><span class="erp-optional">Optional</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">notes</span><textarea id="ss-summary" rows="3" maxlength="1000" formControlName="summary" placeholder="What was discussed and agreed?"></textarea></span></label>
+      @if (formError()) {<p class="error-box full" role="alert">{{ formError() }}</p>}
+    </div>
+    <div class="dialog-actions"><button type="button" (click)="close(sessionDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Cancel</span></button><button type="submit" [disabled]="saving()"><span class="material-symbols-outlined" aria-hidden="true">check</span><span>{{ saving() ? 'Saving...' : 'Save Session' }}</span></button></div>
+  </form>
+</dialog>
+
+<!-- Add action -->
+<dialog #planDialog class="dlg erp-record-editor" aria-labelledby="sm-plan-title">
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">assignment</span>
+    <div><h2 id="sm-plan-title">Add Action</h2><p>Agree a concrete step with the student</p></div>
+    <button type="button" aria-label="Close" (click)="close(planDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <form [formGroup]="planForm" (ngSubmit)="savePlan()">
+    <div class="dlg-body">
+      <label class="full" for="sp-case"><span class="erp-field-label">Mentoring case <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">diversity_3</span>
+        <select id="sp-case" formControlName="case_id"><option value="">Select an open case</option>@for (c of openCases(); track c.id) {<option [value]="c.id">{{ c.code }} · {{ c.student_name }} · {{ c.title }}</option>}</select></span>
+        @if (planForm.controls.case_id.touched && planForm.controls.case_id.invalid) {<span class="error">Select a case.</span>}</label>
+      <label class="full" for="sp-title"><span class="erp-field-label">Action <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">task_alt</span><input id="sp-title" formControlName="title" maxlength="200" placeholder="e.g. Attend extra maths tutorials twice a week"></span>
+        @if (planForm.controls.title.touched && planForm.controls.title.invalid) {<span class="error">Enter an action of 2 to 200 characters.</span>}</label>
+      <label for="sp-due"><span class="erp-optional-label"><span>Due date</span><span class="erp-optional">Optional</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">event</span><input id="sp-due" type="date" formControlName="due_date"></span></label>
+      <label class="full" for="sp-details"><span class="erp-optional-label"><span>Details</span><span class="erp-optional">Optional</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">notes</span><textarea id="sp-details" rows="3" maxlength="500" formControlName="details"></textarea></span></label>
+      @if (formError()) {<p class="error-box full" role="alert">{{ formError() }}</p>}
+    </div>
+    <div class="dialog-actions"><button type="button" (click)="close(planDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Cancel</span></button><button type="submit" [disabled]="saving()"><span class="material-symbols-outlined" aria-hidden="true">check</span><span>{{ saving() ? 'Saving...' : 'Add Action' }}</span></button></div>
+  </form>
+</dialog>
+
+<!-- Resolve / close / reopen -->
+<dialog #confirmDialog class="dlg small erp-record-editor" aria-labelledby="sm-confirm-title">
+  @if (confirm(); as c) {
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">{{ c.action === 'resolve' ? 'task_alt' : c.action === 'close' ? 'cancel' : 'replay' }}</span>
+    <div><h2 id="sm-confirm-title">{{ c.action === 'resolve' ? 'Mark as resolved?' : c.action === 'close' ? 'Close this case?' : 'Reopen this case?' }}</h2><p>{{ c.item.code }} · {{ c.item.student_name }}</p></div>
+    <button type="button" aria-label="Close" (click)="close(confirmDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <div class="dlg-body one">
+    <p class="plain">{{ c.action === 'resolve' ? 'The case is recorded as resolved and its scheduled sessions are cancelled. You can reopen it later.' : c.action === 'close' ? 'The case is closed without a resolution. Scheduled sessions and open actions are cancelled. You can reopen it later.' : 'The case becomes active again. A student can have only one open case.' }}</p>
+    @if (c.action !== 'reopen') {<label for="sm-note"><span class="erp-optional-label"><span>Note</span><span class="erp-optional">Optional</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">notes</span><textarea id="sm-note" rows="3" maxlength="500" [value]="confirmNote()" (input)="confirmNote.set($any($event.target).value)"></textarea></span></label>}
+    @if (formError()) {<p class="error-box" role="alert">{{ formError() }}</p>}</div>
+  <div class="dialog-actions"><button type="button" (click)="close(confirmDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Back</span></button><button type="button" class="solid" [class.danger-solid]="c.action === 'close'" [disabled]="saving()" (click)="runConfirm()"><span>{{ saving() ? 'Saving...' : c.action === 'resolve' ? 'Mark resolved' : c.action === 'close' ? 'Close case' : 'Reopen' }}</span></button></div>
+  }
+</dialog>

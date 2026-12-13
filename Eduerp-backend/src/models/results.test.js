@@ -233,6 +233,21 @@ function run() {
     }
   }
 
+  try {
+    const fs = require('fs');
+    const path = require('path');
+    const src = fs.readFileSync(path.join(__dirname, 'results.model.js'), 'utf8');
+    assert.ok(!src.includes('cs.credits'), 'results.model.js must not reference nonexistent cs.credits');
+    assert.ok(!src.includes('cs.semester_number'), 'results.model.js must not reference nonexistent cs.semester_number');
+    assert.ok(src.includes('COALESCE(s.credits, 3)'), 'results.model.js should select credits from subjects (s.credits)');
+    assert.ok(src.includes('cs.semester_id = ?'), 'results.model.js should filter course_subjects by cs.semester_id');
+    console.log('  ✓ Test 8 (regression) — generateSemesterResult queries s.credits and cs.semester_id');
+    passed++;
+  } catch (e) {
+    console.error('  ✗ Test 8 (regression) —', e.message);
+    failed++;
+  }
+
   console.log(`\n${passed} passed, ${failed} failed\n`);
   if (failed > 0) process.exit(1);
 }

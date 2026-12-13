@@ -1,1 +1,553 @@
-<p>mentor-allocation works!</p>
+<app-success-toast />
+
+<header class="ma-hero">
+  <span class="ma-hero-icon" aria-hidden="true"><span class="material-symbols-outlined">diversity_3</span></span>
+  <div class="ma-hero-text">
+    <span class="ma-eyebrow">PEOPLE MANAGEMENT</span>
+    <h1>Mentor Allocation</h1>
+    <p>Assign faculty mentors to students or groups, manage allocations, and ensure effective academic guidance and support.</p>
+  </div>
+  <button type="button" class="ma-cta" (click)="openAllocate()" [disabled]="!options()">
+    <span class="material-symbols-outlined" aria-hidden="true">add</span> Allocate Mentor
+  </button>
+</header>
+
+@if (optionsError()) { <p class="ma-alert" role="alert">{{ optionsError() }}</p> }
+
+<nav class="ma-tabs" role="tablist" aria-label="Mentor allocation sections">
+  @for (item of tabs; track item.id) {
+    <button type="button" role="tab" [class.on]="tab() === item.id" [attr.aria-selected]="tab() === item.id" (click)="setTab(item.id)">
+      <span class="material-symbols-outlined" aria-hidden="true">{{ item.icon }}</span> {{ item.label }}
+    </button>
+  }
+</nav>
+
+<!-- ============ Allocation ============ -->
+@if (tab() === 'allocation') {
+  <section class="ma-filters" aria-label="Filters">
+    <div class="ma-search">
+      <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input type="search" maxlength="100" placeholder="Search by student, mentor or enrollment ID..." aria-label="Search allocations" [(ngModel)]="search" (keydown.enter)="apply()">
+    </div>
+    <label class="ma-field">Department
+      <select [(ngModel)]="departmentId" (ngModelChange)="onDepartmentChange()">
+        <option value="">All Departments</option>
+        @for (item of options()?.departments ?? []; track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+      </select>
+    </label>
+    <label class="ma-field">Program
+      <select [(ngModel)]="courseId">
+        <option value="">All Programs</option>
+        @for (item of coursesFor(departmentId); track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+      </select>
+    </label>
+    <label class="ma-field">Academic Year
+      <select [(ngModel)]="yearId">
+        <option value="">All</option>
+        @for (item of options()?.academic_years ?? []; track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+      </select>
+    </label>
+    <label class="ma-field">Allocation Status
+      <select [(ngModel)]="statusFilter">
+        <option value="">Open (Active + Pending)</option>
+        <option value="active">Active</option>
+        <option value="pending">Pending</option>
+        <option value="ended">Ended</option>
+      </select>
+    </label>
+    <button type="button" class="ma-btn ma-btn-solid" (click)="apply()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt</span> Apply</button>
+    <button type="button" class="ma-btn ma-btn-line" (click)="reset()"><span class="material-symbols-outlined" aria-hidden="true">restart_alt</span> Reset</button>
+  </section>
+
+  <section class="ma-panel" aria-labelledby="ma-list-title">
+    <div class="ma-panel-head">
+      <h2 id="ma-list-title"><span class="material-symbols-outlined" aria-hidden="true">groups</span> Allocated Mentors ({{ allocations.total() }})</h2>
+      @if (facultyFilter(); as mentor) {
+        <span class="ma-chip">Mentor: {{ mentor.name }} <button type="button" aria-label="Clear mentor filter" (click)="clearFacultyFilter()">&times;</button></span>
+      }
+      <div class="ma-head-actions">
+        <button type="button" class="ma-btn ma-btn-line" [disabled]="exporting()" (click)="exportCsv()">
+          <span class="material-symbols-outlined" aria-hidden="true">download</span> {{ exporting() ? 'Exporting…' : 'Export' }}
+        </button>
+        <button type="button" class="ma-btn ma-btn-solid" [disabled]="!options()" (click)="openAllocate()">
+          <span class="material-symbols-outlined" aria-hidden="true">groups</span> Bulk Allocate
+        </button>
+      </div>
+    </div>
+
+    @if (selected().size) {
+      <div class="ma-selection" role="status">
+        <strong>{{ selected().size }} selected</strong>
+        <button type="button" class="ma-btn ma-btn-line" (click)="openBulkReassign()"><span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span> Change mentor</button>
+        <button type="button" class="ma-btn ma-btn-danger" (click)="askBulkEnd()"><span class="material-symbols-outlined" aria-hidden="true">link_off</span> End allocations</button>
+        <button type="button" class="ma-link" (click)="selected.set(emptySet)">Clear selection</button>
+      </div>
+    }
+
+    @if (allocations.error()) {
+      <div class="ma-state error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ allocations.error() }}</span>
+        <button type="button" class="ma-btn ma-btn-line" (click)="loadAllocations(allocations.page())">Retry</button></div>
+    } @else if (allocations.loading() && !allocations.rows().length) {
+      <div class="ma-state" role="status"><span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span> Loading allocations…</div>
+    } @else if (!allocations.rows().length) {
+      <div class="ma-state"><span class="material-symbols-outlined" aria-hidden="true">person_search</span>
+        <div><strong>No allocations found</strong><p>Change the filters, or use Allocate Mentor to assign a mentor.</p></div></div>
+    } @else {
+      <div class="ma-table-wrap" [class.busy]="allocations.loading()" tabindex="0" role="region" aria-label="Mentor allocations">
+        <table class="ma-table">
+          <thead>
+            <tr>
+              <th class="c-check"><input type="checkbox" aria-label="Select all on this page" [checked]="allSelected()" [disabled]="!selectableCount()" (change)="toggleAll()"></th>
+              <th>Student</th><th>Enrollment ID</th><th>Program &amp; Semester</th><th>Mentor</th><th>Allocation Date</th><th>Status</th><th class="c-act">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of allocations.rows(); track row.id) {
+              <tr [class.picked]="selected().has(row.id)">
+                <td class="c-check" data-label=""><input type="checkbox" [attr.aria-label]="'Select ' + row.student_name" [checked]="selected().has(row.id)" [disabled]="row.status === 'ended'" (change)="toggleRow(row)"></td>
+                <td data-label="Student">
+                  <span class="ma-person"><span class="ma-avatar">{{ initials(row.student_name) }}</span>
+                    <span class="ma-person-text"><strong>{{ row.student_name }}</strong><small>{{ row.student_email || '—' }}</small></span></span>
+                </td>
+                <td data-label="Enrollment ID" class="ma-mono">{{ row.enrollment_id }}</td>
+                <td data-label="Program &amp; Semester">{{ program(row) }}</td>
+                <td data-label="Mentor">
+                  <span class="ma-person"><span class="ma-avatar mentor">{{ initials(row.faculty_name) }}</span>
+                    <span class="ma-person-text"><strong>{{ row.faculty_name }}</strong><small>{{ row.faculty_code }}</small></span></span>
+                </td>
+                <td data-label="Allocation Date">{{ formatDate(row.allocated_on) }}</td>
+                <td data-label="Status"><span class="ma-status" [class]="'ma-status ' + row.status"><i></i>{{ statusLabel[row.status] }}</span></td>
+                <td class="c-act" data-label="Actions">
+                  <span class="ma-actions">
+                    <button type="button" class="ma-icon" title="View" [attr.aria-label]="'View ' + row.student_name" (click)="openView(row)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+                    <button type="button" class="ma-icon" title="Edit" [attr.aria-label]="'Edit ' + row.student_name" [disabled]="row.status === 'ended'" (click)="openEdit(row)"><span class="material-symbols-outlined" aria-hidden="true">edit_square</span></button>
+                    <button type="button" class="ma-icon danger" title="End allocation" [attr.aria-label]="'End allocation for ' + row.student_name" [disabled]="row.status === 'ended'" (click)="askEnd(row)"><span class="material-symbols-outlined" aria-hidden="true">delete</span></button>
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    <div class="ma-foot">
+      <span>Showing {{ allocations.first() }}–{{ allocations.last() }} of {{ allocations.total() }} records</span>
+      <nav class="ma-pager" aria-label="Allocation pages">
+        <button type="button" aria-label="First page" [disabled]="allocations.page() <= 1" (click)="goTo(1)"><span class="material-symbols-outlined" aria-hidden="true">keyboard_double_arrow_left</span></button>
+        <button type="button" aria-label="Previous page" [disabled]="allocations.page() <= 1" (click)="goTo(allocations.page() - 1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+        @for (item of pageItems(allocations.page(), allocations.pages()); track item) {
+          <button type="button" [class.on]="item === allocations.page()" [attr.aria-current]="item === allocations.page() ? 'page' : null" (click)="goTo(+item)">{{ item }}</button>
+        }
+        <button type="button" aria-label="Next page" [disabled]="allocations.page() >= allocations.pages()" (click)="goTo(allocations.page() + 1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+        <button type="button" aria-label="Last page" [disabled]="allocations.page() >= allocations.pages()" (click)="goTo(allocations.pages())"><span class="material-symbols-outlined" aria-hidden="true">keyboard_double_arrow_right</span></button>
+      </nav>
+    </div>
+  </section>
+}
+
+<!-- ============ Mentor Mapping (students without a mentor) ============ -->
+@if (tab() === 'mapping') {
+  <section class="ma-stats" aria-label="Mapping summary">
+    <article><span class="ma-stat-icon warn"><span class="material-symbols-outlined" aria-hidden="true">person_off</span></span><div><small>Students without a mentor</small><strong>{{ summary()?.unallocated_students ?? '—' }}</strong></div></article>
+    <article><span class="ma-stat-icon ok"><span class="material-symbols-outlined" aria-hidden="true">how_to_reg</span></span><div><small>Active allocations</small><strong>{{ summary()?.active ?? '—' }}</strong></div></article>
+    <article><span class="ma-stat-icon pend"><span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span></span><div><small>Pending allocations</small><strong>{{ summary()?.pending ?? '—' }}</strong></div></article>
+    <article><span class="ma-stat-icon"><span class="material-symbols-outlined" aria-hidden="true">badge</span></span><div><small>Mentors with mentees</small><strong>{{ summary()?.mentors_in_use ?? '—' }}<em> / {{ summary()?.eligible_mentors ?? '—' }}</em></strong></div></article>
+  </section>
+
+  <section class="ma-filters" aria-label="Student filters">
+    <div class="ma-search">
+      <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input type="search" maxlength="100" placeholder="Search students without a mentor..." aria-label="Search students" [(ngModel)]="mapSearch" (keydown.enter)="loadUnallocated(1)">
+    </div>
+    <label class="ma-field">Department
+      <select [(ngModel)]="mapDepartment" (ngModelChange)="mapCourse = ''; loadUnallocated(1)">
+        <option value="">All Departments</option>
+        @for (item of options()?.departments ?? []; track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+      </select>
+    </label>
+    <label class="ma-field">Program
+      <select [(ngModel)]="mapCourse" (ngModelChange)="loadUnallocated(1)">
+        <option value="">All Programs</option>
+        @for (item of coursesFor(mapDepartment); track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+      </select>
+    </label>
+    <button type="button" class="ma-btn ma-btn-solid" (click)="loadUnallocated(1)"><span class="material-symbols-outlined" aria-hidden="true">filter_alt</span> Apply</button>
+  </section>
+
+  <section class="ma-panel" aria-labelledby="ma-map-title">
+    <div class="ma-panel-head">
+      <h2 id="ma-map-title"><span class="material-symbols-outlined" aria-hidden="true">person_add</span> Students Without a Mentor ({{ unallocated.total() }})</h2>
+      <div class="ma-head-actions">
+        <button type="button" class="ma-btn ma-btn-solid" [disabled]="!mapSelected().size" (click)="openAllocate({ students: mapSelectedList() })">
+          <span class="material-symbols-outlined" aria-hidden="true">group_add</span> Allocate Selected ({{ mapSelected().size }})
+        </button>
+      </div>
+    </div>
+    @if (unallocated.error()) {
+      <div class="ma-state error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ unallocated.error() }}</span>
+        <button type="button" class="ma-btn ma-btn-line" (click)="loadUnallocated(unallocated.page())">Retry</button></div>
+    } @else if (unallocated.loading() && !unallocated.rows().length) {
+      <div class="ma-state" role="status"><span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span> Loading students…</div>
+    } @else if (!unallocated.rows().length) {
+      <div class="ma-state"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span>
+        <div><strong>Every matching student has a mentor</strong><p>Nothing is waiting for an allocation.</p></div></div>
+    } @else {
+      <div class="ma-table-wrap" [class.busy]="unallocated.loading()" tabindex="0" role="region" aria-label="Students without a mentor">
+        <table class="ma-table">
+          <thead><tr>
+            <th class="c-check"><input type="checkbox" aria-label="Select all on this page" [checked]="mapAllOn()" (change)="toggleMapAll()"></th>
+            <th>Student</th><th>Enrollment ID</th><th>Program &amp; Semester</th><th>Department</th><th class="c-act">Actions</th>
+          </tr></thead>
+          <tbody>
+            @for (student of unallocated.rows(); track student.id) {
+              <tr [class.picked]="mapSelected().has(student.id)">
+                <td class="c-check" data-label=""><input type="checkbox" [attr.aria-label]="'Select ' + student.full_name" [checked]="mapSelected().has(student.id)" (change)="toggleMapRow(student)"></td>
+                <td data-label="Student"><span class="ma-person"><span class="ma-avatar">{{ initials(student.full_name) }}</span>
+                  <span class="ma-person-text"><strong>{{ student.full_name }}</strong><small>{{ student.email || '—' }}</small></span></span></td>
+                <td data-label="Enrollment ID" class="ma-mono">{{ student.enrollment_id }}</td>
+                <td data-label="Program &amp; Semester">{{ program({ course_name: student.course_name, semester_name: student.semester_name }) }}</td>
+                <td data-label="Department">{{ student.department_name }}</td>
+                <td class="c-act" data-label="Actions"><button type="button" class="ma-btn ma-btn-line small" (click)="openAllocate({ students: [student] })"><span class="material-symbols-outlined" aria-hidden="true">person_add</span> Allocate</button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    <div class="ma-foot">
+      <span>Showing {{ unallocated.first() }}–{{ unallocated.last() }} of {{ unallocated.total() }} students</span>
+      <nav class="ma-pager" aria-label="Student pages">
+        <button type="button" aria-label="Previous page" [disabled]="unallocated.page() <= 1" (click)="loadUnallocated(unallocated.page() - 1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+        <span class="ma-page-text">Page {{ unallocated.page() }} of {{ unallocated.pages() }}</span>
+        <button type="button" aria-label="Next page" [disabled]="unallocated.page() >= unallocated.pages()" (click)="loadUnallocated(unallocated.page() + 1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+      </nav>
+    </div>
+  </section>
+}
+
+<!-- ============ Mentor List ============ -->
+@if (tab() === 'mentors') {
+  <section class="ma-filters" aria-label="Mentor filters">
+    <div class="ma-search">
+      <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input type="search" maxlength="100" placeholder="Search mentors by name, code or email..." aria-label="Search mentors" [(ngModel)]="mentorSearch" (keydown.enter)="loadMentors(1)">
+    </div>
+    <label class="ma-field">Department
+      <select [(ngModel)]="mentorDepartment" (ngModelChange)="loadMentors(1)">
+        <option value="">All Departments</option>
+        @for (item of options()?.departments ?? []; track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+      </select>
+    </label>
+    <button type="button" class="ma-btn ma-btn-solid" (click)="loadMentors(1)"><span class="material-symbols-outlined" aria-hidden="true">filter_alt</span> Apply</button>
+  </section>
+
+  <section class="ma-panel" aria-labelledby="ma-mentors-title">
+    <div class="ma-panel-head"><h2 id="ma-mentors-title"><span class="material-symbols-outlined" aria-hidden="true">badge</span> Available Mentors ({{ mentorList.total() }})</h2></div>
+    @if (mentorList.error()) {
+      <div class="ma-state error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ mentorList.error() }}</span>
+        <button type="button" class="ma-btn ma-btn-line" (click)="loadMentors(mentorList.page())">Retry</button></div>
+    } @else if (mentorList.loading() && !mentorList.rows().length) {
+      <div class="ma-state" role="status"><span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span> Loading mentors…</div>
+    } @else if (!mentorList.rows().length) {
+      <div class="ma-state"><span class="material-symbols-outlined" aria-hidden="true">badge</span><div><strong>No mentors found</strong><p>Only active faculty members can be mentors.</p></div></div>
+    } @else {
+      <div class="ma-table-wrap" [class.busy]="mentorList.loading()" tabindex="0" role="region" aria-label="Mentors">
+        <table class="ma-table">
+          <thead><tr><th>Mentor</th><th>Faculty ID</th><th>Department</th><th>Designation</th><th class="c-num">Active mentees</th><th class="c-num">Pending</th><th class="c-act">Actions</th></tr></thead>
+          <tbody>
+            @for (mentor of mentorList.rows(); track mentor.id) {
+              <tr>
+                <td data-label="Mentor"><span class="ma-person"><span class="ma-avatar mentor">{{ initials(mentor.full_name) }}</span>
+                  <span class="ma-person-text"><strong>{{ mentor.full_name }}</strong><small>{{ mentor.email || '—' }}</small></span></span></td>
+                <td data-label="Faculty ID" class="ma-mono">{{ mentor.faculty_code }}</td>
+                <td data-label="Department">{{ mentor.department_name }}</td>
+                <td data-label="Designation">{{ mentor.designation || '—' }}</td>
+                <td data-label="Active mentees" class="c-num"><span class="ma-count">{{ mentor.active_mentees }}</span></td>
+                <td data-label="Pending" class="c-num"><span class="ma-count pend">{{ mentor.pending_mentees }}</span></td>
+                <td class="c-act" data-label="Actions">
+                  <span class="ma-actions">
+                    <button type="button" class="ma-btn ma-btn-line small" [disabled]="!mentor.active_mentees && !mentor.pending_mentees" (click)="showMentees({ id: mentor.id, full_name: mentor.full_name })"><span class="material-symbols-outlined" aria-hidden="true">visibility</span> Mentees</button>
+                    <button type="button" class="ma-btn ma-btn-solid small" (click)="openAllocate({ mentorId: mentor.id })"><span class="material-symbols-outlined" aria-hidden="true">person_add</span> Allocate</button>
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    <div class="ma-foot">
+      <span>Showing {{ mentorList.first() }}–{{ mentorList.last() }} of {{ mentorList.total() }} mentors</span>
+      <nav class="ma-pager" aria-label="Mentor pages">
+        <button type="button" aria-label="Previous page" [disabled]="mentorList.page() <= 1" (click)="loadMentors(mentorList.page() - 1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+        <span class="ma-page-text">Page {{ mentorList.page() }} of {{ mentorList.pages() }}</span>
+        <button type="button" aria-label="Next page" [disabled]="mentorList.page() >= mentorList.pages()" (click)="loadMentors(mentorList.page() + 1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+      </nav>
+    </div>
+  </section>
+}
+
+<!-- ============ Allocation History ============ -->
+@if (tab() === 'history') {
+  <section class="ma-filters" aria-label="History filters">
+    <div class="ma-search">
+      <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input type="search" maxlength="100" placeholder="Search by student, mentor or administrator..." aria-label="Search history" [(ngModel)]="historySearch" (keydown.enter)="loadHistory(1)">
+    </div>
+    <label class="ma-field">Event
+      <select [(ngModel)]="historyAction" (ngModelChange)="loadHistory(1)">
+        <option value="">All events</option>
+        <option value="allocated">Allocated</option><option value="reassigned">Reassigned</option>
+        <option value="activated">Activated</option><option value="ended">Ended</option>
+      </select>
+    </label>
+    <label class="ma-field">Mentor
+      <select [(ngModel)]="historyMentor" (ngModelChange)="loadHistory(1)">
+        <option value="">All mentors</option>
+        @for (mentor of options()?.mentors ?? []; track mentor.id) { <option [ngValue]="mentor.id">{{ mentor.full_name }} ({{ mentor.faculty_code }})</option> }
+      </select>
+    </label>
+    <button type="button" class="ma-btn ma-btn-solid" (click)="loadHistory(1)"><span class="material-symbols-outlined" aria-hidden="true">filter_alt</span> Apply</button>
+  </section>
+
+  <section class="ma-panel" aria-labelledby="ma-history-title">
+    <div class="ma-panel-head"><h2 id="ma-history-title"><span class="material-symbols-outlined" aria-hidden="true">history</span> Allocation History ({{ historyList.total() }})</h2></div>
+    @if (historyList.error()) {
+      <div class="ma-state error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ historyList.error() }}</span>
+        <button type="button" class="ma-btn ma-btn-line" (click)="loadHistory(historyList.page())">Retry</button></div>
+    } @else if (historyList.loading() && !historyList.rows().length) {
+      <div class="ma-state" role="status"><span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span> Loading history…</div>
+    } @else if (!historyList.rows().length) {
+      <div class="ma-state"><span class="material-symbols-outlined" aria-hidden="true">history</span><div><strong>No history yet</strong><p>Every allocation, change and ending is recorded here.</p></div></div>
+    } @else {
+      <div class="ma-table-wrap" [class.busy]="historyList.loading()" tabindex="0" role="region" aria-label="Allocation history">
+        <table class="ma-table">
+          <thead><tr><th>When</th><th>Student</th><th>Event</th><th>Mentor</th><th>By</th><th>Note</th></tr></thead>
+          <tbody>
+            @for (event of historyList.rows(); track event.id) {
+              <tr>
+                <td data-label="When" class="ma-nowrap">{{ formatDateTime(event.created_at) }}</td>
+                <td data-label="Student"><span class="ma-person-text"><strong>{{ event.student_name }}</strong><small>{{ event.enrollment_id }}</small></span></td>
+                <td data-label="Event"><span class="ma-event" [class]="'ma-event ' + event.action">{{ actionLabel[event.action] }}</span></td>
+                <td data-label="Mentor">
+                  @if (event.previous_faculty_name) { <span class="ma-from">{{ event.previous_faculty_name }}</span> <span class="material-symbols-outlined ma-arrow" aria-hidden="true">arrow_forward</span> }
+                  <strong>{{ event.faculty_name }}</strong> <small class="ma-code">{{ event.faculty_code }}</small>
+                </td>
+                <td data-label="By">{{ event.performer_name }}</td>
+                <td data-label="Note">{{ event.note || '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    <div class="ma-foot">
+      <span>Showing {{ historyList.first() }}–{{ historyList.last() }} of {{ historyList.total() }} events</span>
+      <nav class="ma-pager" aria-label="History pages">
+        <button type="button" aria-label="Previous page" [disabled]="historyList.page() <= 1" (click)="loadHistory(historyList.page() - 1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+        <span class="ma-page-text">Page {{ historyList.page() }} of {{ historyList.pages() }}</span>
+        <button type="button" aria-label="Next page" [disabled]="historyList.page() >= historyList.pages()" (click)="loadHistory(historyList.page() + 1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+      </nav>
+    </div>
+  </section>
+}
+
+<!-- ============ Allocate dialog ============ -->
+<dialog #allocateDialog class="ma-dlg wide" aria-labelledby="ma-alloc-title" (cancel)="saving() && $event.preventDefault()">
+  <header class="ma-dlg-head">
+    <span class="ma-dlg-icon"><span class="material-symbols-outlined" aria-hidden="true">person_add</span></span>
+    <div><h2 id="ma-alloc-title">Allocate Mentor</h2><p>Choose a mentor, then pick the students they will guide.</p></div>
+    <button type="button" class="ma-dlg-close" aria-label="Close" (click)="closeDialog(allocateDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+  </header>
+  <div class="ma-dlg-body">
+    <div class="ma-form-grid">
+      <label class="span2">Mentor <em>*</em>
+        <select [(ngModel)]="allocMentor">
+          <option value="">Select a mentor</option>
+          @for (mentor of options()?.mentors ?? []; track mentor.id) { <option [ngValue]="mentor.id" [disabled]="mentorFull(mentor)">{{ mentorLabel(mentor) }}{{ mentorFull(mentor) ? ' (full)' : '' }}</option> }
+        </select>
+      </label>
+      <label>Status
+        <select [(ngModel)]="allocStatus"><option value="active">Active</option><option value="pending">Pending</option></select>
+      </label>
+      <label>Notes (optional)
+        <input type="text" maxlength="500" placeholder="e.g. Final-year guidance" [(ngModel)]="allocNotes">
+      </label>
+    </div>
+
+    <div class="ma-picker">
+      <div class="ma-picker-bar">
+        <div class="ma-search small">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input type="search" maxlength="100" placeholder="Search students without a mentor..." aria-label="Search students" [(ngModel)]="pickSearch" (keydown.enter)="loadPicker(1)">
+        </div>
+        <select aria-label="Department" [(ngModel)]="pickDepartment" (ngModelChange)="loadPicker(1)">
+          <option value="">All Departments</option>
+          @for (item of options()?.departments ?? []; track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+        </select>
+        <button type="button" class="ma-btn ma-btn-line small" (click)="loadPicker(1)">Search</button>
+      </div>
+
+      @if (picked().size) {
+        <div class="ma-picked" aria-label="Selected students">
+          @for (student of pickedList(); track student.id) {
+            <span class="ma-chip">{{ student.full_name }} <button type="button" [attr.aria-label]="'Remove ' + student.full_name" (click)="togglePick(student)">&times;</button></span>
+          }
+        </div>
+      }
+
+      <ul class="ma-picker-list" [class.busy]="picker.loading()">
+        @if (picker.error()) { <li class="ma-picker-empty error">{{ picker.error() }}</li> }
+        @else if (picker.loading() && !picker.rows().length) { <li class="ma-picker-empty">Loading students…</li> }
+        @else if (!picker.rows().length) { <li class="ma-picker-empty">No students without a mentor match this search.</li> }
+        @for (student of picker.rows(); track student.id) {
+          <li>
+            <label>
+              <input type="checkbox" [checked]="picked().has(student.id)" (change)="togglePick(student)">
+              <span class="ma-avatar">{{ initials(student.full_name) }}</span>
+              <span class="ma-person-text"><strong>{{ student.full_name }}</strong><small>{{ student.enrollment_id }} · {{ program({ course_name: student.course_name, semester_name: student.semester_name }) }}</small></span>
+            </label>
+          </li>
+        }
+      </ul>
+      <div class="ma-picker-foot">
+        <span>{{ picked().size }} selected · {{ picker.total() }} available</span>
+        <span class="ma-pager compact">
+          <button type="button" aria-label="Previous page" [disabled]="picker.page() <= 1" (click)="loadPicker(picker.page() - 1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+          <span class="ma-page-text">{{ picker.page() }} / {{ picker.pages() }}</span>
+          <button type="button" aria-label="Next page" [disabled]="picker.page() >= picker.pages()" (click)="loadPicker(picker.page() + 1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+        </span>
+      </div>
+    </div>
+    @if (formError()) { <p class="ma-form-error" role="alert">{{ formError() }}</p> }
+  </div>
+  <footer class="ma-dlg-foot">
+    <button type="button" class="ma-btn ma-btn-line" [disabled]="saving()" (click)="closeDialog(allocateDialog)">Cancel</button>
+    <button type="button" class="ma-btn ma-btn-solid" [disabled]="saving()" (click)="submitAllocate()"><span class="material-symbols-outlined" aria-hidden="true">check</span> {{ saving() ? 'Saving…' : 'Allocate' + (picked().size > 1 ? ' ' + picked().size + ' Students' : '') }}</button>
+  </footer>
+</dialog>
+
+<!-- ============ Edit dialog ============ -->
+<dialog #editDialog class="ma-dlg" aria-labelledby="ma-edit-title" (cancel)="saving() && $event.preventDefault()">
+  <header class="ma-dlg-head">
+    <span class="ma-dlg-icon"><span class="material-symbols-outlined" aria-hidden="true">edit_square</span></span>
+    <div><h2 id="ma-edit-title">Edit Allocation</h2><p>{{ editRow()?.student_name }} · {{ editRow()?.enrollment_id }}</p></div>
+    <button type="button" class="ma-dlg-close" aria-label="Close" (click)="closeDialog(editDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+  </header>
+  <div class="ma-dlg-body">
+    <div class="ma-form-grid one">
+      <label>Mentor <em>*</em>
+        <select [(ngModel)]="editMentor">
+          @if (editMentorUnavailable() && editRow(); as current) { <option [ngValue]="current.faculty_id">{{ current.faculty_name }} ({{ current.faculty_code }}) &middot; no longer available</option> }
+          @for (mentor of options()?.mentors ?? []; track mentor.id) { <option [ngValue]="mentor.id" [disabled]="mentorFull(mentor, editRow()?.faculty_id)">{{ mentorLabel(mentor) }}{{ mentorFull(mentor, editRow()?.faculty_id) ? ' (full)' : '' }}</option> }
+        </select>
+      </label>
+      <label>Notes (optional)
+        <input type="text" maxlength="500" [(ngModel)]="editNotes">
+      </label>
+    </div>
+    @if (editRow()?.status === 'pending') { <p class="ma-hint">This allocation is pending. Activate it when the mentoring starts.</p> }
+    @if (formError()) { <p class="ma-form-error" role="alert">{{ formError() }}</p> }
+  </div>
+  <footer class="ma-dlg-foot">
+    @if (editRow()?.status === 'pending') {
+      <button type="button" class="ma-btn ma-btn-line left" [disabled]="saving()" (click)="activate(editRow()!.id)">Activate</button>
+    }
+    <button type="button" class="ma-btn ma-btn-line" [disabled]="saving()" (click)="closeDialog(editDialog)">Cancel</button>
+    <button type="button" class="ma-btn ma-btn-solid" [disabled]="saving() || !editChanged() || !editMentor" (click)="submitEdit()"><span class="material-symbols-outlined" aria-hidden="true">check</span> {{ saving() ? 'Saving…' : 'Save Changes' }}</button>
+  </footer>
+</dialog>
+
+<!-- ============ View dialog ============ -->
+<dialog #viewDialog class="ma-dlg" aria-labelledby="ma-view-title">
+  <header class="ma-dlg-head">
+    <span class="ma-dlg-icon"><span class="material-symbols-outlined" aria-hidden="true">badge</span></span>
+    <div><h2 id="ma-view-title">Allocation Details</h2><p>Student, mentor and history of changes</p></div>
+    <button type="button" class="ma-dlg-close" aria-label="Close" (click)="closeDialog(viewDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+  </header>
+  <div class="ma-dlg-body">
+    @if (viewLoading()) { <p class="ma-hint" role="status">Loading details…</p> }
+    @if (viewError()) { <p class="ma-form-error" role="alert">{{ viewError() }}</p> }
+    @if (viewing(); as item) {
+      <div class="ma-view-top">
+        <span class="ma-person"><span class="ma-avatar big">{{ initials(item.student_name) }}</span>
+          <span class="ma-person-text"><strong>{{ item.student_name }}</strong><small>{{ item.student_email || '—' }}</small></span></span>
+        <span class="ma-status" [class]="'ma-status ' + item.status"><i></i>{{ statusLabel[item.status] }}</span>
+      </div>
+      <dl class="ma-view-grid">
+        <div><dt>Enrollment ID</dt><dd>{{ item.enrollment_id }}</dd></div>
+        <div><dt>Program &amp; Semester</dt><dd>{{ program(item) }}</dd></div>
+        <div><dt>Department</dt><dd>{{ item.department_name }}</dd></div>
+        <div><dt>Academic Year</dt><dd>{{ item.academic_year_name }}</dd></div>
+        <div><dt>Mentor</dt><dd>{{ item.faculty_name }} ({{ item.faculty_code }})</dd></div>
+        <div><dt>Allocation Date</dt><dd>{{ formatDate(item.allocated_on) }}</dd></div>
+        @if (item.ended_on) { <div><dt>Ended On</dt><dd>{{ formatDate(item.ended_on) }}</dd></div> }
+        @if (item.notes) { <div class="wide"><dt>Notes</dt><dd>{{ item.notes }}</dd></div> }
+      </dl>
+      <h3 class="ma-sub">History</h3>
+      <ol class="ma-timeline">
+        @for (event of item.events; track event.id) {
+          <li>
+            <span class="ma-event" [class]="'ma-event ' + event.action">{{ actionLabel[event.action] }}</span>
+            <div>
+              <strong>
+                @if (event.previous_faculty_name) { {{ event.previous_faculty_name }} → }
+                {{ event.faculty_name }}
+              </strong>
+              <small>{{ formatDateTime(event.created_at) }} · by {{ event.performer_name }}</small>
+              @if (event.note) { <p>{{ event.note }}</p> }
+            </div>
+          </li>
+        }
+      </ol>
+    }
+  </div>
+  <footer class="ma-dlg-foot">
+    @if (viewing()?.status === 'pending') {
+      <button type="button" class="ma-btn ma-btn-line left" [disabled]="saving()" (click)="activate(viewing()!.id, true)">Activate</button>
+    }
+    <button type="button" class="ma-btn ma-btn-solid" (click)="closeDialog(viewDialog)">Close</button>
+  </footer>
+</dialog>
+
+<!-- ============ Confirm dialog ============ -->
+<dialog #confirmDialog class="ma-dlg small" aria-labelledby="ma-confirm-title" (cancel)="saving() && $event.preventDefault()">
+  <header class="ma-dlg-head">
+    <span class="ma-dlg-icon"><span class="material-symbols-outlined" aria-hidden="true">link_off</span></span>
+    <div><h2 id="ma-confirm-title">{{ confirmState()?.title }}</h2></div>
+    <button type="button" class="ma-dlg-close" aria-label="Close" (click)="closeDialog(confirmDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+  </header>
+  <div class="ma-dlg-body">
+    <p>{{ confirmState()?.message }}</p>
+    @if (formError()) { <p class="ma-form-error" role="alert">{{ formError() }}</p> }
+  </div>
+  <footer class="ma-dlg-foot">
+    <button type="button" class="ma-btn ma-btn-line" [disabled]="saving()" (click)="closeDialog(confirmDialog)">Cancel</button>
+    <button type="button" class="ma-btn ma-btn-danger-solid" [disabled]="saving()" (click)="confirmRun()">{{ saving() ? 'Saving…' : confirmState()?.label }}</button>
+  </footer>
+</dialog>
+
+<!-- ============ Change mentor for selected rows ============ -->
+<dialog #reassignDialog class="ma-dlg small" aria-labelledby="ma-reassign-title" (cancel)="saving() && $event.preventDefault()">
+  <header class="ma-dlg-head">
+    <span class="ma-dlg-icon"><span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span></span>
+    <div><h2 id="ma-reassign-title">Change Mentor</h2><p>{{ selected().size }} selected allocation{{ selected().size === 1 ? '' : 's' }}</p></div>
+    <button type="button" class="ma-dlg-close" aria-label="Close" (click)="closeDialog(reassignDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+  </header>
+  <div class="ma-dlg-body">
+    <div class="ma-form-grid one">
+      <label>New mentor <em>*</em>
+        <select [(ngModel)]="reassignMentor">
+          <option value="">Select a mentor</option>
+          @for (mentor of options()?.mentors ?? []; track mentor.id) { <option [ngValue]="mentor.id" [disabled]="mentorFull(mentor)">{{ mentorLabel(mentor) }}{{ mentorFull(mentor) ? ' (full)' : '' }}</option> }
+        </select>
+      </label>
+    </div>
+    @if (formError()) { <p class="ma-form-error" role="alert">{{ formError() }}</p> }
+  </div>
+  <footer class="ma-dlg-foot">
+    <button type="button" class="ma-btn ma-btn-line" [disabled]="saving()" (click)="closeDialog(reassignDialog)">Cancel</button>
+    <button type="button" class="ma-btn ma-btn-solid" [disabled]="saving()" (click)="submitBulkReassign()">{{ saving() ? 'Saving…' : 'Change Mentor' }}</button>
+  </footer>
+</dialog>

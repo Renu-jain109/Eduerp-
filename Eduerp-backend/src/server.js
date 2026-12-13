@@ -14,6 +14,7 @@ async function startServer() {
 
         app.listen(PORT, () => {
             console.log(`EduERP server running on http://localhost:${PORT}`);
+            require('./services/systemBackup.service').startScheduler();
         });
     } catch (error) {
         console.error('Database connection failed:', error.message);

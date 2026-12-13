@@ -13,9 +13,6 @@
       <p>Manage faculty profiles, assignments, responsibilities and account access.</p>
     </div>
   </div>
-  <div class="faculty-hero-art" aria-hidden="true">
-    <span class="material-symbols-outlined">school</span>
-  </div>
 </header>
 
 @if(error()){
@@ -610,7 +607,7 @@
       <button [class.active]="detailTab()==='profile'"     (click)="detailTab.set('profile')">Profile</button>
       <button [class.active]="detailTab()==='allocations'" (click)="detailTab.set('allocations')">Allocations</button>
       <button [class.active]="detailTab()==='roster'"      (click)="detailTab.set('roster')">
-        Student Roster
+        Roster
       </button>
       <button [class.active]="detailTab()==='activity'"    (click)="detailTab.set('activity')">Activity</button>
     </div>
@@ -627,23 +624,15 @@
     }
 
     @if(detailTab() === 'allocations'){
-      <div class="detail-alloc-wrap">
-        <p class="detail-alloc-label">Assigned Classes / Allocations</p>
-        <table class="detail-alloc-table">
-          <thead>
-            <tr><th>COURSE</th><th>SEM</th><th>SECTION</th><th>SUBJECT</th><th>STUDENTS</th></tr>
-          </thead>
-          <tbody>
-            <tr><td colspan="5" class="empty">Allocation data loading…</td></tr>
-          </tbody>
-        </table>
-      </div>
+      <app-faculty-roster-panel view="allocations" [state]="detailRoster()" [loading]="detailRosterLoading()" [error]="detailRosterError()" (retry)="loadDetailRoster()" />
     }
 
-    @if(detailTab() === 'roster' || detailTab() === 'activity'){
-      <p class="tab-coming-soon small-placeholder">
-        <span class="material-symbols-outlined">construction</span> Coming soon.
-      </p>
+    @if(detailTab() === 'roster'){
+      <app-faculty-roster-panel view="roster" [state]="detailRoster()" [loading]="detailRosterLoading()" [error]="detailRosterError()" (retry)="loadDetailRoster()" />
+    }
+
+    @if(detailTab() === 'activity' && selected(); as member){
+      <app-faculty-activity-panel [facultyId]="member.id" />
     }
 
     @if(formError()){ <p class="form-error" role="alert">{{formError()}}</p> }

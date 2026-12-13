@@ -1,1 +1,425 @@
-<p>admission-reports works!</p>
+<nav class="breadcrumb no-print" aria-label="Breadcrumb">
+  Admin Portal <span>/</span> Analytics &amp; Reports <span>/</span> <strong aria-current="page">Admission Reports</strong>
+</nav>
+
+<header class="hero-card">
+  <div class="hero-icon-box" aria-hidden="true"><span class="material-symbols-outlined">bar_chart</span></div>
+  <div class="hero-left">
+    <p class="hero-eyebrow">ANALYTICS &amp; REPORTS</p>
+    <h1>Admission Reports</h1>
+    <p class="hero-desc">Analyze applications, admissions, document verification and conversion performance across programs.</p>
+  </div>
+  <button type="button" class="primary hero-export no-print" [disabled]="exporting() !== ''" (click)="download('programs')">
+    <span class="material-symbols-outlined" aria-hidden="true">download</span> Export Admission Report
+  </button>
+</header>
+
+@if (optionsError()) { <div class="banner error" role="alert">{{ optionsError() }}</div> }
+@if (error()) { <div class="banner error" role="alert">{{ error() }} <button type="button" class="link-btn" (click)="loadSummary()">Retry</button></div> }
+@if (notice()) { <div class="banner ok" role="status">{{ notice() }}</div> }
+
+<section class="kpis" aria-label="Key admission figures" [attr.aria-busy]="loading()">
+  @if (kpis().length) {
+    @for (k of kpis(); track k.label) {
+      <article class="kpi">
+        <span class="kpi-icon" aria-hidden="true"><span class="material-symbols-outlined">{{ k.icon }}</span></span>
+        <div class="kpi-body">
+          <h2>{{ k.label }}</h2>
+          <div class="kpi-row">
+            <strong>{{ k.value }}</strong>
+            @if (k.delta) {
+              <span class="delta" [class.good]="k.tone === 'good'" [class.bad]="k.tone === 'bad'">
+                <span class="material-symbols-outlined" aria-hidden="true">{{ k.up ? 'arrow_drop_up' : 'arrow_drop_down' }}</span>{{ k.delta }}
+              </span>
+            }
+          </div>
+          <small>{{ k.note }}</small>
+        </div>
+      </article>
+    }
+  } @else {
+    @for (n of [1, 2, 3, 4]; track n) { <article class="kpi skeleton" aria-hidden="true"></article> }
+  }
+</section>
+
+<section class="card filters no-print" aria-label="Report filters">
+  <div class="tab-bar" role="tablist" aria-label="Admission report sections" (keydown)="onTabKey($event)">
+    @for (tab of tabs; track tab.id) {
+      <button type="button" role="tab" class="tab-btn" [id]="'adm-tab-' + tab.id" [class.active]="activeTab() === tab.id"
+        [attr.aria-selected]="activeTab() === tab.id" [attr.aria-controls]="'adm-panel-' + tab.id"
+        [attr.tabindex]="activeTab() === tab.id ? 0 : -1" (click)="select(tab.id)">
+        <span class="material-symbols-outlined" aria-hidden="true">{{ tab.icon }}</span> {{ tab.label }}
+      </button>
+    }
+  </div>
+  <form class="filter-bar" (ngSubmit)="apply()" role="search">
+    <label class="field">Academic Year
+      <select name="year" [(ngModel)]="academicYearId">
+        <option value="">All years</option>
+        @for (y of options()?.years ?? []; track y.id) { <option [ngValue]="y.id">{{ y.name }}</option> }
+      </select>
+    </label>
+    <label class="field">Department
+      <select name="department" [(ngModel)]="departmentId" (ngModelChange)="onDepartmentChange()">
+        <option value="">All Departments</option>
+        @for (d of options()?.departments ?? []; track d.id) { <option [ngValue]="d.id">{{ d.name }}</option> }
+      </select>
+    </label>
+    <label class="field">Program
+      <select name="program" [(ngModel)]="courseId">
+        <option value="">All Programs</option>
+        @for (p of programsForDepartment(); track p.id) { <option [ngValue]="p.id">{{ p.name }}</option> }
+      </select>
+    </label>
+    <label class="field">Application Status
+      <select name="status" [(ngModel)]="status">
+        <option value="">All Statuses</option>
+        @for (s of options()?.statuses ?? []; track s) { <option [value]="s">{{ statusLabels[s] }}</option> }
+      </select>
+    </label>
+    <label class="field">Scholarship Status
+      <select name="scholarship" [(ngModel)]="scholarshipStatus" [disabled]="!options()?.scholarshipsAvailable"
+        [attr.title]="options()?.scholarshipsAvailable ? null : 'Scholarship tracking is not set up yet'">
+        <option value="">All Scholarship Statuses</option>
+        <option value="awarded">Awarded</option>
+        <option value="not_awarded">Not awarded</option>
+      </select>
+    </label>
+    <label class="field">From
+      <input type="date" name="from" [(ngModel)]="from" [max]="to || null" aria-label="Applications submitted from" />
+    </label>
+    <label class="field">To
+      <input type="date" name="to" [(ngModel)]="to" [min]="from || null" aria-label="Applications submitted until" />
+    </label>
+    <label class="field grow">Search
+      <input type="search" name="search" [(ngModel)]="search" maxlength="100" placeholder="Search by application ID, student name, or email..." />
+    </label>
+    <div class="actions">
+      <button type="submit" class="primary"><span class="material-symbols-outlined" aria-hidden="true">search</span> Search</button>
+      <button type="button" class="secondary" (click)="clear()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span> Clear Filters</button>
+    </div>
+  </form>
+  @if (filterError()) { <p class="error-text" role="alert">{{ filterError() }}</p> }
+</section>
+
+@if (loading() && !summary()) {
+  <div class="state" role="status"><span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span><strong>Loading admission report…</strong></div>
+}
+
+@if (summary(); as s) {
+  <div class="results" [attr.aria-busy]="loading()" [class.dim]="loading()">
+    @if (!s.totals.applications) {
+      <div class="card state" role="status">
+        <span class="material-symbols-outlined" aria-hidden="true">inbox</span>
+        <strong>No applications match these filters</strong>
+        <span>Change the filters or clear them to see admission figures.</span>
+      </div>
+    }
+
+    <!-- Application Funnel -->
+    <section role="tabpanel" id="adm-panel-funnel" aria-labelledby="adm-tab-funnel" [hidden]="activeTab() !== 'funnel'" class="print-show">
+      <div class="funnel-grid">
+        <div class="card">
+          <div class="card-head">
+            <h2>Admission Funnel Analysis</h2>
+            <div class="seg no-print" role="group" aria-label="Chart view">
+              <button type="button" [class.on]="chartMode() === 'count'" [attr.aria-pressed]="chartMode() === 'count'" (click)="chartMode.set('count')">Count</button>
+              <button type="button" [class.on]="chartMode() === 'trend'" [attr.aria-pressed]="chartMode() === 'trend'" (click)="chartMode.set('trend')">Conversion Trend</button>
+            </div>
+          </div>
+          @let c = chart();
+          <svg class="chart" [attr.viewBox]="'0 0 ' + c.W + ' ' + c.H" role="img"
+            [attr.aria-label]="'Funnel: ' + s.funnel[0].count + ' applications, ' + s.funnel[3].count + ' admitted, ' + s.funnel[4].count + ' enrolled'">
+            @for (t of c.ticks; track t.v) {
+              <line [attr.x1]="c.L" [attr.x2]="c.right" [attr.y1]="t.y" [attr.y2]="t.y" class="grid" />
+              <text [attr.x]="c.L - 8" [attr.y]="t.y + 4" text-anchor="end" class="axis">{{ t.v | number }}</text>
+            }
+            @if (chartMode() === 'trend') {
+              @for (r of c.rates; track r.r) { <text [attr.x]="c.right + 8" [attr.y]="r.y + 4" class="axis">{{ r.r }}%</text> }
+            }
+            @for (b of c.bars; track b.key) {
+              <rect [attr.x]="b.x" [attr.y]="b.y" [attr.width]="b.w" [attr.height]="b.h" rx="6" class="bar" [class.faded]="chartMode() === 'trend'" />
+              @if (chartMode() === 'count') {
+                <text [attr.x]="b.cx" [attr.y]="b.y + 18" text-anchor="middle" class="bar-text" [class.out]="b.h < 26">{{ b.count | number }}</text>
+              }
+              <text [attr.x]="b.cx" [attr.y]="c.baseline + 20" text-anchor="middle" class="axis x">{{ b.label }}</text>
+            }
+            @if (chartMode() === 'trend') {
+              <polyline [attr.points]="c.line" class="line" />
+              @for (p of c.points; track $index) {
+                <circle [attr.cx]="p.x" [attr.cy]="p.y" r="4.5" class="dot" />
+                <text [attr.x]="p.x" [attr.y]="p.y - 10" text-anchor="middle" class="rate">{{ p.rate === null ? '—' : p.rate + '%' }}</text>
+              }
+            }
+          </svg>
+          <p class="legend"><i class="sw bar"></i> Student count <i class="sw line"></i> Conversion rate (vs. Applications)</p>
+        </div>
+
+        <aside class="card insights" aria-label="Key insights">
+          <h2>Key Insights</h2>
+          <ul>
+            @for (i of insights(); track i.title) {
+              <li>
+                <span class="ins-icon" aria-hidden="true"><span class="material-symbols-outlined">{{ i.icon }}</span></span>
+                <div><strong>{{ i.title }}</strong><span>{{ i.text }}</span></div>
+              </li>
+            }
+          </ul>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Program Analysis -->
+    <section role="tabpanel" id="adm-panel-programs" aria-labelledby="adm-tab-programs" [hidden]="activeTab() !== 'programs'">
+      <div class="card">
+        <div class="card-head"><h2>Status mix by program</h2></div>
+        @if (s.programs.length) {
+          <ul class="mix">
+            @for (p of s.programs; track p.courseId) {
+              <li>
+                <div class="mix-label"><span class="code">{{ p.code }}</span><span class="muted">{{ p.applications | number }} applications</span></div>
+                <div class="mix-bar" role="img" [attr.aria-label]="p.code + ': ' + p.admitted + ' admitted, ' + p.rejected + ' rejected, ' + p.pending + ' pending'">
+                  <i class="m-adm" [style.flex-grow]="p.admitted"></i><i class="m-ver" [style.flex-grow]="p.documentsVerified"></i>
+                  <i class="m-pen" [style.flex-grow]="p.pending"></i><i class="m-rej" [style.flex-grow]="p.rejected"></i>
+                </div>
+              </li>
+            }
+          </ul>
+          <p class="legend"><i class="sw m-adm"></i> Admitted <i class="sw m-ver"></i> Documents verified <i class="sw m-pen"></i> Pending <i class="sw m-rej"></i> Rejected</p>
+        } @else { <p class="muted">No program data for these filters.</p> }
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Department summary</h2></div>
+        @if (departmentRows().length) {
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Department</th><th class="num">Programs</th><th class="num">Applications</th><th class="num">Verified</th><th class="num">Admitted</th><th class="num">Enrolled</th><th class="num">Rejected</th><th class="num">Conversion</th></tr></thead>
+              <tbody>
+                @for (d of departmentRows(); track d.id) {
+                  <tr><td>{{ d.name }}</td><td class="num">{{ d.programs }}</td><td class="num">{{ d.applications | number }}</td><td class="num">{{ d.verified | number }}</td>
+                    <td class="num">{{ d.admitted | number }}</td><td class="num">{{ d.enrolled | number }}</td><td class="num">{{ d.rejected | number }}</td>
+                    <td class="num">{{ d.conversionPct === null ? '—' : d.conversionPct + '%' }}</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else { <p class="muted">No department data for these filters.</p> }
+      </div>
+    </section>
+
+    <!-- Verification Status -->
+    <section role="tabpanel" id="adm-panel-verification" aria-labelledby="adm-tab-verification" [hidden]="activeTab() !== 'verification'">
+      <div class="status-cards">
+        @for (r of statusRows(); track r.key) {
+          <article class="status-card"><span [class]="statusClass(r.key)">{{ r.label }}</span><strong>{{ r.count | number }}</strong><small>{{ r.pct }}% of applications</small></article>
+        }
+      </div>
+      <div class="card" [attr.aria-busy]="appsLoading()">
+        <div class="card-head"><h2>Applications</h2><span class="muted">Newest first</span></div>
+        @if (appsError()) { <div class="banner error" role="alert">{{ appsError() }} <button type="button" class="link-btn" (click)="loadApps(appsPage().page)">Retry</button></div> }
+        @if (appsLoading() && !apps().length) { <div class="state" role="status"><strong>Loading applications…</strong></div> }
+        @else if (!apps().length && !appsError()) { <div class="state"><span class="material-symbols-outlined" aria-hidden="true">inbox</span><strong>No applications found</strong></div> }
+        @else if (apps().length) {
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Application ID</th><th>Applicant</th><th>Program</th><th>Status</th><th>Submitted</th><th>Reviewed</th><th>Scholarship</th></tr></thead>
+              <tbody>
+                @for (a of apps(); track a.id) {
+                  <tr>
+                    <td class="mono">{{ a.applicationNumber }}</td>
+                    <td><strong>{{ a.name }}</strong><br /><span class="muted">{{ a.email || a.mobile || '—' }}</span></td>
+                    <td><span class="code">{{ a.programCode }}</span> <span class="muted">{{ a.academicYear }}</span></td>
+                    <td><span [class]="statusClass(a.status)">{{ statusLabels[a.status] }}</span>
+                      @if (a.rejectionReason) { <br /><span class="muted">{{ a.rejectionReason }}</span> }</td>
+                    <td>{{ a.submittedAt | date: 'dd MMM y' }}</td>
+                    <td>{{ a.reviewedAt ? (a.reviewedAt | date: 'dd MMM y') : '—' }}</td>
+                    <td>{{ a.scholarship === null ? 'n/a' : a.scholarship ? 'Awarded' : '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="pager no-print">
+            <span>Showing {{ (appsPage().page - 1) * appsPage().limit + 1 }}–{{ (appsPage().page - 1) * appsPage().limit + apps().length }} of {{ appsPage().total | number }} records</span>
+            <span class="pager-btns">
+              <button type="button" class="secondary" [disabled]="appsPage().page <= 1" (click)="goApps(appsPage().page - 1)">Previous</button>
+              <span>Page {{ appsPage().page }} of {{ appsPage().totalPages }}</span>
+              <button type="button" class="secondary" [disabled]="appsPage().page >= appsPage().totalPages" (click)="goApps(appsPage().page + 1)">Next</button>
+            </span>
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- Scholarship Insights -->
+    <section role="tabpanel" id="adm-panel-scholarships" aria-labelledby="adm-tab-scholarships" [hidden]="activeTab() !== 'scholarships'">
+      <div class="card" [attr.aria-busy]="scholarshipLoading()">
+        <div class="card-head"><h2>Scholarship Insights</h2></div>
+        @if (scholarshipError()) { <div class="banner error" role="alert">{{ scholarshipError() }} <button type="button" class="link-btn" (click)="loadScholarships()">Retry</button></div> }
+        @if (scholarshipLoading() && !scholarship()) { <div class="state" role="status"><strong>Loading scholarship insights…</strong></div> }
+        @else if (scholarship(); as sch) {
+          @if (!sch.available) {
+            <div class="state"><span class="material-symbols-outlined" aria-hidden="true">workspace_premium</span>
+              <strong>Scholarship tracking is not set up</strong>
+              <span>Apply database migration 135 (admission_scholarships) to record and report scholarships. No figures are shown until then.</span></div>
+          } @else {
+            <div class="stats">
+              <div class="stat"><span>Awarded</span><strong>{{ sch.awarded | number }}</strong></div>
+              <div class="stat"><span>Admitted students</span><strong>{{ sch.admitted | number }}</strong></div>
+              <div class="stat"><span>Share of admitted</span><strong>{{ sch.sharePct === null ? '—' : sch.sharePct + '%' }}</strong></div>
+              <div class="stat"><span>Total value</span><strong>{{ money(sch.totalAmount) }}</strong></div>
+            </div>
+            <h3 class="sub">By program</h3>
+            <div class="table-scroll"><table>
+              <thead><tr><th>Program</th><th class="num">Admitted</th><th class="num">Awarded</th><th class="num">Share</th><th class="num">Value</th></tr></thead>
+              <tbody>@for (p of sch.programs; track p.courseId) {
+                <tr><td><span class="code">{{ p.code }}</span> {{ p.name }}</td><td class="num">{{ p.admitted | number }}</td><td class="num">{{ p.awarded | number }}</td>
+                  <td class="num">{{ p.sharePct === null ? '—' : p.sharePct + '%' }}</td><td class="num">{{ money(p.amount) }}</td></tr>
+              } @empty { <tr><td colspan="5" class="muted">No scholarships recorded for these filters.</td></tr> }</tbody>
+            </table></div>
+            @if (sch.schemes.length) {
+              <h3 class="sub">By scheme</h3>
+              <div class="table-scroll"><table>
+                <thead><tr><th>Scheme</th><th class="num">Awarded</th><th class="num">Value</th></tr></thead>
+                <tbody>@for (m of sch.schemes; track m.scheme) { <tr><td>{{ m.scheme }}</td><td class="num">{{ m.awarded | number }}</td><td class="num">{{ money(m.amount) }}</td></tr> }</tbody>
+              </table></div>
+            }
+          }
+        }
+      </div>
+    </section>
+
+    <!-- Export -->
+    <section role="tabpanel" id="adm-panel-export" aria-labelledby="adm-tab-export" [hidden]="activeTab() !== 'export'">
+      <div class="export-grid">
+        <article class="card">
+          <h2>Program-wise report</h2>
+          <p class="muted">One row per program: applications, verified, admitted, enrolled, rejected, scholarships and conversion. Uses the filters above.</p>
+          <button type="button" class="primary" [disabled]="exporting() !== ''" (click)="download('programs')"><span class="material-symbols-outlined" aria-hidden="true">download</span> Download CSV</button>
+        </article>
+        <article class="card">
+          <h2>Application list</h2>
+          <p class="muted">Every matching application with applicant contact details and status. Handle as personal data.</p>
+          <button type="button" class="primary" [disabled]="exporting() !== ''" (click)="download('applications')"><span class="material-symbols-outlined" aria-hidden="true">download</span> Download CSV</button>
+        </article>
+        <article class="card">
+          <h2>PDF</h2>
+          <p class="muted">Opens the print dialog. Choose “Save as PDF” as the printer.</p>
+          <button type="button" class="secondary" (click)="print()"><span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span> Print / Save as PDF</button>
+        </article>
+      </div>
+      <p class="muted">CSV files open directly in Excel. Each export is recorded in the audit log.</p>
+    </section>
+
+    <!-- Program-wise table (always visible on the funnel tab, as in the design) -->
+    @if (activeTab() === 'funnel' || activeTab() === 'programs') {
+      <section class="card" aria-label="Program-wise admission report">
+        <div class="card-head wrap">
+          <div>
+            <h2>Program-wise Admission Report</h2>
+            <p class="muted">Detailed program-wise analysis of applications, verification, admissions, enrollments and scholarships.</p>
+          </div>
+          <div class="actions no-print">
+            <button type="button" class="primary" [disabled]="exporting() !== ''" (click)="download('programs')"><span class="material-symbols-outlined" aria-hidden="true">download</span> Export Report</button>
+            <button type="button" class="secondary" (click)="print()"><span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span> Download (PDF)</button>
+            <button type="button" class="secondary" [disabled]="exporting() !== ''" (click)="download('programs')"><span class="material-symbols-outlined" aria-hidden="true">table_view</span> Download (Excel)</button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="programs">
+            <thead>
+              <tr>
+                <th [attr.aria-sort]="ariaSort('code')"><button type="button" (click)="sortBy('code')">Program <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span></button></th>
+                <th class="num" [attr.aria-sort]="ariaSort('applications')"><button type="button" (click)="sortBy('applications')">Applications <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span></button></th>
+                <th class="num" [attr.aria-sort]="ariaSort('verified')"><button type="button" (click)="sortBy('verified')">Verified <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span></button></th>
+                <th class="num" [attr.aria-sort]="ariaSort('admitted')"><button type="button" (click)="sortBy('admitted')">Admitted <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span></button></th>
+                <th class="num" [attr.aria-sort]="ariaSort('enrolled')"><button type="button" (click)="sortBy('enrolled')">Enrolled <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span></button></th>
+                <th class="num" [attr.aria-sort]="ariaSort('rejected')"><button type="button" (click)="sortBy('rejected')">Rejected <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span></button></th>
+                <th class="num" [attr.aria-sort]="ariaSort('scholarships')"><button type="button" (click)="sortBy('scholarships')">Scholarships <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span></button></th>
+                <th class="num" [attr.aria-sort]="ariaSort('conversionPct')"><button type="button" (click)="sortBy('conversionPct')">Conversion % <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span></button></th>
+                <th>Trend</th>
+                <th class="no-print">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of pagedPrograms(); track p.courseId) {
+                <tr>
+                  <td><span class="code">{{ p.code }}</span> <span class="pname">{{ p.name }}</span></td>
+                  <td class="num">{{ p.applications | number }}</td><td class="num">{{ p.verified | number }}</td><td class="num">{{ p.admitted | number }}</td>
+                  <td class="num">{{ p.enrolled | number }}</td><td class="num">{{ p.rejected | number }}</td>
+                  <td class="num">{{ s.scholarships.available ? (p.scholarships | number) : '—' }}</td>
+                  <td class="num">@if (p.conversionPct !== null) { <span class="rate-chip" [class.mid]="p.conversionPct < 70" [class.low]="p.conversionPct < 50">{{ p.conversionPct }}%</span> } @else { — }</td>
+                  <td>
+                    @if (spark(p.trend); as pts) {
+                      <svg class="spark" viewBox="0 0 80 24" role="img" [attr.aria-label]="p.code + ' monthly applications trend'"><polyline [attr.points]="pts" /></svg>
+                    } @else { <span class="muted" title="Fewer than two months of data">—</span> }
+                  </td>
+                  <td class="no-print">
+                    <div class="row-actions">
+                      <button type="button" class="icon-btn" [attr.aria-label]="'View ' + p.code + ' details'" title="View details" (click)="openDetail(p)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+                      <button type="button" class="icon-btn" [attr.aria-label]="'Show funnel for ' + p.code" title="Show funnel for this program" (click)="focusProgram(p)"><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span></button>
+                      <span class="menu-wrap">
+                        <button type="button" class="icon-btn" [attr.aria-label]="'More actions for ' + p.code" aria-haspopup="menu" [attr.aria-expanded]="menuFor() === p.courseId" (click)="toggleMenu(p.courseId)"><span class="material-symbols-outlined" aria-hidden="true">more_horiz</span></button>
+                        @if (menuFor() === p.courseId) {
+                          <div class="menu" role="menu">
+                            <button type="button" role="menuitem" (click)="download('programs', { courseId: p.courseId })">Export this program (CSV)</button>
+                            <button type="button" role="menuitem" (click)="download('applications', { courseId: p.courseId })">Export its applications (CSV)</button>
+                          </div>
+                        }
+                      </span>
+                    </div>
+                  </td>
+                </tr>
+              } @empty { <tr><td colspan="10" class="muted">No programs have applications for these filters.</td></tr> }
+            </tbody>
+          </table>
+        </div>
+        <div class="pager no-print">
+          <span>Showing {{ programRange().from }}–{{ programRange().to }} of {{ programRange().total }} records</span>
+          <span class="pager-btns">
+            <label class="per-page">
+              <select [ngModel]="programLimit()" (ngModelChange)="setLimit($event)" aria-label="Rows per page">
+                <option [ngValue]="10">10 per page</option><option [ngValue]="25">25 per page</option><option [ngValue]="50">50 per page</option>
+              </select>
+            </label>
+            <button type="button" class="secondary" [disabled]="programPage() <= 1" (click)="goProgramPage(programPage() - 1)">Previous</button>
+            <span>Page {{ programPage() }} of {{ programPages() }}</span>
+            <button type="button" class="secondary" [disabled]="programPage() >= programPages()" (click)="goProgramPage(programPage() + 1)">Next</button>
+          </span>
+        </div>
+      </section>
+    }
+  </div>
+}
+
+<dialog #detailDialog (close)="onDetailClosed()" aria-labelledby="adm-detail-title">
+  @if (detail(); as d) {
+    <div class="dialog-head"><h2 id="adm-detail-title">{{ d.code }} · {{ d.name }}</h2><button type="button" aria-label="Close" (click)="closeDetail()">×</button></div>
+    <div class="dialog-body">
+      <div class="stats">
+        <div class="stat"><span>Applications</span><strong>{{ d.applications | number }}</strong></div>
+        <div class="stat"><span>Admitted</span><strong>{{ d.admitted | number }}</strong></div>
+        <div class="stat"><span>Enrolled</span><strong>{{ d.enrolled | number }}</strong></div>
+        <div class="stat"><span>Conversion</span><strong>{{ d.conversionPct === null ? '—' : d.conversionPct + '%' }}</strong></div>
+      </div>
+      <h3 class="sub">Status breakdown</h3>
+      <div class="table-scroll"><table><tbody>
+        <tr><td>Pending review</td><td class="num">{{ d.pendingReview | number }}</td></tr>
+        <tr><td>Under verification</td><td class="num">{{ d.underVerification | number }}</td></tr>
+        <tr><td>Documents verified</td><td class="num">{{ d.documentsVerified | number }}</td></tr>
+        <tr><td>Approved (admitted)</td><td class="num">{{ d.admitted | number }}</td></tr>
+        <tr><td>Rejected</td><td class="num">{{ d.rejected | number }}</td></tr>
+      </tbody></table></div>
+      @if (summary(); as sm) {
+        @if (sm.months.length) {
+          <h3 class="sub">Applications per month</h3>
+          <div class="table-scroll"><table>
+            <thead><tr><th>Month</th><th class="num">Applications</th></tr></thead>
+            <tbody>@for (m of sm.months; track m; let i = $index) { <tr><td>{{ m + '-01' | date: 'MMM y' }}</td><td class="num">{{ d.trend[i] | number }}</td></tr> }</tbody>
+          </table></div>
+        }
+      }
+    </div>
+    <div class="dialog-foot"><button type="button" class="secondary" (click)="closeDetail()">Close</button><button type="button" class="primary" (click)="closeDetail(); focusProgram(d)">Show funnel for this program</button></div>
+  }
+</dialog>

@@ -1,1 +1,248 @@
-<p>faculty-reports works!</p>
+<nav class="breadcrumb no-print" aria-label="Breadcrumb">
+  Admin Portal <span>/</span> Analytics &amp; Reports <span>/</span> <strong aria-current="page">Faculty Reports</strong>
+</nav>
+
+<header class="hero-card no-print">
+  <div class="hero-icon-box" aria-hidden="true"><span class="material-symbols-outlined">bar_chart</span></div>
+  <div class="hero-left">
+    <p class="hero-eyebrow">ANALYTICS &amp; REPORTS</p>
+    <h1>Faculty Reports</h1>
+    <p class="hero-desc">Track faculty workload, class attendance, responsibilities and trends across departments.</p>
+  </div>
+  <button type="button" class="hero-btn" (click)="generate()"><span class="material-symbols-outlined" aria-hidden="true">download</span> Generate Faculty Report</button>
+</header>
+
+@if (error()) { <div class="banner error no-print" role="alert">{{ error() }} <button type="button" class="link-btn" (click)="refresh()">Retry</button></div> }
+
+<section class="stat-grid no-print" aria-label="Faculty summary">
+  <article class="stat-card"><span class="stat-icon"><span class="material-symbols-outlined" aria-hidden="true">groups</span></span>
+    <div><span class="stat-label">Total Faculty Reviewed</span><strong>{{ summary() ? summary()!.totals.faculty : '-' }}</strong><span class="muted">{{ yearName() ? 'Academic year ' + yearName() : '' }}</span></div></article>
+  <article class="stat-card"><span class="stat-icon"><span class="material-symbols-outlined" aria-hidden="true">schedule</span></span>
+    <div><span class="stat-label">Average Workload</span><strong>{{ summary()?.totals?.averageHours == null ? '-' : (summary()!.totals.averageHours | number: '1.0-1') }}<small> Hrs/week</small></strong><span class="muted">Teaching + responsibilities</span></div></article>
+  <article class="stat-card"><span class="stat-icon red"><span class="material-symbols-outlined" aria-hidden="true">warning</span></span>
+    <div><span class="stat-label">Overdue Responsibilities</span><strong>{{ summary()?.totals?.overdueResponsibilities == null ? '-' : summary()!.totals.overdueResponsibilities }}</strong><span class="muted">Active, past end date</span></div></article>
+  <article class="stat-card"><span class="stat-icon"><span class="material-symbols-outlined" aria-hidden="true">layers</span></span>
+    <div><span class="stat-label">Active Responsibilities</span><strong>{{ summary()?.totals?.activeResponsibilities == null ? '-' : summary()!.totals.activeResponsibilities }}</strong><span class="muted">Assigned this year</span></div></article>
+</section>
+
+<div class="tab-bar no-print" role="tablist" aria-label="Faculty report sections" (keydown)="onTabKey($event)">
+  @for (t of tabs; track t.id) {
+    <button type="button" role="tab" class="tab-btn" [id]="'fr-tab-' + t.id" [class.active]="tab() === t.id" [attr.aria-selected]="tab() === t.id"
+      aria-controls="fr-panel" [attr.tabindex]="tab() === t.id ? 0 : -1" (click)="select(t.id)">
+      <span class="material-symbols-outlined" aria-hidden="true">{{ t.icon }}</span> {{ t.label }}
+    </button>
+  }
+</div>
+
+<section class="card no-print" aria-label="Report filters">
+  <form class="filters" (ngSubmit)="refresh()" role="search">
+    <label class="field">Academic Year
+      <select name="year" [(ngModel)]="yearId">@for (y of options()?.years ?? []; track y.id) { <option [ngValue]="y.id">{{ y.name }}</option> }</select>
+    </label>
+    <label class="field">Department
+      <select name="dept" [(ngModel)]="departmentId"><option value="">All Departments</option>@for (d of options()?.departments ?? []; track d.id) { <option [ngValue]="d.id">{{ d.name }}</option> }</select>
+    </label>
+    <label class="field">Designation
+      <select name="desig" [(ngModel)]="designation"><option value="">All Designations</option>@for (d of options()?.designations ?? []; track d) { <option [value]="d">{{ d }}</option> }</select>
+    </label>
+    <label class="field">Employment Status
+      <select name="status" [(ngModel)]="status"><option value="">Active faculty</option>@for (s of options()?.employment ?? []; track s) { <option [value]="s">{{ employmentLabels[s] }}</option> }</select>
+    </label>
+    <label class="field grow">Search
+      <input type="search" name="search" [(ngModel)]="search" (ngModelChange)="onSearchInput()" maxlength="100" placeholder="Faculty name or ID" />
+    </label>
+    <div class="filter-actions">
+      <button type="submit" class="primary"><span class="material-symbols-outlined" aria-hidden="true">search</span> Search</button>
+      <button type="button" class="secondary" (click)="clear()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span> Clear Filters</button>
+    </div>
+  </form>
+</section>
+
+<section id="fr-panel" role="tabpanel" [attr.aria-labelledby]="'fr-tab-' + tab()">
+  @if (meta(); as m) {
+    @if (!m.timetableAvailable || !m.responsibilitiesAvailable || !m.attendanceAvailable) {
+      <div class="banner info no-print">
+        Some data is not set up in the database, so those columns show a dash:
+        {{ !m.timetableAvailable ? 'timetable (teaching hours), ' : '' }}{{ !m.attendanceAvailable ? 'attendance sessions, ' : '' }}{{ !m.responsibilitiesAvailable ? 'faculty responsibilities' : '' }}.
+      </div>
+    }
+  }
+
+  @if (tab() === 'overview') {
+    <div class="overview-grid">
+      <section class="card" aria-label="Faculty performance analysis">
+        <h2>Faculty Performance Analysis</h2>
+        <p class="muted">Average weekly hours (bars) and class attendance % (line) by department, {{ yearName() }}.</p>
+        @if (!summary()) {
+          <div class="state" role="status">Loading...</div>
+        } @else if (chart().points.length === 0) {
+          <div class="state"><strong>No departments to show</strong>Change the filters.</div>
+        } @else {
+          <div class="chart-scroll">
+            <svg [attr.viewBox]="'0 0 ' + chart().width + ' 230'" [attr.width]="chart().width" height="230" role="img"
+              [attr.aria-label]="'Average workload and class attendance for ' + chart().points.length + ' departments'">
+              <g transform="translate(0,10)">
+                @for (p of chart().points; track p.name) {
+                  <rect [attr.x]="p.x - 26" [attr.y]="160 - p.barH" width="52" [attr.height]="p.barH" rx="6" fill="#d9c8fa" />
+                  <text [attr.x]="p.x" [attr.y]="160 - p.barH - 6" text-anchor="middle" class="svg-val">{{ p.hours === null ? '-' : p.hours + ' h' }}</text>
+                  <text [attr.x]="p.x" y="182" text-anchor="middle" class="svg-lbl">{{ p.name.length > 14 ? p.name.slice(0, 13) + '…' : p.name }}</text>
+                }
+                @if (chart().line) { <polyline [attr.points]="chart().line" fill="none" stroke="#6d28d9" stroke-width="2.5" /> }
+                @for (p of chart().points; track p.name) {
+                  @if (p.lineY !== null) {
+                    <circle [attr.cx]="p.x" [attr.cy]="p.lineY" r="4" fill="#fff" stroke="#6d28d9" stroke-width="2" />
+                    <text [attr.x]="p.x" [attr.y]="p.lineY - 9" text-anchor="middle" class="svg-pct">{{ p.pct }}%</text>
+                  }
+                }
+              </g>
+            </svg>
+          </div>
+          <p class="legend"><span class="sw bar"></span> Average workload (hrs/week) <span class="sw line"></span> Class attendance %</p>
+        }
+      </section>
+
+      <aside class="card" aria-label="Key insights">
+        <h2>Key Insights</h2>
+        @for (i of insights(); track i.title) {
+          <div class="insight"><span class="material-symbols-outlined" aria-hidden="true">{{ i.icon }}</span><div><strong>{{ i.title }}</strong><span class="muted block">{{ i.text }}</span></div></div>
+        } @empty { <p class="muted">No insights yet. They appear when the selected year has data.</p> }
+        <p class="muted">Performance ratings and evaluations are not tracked in EduERP, so they are not reported.</p>
+      </aside>
+    </div>
+  }
+
+  @if (tab() === 'export') {
+    <section class="card no-print">
+      <h2>Export Faculty Report</h2>
+      <p class="muted">Uses the filters above and exports every matching faculty member (up to 20,000 rows).</p>
+      <div class="export-row">
+        <label class="field">Report
+          <select [(ngModel)]="exportKind" name="kind" aria-label="Report type">
+            <option value="summary">Faculty Summary</option><option value="workload">Workload</option>
+            <option value="attendance">Class Attendance</option><option value="responsibility">Responsibilities</option>
+          </select>
+        </label>
+        <button *appCan="'faculty:export'" type="button" class="primary" (click)="exportCsv()" [disabled]="exporting()"><span class="material-symbols-outlined" aria-hidden="true">download</span> {{ exporting() ? 'Preparing...' : 'Export Report (CSV)' }}</button>
+        <button type="button" class="secondary" (click)="printPage()" title="Opens the print dialog. Choose Save as PDF to get a PDF.">Download (PDF)</button>
+      </div>
+      @if (exportMessage()) { <p class="banner ok" role="status">{{ exportMessage() }}</p> }
+    </section>
+  }
+
+  <section class="card" aria-label="Faculty summary report">
+    <div class="between">
+      <div>
+        <h2>{{ tab() === 'workload' ? 'Workload Report' : tab() === 'attendance' ? 'Class Attendance Report' : tab() === 'responsibility' ? 'Responsibility Report' : 'Faculty Summary Report' }}</h2>
+        <p class="muted">Faculty-wise details for {{ yearName() || 'the selected year' }}. Class attendance is student attendance in the faculty's classes.</p>
+      </div>
+      @if (tab() !== 'export') {
+        <div class="actions no-print">
+          <button *appCan="'faculty:export'" type="button" class="primary" (click)="select('export')">Export Report</button>
+          <button type="button" class="secondary" (click)="printPage()" title="Opens the print dialog. Choose Save as PDF to get a PDF.">Download (PDF)</button>
+        </div>
+      }
+    </div>
+
+    @if (loading()) {
+      <div class="state" role="status"><span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span>Loading faculty records...</div>
+    } @else if (rows().length === 0 && !error()) {
+      <div class="state"><span class="material-symbols-outlined" aria-hidden="true">person_search</span><strong>No faculty found</strong>Change the filters or search text.</div>
+    } @else if (rows().length) {
+      <div class="table-scroll" [attr.aria-busy]="loading()">
+        <table class="faculty">
+          <thead>
+            <tr>
+              <th scope="col" [attr.aria-sort]="ariaSort('name')"><button type="button" class="th-btn" (click)="toggleSort('name')">Faculty Name</button></th>
+              <th scope="col" [attr.aria-sort]="ariaSort('code')"><button type="button" class="th-btn" (click)="toggleSort('code')">Employee ID</button></th>
+              <th scope="col" [attr.aria-sort]="ariaSort('department')"><button type="button" class="th-btn" (click)="toggleSort('department')">Department</button></th>
+              <th scope="col" [attr.aria-sort]="ariaSort('designation')"><button type="button" class="th-btn" (click)="toggleSort('designation')">Designation</button></th>
+              @if (tab() !== 'attendance' && tab() !== 'responsibility') {
+                <th scope="col" class="num" [attr.aria-sort]="ariaSort('teaching')"><button type="button" class="th-btn" (click)="toggleSort('teaching')">Teaching h/wk</button></th>
+                <th scope="col" class="num">Resp. h/wk</th>
+                <th scope="col" class="num" [attr.aria-sort]="ariaSort('total')"><button type="button" class="th-btn" (click)="toggleSort('total')">Assigned h/wk</button></th>
+              }
+              @if (tab() === 'overview' || tab() === 'attendance' || tab() === 'export') {
+                <th scope="col" class="num" [attr.aria-sort]="ariaSort('sessions')"><button type="button" class="th-btn" (click)="toggleSort('sessions')">Sessions</button></th>
+                <th scope="col" class="num" [attr.aria-sort]="ariaSort('attendance')"><button type="button" class="th-btn" (click)="toggleSort('attendance')">Class Attendance %</button></th>
+              }
+              @if (tab() === 'overview' || tab() === 'responsibility' || tab() === 'export') {
+                <th scope="col">Responsibilities</th>
+                <th scope="col" class="num" [attr.aria-sort]="ariaSort('responsibilities')"><button type="button" class="th-btn" (click)="toggleSort('responsibilities')">Active</button></th>
+                <th scope="col" class="num">Overdue</th>
+              }
+              <th scope="col" class="no-print">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of rows(); track r.id) {
+              <tr>
+                <td data-label="Faculty"><strong>{{ r.name }}</strong>@if (r.employmentStatus !== 'active') { <span class="pill">{{ employmentLabels[r.employmentStatus] }}</span> }</td>
+                <td data-label="Employee ID">{{ r.code }}</td>
+                <td data-label="Department"><span class="tag">{{ r.department }}</span></td>
+                <td data-label="Designation"><span class="tag alt">{{ r.designation }}</span></td>
+                @if (tab() !== 'attendance' && tab() !== 'responsibility') {
+                  <td data-label="Teaching" class="num">{{ r.teachingHours === null ? '-' : (r.teachingHours | number: '1.0-1') }}</td>
+                  <td data-label="Resp." class="num">{{ r.responsibilityHours === null ? '-' : (r.responsibilityHours | number: '1.0-1') }}</td>
+                  <td data-label="Assigned" class="num"><strong>{{ r.totalHours === null ? '-' : (r.totalHours | number: '1.0-1') + ' h/wk' }}</strong></td>
+                }
+                @if (tab() === 'overview' || tab() === 'attendance' || tab() === 'export') {
+                  <td data-label="Sessions" class="num">{{ r.sessions === null ? '-' : r.sessions }}</td>
+                  <td data-label="Attendance" class="num">
+                    @if (r.classAttendancePct === null) { <span class="muted">No records</span> }
+                    @else { <span class="score" [attr.data-band]="r.classAttendancePct >= 90 ? 'good' : r.classAttendancePct >= 75 ? 'mid' : 'low'">{{ r.classAttendancePct | number: '1.0-1' }}%</span> }
+                  </td>
+                }
+                @if (tab() === 'overview' || tab() === 'responsibility' || tab() === 'export') {
+                  <td data-label="Responsibilities">@for (t of r.responsibilityTitles; track t) { <span class="tag alt">{{ t }}</span> } @empty { <span class="muted">-</span> }</td>
+                  <td data-label="Active" class="num">{{ r.activeResponsibilities === null ? '-' : r.activeResponsibilities }}</td>
+                  <td data-label="Overdue" class="num">{{ r.overdueResponsibilities === null ? '-' : r.overdueResponsibilities }}</td>
+                }
+                <td data-label="Actions" class="no-print"><button type="button" class="icon-btn" (click)="openDetail(r)" [attr.aria-label]="'View report for ' + r.name" title="View details"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pager no-print">
+        <span>Showing {{ (pagination().page - 1) * pagination().limit + 1 }}-{{ (pagination().page - 1) * pagination().limit + rows().length }} of {{ pagination().total }} records</span>
+        <span class="pager-buttons">
+          <label class="per-page">
+            <select [(ngModel)]="pageSize" (ngModelChange)="onPageSize()" aria-label="Rows per page" name="pageSize">
+              <option [ngValue]="10">10 per page</option><option [ngValue]="25">25 per page</option><option [ngValue]="50">50 per page</option>
+            </select>
+          </label>
+          <button type="button" class="page-btn wide" (click)="go(-1)" [disabled]="pagination().page <= 1">Previous</button>
+          @for (p of pages(); track $index) {
+            @if (p === '...') { <span class="muted">...</span> }
+            @else { <button type="button" class="page-btn" [class.on]="p === pagination().page" [attr.aria-current]="p === pagination().page ? 'page' : null" (click)="loadRows(+p)">{{ p }}</button> }
+          }
+          <button type="button" class="page-btn wide" (click)="go(1)" [disabled]="pagination().page >= pagination().totalPages">Next</button>
+        </span>
+      </div>
+    }
+  </section>
+</section>
+
+<dialog #detailDialog aria-labelledby="fr-detail-title" class="no-print">
+  <div class="dialog-head"><h2 id="fr-detail-title">{{ detail()?.faculty?.name || 'Faculty report' }}</h2><button type="button" (click)="closeDetail()" aria-label="Close dialog">×</button></div>
+  <div class="dialog-body">
+    @if (detailLoading()) { <p class="muted" role="status">Loading...</p> }
+    @else if (detailError()) { <p class="error" role="alert">{{ detailError() }}</p> }
+    @else if (detail(); as d) {
+      <p class="muted">{{ d.faculty.code }} · {{ d.faculty.department }} · {{ d.faculty.designation }} · {{ d.year.name }}</p>
+      <div class="mini-stats">
+        <div><span>Teaching</span><strong>{{ d.faculty.teachingHours === null ? '-' : (d.faculty.teachingHours | number: '1.0-1') + ' h' }}</strong></div>
+        <div><span>Assigned</span><strong>{{ d.faculty.totalHours === null ? '-' : (d.faculty.totalHours | number: '1.0-1') + ' h' }}</strong></div>
+        <div><span>Class attendance</span><strong>{{ d.faculty.classAttendancePct === null ? '-' : (d.faculty.classAttendancePct | number: '1.0-1') + '%' }}</strong></div>
+        <div><span>Sessions</span><strong>{{ d.faculty.sessions === null ? '-' : d.faculty.sessions }}</strong></div>
+      </div>
+      <h3>Teaching allocations</h3>
+      @for (a of d.allocations; track a.id) { <p class="line"><strong>{{ a.subjectCode }} {{ a.subjectName }}</strong> <span class="muted">{{ a.program }} · Section {{ a.section }}</span> <span class="num">{{ a.hours | number: '1.0-1' }} h/wk</span></p> }
+      @empty { <p class="muted">{{ d.meta.timetableAvailable ? 'No active allocations in this year.' : 'Timetable data is not set up.' }}</p> }
+      <h3>Responsibilities</h3>
+      @for (r of d.responsibilities; track r.id) { <p class="line"><strong>{{ r.title }}</strong> <span class="muted">{{ r.type }} · {{ r.startDate }} to {{ r.endDate }}</span> <span class="pill" [attr.data-v]="r.status">{{ r.status }}</span></p> }
+      @empty { <p class="muted">{{ d.meta.responsibilitiesAvailable ? 'No responsibilities in this year.' : 'Responsibility data is not set up.' }}</p> }
+    }
+  </div>
+  <div class="dialog-foot"><button type="button" class="secondary" (click)="closeDetail()">Close</button></div>
+</dialog>

@@ -418,6 +418,7 @@
       </div>
 
       <!-- Add Material -->
+      <label>Attachment (optional, required for publication) <input type="file" accept=".pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.txt,.png,.jpg,.jpeg" (change)="selectMaterialFile($event)"></label>
       <div class="ms-add-mat-row">
         <input type="text" class="ms-mat-input" placeholder="Add lecture note or reading material (e.g., Unit_03_DP_Handout.pdf)…"
           [ngModel]="newMaterialName()" (ngModelChange)="newMaterialName.set($event)"

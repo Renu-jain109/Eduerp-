@@ -79,7 +79,7 @@
       <button type="submit" class="document-button"><span class="material-symbols-outlined">search</span>
         Search</button>
       <button type="button" class="document-button document-clear" (click)="clearFilters()"><span
-          class="material-symbols-outlined">filter_alt_off</span> Clear</button>
+          class="material-symbols-outlined">filter_alt_off</span> Clear Filters</button>
     </div>
   </form>
 
@@ -331,7 +331,7 @@
     @if (error()) { <p role="alert" class="document-error"><span class="material-symbols-outlined">error</span> {{ error() }}</p> }
   </div>
   <footer class="document-confirm-footer">
-    <button type="button" (click)="confirmation.set(null); confirmDialog.close()">Cancel</button>
+    <button type="button" class="document-button" [disabled]="busy()" (click)="confirmation.set(null); confirmDialog.close()">Cancel</button>
     <button type="button" class="document-button document-primary" [disabled]="busy()" (click)="applyConfirmation()">
       {{ busy() ? 'Working…' : 'Confirm' }}
     </button>

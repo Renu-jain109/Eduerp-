@@ -1,1 +1,287 @@
-<p>payment-history works!</p>
+<nav class="breadcrumb no-print" aria-label="Breadcrumb">
+  Admin Portal <span>/</span> Fees &amp; Finance <span>/</span> <strong aria-current="page">Payment History &amp; Receipts</strong>
+</nav>
+
+<header class="hero-card no-print">
+  <div class="hero-icon-box" aria-hidden="true"><span class="material-symbols-outlined">receipt_long</span></div>
+  <div class="hero-left">
+    <p class="hero-eyebrow">FEES &amp; FINANCE</p>
+    <h1>Payment History &amp; Receipts</h1>
+    <p class="hero-desc">Track all payment records, download receipts and monitor transaction history across the institution.</p>
+  </div>
+  <button *appCan="'payment_history:create'" type="button" class="hero-btn" (click)="openGenerate()" [disabled]="blocked()"><span class="material-symbols-outlined" aria-hidden="true">add</span> Generate Receipt</button>
+</header>
+
+@if (notice()) { <div class="banner ok no-print" role="status">{{ notice() }} <button type="button" class="link-btn" (click)="notice.set('')">Dismiss</button></div> }
+@if (error()) { <div class="banner error no-print" role="alert">{{ error() }} <button type="button" class="link-btn" (click)="load(pagination().page)">Retry</button></div> }
+
+<section class="stat-grid no-print" aria-label="Payment summary">
+  <article class="stat-card"><span class="stat-icon"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span></span>
+    <div><span class="stat-label">Total Receipts</span><strong>{{ stats() ? stats()!.total : '-' }}</strong></div></article>
+  <article class="stat-card"><span class="stat-icon"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span></span>
+    <div><span class="stat-label">Successful Transactions</span><strong>{{ stats() ? stats()!.successful : '-' }}</strong>@if (stats()) { <span class="muted">{{ inr(stats()!.collected) }} collected</span> }</div></article>
+  <article class="stat-card"><span class="stat-icon green"><span class="material-symbols-outlined" aria-hidden="true">undo</span></span>
+    <div><span class="stat-label">Refunded Transactions</span><strong>{{ stats() ? stats()!.refunded : '-' }}</strong>@if (stats()) { <span class="muted">{{ inr(stats()!.refundedAmount) }} refunded</span> }</div></article>
+  <article class="stat-card"><span class="stat-icon red"><span class="material-symbols-outlined" aria-hidden="true">cancel</span></span>
+    <div><span class="stat-label">Failed Transactions</span><strong>{{ stats() ? stats()!.failed : '-' }}</strong></div></article>
+</section>
+
+<div class="tab-bar no-print" role="tablist" aria-label="Payment sections" (keydown)="onTabKey($event)">
+  @for (t of tabs; track t.id) {
+    <button type="button" role="tab" class="tab-btn" [id]="'pay-tab-' + t.id" [class.active]="tab() === t.id" [attr.aria-selected]="tab() === t.id"
+      [attr.aria-controls]="'pay-panel'" [attr.tabindex]="tab() === t.id ? 0 : -1" (click)="select(t.id)">
+      <span class="material-symbols-outlined" aria-hidden="true">{{ t.icon }}</span> {{ t.label }}
+    </button>
+  }
+</div>
+
+<section id="pay-panel" role="tabpanel" class="card no-print" [attr.aria-labelledby]="'pay-tab-' + tab()">
+  <form class="filters" (ngSubmit)="load(1)" role="search">
+    <label class="search">
+      <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input type="search" name="search" [(ngModel)]="search" (ngModelChange)="onSearchInput()" maxlength="100" placeholder="Search receipt ID or student..." aria-label="Search receipt or student" />
+    </label>
+    <label class="field">Date From <input type="date" name="from" [(ngModel)]="from" /></label>
+    <label class="field">Date To <input type="date" name="to" [(ngModel)]="to" /></label>
+    <label class="field">Payment Mode
+      <select name="mode" [(ngModel)]="mode"><option value="">All payment modes</option>@for (m of modes; track m) { <option [value]="m">{{ modeLabels[m] }}</option> }</select>
+    </label>
+    <label class="field">Program
+      <select name="course" [(ngModel)]="courseId"><option value="">All programs</option>@for (c of courses(); track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }</select>
+    </label>
+    @if (tab() === 'history' || tab() === 'export') {
+      <label class="field">Status
+        <select name="status" [(ngModel)]="status"><option value="">All statuses</option>@for (s of statuses; track s) { <option [value]="s">{{ statusLabels[s] }}</option> }</select>
+      </label>
+    }
+    <div class="filter-actions">
+      @if (tab() !== 'export') { <button type="submit" class="primary">Search</button> }
+      <button type="button" class="secondary" (click)="clear()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span> Clear Filters</button>
+    </div>
+  </form>
+  @if (rangeError()) { <p class="error" role="alert">{{ rangeError() }}</p> }
+
+  @if (blocked()) {
+    <div class="state"><span class="material-symbols-outlined" aria-hidden="true">lock</span><strong>Payment storage is not deployed</strong>The database tables are not created yet. Apply migration 131_fee_payments.sql after approval to enable this page.</div>
+  } @else if (tab() === 'export') {
+    <div class="export-box">
+      <h2>Export transactions</h2>
+      <p class="muted">Downloads a CSV of every payment that matches the filters above. Leave the filters empty to export all payments (up to 20,000 rows).</p>
+      <button *appCan="'payment_history:export'" type="button" class="primary" (click)="exportCsv()" [disabled]="exporting()"><span class="material-symbols-outlined" aria-hidden="true">download</span> {{ exporting() ? 'Preparing...' : 'Download CSV' }}</button>
+      @if (exportMessage()) { <p class="banner ok" role="status">{{ exportMessage() }}</p> }
+    </div>
+  } @else if (loading()) {
+    <div class="state" role="status"><span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span>Loading...</div>
+  } @else if (rows().length === 0 && !error()) {
+    <div class="state"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span><strong>{{ tab() === 'refunds' ? 'No refunds found' : tab() === 'archive' ? 'No receipts found' : 'No transactions found' }}</strong>Change the filters{{ tab() === 'history' ? ' or use Generate Receipt to record a payment' : '' }}.</div>
+  } @else if (rows().length) {
+    @if (tab() === 'archive') {
+      <div class="receipt-grid">
+        @for (r of rows(); track r.id) {
+          <article class="receipt-card">
+            <div class="between"><span class="rcpt">{{ r.receiptNo }}</span><span class="pill" [attr.data-v]="r.status">{{ statusLabels[r.status] }}</span></div>
+            <strong>{{ r.studentName }}</strong>
+            <span class="muted">{{ r.studentCode }} · {{ r.program }}</span>
+            <span class="amount">{{ inr(r.amount) }}</span>
+            <span class="muted">{{ modeLabels[r.paymentMode] }} · {{ r.paidAt | date: 'dd MMM y, h:mm a' }}</span>
+            <div class="row-actions">
+              <button type="button" class="secondary sm" (click)="openReceipt(r)" [attr.aria-label]="'View receipt ' + r.receiptNo">View</button>
+              <button type="button" class="primary sm" (click)="openReceipt(r, true)" [attr.aria-label]="'Download receipt ' + r.receiptNo">Download</button>
+            </div>
+          </article>
+        }
+      </div>
+    } @else {
+      <div class="table-scroll" [attr.aria-busy]="loading()">
+        <table class="payments">
+          <thead>
+            <tr>
+              <th scope="col" [attr.aria-sort]="ariaSort('receipt')"><button type="button" class="th-btn" (click)="toggleSort('receipt')">Receipt No.</button></th>
+              <th scope="col" [attr.aria-sort]="ariaSort('student')"><button type="button" class="th-btn" (click)="toggleSort('student')">Student</button></th>
+              <th scope="col">Program</th>
+              <th scope="col" class="num" [attr.aria-sort]="ariaSort('amount')"><button type="button" class="th-btn" (click)="toggleSort('amount')">Amount</button></th>
+              <th scope="col">Payment Mode</th>
+              <th scope="col" [attr.aria-sort]="ariaSort('date')"><button type="button" class="th-btn" (click)="toggleSort('date')">{{ tab() === 'refunds' ? 'Paid On' : 'Transaction Date' }}</button></th>
+              <th scope="col">{{ tab() === 'refunds' ? 'Refund' : 'Receipt Status' }}</th>
+              <th scope="col">Download</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of rows(); track r.id) {
+              <tr>
+                <td data-label="Receipt"><span class="rcpt">{{ r.receiptNo || 'No receipt' }}</span></td>
+                <td data-label="Student"><div class="student"><span class="avatar" aria-hidden="true">{{ initials(r.studentName) }}</span><div><strong>{{ r.studentName }}</strong><span class="muted block">{{ r.studentCode }}</span></div></div></td>
+                <td data-label="Program">{{ r.program }}<span class="muted block">({{ r.academicYear }})</span></td>
+                <td data-label="Amount" class="num">{{ inr(r.amount) }}</td>
+                <td data-label="Mode"><span class="mode">{{ modeLabels[r.paymentMode] }}</span></td>
+                <td data-label="Date">{{ r.paidAt | date: 'dd MMM y, h:mm a' }}</td>
+                <td data-label="Status">
+                  <span class="pill" [attr.data-v]="r.status">{{ statusLabels[r.status] }}</span>
+                  @if (tab() === 'refunds' && r.refundReason) { <span class="muted block">{{ r.refundReason }}</span> }
+                </td>
+                <td data-label="Download">
+                  <button type="button" class="secondary sm" (click)="openReceipt(r, true)" [disabled]="!r.receiptNo" [attr.title]="r.receiptNo ? null : 'Failed payments have no receipt'" [attr.aria-label]="'Download receipt ' + (r.receiptNo || 'not available')">Download</button>
+                </td>
+                <td data-label="Actions">
+                  <div class="row-actions">
+                    <button type="button" class="icon-btn" (click)="openDetail(r)" [attr.aria-label]="'View ' + (r.receiptNo || 'payment') + ' details'" title="View"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+                    <button *appCan="'payment_history:edit'" type="button" class="icon-btn" (click)="openEdit(r)" [attr.aria-label]="'Edit ' + (r.receiptNo || 'payment')" title="Edit reference or remarks"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
+                    @if (r.status === 'successful') {
+                      <button *appCan="'payment_history:approve'" type="button" class="icon-btn" (click)="openRefund(r)" [attr.aria-label]="'Refund ' + r.receiptNo" title="Refund"><span class="material-symbols-outlined" aria-hidden="true">undo</span></button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    <div class="pager">
+      <span>Showing {{ (pagination().page - 1) * pagination().limit + 1 }}-{{ (pagination().page - 1) * pagination().limit + rows().length }} of {{ pagination().total }} {{ tab() === 'archive' ? 'receipts' : 'transactions' }}</span>
+      <span class="pager-buttons" aria-label="Pagination">
+        <button type="button" class="page-btn" (click)="go(-1)" [disabled]="pagination().page <= 1" aria-label="Previous page"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+        @for (p of pages(); track $index) {
+          @if (p === '...') { <span class="muted">...</span> }
+          @else { <button type="button" class="page-btn" [class.on]="p === pagination().page" [attr.aria-current]="p === pagination().page ? 'page' : null" (click)="load(+p)">{{ p }}</button> }
+        }
+        <button type="button" class="page-btn" (click)="go(1)" [disabled]="pagination().page >= pagination().totalPages" aria-label="Next page"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+      </span>
+    </div>
+  }
+</section>
+
+<dialog #formDialog aria-labelledby="pay-form-title" class="no-print">
+  <div class="dialog-head"><h2 id="pay-form-title">{{ editing() ? 'Edit Payment' : 'Generate Receipt' }}</h2><button type="button" (click)="closeForm()" aria-label="Close dialog">×</button></div>
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <div class="dialog-body">
+      <div class="form-grid">
+        <div class="full">
+          @if (editing(); as e) {
+            <p><strong>{{ e.studentName }}</strong> ({{ e.studentCode }}) · {{ e.receiptNo || 'No receipt' }}</p>
+            <p class="muted">Amount, mode, date and status cannot be changed. To correct a payment, refund it and record a new one.</p>
+          } @else {
+            <label class="field">Student
+              <input type="search" [(ngModel)]="studentTerm" [ngModelOptions]="{ standalone: true }" (ngModelChange)="onStudentInput()" maxlength="100" placeholder="Search by name or student ID" autocomplete="off" />
+            </label>
+            @if (picked(); as p) { <p class="muted">Selected: <strong>{{ p.name }}</strong> ({{ p.studentCode }}) · {{ p.program }} · {{ p.academicYear }}</p> }
+            @if (searchingStudents()) { <p class="muted" role="status">Searching...</p> }
+            @if (options().length) {
+              <ul class="pick-list" aria-label="Matching students">
+                @for (s of options(); track s.id) { <li><button type="button" (click)="pickStudent(s)"><strong>{{ s.name }}</strong><span class="muted">{{ s.studentCode }} · {{ s.program }}</span></button></li> }
+              </ul>
+            }
+          }
+        </div>
+        @if (!editing() && picked()) {
+          <label class="field full">Outstanding due
+            <select [(ngModel)]="selectedDue" [ngModelOptions]="{ standalone: true }"><option value="">Select a due</option>@for (due of dueOptions(); track due.id) { <option [value]="due.id">{{ due.title }} — {{ inr(due.balance) }} outstanding</option> }</select>
+          </label>
+          @if (!dueOptions().length) { <p class="muted">No outstanding dues available.</p> }
+        }
+        <label class="field">Amount (INR)
+          <input type="number" formControlName="amount" min="0.01" step="0.01" inputmode="decimal" [attr.aria-invalid]="invalid('amount')" />
+          @if (invalid('amount')) { <span class="error">Enter an amount greater than zero.</span> }
+        </label>
+        <label class="field">Payment mode
+          <select formControlName="paymentMode" [attr.aria-invalid]="invalid('paymentMode')"><option value="">Select mode</option>@for (m of modes; track m) { <option [value]="m">{{ modeLabels[m] }}</option> }</select>
+          @if (invalid('paymentMode')) { <span class="error">Choose a payment mode.</span> }
+        </label>
+        <label class="field">Payment date and time
+          <input type="datetime-local" formControlName="paidAt" [max]="nowLocal()" [attr.aria-invalid]="invalid('paidAt')" />
+          @if (invalid('paidAt')) { <span class="error">Enter the payment date and time.</span> }
+        </label>
+        <label class="field">Outcome
+          <select formControlName="status"><option value="successful">Successful (issues a receipt)</option><option value="failed">Failed (no receipt)</option></select>
+        </label>
+        <label class="field full">Reference / transaction no.
+          <input formControlName="referenceNo" maxlength="60" [attr.aria-invalid]="invalid('referenceNo')" />
+        </label>
+        <label class="field full">Remarks
+          <textarea formControlName="remarks" maxlength="500" rows="3"></textarea>
+        </label>
+      </div>
+      @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="secondary" (click)="closeForm()">Cancel</button>
+      <button type="submit" class="primary" [disabled]="saving()">{{ saving() ? 'Saving...' : editing() ? 'Save changes' : 'Generate receipt' }}</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog #detailDialog aria-labelledby="pay-detail-title" class="no-print">
+  <div class="dialog-head"><h2 id="pay-detail-title">{{ detail()?.receiptNo || 'Payment details' }}</h2><button type="button" (click)="closeDetail()" aria-label="Close dialog">×</button></div>
+  <div class="dialog-body">
+    @if (detailLoading()) { <p class="muted" role="status">Loading...</p> }
+    @else if (detailError()) { <p class="error" role="alert">{{ detailError() }}</p> }
+    @else if (detail(); as d) {
+      <dl class="facts">
+        <dt>Student</dt><dd>{{ d.studentName }} ({{ d.studentCode }})</dd>
+        <dt>Program</dt><dd>{{ d.program }} ({{ d.academicYear }})</dd>
+        <dt>Amount</dt><dd>{{ inr(d.amount) }}</dd>
+        <dt>Mode</dt><dd>{{ modeLabels[d.paymentMode] }}</dd>
+        <dt>Reference</dt><dd>{{ d.referenceNo || '-' }}</dd>
+        <dt>Paid on</dt><dd>{{ d.paidAt | date: 'dd MMM y, h:mm a' }}</dd>
+        <dt>Status</dt><dd><span class="pill" [attr.data-v]="d.status">{{ statusLabels[d.status] }}</span></dd>
+        @if (d.refundedAt) { <dt>Refunded</dt><dd>{{ d.refundedAt | date: 'dd MMM y, h:mm a' }} · {{ d.refundReason }}</dd> }
+        <dt>Remarks</dt><dd>{{ d.remarks || '-' }}</dd>
+      </dl>
+      <h3>History</h3>
+      @for (e of d.events; track e.id) {
+        <p class="event"><span class="pill">{{ e.action }}</span> {{ e.changedBy || 'Unknown user' }} · {{ e.changedAt | date: 'dd MMM y, h:mm a' }}@if (e.note) { <span class="muted block">{{ e.note }}</span> }</p>
+      } @empty { <p class="muted">No history recorded.</p> }
+    }
+  </div>
+  <div class="dialog-foot">
+    <button type="button" class="secondary" (click)="closeDetail()">Close</button>
+    @if (detail(); as d) {
+      @if (d.receiptNo) { <button type="button" class="secondary" (click)="closeDetail(); openReceipt(d)">View receipt</button> }
+      @if (d.status === 'successful') { <button *appCan="'payment_history:approve'" type="button" class="primary" (click)="openRefund(d)">Refund</button> }
+    }
+  </div>
+</dialog>
+
+<dialog #refundDialog aria-labelledby="pay-refund-title" class="no-print">
+  <div class="dialog-head"><h2 id="pay-refund-title">Refund payment</h2><button type="button" (click)="closeRefund()" aria-label="Close dialog">×</button></div>
+  <div class="dialog-body">
+    @if (refunding(); as r) {
+      <p>Refund <strong>{{ inr(r.amount) }}</strong> for {{ r.studentName }} ({{ r.receiptNo }})? The full amount is marked as refunded. This cannot be undone.</p>
+      <label class="field">Reason
+        <textarea [value]="refundReason()" (input)="refundReason.set($any($event.target).value)" maxlength="255" rows="3" aria-label="Refund reason"></textarea>
+      </label>
+      <p class="muted">This records the refund in EduERP only. It does not send money back through a payment gateway or bank.</p>
+    }
+    @if (refundError()) { <p class="error" role="alert">{{ refundError() }}</p> }
+  </div>
+  <div class="dialog-foot">
+    <button type="button" class="secondary" (click)="closeRefund()">Cancel</button>
+    <button type="button" class="primary" (click)="confirmRefund()" [disabled]="refundBusy()">{{ refundBusy() ? 'Refunding...' : 'Confirm refund' }}</button>
+  </div>
+</dialog>
+
+<dialog #receiptDialog class="receipt-dialog" aria-labelledby="pay-receipt-title">
+  <div class="dialog-head no-print"><h2 id="pay-receipt-title">Receipt</h2><button type="button" (click)="closeReceipt()" aria-label="Close dialog">×</button></div>
+  @if (receipt(); as r) {
+    <div class="dialog-body receipt-sheet" id="receipt-print-area">
+      <h2 class="receipt-title">EduERP Fee Receipt</h2>
+      <p class="receipt-no">{{ r.receiptNo }}</p>
+      <dl class="facts">
+        <dt>Student</dt><dd>{{ r.studentName }}</dd>
+        <dt>Student ID</dt><dd>{{ r.studentCode }}</dd>
+        <dt>Program</dt><dd>{{ r.program }} ({{ r.academicYear }})</dd>
+        <dt>Amount paid</dt><dd><strong>{{ inr(r.amount) }}</strong></dd>
+        <dt>Payment mode</dt><dd>{{ modeLabels[r.paymentMode] }}</dd>
+        <dt>Reference</dt><dd>{{ r.referenceNo || '-' }}</dd>
+        <dt>Date</dt><dd>{{ r.paidAt | date: 'dd MMM y, h:mm a' }}</dd>
+        <dt>Status</dt><dd>{{ statusLabels[r.status] }}{{ r.status === 'refunded' ? ' (' + (r.refundReason || '') + ')' : '' }}</dd>
+      </dl>
+      <p class="muted">This is a computer generated receipt.</p>
+    </div>
+    <div class="dialog-foot no-print">
+      <button type="button" class="secondary" (click)="closeReceipt()">Close</button>
+      <button type="button" class="primary" (click)="printReceipt()" title="Opens the print dialog. Choose Save as PDF to get a PDF.">Print / Save as PDF</button>
+    </div>
+  }
+</dialog>
