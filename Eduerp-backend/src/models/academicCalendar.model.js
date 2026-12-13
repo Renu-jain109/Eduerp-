@@ -11,9 +11,13 @@ function validateDates(startDate, endDate, isAllDay, startTime, endTime) {
   }
 }
 
-async function validateRelationships(conn, { academic_year_id, department_id, course_id, semester_id, section_id }) {
-  const [[ay]] = await conn.execute('SELECT id FROM academic_years WHERE id = ?', [academic_year_id]);
+async function validateRelationships(conn, { academic_year_id, department_id, course_id, semester_id, section_id, category, start_date, end_date }) {
+  const [[ay]] = await conn.execute("SELECT id, DATE_FORMAT(start_date, '%Y-%m-%d') AS start_date, DATE_FORMAT(end_date, '%Y-%m-%d') AS end_date FROM academic_years WHERE id = ?", [academic_year_id]);
   if (!ay) throw fail(400, 'Invalid academic year.');
+  // Milestones and examination periods mark the academic year itself, so they must sit inside it.
+  if (['milestone', 'examination'].includes(category) && start_date && end_date && (String(start_date) < ay.start_date || String(end_date) > ay.end_date)) {
+    throw fail(400, `${category === 'milestone' ? 'Milestone' : 'Examination'} dates must fall inside the academic year (${ay.start_date} to ${ay.end_date}).`);
+  }
   if (department_id) {
     const [[d]] = await conn.execute('SELECT id FROM departments WHERE id = ?', [department_id]);
     if (!d) throw fail(400, 'Invalid department.');
@@ -193,6 +197,7 @@ async function update(id, input, actor) {
 
     const merged = {
       academic_year_id: input.academic_year_id ?? existing.academic_year_id,
+      category: input.category ?? existing.category,
       department_id: input.department_id !== undefined ? input.department_id : existing.department_id,
       course_id: input.course_id !== undefined ? input.course_id : existing.course_id,
       semester_id: input.semester_id !== undefined ? input.semester_id : existing.semester_id,

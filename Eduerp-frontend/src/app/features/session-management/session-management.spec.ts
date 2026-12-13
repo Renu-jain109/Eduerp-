@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
 import { SessionManagement } from './session-management';
 import { SessionOverview, sessionDateError } from '../../core/services/session-management.service';
 
@@ -124,5 +125,132 @@ describe('sessionDateError', () => {
     expect(sessionDateError('2026-2027', '2026-04-01', '2026-03-01')).toContain('after');
     expect(sessionDateError('2026-2027', '2025-04-01', '2027-03-31')).toContain('match');
     expect(sessionDateError('2026-2027', '2026-04-01', '2027-03-31')).toBe('');
+  });
+});
+
+describe('SessionManagement calendar manager', () => {
+  let fixture: ComponentFixture<SessionManagement>;
+  let http: HttpTestingController;
+  const text = () => (fixture.nativeElement as HTMLElement).textContent as string;
+  const sem = { total: 3, odd: 2, even: 1, aligned: 2, misaligned: 1, no_term: 0, items: [{ course_code: 'MCA', name: 'Sem 3', term: 'odd', start_date: '2025-03-20', end_date: '2025-09-20' }] };
+  const calendar = (o: Record<string, unknown> = {}) => ({
+    success: true,
+    data: {
+      available: true, reason: null, status: 'active', description: 'Two terms', configured: true, weekly_off: ['sun'], milestones: [],
+      terms: [{ term: 'odd', label: 'Odd term', start_date: '2025-04-01', end_date: '2025-09-30', days: 183, working_days: 157, semesters: 2 }],
+      working_days: 300, total_days: 365, holidays: [{ id: 1, title: 'Independence Day', start_date: '2025-08-15', end_date: '2025-08-15' }], holiday_days: 1,
+      examinations: [{ id: 2, title: 'End semester exams', start_date: '2025-09-01', end_date: '2025-09-15' }], milestone_events: [], semesters: sem,
+      missing_terms: ['even'], warnings: ['1 semester falls outside the matching term dates.'], ...o,
+    },
+  });
+  const calReq = () => http.expectOne((r) => r.method === 'GET' && r.url.endsWith('/academic-years/1/calendar'));
+  const overviewReq = () => http.expectOne((r) => r.url.endsWith('/session-management/overview'));
+  const viewRow = row();
+
+  async function open(cal = calendar()) {
+    await TestBed.configureTestingModule({ imports: [SessionManagement], providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(SessionManagement);
+    fixture.detectChanges();
+    overviewReq().flush(overview([viewRow]));
+    fixture.componentInstance.openView(viewRow);
+    calReq().flush(cal);
+    fixture.detectChanges();
+  }
+  afterEach(() => http.verify());
+
+  it('shows terms, working days, holidays, exam periods and semester alignment from the API', async () => {
+    await open();
+    expect(text()).toContain('Odd term');
+    expect(text()).toContain('157 working days');
+    expect(text()).toContain('Independence Day');
+    expect(text()).toContain('End semester exams');
+    expect(text()).toContain('3 semesters overlap this session');
+    expect(text()).toContain('MCA');
+    expect(text()).toContain('falls outside the matching term dates');
+    expect(fixture.componentInstance.offDraft()).toEqual(['sun']);
+  });
+
+  it('explains that setup is pending instead of showing fake data', async () => {
+    await open(calendar({ available: false, reason: 'missing', terms: [], weekly_off: [], working_days: null, holidays: [], examinations: [], warnings: [] }));
+    expect(text()).toContain('Calendar setup is pending');
+    expect(text()).toContain('migration 136_academic_year_calendar');
+    expect(fixture.componentInstance.canEditCalendar()).toBe(false);
+  });
+
+  it('blocks a term that overlaps the other term, leaves the year, or ends before it starts, without calling the API', async () => {
+    await open(calendar({ terms: [{ term: 'even', label: 'Even term', start_date: '2025-10-01', end_date: '2026-03-31', days: 182, working_days: 150, semesters: 1 }], missing_terms: ['odd'] }));
+    const c = fixture.componentInstance;
+    c.setTermDate('odd', 'start', '2025-04-01'); c.setTermDate('odd', 'end', '2025-11-30');
+    expect(c.termProblem('odd')).toContain('overlap the even term');
+    c.saveTerm('odd');
+    expect(c.calFail()).toContain('overlap');
+    c.setTermDate('odd', 'end', '2025-03-01');
+    expect(c.termProblem('odd')).toContain('after the start');
+    c.setTermDate('odd', 'start', '2025-03-01'); c.setTermDate('odd', 'end', '2025-09-30');
+    expect(c.termProblem('odd')).toContain('inside the academic year');
+    http.expectNone((r) => r.method === 'PUT');
+  });
+
+  it('saves a valid term, then refreshes the calendar and the session list from the server', async () => {
+    await open();
+    const c = fixture.componentInstance;
+    c.setTermDate('even', 'start', '2025-10-01'); c.setTermDate('even', 'end', '2026-03-31');
+    expect(c.termProblem('even')).toBe('');
+    c.saveTerm('even');
+    const put = http.expectOne((r) => r.method === 'PUT' && r.url.endsWith('/academic-years/1/terms/even'));
+    expect(put.request.body).toEqual({ start_date: '2025-10-01', end_date: '2026-03-31' });
+    put.flush(calendar({ missing_terms: [] }));
+    overviewReq().flush(overview([viewRow]));
+    expect(c.calNotice()).toBe('Even term saved.');
+    expect(c.calBusy()).toBe('');
+  });
+
+  it('shows the server refusal when a term cannot be saved', async () => {
+    await open();
+    const c = fixture.componentInstance;
+    c.setTermDate('even', 'start', '2025-10-01'); c.setTermDate('even', 'end', '2026-03-31');
+    c.saveTerm('even');
+    http.expectOne((r) => r.method === 'PUT').flush({ message: 'These dates overlap the odd term (2025-04-01 to 2025-09-30).' }, { status: 409, statusText: 'Conflict' });
+    expect(c.calFail()).toContain('overlap the odd term');
+    expect(c.calBusy()).toBe('');
+  });
+
+  it('asks before removing a term and only then calls the API', async () => {
+    await open();
+    const c = fixture.componentInstance;
+    c.askRemove('odd');
+    http.expectNone((r) => r.method === 'DELETE');
+    c.removeTerm();
+    const del = http.expectOne((r) => r.method === 'DELETE' && r.url.endsWith('/academic-years/1/terms/odd'));
+    del.flush(calendar({ terms: [], missing_terms: ['odd', 'even'] }));
+    overviewReq().flush(overview([viewRow]));
+    expect(c.calNotice()).toBe('Odd term removed.');
+    expect(c.removing()).toBeNull();
+  });
+
+  it('saves the weekly off days and refuses a week with no working day', async () => {
+    await open();
+    const c = fixture.componentInstance;
+    c.toggleOff('sat');
+    expect(c.policyDirty()).toBe(true);
+    c.descDraft = '  Main session  ';
+    c.saveCalendar();
+    const put = http.expectOne((r) => r.method === 'PUT' && r.url.endsWith('/academic-years/1/calendar'));
+    expect(put.request.body).toEqual({ weekly_off: ['sun', 'sat'], description: 'Main session' });
+    put.flush(calendar({ weekly_off: ['sat', 'sun'], working_days: 260 }));
+    overviewReq().flush(overview([viewRow]));
+    expect(c.calNotice()).toBe('Working-day settings saved.');
+    for (const d of ['mon', 'tue', 'wed', 'thu', 'fri']) c.toggleOff(d);
+    c.toggleOff('sun'); c.toggleOff('sun');
+    c.saveCalendar();
+    expect(c.calFail()).toContain('At least one weekday');
+    http.expectNone((r) => r.method === 'PUT');
+  });
+
+  it('is read only for an archived session', async () => {
+    await open(calendar({ status: 'inactive' }));
+    fixture.componentInstance.viewing.set({ ...viewRow, status: 'inactive', lifecycle: 'archived' });
+    expect(fixture.componentInstance.canEditCalendar()).toBe(false);
   });
 });

@@ -19,37 +19,37 @@
     <span class="card-icon violet"><span class="material-symbols-outlined">layers</span></span>
     <div class="summary-copy">
       <span class="summary-label">Published Results</span>
-      <strong>{{ reportLoaded() ? publishedCount : '—' }}</strong>
+      <strong>{{ adminReport() ? publishedCount : '—' }}</strong>
     </div>
-    @if (reportLoaded()) { <span class="trend neutral-trend">of {{ totalResults }} results</span> }
+    @if (adminReport()) { <span class="trend neutral-trend">of {{ totalResults }} results</span> }
   </article>
   <article class="summary-card">
     <span class="card-icon amber"><span class="material-symbols-outlined">pending_actions</span></span>
     <div class="summary-copy">
       <span class="summary-label">Pending Approval</span>
-      <strong>{{ reportLoaded() ? pendingCount : '—' }}</strong>
+      <strong>{{ adminReport() ? pendingCount : '—' }}</strong>
     </div>
   </article>
   <article class="summary-card">
     <span class="card-icon red"><span class="material-symbols-outlined">warning</span></span>
     <div class="summary-copy">
       <span class="summary-label">Backlogs</span>
-      <strong>{{ reportLoaded() ? backlogCount : '—' }}</strong>
+      <strong>{{ adminReport() ? backlogCount : '—' }}</strong>
     </div>
-    @if (reportLoaded()) { <span class="trend neutral-trend">Requires attention</span> }
+    @if (adminReport()) { <span class="trend neutral-trend">Failed or supplementary subjects</span> }
   </article>
   <article class="summary-card">
     <span class="card-icon violet"><span class="material-symbols-outlined">bar_chart</span></span>
     <div class="summary-copy">
-      <span class="summary-label">Academic Progress</span>
-      <strong>{{ reportLoaded() ? avgProgress + '%' : '—' }}</strong>
+      <span class="summary-label">Average SGPA</span>
+      <strong>{{ adminReport()?.summary?.average_sgpa != null ? avgProgress : '—' }}</strong>
     </div>
   </article>
 </section>
 
 <nav class="tab-bar" role="tablist" aria-label="Results sections">
   @for (tab of tabs; track tab.id) {
-    <button type="button" role="tab" class="tab-btn" [class.active]="activeTab()===tab.id" [attr.aria-selected]="activeTab()===tab.id" (click)="activeTab.set(tab.id)">
+    <button type="button" role="tab" class="tab-btn" [class.active]="activeTab()===tab.id" [attr.aria-selected]="activeTab()===tab.id" (click)="selectTab(tab.id)">
       <span class="material-symbols-outlined">{{ tab.icon }}</span> {{ tab.label }}
     </button>
   }
@@ -241,6 +241,103 @@
       </nav>
     }
   </section>
+} @else if (activeTab()==='processing') {
+  <section class="reports-panel" role="tabpanel" aria-label="Result processing">
+    <h2>Result processing</h2>
+    <p>Select the academic year, program and semester to load the cohort. Generation changes result records; publication makes approved results visible to students.</p>
+    <div class="reports-filters">
+      <label>Academic year <select [(ngModel)]="selectedYearId"><option value="">Select year</option>@for (y of years(); track y.id) { <option [value]="y.id">{{ y.name }}</option> }</select></label>
+      <label>Program <select [(ngModel)]="selectedCourseId" (change)="onCourseChange()"><option value="">Select program</option>@for (c of courses(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }</select></label>
+      <label>Semester <select [(ngModel)]="selectedSemesterId"><option value="">Select semester</option>@for (s of semesters(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }</select></label>
+      <button type="button" class="primary" (click)="loadReport()" [disabled]="loadingReport()">{{ loadingReport() ? 'Loading…' : 'Load cohort' }}</button>
+    </div>
+    <div class="report-actions"><button type="button" (click)="generateBulk()" [disabled]="generatingBulk() || !selectedSemesterId || !selectedYearId">Generate results</button><button type="button" (click)="publishBulk()" [disabled]="generatingBulk() || !selectedSemesterId || !selectedYearId">Publish approved results</button></div>
+    @if (actionError()) { <p role="alert">{{ actionError() }}</p> }
+    @if (reportError()) { <p role="alert">{{ reportError() }}</p> }
+    @if (generatingBulk()) { <p role="status">Processing results…</p> }
+    @if (bulkResults().length) { <ul>@for (r of bulkResults(); track r.studentId) { <li>Student #{{ r.studentId }}: {{ r.error || 'Result generated' }}</li> }</ul> }
+    @if (loadingReport()) { <p role="status">Loading cohort…</p> }
+    @else if (reportLoaded() && !reportRows().length) { <p>No results found for this cohort.</p> }
+    @else if (reportLoaded()) {
+      <div class="report-scroll"><table><thead><tr><th>Student</th><th>SGPA</th><th>Status</th><th>Action</th></tr></thead><tbody>
+      @for (row of reportRows(); track row.semester_result_id) { <tr><td>{{ row.student_name }} ({{ row.enrollment_no }})</td><td>{{ row.sgpa ?? '—' }}</td><td>{{ statusLabel(row.status) }}</td><td>
+        @if (row.status === 'draft' || row.status === 'under_review') { <button type="button" [disabled]="actioning() !== null" (click)="approveResult(row.semester_result_id)">Approve</button> }
+        @if (row.status === 'approved') { <button type="button" [disabled]="actioning() !== null" (click)="publishResult(row.semester_result_id)">Publish</button> }
+        @if (row.status === 'published') { <button type="button" [disabled]="actioning() !== null" (click)="lockResult(row.semester_result_id)">Lock</button> }
+        <button type="button" (click)="openTranscript(row)">View transcript</button></td></tr> }
+      </tbody></table></div>
+    }
+  </section>
+} @else if (activeTab()==='grades') {
+  <section class="reports-panel"><h2>Grade configuration</h2><p>New scales are inactive. Only inactive scales unused by semester results can be edited. Changing the default affects future result processing.</p>
+    <button type="button" (click)="newScale()" [disabled]="scaleSaving()">Create scale</button>
+    @if (scaleError()) { <p role="alert">{{ scaleError() }}</p> } @if (scaleNotice()) { <p role="status">{{ scaleNotice() }}</p> }
+    @if (scaleForm.bands.length) {
+      <form (ngSubmit)="saveScale()"><h3>{{ scaleEditId === null ? 'Create' : 'Edit' }} scale</h3>
+        <p>Each band includes its minimum and excludes its maximum; the top band includes 100%. Bands must cover 0–100 without gaps or overlaps.</p>
+        <div class="reports-filters"><label>Name <input name="scaleName" [(ngModel)]="scaleForm.name" maxlength="100" required></label><label>Description <input name="scaleDescription" [(ngModel)]="scaleForm.description" maxlength="1000"></label></div>
+        <div class="report-scroll"><table><thead><tr><th>Grade</th><th>Minimum %</th><th>Maximum %</th><th>Points</th><th>Pass</th><th></th></tr></thead><tbody>
+          @for (band of scaleForm.bands; track $index; let i = $index) { <tr><td><input [name]="'letter'+i" [(ngModel)]="band.grade_letter" maxlength="5" required></td><td><input type="number" [name]="'min'+i" [(ngModel)]="band.min_percentage" min="0" max="100" step="0.01" required></td><td><input type="number" [name]="'max'+i" [(ngModel)]="band.max_percentage" min="0" max="100" step="0.01" required></td><td><input type="number" [name]="'points'+i" [(ngModel)]="band.grade_points" min="0" max="99.99" step="0.01" required></td><td><input type="checkbox" [name]="'pass'+i" [(ngModel)]="band.is_pass"></td><td><button type="button" (click)="scaleForm.bands.splice(i,1)" [disabled]="scaleForm.bands.length <= 2">Remove</button></td></tr> }
+        </tbody></table></div><div class="report-actions"><button type="button" (click)="addBand()" [disabled]="scaleForm.bands.length >= 50">Add band</button><button type="submit" [disabled]="scaleSaving()">{{ scaleSaving() ? 'Saving…' : 'Save scale' }}</button><button type="button" (click)="scaleForm.bands = []" [disabled]="scaleSaving()">Cancel</button></div>
+      </form>
+    }
+    @if (loadingScales()) { <p role="status">Loading grading scales…</p> }
+    @else if (scaleError() && !scales().length) { <p>Grading scales are unavailable.</p> }
+    @else if (!scales().length) { <p>No grading scales found.</p> }
+    @else { @for (scale of scales(); track scale.id) { <h3>{{ scale.name }} @if (scale.is_default) { (default) } @if (!scale.is_active) { (inactive) }</h3><p>{{ scale.description }}</p><div class="report-actions">@if (!scale.is_active && !scale.is_default) { <button type="button" (click)="editScale(scale)" [disabled]="scaleSaving()">Edit scale and bands</button> } @if (!scale.is_default) { <button type="button" (click)="setDefaultScale(scale)" [disabled]="scaleSaving()">Make default</button> }</div><div class="report-scroll"><table><thead><tr><th>Grade</th><th>Minimum %</th><th>Maximum %</th><th>Points</th><th>Passing</th></tr></thead><tbody>@for (band of scale.bands; track band.id) { <tr><td>{{ band.grade_letter }}</td><td>{{ band.min_percentage }}</td><td>{{ band.max_percentage }}</td><td>{{ band.grade_points }}</td><td>{{ band.is_pass ? 'Yes' : 'No' }}</td></tr> }</tbody></table></div> } }
+  </section>
+} @else if (activeTab()==='analytics') {
+  <section class="reports-panel"><h2>Progress analytics</h2><p>Based on the currently applied report filters. Pass percentage uses subject outcomes: pass / (pass + fail + absent + supplementary); incomplete grades are excluded.</p>
+    @if (adminLoading()) { <p role="status">Loading analytics…</p> } @else if (adminError()) { <p role="alert">{{ adminError() }}</p> } @else if (adminReport(); as report) {
+      <p>Semester results: {{ report.summary.total }} · Mean SGPA: {{ report.summary.average_sgpa ?? '—' }} · Subject pass rate: {{ subjectPassRate === null ? '—' : (subjectPassRate | number:'1.1-1') + '%' }}</p>
+      <p>Passed: {{ report.summary.passed_subjects }} · Failed: {{ report.summary.failed_subjects }} · Absent: {{ report.summary.absent_subjects }} · Supplementary: {{ report.summary.supplementary_subjects }} · Incomplete: {{ report.summary.incomplete_subjects }}</p>
+    } @else { <p>No report data available.</p> }
+  </section>
+} @else if (activeTab()==='audit') {
+  <section class="reports-panel"><h2>Results audit log</h2>
+    @if (auditLoading()) { <p role="status">Loading audit log…</p> } @else if (auditError()) { <p role="alert">{{ auditError() }} <button type="button" (click)="loadAudit()">Retry</button></p> } @else if (audit(); as log) {
+      @if (!log.data.length) { <p>No results audit entries found.</p> } @else { <div class="report-scroll"><table><thead><tr><th>Date</th><th>Actor</th><th>Action</th><th>Details</th></tr></thead><tbody>@for (entry of log.data; track entry.id) { <tr><td>{{ entry.created_at }}</td><td>{{ entry.performer_name }}</td><td>{{ entry.action }}</td><td>{{ entry.description }}</td></tr> }</tbody></table></div><div class="report-actions"><button type="button" [disabled]="log.pagination.page <= 1" (click)="loadAudit(log.pagination.page - 1)">Previous</button><span>Page {{ log.pagination.page }} of {{ log.pagination.totalPages }}</span><button type="button" [disabled]="log.pagination.page >= log.pagination.totalPages" (click)="loadAudit(log.pagination.page + 1)">Next</button></div> }
+    }
+  </section>
+} @else if (activeTab()==='reports') {
+  <section class="reports-panel" aria-label="Results reports">
+    <h2>Results reports</h2>
+    <p>Semester results with subject outcomes. Examination filter matches students with an examination result in the same year and semester; it does not attribute individual grades to that examination.</p>
+    <div class="reports-filters">
+      <label>Academic year <select [(ngModel)]="reportYear" (ngModelChange)="reportExam = ''"><option value="">All years</option>@for (y of years(); track y.id) { <option [value]="y.id">{{ y.name }}</option> }</select></label>
+      <label>Department <select [(ngModel)]="reportDepartment"><option value="">All departments</option>@for (d of departments(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }</select></label>
+      <label>Program <select [(ngModel)]="reportCourse" (ngModelChange)="reportSemester = ''; reportExam = ''"><option value="">All programs</option>@for (c of courses(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }</select></label>
+      <label>Search semesters <input type="search" [(ngModel)]="semesterSearch" placeholder="Semester name"></label>
+      <label>Semester <select [(ngModel)]="reportSemester" (ngModelChange)="reportExam = ''"><option value="">All semesters</option>@for (s of filteredSemesters; track s.id) { <option [value]="s.id">{{ s.name }}</option> }</select></label>
+      <label>Search examinations <input type="search" [(ngModel)]="examSearch" placeholder="Examination name or code"></label>
+      <label>Examination <select [(ngModel)]="reportExam"><option value="">All examinations</option>@for (e of filteredExams; track e.id) { <option [value]="e.id">{{ e.title }} ({{ e.code }})</option> }</select></label>
+      <label>Publication status <select [(ngModel)]="reportStatus"><option value="">All statuses</option><option value="draft">Draft</option><option value="under_review">Under review</option><option value="approved">Approved</option><option value="published">Published</option><option value="locked">Locked</option></select></label>
+      <button type="button" class="primary" (click)="loadAdminReport()" [disabled]="adminLoading()">Apply filters</button>
+    </div>
+    <div class="report-actions"><button type="button" (click)="exportReport()" [disabled]="exportLoading() || !adminReport()?.rows?.length">Export all filtered CSV</button><button type="button" (click)="printReport()" [disabled]="exportLoading() || !adminReport()?.rows?.length">Print / save all filtered as PDF</button>@if (exportLoading()) { <span role="status">Loading all report pages…</span> }</div>
+    <div class="report-actions"><label>Analysis <select [(ngModel)]="reportKind"><option value="semester">Semester performance</option><option value="student">Student performance</option><option value="passfail">Pass / fail</option><option value="backlog">Backlogs</option><option value="gpa">SGPA / CGPA</option><option value="department">Department / program</option></select></label><button type="button" (click)="buildAnalysis()" [disabled]="exportLoading() || !adminReport()?.rows?.length">Build analysis for all filtered records</button></div>
+    @if (analysisReady() && reportKind === 'passfail') {
+      <h3>Pass / fail by student and semester</h3><p>Subject outcomes, not a determination of semester eligibility. Incomplete subjects are excluded from the percentage.</p>
+      @if (!analysisRows().length) { <p>No matching results.</p> } @else { <div class="report-scroll"><table><thead><tr><th>Student</th><th>Year / semester</th><th>Pass</th><th>Fail</th><th>Absent</th><th>Supplementary</th><th>Incomplete</th><th>Subject pass %</th><th>Outcome</th></tr></thead><tbody>@for (r of analysisRows(); track r.id) { <tr><td>{{ r.student_name }} ({{ r.enrollment_no }})</td><td>{{ r.academic_year }} / {{ r.semester }}</td><td>{{ r.pass_count }}</td><td>{{ r.fail_count }}</td><td>{{ r.absent_count }}</td><td>{{ r.supplementary_count }}</td><td>{{ r.incomplete_count }}</td><td>{{ subjectOutcome(r).rate === null ? '—' : (subjectOutcome(r).rate | number:'1.1-1') + '%' }}</td><td>{{ subjectOutcome(r).label }}</td></tr> }</tbody></table></div> }
+    } @else if (analysisReady() && reportKind === 'gpa') {
+      <h3>Student SGPA / CGPA</h3><p>SGPA is the recorded semester GPA. CGPA is the student's recorded value for that academic year; it is not an average of the displayed SGPAs.</p>
+      @if (!analysisRows().length) { <p>No matching results.</p> } @else { <div class="report-scroll"><table><thead><tr><th>Student</th><th>Academic year</th><th>Program</th><th>Semester</th><th>Publication status</th><th>Semester SGPA</th><th>Student CGPA for year</th></tr></thead><tbody>@for (r of analysisRows(); track r.id) { <tr><td>{{ r.student_name }} ({{ r.enrollment_no }})</td><td>{{ r.academic_year }}</td><td>{{ r.course }}</td><td>{{ r.semester }}</td><td>{{ statusLabel(r.status) }}</td><td>{{ r.sgpa ?? '—' }}</td><td>{{ r.cgpa ?? '—' }}</td></tr> }</tbody></table></div> }
+    } @else if (analysisReady()) {
+      <p>Grouped by {{ reportKind === 'department' ? 'department and program' : reportKind === 'semester' ? 'year, program and semester' : 'student' }}. Pass rate counts subject passes over pass, fail, absent and supplementary outcomes; incomplete outcomes are excluded. GPA figures are averages of the semester result rows in each group.</p>
+      @if (!analysisGroups.length) { <p>No matching analysis records.</p> } @else { <div class="report-scroll"><table><thead><tr><th>Group</th><th>Semester results</th><th>Passed subjects</th><th>Failed subjects</th><th>Backlog subjects</th><th>Pass rate</th><th>Mean SGPA</th><th>Mean CGPA</th></tr></thead><tbody>@for (group of analysisGroups; track group.name) { <tr><td>{{ group.name }}</td><td>{{ group.records }}</td><td>{{ group.pass }}</td><td>{{ group.fail }}</td><td>{{ group.backlog }}</td><td>{{ group.rate === null ? '—' : (group.rate | number:'1.1-1') + '%' }}</td><td>{{ group.sgpa === null ? '—' : (group.sgpa | number:'1.2-2') }}</td><td>{{ group.cgpa === null ? '—' : (group.cgpa | number:'1.2-2') }}</td></tr> }</tbody></table></div> }
+    }
+    @if (adminLoading()) { <p role="status">Loading report…</p> }
+    @else if (adminError()) { <p role="alert">{{ adminError() }} <button type="button" (click)="loadAdminReport(reportPage)">Retry</button></p> }
+    @else if (!adminReport()?.rows?.length) { <p>No semester results match these filters.</p> }
+    @else {
+      <p>{{ totalResults }} semester results · {{ publishedCount }} published or locked · {{ backlogCount }} failed or supplementary subject grades</p>
+      <div class="report-scroll"><table><thead><tr><th>Student</th><th>Year / semester</th><th>Department / program</th><th>Status</th><th>SGPA</th><th>CGPA</th><th>Pass</th><th>Fail</th><th>Absent</th><th>Supplementary</th></tr></thead><tbody>
+      @for (r of adminReport()?.rows; track r.id) { <tr><td>{{ r.student_name }}<br>{{ r.enrollment_no }}</td><td>{{ r.academic_year }}<br>{{ r.semester }}</td><td>{{ r.department }}<br>{{ r.course }}</td><td>{{ statusLabel(r.status) }}</td><td>{{ r.sgpa ?? '—' }}</td><td>{{ r.cgpa ?? '—' }}</td><td>{{ r.pass_count }}</td><td>{{ r.fail_count }}</td><td>{{ r.absent_count }}</td><td>{{ r.supplementary_count }}</td></tr> }
+      </tbody></table></div>
+      <div class="report-actions"><button type="button" [disabled]="reportPage <= 1" (click)="loadAdminReport(reportPage - 1)">Previous</button><span>Page {{ reportPage }}</span><button type="button" [disabled]="reportPage * 20 >= totalResults" (click)="loadAdminReport(reportPage + 1)">Next</button></div>
+    }
+  </section>
+  <section class="print-report"><h2>Results report</h2><p>Filtered semester results</p><table><thead><tr><th>Student</th><th>Year</th><th>Department</th><th>Program</th><th>Semester</th><th>Status</th><th>SGPA</th><th>CGPA</th><th>Pass</th><th>Fail</th><th>Absent</th><th>Supplementary</th></tr></thead><tbody>@for (r of printRows(); track r.id) { <tr><td>{{ r.student_name }} ({{ r.enrollment_no }})</td><td>{{ r.academic_year }}</td><td>{{ r.department }}</td><td>{{ r.course }}</td><td>{{ r.semester }}</td><td>{{ r.status }}</td><td>{{ r.sgpa ?? '—' }}</td><td>{{ r.cgpa ?? '—' }}</td><td>{{ r.pass_count }}</td><td>{{ r.fail_count }}</td><td>{{ r.absent_count }}</td><td>{{ r.supplementary_count }}</td></tr> }</tbody></table></section>
 } @else {
   <div class="coming-soon">
     <span class="material-symbols-outlined">construction</span>

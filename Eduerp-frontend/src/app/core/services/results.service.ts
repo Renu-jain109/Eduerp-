@@ -24,6 +24,7 @@ export interface GradingScale {
   created_at: string;
   bands: GradeBand[];
 }
+export interface ScaleInput { name: string; description: string; bands: { grade_letter: string; min_percentage: number; max_percentage: number; grade_points: number; is_pass: boolean }[]; }
 
 export interface SubjectGrade {
   id: number;
@@ -79,6 +80,16 @@ export interface ResultReportRow {
   absent_count: number;
 }
 
+export interface AdminResultRow {
+  id: number; student_id: number; student_name: string; enrollment_no: string; academic_year: string;
+  department: string; course: string; semester: string; status: ResultStatus; sgpa: number | null; cgpa: number | null;
+  pass_count: number; fail_count: number; absent_count: number; supplementary_count: number; incomplete_count: number;
+}
+export interface AdminResultReport {
+  summary: { total: number; published: number; pending: number; backlogs: number; average_sgpa: number | null; passed_subjects?: number; failed_subjects?: number; absent_subjects?: number; supplementary_subjects?: number; incomplete_subjects?: number };
+  rows: AdminResultRow[]; page: number; limit: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ResultsService {
   private readonly http = inject(HttpClient);
@@ -92,6 +103,16 @@ export class ResultsService {
 
   listScales() {
     return this.http.get<{ success: boolean; data: GradingScale[] }>(`${this.url}/scales`, { withCredentials: true });
+  }
+  createScale(input: ScaleInput) { return this.http.post<{success: boolean; data: {id: number}}>(`${this.url}/scales`, input, {withCredentials: true}); }
+  updateScale(id: number, input: ScaleInput) { return this.http.put<{success: boolean; data: {id: number}}>(`${this.url}/scales/${id}`, input, {withCredentials: true}); }
+  setDefaultScale(id: number) { return this.http.post<{success: boolean; data: {id: number}}>(`${this.url}/scales/${id}/default`, null, {withCredentials: true}); }
+
+  getAdminReport(filters: Record<string, string | number>) {
+    return this.http.get<{ success: boolean; data: AdminResultReport }>(`${this.url}/admin-report`, { params: this.params(filters), withCredentials: true });
+  }
+  getAdminReportSnapshot(filters: Record<string, string | number>) {
+    return this.http.get<{success: boolean; data: AdminResultRow[]}>(`${this.url}/admin-report-snapshot`, {params: this.params(filters), withCredentials: true});
   }
 
   generateSemesterResult(studentId: number, semesterId: number, academicYearId: number) {

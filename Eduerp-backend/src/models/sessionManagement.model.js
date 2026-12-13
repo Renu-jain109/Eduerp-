@@ -12,6 +12,7 @@
  * Creating, editing, setting current, closing and restoring reuse the /api/academic-years endpoints.
  */
 const db = require('../config/db');
+const calendar = require('./academicYearCalendar.model');
 
 const LIFECYCLES = ['active', 'upcoming', 'completed', 'ready', 'archived'];
 const TERMS = ['odd', 'even'];
@@ -23,18 +24,23 @@ const LIFECYCLE_SQL = `CASE WHEN y.status = 'inactive' THEN 'archived'
   ELSE 'ready' END`;
 const D = (col) => `DATE_FORMAT(${col}, '%Y-%m-%d')`;
 
-async function termsAvailable() {
-  const [rows] = await db.execute(
-    "SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'academic_year_milestones'");
-  return Number(rows[0].n) === 1;
-}
+async function termsAvailable() { return (await calendar.schemaState()).ready; }
+
+// Published holidays, examination periods and milestones from the Academic Calendar module (read only, never copied).
+const EVENT_UNION = `
+         UNION ALL
+         SELECT (e.title COLLATE utf8mb4_unicode_ci), e.start_date, DATEDIFF(e.start_date, CURDATE()), 'event'
+           FROM academic_calendar_events e JOIN academic_years y ON y.id = e.academic_year_id
+           WHERE e.status = 'published' AND y.status = 'active' AND e.category IN ('examination','milestone','holiday')`;
 
 const termLabel = (t) => (t === 'odd' ? 'Odd term' : 'Even term');
 
 async function overview(o) {
   const page = Math.max(1, Number(o.page) || 1);
   const limit = Math.min(50, Math.max(1, Number(o.limit) || 10));
-  const hasTerms = await termsAvailable();
+  const state = await calendar.schemaState();
+  const hasTerms = state.ready;
+  const eventUnion = state.events ? EVENT_UNION : '';
   const sort = SORTS[o.sortBy] || SORTS.start_date;
   const dir = o.sortOrder === 'asc' ? 'ASC' : 'DESC';
 
@@ -69,6 +75,7 @@ async function overview(o) {
 
   let termBreakdown = [];
   let activeTerms = null;
+  let currentCalendar = null;
   let eventsRaw = [];
   if (hasTerms) {
     if (current) {
@@ -78,6 +85,12 @@ async function overview(o) {
          FROM academic_year_milestones WHERE academic_year_id = ? ORDER BY start_date`, [current.id]);
       termBreakdown = t.map((r) => ({ term: r.term, label: termLabel(r.term), startDate: r.startDate, endDate: r.endDate, running: !!r.isRunning }));
       activeTerms = { running: termBreakdown.filter((r) => r.running).length, total: termBreakdown.length };
+      // Working days, holidays, examinations and semester alignment for the current session, from the shared calendar model.
+      currentCalendar = await calendar.getSummary(current.id);
+      termBreakdown = termBreakdown.map((t) => {
+        const extra = currentCalendar.terms.find((x) => x.term === t.term);
+        return { ...t, workingDays: extra?.working_days ?? null, semesters: extra?.semesters ?? 0 };
+      });
     }
     [eventsRaw] = await db.execute(
       `SELECT title, date, days, kind FROM (
@@ -92,7 +105,7 @@ async function overview(o) {
          UNION ALL
          SELECT CONCAT(CASE m.term WHEN 'odd' THEN 'Odd term' ELSE 'Even term' END, ' ends (', y.name, ')'), m.end_date, DATEDIFF(m.end_date, CURDATE()), 'term'
            FROM academic_year_milestones m JOIN academic_years y ON y.id = m.academic_year_id WHERE y.status = 'active'
-       ) e WHERE e.days >= 0 ORDER BY e.date ASC LIMIT 200`);
+       ${eventUnion}) e WHERE e.days >= 0 ORDER BY e.date ASC LIMIT 200`);
   } else {
     [eventsRaw] = await db.execute(
       `SELECT title, date, days, kind FROM (
@@ -101,7 +114,7 @@ async function overview(o) {
          UNION ALL
          SELECT CONCAT(y.name, ' ends'), y.end_date, DATEDIFF(y.end_date, CURDATE()), 'session'
            FROM academic_years y WHERE y.status = 'active'
-       ) e WHERE e.days >= 0 ORDER BY e.date ASC LIMIT 200`);
+       ${eventUnion}) e WHERE e.days >= 0 ORDER BY e.date ASC LIMIT 200`);
   }
   const fmt = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10));
   const events = eventsRaw.map((e) => ({ title: e.title, date: fmt(e.date), days: Number(e.days), kind: e.kind }));
@@ -121,6 +134,10 @@ async function overview(o) {
     stats: {
       current: current || null,
       activeTerms,
+      currentCalendar: currentCalendar && {
+        configured: currentCalendar.configured, workingDays: currentCalendar.working_days, totalDays: currentCalendar.total_days, holidayDays: currentCalendar.holiday_days,
+        examinations: currentCalendar.examinations.length, milestones: currentCalendar.milestone_events.length, semesters: currentCalendar.semesters, warnings: currentCalendar.warnings,
+      },
       upcomingEvents: events.filter((e) => e.days <= 60).length,
       archived: Number(counts.archived || 0),
       total: Number(counts.total || 0),
@@ -128,7 +145,7 @@ async function overview(o) {
     timeline: timeline.map(({ sortDate, ...t }) => t),
     highlights: events.slice(0, 5),
     termBreakdown,
-    meta: { termsAvailable: hasTerms, lifecycles: LIFECYCLES, terms: TERMS },
+    meta: { termsAvailable: hasTerms, calendarSetup: hasTerms ? 'ready' : state.legacy ? 'legacy' : 'missing', lifecycles: LIFECYCLES, terms: TERMS },
   };
 }
 

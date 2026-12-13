@@ -115,4 +115,23 @@ async function calendar(req, res) {
   try { return res.json({ success: true, data: await AcademicYear.getCalendar(req.params.id) }); }
   catch (err) { if (err.status) return res.status(err.status).json({ success: false, message: err.message }); console.error(err); return res.status(500).json({ success: false, message: 'Internal server error.' }); }
 }
-module.exports = { list, getById, create, update, archive, restore, calendar };
+// ---- calendar writes: terms and weekly working-day policy ----
+const Calendar = require('../models/academicYearCalendar.model');
+const calendarHandler = (work) => async (req, res) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) return res.status(400).json({ success: false, message: errors.array()[0].msg || 'Validation failed.' });
+  try {
+    res.set('Cache-Control', 'private, no-store');
+    const actor = { id: req.auth?.id, name: req.auth?.name, role: req.auth?.role };
+    return res.json({ success: true, message: 'Calendar saved.', data: await work(req, actor) });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ success: false, message: err.message });
+    console.error(err);
+    return res.status(500).json({ success: false, message: 'Internal server error.' });
+  }
+};
+const saveCalendar = calendarHandler((req, actor) => Calendar.saveCalendar(req.params.id, req.body, actor));
+const saveTerm = calendarHandler((req, actor) => Calendar.saveTerm(req.params.id, req.params.term, req.body, actor));
+const removeTerm = calendarHandler((req, actor) => Calendar.removeTerm(req.params.id, req.params.term, actor));
+
+module.exports = { list, getById, create, update, archive, restore, calendar, saveCalendar, saveTerm, removeTerm };

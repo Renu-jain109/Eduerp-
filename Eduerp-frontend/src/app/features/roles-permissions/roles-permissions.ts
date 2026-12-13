@@ -69,6 +69,11 @@ export class RolesPermissions implements OnInit {
   readonly permRole = signal<AccessRole | null>(null);
   readonly draft = signal<DraftRow[]>([]);
   readonly permLoading = signal(false);
+  readonly permArmed = signal(false);
+  readonly unconfiguredRole = computed(() => {
+    const r = this.permRole();
+    return !!(r?.is_system && r.permission_count === 0 && r.name !== 'Administrator');
+  });
   readonly dupSource = signal<AccessRole | null>(null);
   readonly dupName = signal('');
   readonly hasFilters = computed(() => !!(this.search() || this.status() || this.scope()));
@@ -187,6 +192,7 @@ export class RolesPermissions implements OnInit {
 
   openPermissions(role: AccessRole) {
     this.permRole.set(role);
+    this.permArmed.set(false);
     this.draft.set([]);
     this.formError.set('');
     this.permLoading.set(true);
@@ -225,6 +231,16 @@ export class RolesPermissions implements OnInit {
     if (!role || this.saving() || this.permLoading()) return;
     this.saving.set(true);
     this.formError.set('');
+    const unticked = this.draft().filter((r) => !r.can_view).length;
+    // A system role that has never been configured still enjoys full default access. The first save switches it to the
+    // matrix, so unticked modules become restricted: warn once and require a second click to confirm.
+    if (!this.permArmed() && this.unconfiguredRole() && unticked > 0) {
+      this.permArmed.set(true);
+      this.saving.set(false);
+      this.formError.set(`This role is not configured yet and currently keeps its default access. Saving will restrict it to only the ticked modules (${unticked} unticked). Save again to confirm.`);
+      return;
+    }
+    this.permArmed.set(false);
     const payload = this.draft().map((r) => ({ group_id: r.group_id, can_view: r.can_view, can_create: r.can_create, can_edit: r.can_edit, can_delete: r.can_delete }));
     this.service.setPermissions(role.id, payload).subscribe({
       next: () => { this.saving.set(false); this.permDialog?.nativeElement.close(); this.toast.success(`Permissions for ${role.name} saved.`); this.refreshAfterChange(); },

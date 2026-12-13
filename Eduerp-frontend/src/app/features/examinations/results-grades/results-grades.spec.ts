@@ -21,7 +21,15 @@ describe('ResultsGrades (admin)', () => {
     http = TestBed.inject(HttpTestingController);
     // Flush all initial requests (years, courses, scales)
     http.match(() => true).forEach(req => {
-      if (req.request.url.includes('/academic-years')) {
+      if (req.request.url.includes('/results/admin-report')) {
+        req.flush({ success: true, data: { summary: { total: 3, published: 2, pending: 1, backlogs: 4, average_sgpa: 7.5 }, rows: [], page: 1, limit: 20 } });
+      } else if (req.request.url.includes('/examinations')) {
+        req.flush({ success: true, data: [], pagination: { page: 1, totalPages: 0, total: 0 } });
+      } else if (req.request.url.includes('/semesters')) {
+        req.flush({ success: true, data: [], pagination: { page: 1, totalPages: 1 } });
+      } else if (req.request.url.includes('/departments')) {
+        req.flush({ success: true, data: [], pagination: { page: 1, totalPages: 1 } });
+      } else if (req.request.url.includes('/academic-years')) {
         req.flush({ success: true, data: [], pagination: { page: 1, totalPages: 1 } });
       } else if (req.request.url.includes('/courses')) {
         req.flush({ success: true, data: [], pagination: { page: 1, totalPages: 1 } });
@@ -48,5 +56,22 @@ describe('ResultsGrades (admin)', () => {
   it('shows error when loadReport called without filters', () => {
     component.loadReport();
     expect(component.reportError()).toBeTruthy();
+  });
+
+  it('uses server summary including subject backlog count', () => {
+    expect(component.publishedCount).toBe(2);
+    expect(component.pendingCount).toBe(1);
+    expect(component.backlogCount).toBe(4);
+    expect(component.avgProgress).toBe(7.5);
+  });
+
+  it('sends report filters and pagination', () => {
+    component.reportYear = '36'; component.reportStatus = 'published';
+    component.loadAdminReport(2);
+    const request = http.expectOne(r => r.url.endsWith('/results/admin-report'));
+    expect(request.request.params.get('academicYearId')).toBe('36');
+    expect(request.request.params.get('status')).toBe('published');
+    expect(request.request.params.get('page')).toBe('2');
+    request.flush({ success: true, data: { summary: { total: 0, published: 0, pending: 0, backlogs: 0, average_sgpa: null }, rows: [], page: 2, limit: 20 } });
   });
 });

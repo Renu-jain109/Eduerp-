@@ -1,0 +1,10 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const db=require('../config/db');
+const messages=require('./messages.model');
+const valid=()=>({subject:'Hello',body:'Content',priority:'medium',status:'sent',recipientIds:[2]});
+test('validates recipients and rejects duplicate IDs',()=>{const input=valid();input.recipientIds=[2,2];assert.throws(()=>messages.validate(input),/distinct recipients/);});
+test('requires future scheduled UTC time',()=>{const input={...valid(),status:'scheduled',scheduledAt:'2020-01-01T00:00:00.000Z'};assert.throws(()=>messages.validate(input),/future/);});
+test('inbox is scoped to authenticated recipient and excludes draft and future scheduled messages',async()=>{const original=db.execute;const calls=[];db.execute=async(sql,p)=>{calls.push({sql,p});return calls.length===1?[[{total:0}]]:[[]]};try{await messages.list({id:5},{box:'inbox',search:'',page:1});assert.match(calls[0].sql,/mr\.recipient_user_id=\?/);assert.match(calls[0].sql,/scheduled_at <= UTC_TIMESTAMP/);assert.equal(calls[0].p[0],5);}finally{db.execute=original;}});
+test('read updates are scoped to recipient and unavailable messages return 404',async()=>{const original=db.execute;db.execute=async(sql,p)=>{assert.match(sql,/mr\.recipient_user_id=\?/);assert.deepEqual(p,[7,5]);return [{affectedRows:0}]};try{await assert.rejects(messages.markRead({id:5},7),e=>e.status===404);}finally{db.execute=original;}});

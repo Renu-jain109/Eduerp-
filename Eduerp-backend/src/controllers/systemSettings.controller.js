@@ -7,7 +7,7 @@ const handle = fn => async (req, res, next) => {
   try {
     await fn(req, res);
   } catch (err) {
-    if (err.status) return res.status(err.status).json({ success: false, message: err.message });
+    if (err.status) return res.status(err.status).json({ success: false, message: err.message, ...(err.body || {}) });
     if (err.code === 'ER_NO_SUCH_TABLE') return res.status(503).json({ success: false, message: 'System settings setup is pending. Run the 123_system_settings migration.' });
     next(err);
   }

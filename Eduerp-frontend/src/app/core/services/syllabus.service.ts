@@ -87,6 +87,10 @@ export class SyllabusService {
     );
   }
 
+  uploadMaterial(materialId: number, file: File) {
+    return this.http.put<{success:boolean;message:string}>(`${this.base}/materials/${materialId}/file`, file, {params:{filename:file.name},headers:{'Content-Type':file.type || 'application/octet-stream'},withCredentials:true});
+  }
+
   removeMaterial(materialId: number) {
     return this.http.delete<{ success: boolean }>(
       `${this.base}/materials/${materialId}`, { withCredentials: true }

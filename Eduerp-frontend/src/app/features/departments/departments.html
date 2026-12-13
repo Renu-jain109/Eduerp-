@@ -7,7 +7,7 @@
       <h1>Departments</h1>
       <p>Manage institutional academic structure and department records.</p>
     </div>
-  </div><img class="department-illustration" src="images/admin-images/Department-banner-hero.png" alt="" aria-hidden="true"><button
+  </div><img class="department-illustration" src="images/admin-images/Department-banner-hero.png" alt="" aria-hidden="true"><button *appCan="'departments:create'"
     class="primary" type="button" (click)="open()">+ Add
     Department</button>
 </header>
@@ -122,9 +122,9 @@
           </td>
           <td data-label="Actions">
             <div class="actions"><button type="button" title="View" [attr.aria-label]="'View '+item.name"
-                (click)="open(item,true)"><span class="material-symbols-outlined">visibility</span></button><button
+                (click)="open(item,true)"><span class="material-symbols-outlined">visibility</span></button><button *appCan="'departments:edit'"
                 type="button" class="edit" title="Edit" [attr.aria-label]="'Edit '+item.name" (click)="open(item)"><span
-                  class="material-symbols-outlined">edit</span></button>@if(item.status === 'active'){<button
+                  class="material-symbols-outlined">edit</span></button>@if(item.status === 'active'){<button *appCan="'departments:edit'"
                 type="button" class="archive" title="Deactivate" [attr.aria-label]="'Deactivate '+item.name"
                 (click)="confirm(item,'archive')">Deactivate</button>}@else{<button type="button" class="restore"
                 title="Activate" [attr.aria-label]="'Activate '+item.name"

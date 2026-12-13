@@ -1,5 +1,6 @@
 'use strict';
 const db = require('../config/db');
+const permissions = require('../middleware/permissions');
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const SCOPES = ['system_wide', 'academic', 'student', 'operations', 'examination'];
@@ -81,26 +82,49 @@ async function record(c, role, action, description, actor) {
     [role.id, role.name, action, description, actor?.id || null, actor?.name || null]);
 }
 
+const EXTRA_ACTIONS = ['can_approve', 'can_publish', 'can_export'];
 function normalize(perms) {
   const seen = new Map();
   for (const p of perms || []) {
     const row = { group_id: Number(p.group_id), can_view: !!p.can_view, can_create: !!p.can_create, can_edit: !!p.can_edit, can_delete: !!p.can_delete };
-    if (row.can_create || row.can_edit || row.can_delete) row.can_view = true;
-    if (ACTIONS.some((k) => row[k])) seen.set(row.group_id, row);
+    // approve, publish and export are only carried when the caller sent them (otherwise they are derived on write).
+    for (const k of EXTRA_ACTIONS) if (p[k] !== undefined) row[k] = !!p[k];
+    if (row.can_create || row.can_edit || row.can_delete || EXTRA_ACTIONS.some((k) => row[k])) row.can_view = true;
+    if (ACTIONS.some((k) => row[k]) || EXTRA_ACTIONS.some((k) => row[k])) seen.set(row.group_id, row);
   }
   return [...seen.values()];
 }
 
-async function writePermissions(c, roleId, perms) {
+async function writePermissions(c, roleId, perms, actor) {
   const rows = normalize(perms);
-  if (rows.length) {
-    const [found] = await c.execute(`SELECT id FROM access_permission_groups WHERE id IN (${rows.map(() => '?').join(',')})`, rows.map((r) => r.group_id));
-    if (found.length !== rows.length) throw fail(400, 'One or more permission groups do not exist.');
+  const [all] = await c.execute('SELECT id, code FROM access_permission_groups');
+  const codeById = new Map(all.map((g) => [Number(g.id), g.code]));
+  if (rows.some((r) => !codeById.has(r.group_id))) throw fail(400, 'One or more permission groups do not exist.');
+  const [[target]] = await c.execute('SELECT ro.name AS login_role FROM access_roles ar LEFT JOIN roles ro ON ro.id = ar.auth_role_id WHERE ar.id = ?', [roleId]);
+  // Privilege escalation guard: nobody can grant another role an action they do not hold themselves.
+  // Editing your own login role is exempt: every user of that role shares the matrix, so nobody can be "raised" by it,
+  // and without this exemption an administrator who narrowed their own role could never widen it again.
+  const ownRole = actor && target && target.login_role && target.login_role === actor.role;
+  if (!ownRole) await permissions.assertCanGrant(actor, rows, codeById);
+  // Lockout guard: the Administrator login role keeps full access to the protected groups.
+  if (target && target.login_role === 'admin') permissions.assertAdminFloor(rows, codeById);
+  const [colRows] = await c.execute(
+    `SELECT COUNT(*) n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'access_role_permissions'
+     AND column_name IN ('can_approve','can_publish','can_export')`);
+  const extended = Number(colRows && colRows[0] && colRows[0].n) === 3;
+  if (!extended && rows.some((r) => EXTRA_ACTIONS.some((k) => r[k] !== undefined))) {
+    throw fail(409, 'Separate approve, publish and export permissions need migration 139, which has not been applied.');
   }
   await c.execute('DELETE FROM access_role_permissions WHERE role_id = ?', [roleId]);
   for (const r of rows) {
-    await c.execute('INSERT INTO access_role_permissions (role_id, group_id, can_view, can_create, can_edit, can_delete) VALUES (?,?,?,?,?,?)',
-      [roleId, r.group_id, r.can_view, r.can_create, r.can_edit, r.can_delete]);
+    if (extended) {
+      // Anything the caller did not send is derived from edit/view, which is what the middleware already assumes.
+      await c.execute('INSERT INTO access_role_permissions (role_id, group_id, can_view, can_create, can_edit, can_delete, can_approve, can_publish, can_export) VALUES (?,?,?,?,?,?,?,?,?)',
+        [roleId, r.group_id, r.can_view, r.can_create, r.can_edit, r.can_delete, r.can_approve ?? r.can_edit, r.can_publish ?? r.can_edit, r.can_export ?? r.can_view]);
+    } else {
+      await c.execute('INSERT INTO access_role_permissions (role_id, group_id, can_view, can_create, can_edit, can_delete) VALUES (?,?,?,?,?,?)',
+        [roleId, r.group_id, r.can_view, r.can_create, r.can_edit, r.can_delete]);
+    }
   }
   return rows.length;
 }
@@ -111,6 +135,7 @@ async function withTransaction(fn) {
     await c.beginTransaction();
     const result = await fn(c);
     await c.commit();
+    permissions.invalidate();
     return result;
   } catch (e) {
     await c.rollback();
@@ -126,7 +151,7 @@ async function create(data, actor) {
     const [res] = await c.execute('INSERT INTO access_roles (name, description, scope, status, created_by, updated_by) VALUES (?,?,?,?,?,?)',
       [data.name, data.description || null, data.scope, data.status || 'active', actor?.id || null, actor?.id || null]);
     const role = { id: res.insertId, name: data.name };
-    const count = data.permissions ? await writePermissions(c, role.id, data.permissions) : 0;
+    const count = data.permissions ? await writePermissions(c, role.id, data.permissions, actor) : 0;
     await record(c, role, 'created', `Role created${count ? ` with access to ${count} modules` : ''}.`, actor);
     return role.id;
   });
@@ -162,7 +187,7 @@ async function setPermissions(id, perms, actor) {
   return withTransaction(async (c) => {
     const [rows] = await c.execute('SELECT id, name FROM access_roles WHERE id = ? FOR UPDATE', [id]);
     if (!rows.length) throw fail(404, 'Role not found.');
-    const count = await writePermissions(c, id, perms);
+    const count = await writePermissions(c, id, perms, actor);
     await c.execute('UPDATE access_roles SET updated_by = ? WHERE id = ?', [actor?.id || null, id]);
     await record(c, rows[0], 'permissions_updated', `Access set for ${count} module${count === 1 ? '' : 's'}.`, actor);
     return id;
@@ -177,7 +202,13 @@ async function duplicate(id, name, actor) {
     const copyName = (name || `${source.name} Copy`).slice(0, 80);
     const [res] = await c.execute('INSERT INTO access_roles (name, description, scope, status, created_by, updated_by) VALUES (?,?,?,?,?,?)',
       [copyName, source.description, source.scope, 'active', actor?.id || null, actor?.id || null]);
-    await c.execute('INSERT INTO access_role_permissions (role_id, group_id, can_view, can_create, can_edit, can_delete) SELECT ?, group_id, can_view, can_create, can_edit, can_delete FROM access_role_permissions WHERE role_id = ?', [res.insertId, id]);
+    const [colRows] = await c.execute(
+      `SELECT COUNT(*) n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'access_role_permissions'
+       AND column_name IN ('can_approve','can_publish','can_export')`);
+    const extended = Number(colRows && colRows[0] && colRows[0].n) === 3;
+    await c.execute(extended
+      ? 'INSERT INTO access_role_permissions (role_id, group_id, can_view, can_create, can_edit, can_delete, can_approve, can_publish, can_export) SELECT ?, group_id, can_view, can_create, can_edit, can_delete, can_approve, can_publish, can_export FROM access_role_permissions WHERE role_id = ?'
+      : 'INSERT INTO access_role_permissions (role_id, group_id, can_view, can_create, can_edit, can_delete) SELECT ?, group_id, can_view, can_create, can_edit, can_delete FROM access_role_permissions WHERE role_id = ?', [res.insertId, id]);
     await record(c, { id: res.insertId, name: copyName }, 'created', `Duplicated from "${source.name}".`, actor);
     return res.insertId;
   });

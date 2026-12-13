@@ -15,6 +15,19 @@ const handle = (fn) => async (req, res) => {
 exports.listScales = handle(async (req, res) =>
   res.json({ success: true, data: await Results.listScales() })
 );
+const scaleManagement = require('../models/gradingScaleManagement.model');
+exports.createScale = handle(async (req, res) => { const data = await scaleManagement.createScale(req.body); await audit(req, 'created', data.id, 'Grading scale created.'); res.status(201).json({ success: true, data }); });
+exports.updateScale = handle(async (req, res) => { const data = await scaleManagement.updateScale(req.params.id, req.body); await audit(req, 'updated', data.id, 'Grading scale updated.'); res.json({ success: true, data }); });
+exports.setDefaultScale = handle(async (req, res) => { const data = await scaleManagement.setDefault(req.params.id); await audit(req, 'updated', data.id, 'Default grading scale changed.'); res.json({ success: true, data }); });
+
+exports.getAdminReport = handle(async (req, res) => {
+  const report = require('../models/resultsReporting.model');
+  res.json({ success: true, data: await report.getAdminReport(req.query) });
+});
+exports.getAdminReportSnapshot = handle(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  res.json({ success: true, data: await require('../models/resultsReporting.model').getAdminSnapshot(req.query) });
+});
 
 exports.generateSemesterResult = handle(async (req, res) => {
   const data = await Results.generateSemesterResult(req.params.studentId, req.body.semesterId, req.body.academicYearId, req.auth);

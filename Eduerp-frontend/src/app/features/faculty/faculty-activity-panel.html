@@ -1,0 +1,50 @@
+<form class="fd-filters" (ngSubmit)="apply()" role="search" aria-label="Filter faculty activity">
+  <label class="fd-field fd-grow">Search
+    <input type="search" name="search" [(ngModel)]="search" maxlength="100" placeholder="Search description, title or actor" />
+  </label>
+  <label class="fd-field">Category
+    <select name="category" [(ngModel)]="category">
+      <option value="">All activity</option>
+      @for (c of categories; track c.value) { <option [value]="c.value">{{ c.label }}</option> }
+    </select>
+  </label>
+  <label class="fd-field">From <input type="date" name="from" [(ngModel)]="from" [max]="to || null" /></label>
+  <label class="fd-field">To <input type="date" name="to" [(ngModel)]="to" [min]="from || null" /></label>
+  <div class="fd-actions">
+    <button type="submit" class="fd-btn primary"><span class="material-symbols-outlined" aria-hidden="true">search</span> Search</button>
+    <button type="button" class="fd-btn" (click)="clear()">Clear</button>
+  </div>
+</form>
+@if (rangeError()) { <p class="fd-err-text" role="alert">{{ rangeError() }}</p> }
+
+<div [attr.aria-busy]="loading()">
+  @if (error()) {
+    <div class="fd-state fd-error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span> {{ error() }}
+      <button type="button" class="fd-btn" (click)="load(pagination().page)">Retry</button></div>
+  } @else if (loading() && !events().length) {
+    <div class="fd-state" role="status"><span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span> Loading activity…</div>
+  } @else if (!events().length) {
+    <div class="fd-empty"><span class="material-symbols-outlined" aria-hidden="true">history</span>
+      {{ filtered ? 'No activity matches these filters.' : 'No recorded activity for this faculty member yet.' }}</div>
+  } @else {
+    <ol class="fd-timeline" [class.dim]="loading()">
+      @for (e of events(); track e.source + ':' + e.ref) {
+        <li>
+          <span class="fd-dot" aria-hidden="true"><span class="material-symbols-outlined">{{ icons[e.category] }}</span></span>
+          <div>
+            <div class="fd-ev-head"><strong>{{ e.description || e.title }}</strong><span class="fd-chip" [attr.data-v]="e.category">{{ label(e.category) }}</span></div>
+            <small>{{ e.occurred_at | date: 'dd MMM y, HH:mm' }}@if (e.actor) { · by {{ e.actor }} } · {{ e.action }}</small>
+          </div>
+        </li>
+      }
+    </ol>
+    <div class="fd-pager">
+      <span>Showing {{ (pagination().page - 1) * pagination().limit + 1 }}–{{ (pagination().page - 1) * pagination().limit + events().length }} of {{ pagination().total }}</span>
+      <span class="fd-pager-btns">
+        <button type="button" class="fd-btn" [disabled]="pagination().page <= 1" (click)="go(pagination().page - 1)">Previous</button>
+        <span>Page {{ pagination().page }} of {{ pagination().totalPages }}</span>
+        <button type="button" class="fd-btn" [disabled]="pagination().page >= pagination().totalPages" (click)="go(pagination().page + 1)">Next</button>
+      </span>
+    </div>
+  }
+</div>

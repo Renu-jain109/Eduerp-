@@ -2,7 +2,7 @@
 const model = require('../models/rolesPermissions.model');
 const { validationResult } = require('express-validator');
 
-const actorOf = (req) => ({ id: req.auth?.id || null, name: req.auth?.name || null });
+const actorOf = (req) => ({ id: req.auth?.id || null, name: req.auth?.name || null, role: req.auth?.role || null });
 
 function handler(fn) {
   return async (req, res) => {

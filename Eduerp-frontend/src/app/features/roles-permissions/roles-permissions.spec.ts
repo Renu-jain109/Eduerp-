@@ -92,4 +92,47 @@ describe('RolesPermissions', () => {
     expect(req.request.body).toEqual({ description: 'New text', status: 'active' });
     req.flush({ success: false, message: 'x' }, { status: 400, statusText: 'x' });
   });
+
+  it('warns before restricting a never-configured system role and saves on the second click', () => {
+    flushInit();
+    const faculty = { id: 2, name: 'Faculty', description: '', scope: 'academic', status: 'active', is_system: true, users_assigned: 0, permission_count: 0, updated_at: '', updated_by_name: 'System' } as any;
+    c.openPermissions(faculty);
+    fixture.detectChanges();
+    expect(c.unconfiguredRole()).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('currently keeps its default access');
+    http.expectOne(r => r.url.endsWith('/roles-permissions/2')).flush({ success: true, data: { ...faculty, permissions: [
+      { group_id: 1, code: 'departments', name: 'Departments', category: 'Academic Management', can_view: false, can_create: false, can_edit: false, can_delete: false },
+    ] } });
+    fixture.detectChanges();
+    c.savePermissions();
+    http.expectNone(r => r.method === 'PUT');
+    expect(c.formError()).toContain('Saving will restrict');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Save Anyway');
+    c.toggleCell(c.draft()[0], 'can_view');
+    c.savePermissions();
+    const req = http.expectOne(r => r.method === 'PUT' && r.url.includes('/roles-permissions/2/'));
+    expect(req.request.body).toMatchObject({ permissions: [{ group_id: 1, can_view: true }] });
+    req.flush({ success: true });
+    flushInit();
+    expect(c.permArmed()).toBe(false);
+  });
+
+  it('does not warn again for a role that is already configured', () => {
+    flushInit();
+    const faculty = { id: 2, name: 'Faculty', description: '', scope: 'academic', status: 'active', is_system: true, users_assigned: 0, permission_count: 4, updated_at: '', updated_by_name: 'System' } as any;
+    c.openPermissions(faculty);
+    fixture.detectChanges();
+    expect(c.unconfiguredRole()).toBe(false);
+    expect(fixture.nativeElement.textContent).not.toContain('currently keeps its default access');
+    http.expectOne(r => r.url.endsWith('/roles-permissions/2')).flush({ success: true, data: { ...faculty, permissions: [
+      { group_id: 1, code: 'departments', name: 'Departments', category: 'Academic Management', can_view: false, can_create: false, can_edit: false, can_delete: false },
+    ] } });
+    fixture.detectChanges();
+    c.savePermissions();
+    const req = http.expectOne(r => r.method === 'PUT' && r.url.includes('/roles-permissions/2/'));
+    expect(req.request.body).toMatchObject({ permissions: [{ group_id: 1, can_view: false }] });
+    req.flush({ success: true });
+    flushInit();
+  });
 });

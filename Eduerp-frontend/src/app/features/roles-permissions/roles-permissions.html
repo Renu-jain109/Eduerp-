@@ -174,6 +174,7 @@
     <div><h2 id="perm-title">Permissions - {{ permRole()?.name }}</h2><p>Choose what this role can do in each module.</p></div>
     <button type="button" aria-label="Close" (click)="close(permDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
   <div class="perm-body">
+    @if (unconfiguredRole()) {<p class="error-box" role="note">This role has never been configured and currently keeps its default access. Saving will restrict it to only the modules you tick below.</p>}
     @if (permLoading()) {<p class="muted">Loading permissions…</p>}
     @else if (draft().length) {
     <table class="perm-table">
@@ -190,7 +191,7 @@
     }
     @if (formError()) {<p class="error-box" role="alert">{{ formError() }}</p>}
   </div>
-  <div class="dialog-actions"><button type="button" (click)="close(permDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Cancel</span></button><button type="button" class="solid" [disabled]="saving() || permLoading() || !draft().length" (click)="savePermissions()"><span class="material-symbols-outlined" aria-hidden="true">check</span><span>{{ saving() ? 'Saving...' : 'Save Permissions' }}</span></button></div>
+  <div class="dialog-actions"><button type="button" (click)="close(permDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Cancel</span></button><button type="button" class="solid" [disabled]="saving() || permLoading() || !draft().length" (click)="savePermissions()"><span class="material-symbols-outlined" aria-hidden="true">check</span><span>{{ saving() ? 'Saving...' : permArmed() ? 'Save Anyway' : 'Save Permissions' }}</span></button></div>
 </dialog>
 
 <dialog #dupDialog class="dlg small erp-record-editor" aria-labelledby="dup-title">

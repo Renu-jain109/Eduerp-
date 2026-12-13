@@ -1,4 +1,5 @@
-﻿-- Approval required before execution. No existing records are modified or inferred.
+-- SUPERSEDED by 136_academic_year_calendar.sql (two tables, working days computed from holiday events). Do not run this file.
+-- Approval required before execution. No existing records are modified or inferred.
 -- Session milestones are institution-wide and deliberately separate from course semesters.
 CREATE TABLE academic_year_calendars (
   academic_year_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,

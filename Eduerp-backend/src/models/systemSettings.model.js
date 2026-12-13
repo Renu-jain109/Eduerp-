@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const db = require('../config/db');
 const ActivityLog = require('./activityLog.model');
+const retention = require('../services/retentionConfirm.service');
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
@@ -325,6 +326,23 @@ async function update(group, input, auth, req) {
   const rows = await loadRows(true);
   const clean = await sanitize(group, input, rows[group]?.value);
   const previous = rows[group]?.value ? structuredClone(rows[group].value) : null;
+  let shortened = null;
+  if (group === 'backup') {
+    // Enforced here, not in a route, so no endpoint can skip it.
+    const from = Number(previous?.retention_days ?? DEFAULTS.backup.retention_days);
+    const to = Number(clean.retention_days);
+    try {
+      await retention.requireForShorter({ from, to, actorId: auth?.id, token: input?.retention_confirmation });
+    } catch (e) {
+      if (e.body?.code === 'retention_confirmation_invalid' || e.status === 403 || e.status === 400) {
+        await ActivityLog.record({ userId: auth?.id ?? null, performerName: auth?.name || 'Unknown', role: auth?.role, module: 'backup-recovery', action: 'updated',
+          entityLabel: 'retention', outcome: 'failed', description: `Backup & Recovery: shortening retention from ${from} to ${to} days was refused (${e.message}).`,
+          ...(req ? ActivityLog.requestContext(req) : {}) });
+      }
+      throw e;
+    }
+    if (to < from) shortened = { from, to };
+  }
   await db.execute(
     `INSERT INTO system_settings (setting_group, setting_value, updated_by) VALUES (?, ?, ?)
      ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_by = VALUES(updated_by)`,
@@ -334,7 +352,7 @@ async function update(group, input, auth, req) {
   const redact = value => { if (!value) return value; const copy = { ...value }; delete copy.password_enc; return copy; };
   await ActivityLog.record({
     userId: auth.id, performerName: auth.name, role: auth.role, module: 'system-settings', action: 'updated',
-    entityLabel: group, description: `System settings: ${group} updated.`,
+    entityLabel: group, description: `System settings: ${group} updated.${shortened ? ` Retention shortened from ${shortened.from} to ${shortened.to} days after confirmation.` : ''}`,
     previousValues: redact(previous) ?? undefined, updatedValues: redact(clean),
     ...(req ? ActivityLog.requestContext(req) : {})
   });

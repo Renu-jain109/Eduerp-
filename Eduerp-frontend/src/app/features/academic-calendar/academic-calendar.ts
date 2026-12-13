@@ -27,19 +27,20 @@ export class AcademicCalendar {
   @ViewChild('viewDialog') private viewDialog?: ElementRef<HTMLDialogElement>;
   @ViewChild('deleteDialog') private deleteDialog?: ElementRef<HTMLDialogElement>;
 
-  readonly academicYears = signal<{ id: number; name: string }[]>([]);
+  readonly academicYears = signal<{ id: number; name: string; is_current: boolean }[]>([]);
+  readonly yearId = signal<number | null>(null);
   readonly loading = signal(false);
   readonly apiError = signal('');
+  readonly yearsError = signal('');
+  readonly alertText = computed(() => this.apiError() || this.yearsError());
 
   readonly types: EventType[] = ['Academic', 'Examination', 'Holiday', 'Event'];
   readonly statuses: EventStatus[] = ['Completed', 'Upcoming', 'Ongoing'];
   readonly audiences: Audience[] = ['Everyone', 'Students', 'Faculty', 'Staff'];
-  readonly years = ['2025-2026', '2026-2027'];
   readonly weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   readonly events = signal<CalendarEvent[]>([]);
   readonly view = signal<CalendarView>('list');
   readonly search = signal('');
-  readonly year = signal('2025-2026');
   readonly type = signal('');
   readonly status = signal('');
   readonly page = signal(1);
@@ -49,7 +50,7 @@ export class AcademicCalendar {
   readonly formError = signal('');
   readonly form = this.fb.nonNullable.group({ title: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(120)]], type: ['Academic' as EventType], start: ['', Validators.required], end: ['', Validators.required], status: ['Upcoming' as EventStatus], audience: ['Everyone' as Audience], location: ['', Validators.maxLength(120)], description: [''] });
 
-  readonly yearEvents = computed(() => this.events().filter(e => e.year === this.year()));
+  readonly yearEvents = computed(() => this.events().filter(e => e.academicYearId === this.yearId()));
   readonly stats = computed(() => { const e = this.yearEvents(); return { total: e.length, upcoming: e.filter(x => x.status === 'Upcoming').length, completed: e.filter(x => x.status === 'Completed').length, holidays: e.filter(x => x.type === 'Holiday').length }; });
   readonly filtered = computed(() => { const q = this.search().trim().toLowerCase(); return this.yearEvents().filter(e => (!q || e.title.toLowerCase().includes(q)) && (!this.type() || e.type === this.type()) && (!this.status() || e.status === this.status())).sort((a, b) => a.start.localeCompare(b.start) || a.id - b.id); });
   readonly pageCount = computed(() => Math.max(1, Math.ceil(this.filtered().length / PAGE_SIZE)));
@@ -73,8 +74,27 @@ export class AcademicCalendar {
   range(e: CalendarEvent) { return e.start === e.end ? this.fmt(e.start) : `${this.short(e.start)} – ${this.fmt(e.end)}`; }
   statusIcon(s: EventStatus) { return s === 'Completed' ? 'check' : s === 'Upcoming' ? 'schedule' : 'play_circle'; }
 
-  setFilter(kind: 'search' | 'year' | 'type' | 'status', v: string) { this[kind].set(v); this.page.set(1); }
-  clear() { this.search.set(''); this.type.set(''); this.status.set(''); this.year.set('2025-2026'); this.page.set(1); }
+  setFilter(kind: 'search' | 'type' | 'status', v: string) { this[kind].set(v); this.page.set(1); }
+  setYear(value: string | number | null) {
+    const id = Number(value);
+    this.yearId.set(Number.isInteger(id) && id > 0 ? id : null);
+    this.page.set(1);
+    this.syncMonth();
+  }
+  /** Global header year first, then the API's current year, then the first year returned. */
+  private defaultYearId(): number | null {
+    const list = this.academicYears();
+    const global = this.academicYearService.viewingYearId();
+    if (global !== null && list.some(y => y.id === global)) return global;
+    return (list.find(y => y.is_current) ?? list[0])?.id ?? null;
+  }
+  clear() { this.search.set(''); this.type.set(''); this.status.set(''); this.yearId.set(this.defaultYearId()); this.page.set(1); this.syncMonth(); }
+  /** Keeps the Calendar view on a month that has events for the selected year. */
+  private syncMonth() {
+    const first = this.yearEvents().map(e => e.start).sort()[0];
+    const d = first ? new Date(first + 'T00:00:00') : new Date();
+    this.month.set(new Date(d.getFullYear(), d.getMonth(), 1));
+  }
   go(p: number) { this.page.set(Math.min(this.pageCount(), Math.max(1, p))); }
   shift(n: number) { const m = this.month(); this.month.set(new Date(m.getFullYear(), m.getMonth() + n, 1)); }
   today() { const t = new Date(); this.month.set(new Date(t.getFullYear(), t.getMonth(), 1)); }
@@ -84,17 +104,27 @@ export class AcademicCalendar {
   askDelete(e: CalendarEvent) { this.selected.set(e); this.deleteDialog?.nativeElement.showModal(); }
   close(d: HTMLDialogElement) { d.close(); }
   constructor() {
+    this.academicYearService.onViewingYearChange(id => {
+      if (id !== null && this.academicYears().some(y => y.id === id)) this.setYear(id);
+    });
     this.academicYearService.list({ limit: 50 }).subscribe({
       next: res => {
-        const list = (res.data || []).map(y => ({ id: y.id, name: y.name }));
-        this.academicYears.set(list);
-        if (list.length && !list.some(y => y.name === this.year())) {
-          this.year.set(list[0].name);
-        }
+        this.yearsError.set('');
+        this.academicYears.set((res.data || []).map(y => ({ id: y.id, name: y.name, is_current: !!y.is_current })));
+        this.yearId.set(this.defaultYearId());
         this.loadEvents();
       },
-      error: () => this.loadEvents()
+      error: err => {
+        this.yearsError.set(this.friendlyError(err, 'Academic years could not be loaded.'));
+        this.loadEvents();
+      }
     });
+  }
+
+  private friendlyError(err: { status?: number; error?: { message?: string } }, fallback: string): string {
+    if (err?.status === 0) return 'Cannot reach the server. Check your connection and try again.';
+    if (err?.status === 401 || err?.status === 403) return 'You do not have access to this page. Please sign in again with an admin account.';
+    return err?.error?.message || fallback;
   }
 
   private mapDto(dto: AcademicCalendarEventDto): CalendarEvent {
@@ -102,7 +132,7 @@ export class AcademicCalendar {
     const status: EventStatus = dto.end_date < today ? 'Completed' : dto.start_date <= today ? 'Ongoing' : 'Upcoming';
     return {
       id: dto.id,
-      year: dto.academic_year_name || this.year(),
+      year: dto.academic_year_name || '',
       academicYearId: dto.academic_year_id,
       title: dto.title,
       type: CATEGORY_TO_TYPE[dto.category] || 'Academic',
@@ -123,10 +153,11 @@ export class AcademicCalendar {
       next: res => {
         this.loading.set(false);
         this.events.set((res.data || []).map(d => this.mapDto(d)));
+        this.syncMonth();
       },
       error: err => {
         this.loading.set(false);
-        this.apiError.set(err.error?.message || 'Unable to load academic calendar events.');
+        this.apiError.set(this.friendlyError(err, 'Unable to load academic calendar events.'));
       }
     });
   }
@@ -136,7 +167,8 @@ export class AcademicCalendar {
     if (this.form.invalid) { this.formError.set('Enter a title, start date and end date.'); return; }
     if (v.end < v.start) { this.formError.set('End date cannot be before the start date.'); return; }
     const cur = this.editing();
-    const ayId = cur?.academicYearId || this.academicYears().find(y => y.name === this.year())?.id || this.academicYears()[0]?.id || 1;
+    const ayId = cur?.academicYearId ?? this.yearId();
+    if (!ayId) { this.formError.set('Select an academic year before saving the event.'); return; }
     const payload = {
       academic_year_id: ayId,
       title: v.title.trim(),

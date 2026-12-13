@@ -3,11 +3,17 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, ViewChild, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { forkJoin, finalize } from 'rxjs';
+import { EMPTY, expand, forkJoin, finalize, map, reduce } from 'rxjs';
 import { AcademicYearService } from '../../../core/services/academic-year.service';
 import { DashboardService, DashboardYear } from '../../../core/services/dashboard.service';
 import { StudentService } from '../../../core/services/student.service';
-import { ResultsService, GradingScale, Transcript, ResultReportRow } from '../../../core/services/results.service';
+import { ResultsService, GradingScale, Transcript, ResultReportRow, AdminResultReport, AdminResultRow, ScaleInput } from '../../../core/services/results.service';
+import { ActivityLogService } from '../../../core/services/activity-log.service';
+import { ActivityLogPage } from '../../../core/models/activity-log.model';
+import { ExaminationService } from '../../../core/services/examination.service';
+import { Examination } from '../../../core/models/examination.model';
+import { buildAnalysisGroups, subjectOutcome } from './report-analysis';
+import { validateScaleDraft } from './scale-validation';
 import { SuccessToastComponent, SuccessToastService } from '../../../shared/success-toast';
 import { SemesterRef, Course } from '../../../core/models/student.model';
 
@@ -27,6 +33,8 @@ export class ResultsGrades {
   private readonly studentApi = inject(StudentService);
   private readonly toast = inject(SuccessToastService);
   private readonly destroy = inject(DestroyRef);
+  private readonly activity = inject(ActivityLogService);
+  private readonly examinations = inject(ExaminationService);
 
   // Dropdown data
   readonly years = signal<DashboardYear[]>([]);
@@ -44,6 +52,40 @@ export class ResultsGrades {
   readonly loadingReport = signal(false);
   readonly reportError = signal('');
   readonly reportLoaded = signal(false);
+  readonly adminReport = signal<AdminResultReport | null>(null);
+  readonly adminLoading = signal(false);
+  readonly adminError = signal('');
+  readonly departments = signal<{id: number; name: string}[]>([]);
+  reportDepartment = ''; reportCourse = ''; reportSemester = ''; reportExam = ''; reportStatus = '';
+  reportYear = ''; reportPage = 1;
+  reportKind = 'semester';
+  private appliedFilters: Record<string, string | number> = {};
+  readonly analysisRows = signal<AdminResultRow[]>([]);
+  readonly analysisReady = signal(false);
+  readonly audit = signal<ActivityLogPage | null>(null);
+  readonly auditLoading = signal(false); readonly auditError = signal('');
+  readonly allSemesters = signal<SemesterRef[]>([]);
+  readonly examChoices = signal<Examination[]>([]);
+  semesterSearch = ''; examSearch = '';
+  readonly exportLoading = signal(false);
+  readonly printRows = signal<AdminResultRow[]>([]);
+  readonly subjectOutcome = subjectOutcome;
+
+  selectTab(id: string): void {
+    this.activeTab.set(id);
+    if (id === 'audit' && !this.audit()) this.loadAudit();
+  }
+  loadAudit(page = 1): void {
+    this.auditLoading.set(true); this.auditError.set('');
+    this.activity.list({ module: 'results', page, limit: 20 }).pipe(takeUntilDestroyed(this.destroy), finalize(() => this.auditLoading.set(false)))
+      .subscribe({ next: r => this.audit.set(r), error: () => this.auditError.set('Unable to load results audit records.') });
+  }
+  get filteredSemesters(): SemesterRef[] { const q = this.semesterSearch.toLowerCase(); return this.allSemesters().filter(s => (!this.reportCourse || String(s.course_id) === this.reportCourse) && s.name.toLowerCase().includes(q)); }
+  get filteredExams(): Examination[] { const q = this.examSearch.toLowerCase(); return this.examChoices().filter(e => (!this.reportCourse || String(e.course_id) === this.reportCourse) && (!this.reportSemester || String(e.semester_id) === this.reportSemester) && (!this.reportYear || String(e.academic_year_id) === this.reportYear) && (e.title + ' ' + e.code).toLowerCase().includes(q)); }
+  get subjectPassRate(): number | null { const s = this.adminReport()?.summary; if (!s) return null; const pass = Number(s.passed_subjects ?? 0), total = pass + Number(s.failed_subjects ?? 0) + Number(s.absent_subjects ?? 0) + Number(s.supplementary_subjects ?? 0); return total ? 100 * pass / total : null; }
+  get analysisGroups(): {name: string; records: number; pass: number; fail: number; backlog: number; rate: number | null; sgpa: number | null; cgpa: number | null}[] {
+    return buildAnalysisGroups(this.analysisRows(), this.reportKind);
+  }
 
   // Action state
   readonly actioning = signal<number | null>(null);
@@ -61,6 +103,25 @@ export class ResultsGrades {
 
   // Grade scale dialog
   readonly loadingScales = signal(false);
+  readonly scaleSaving = signal(false); readonly scaleError = signal(''); readonly scaleNotice = signal('');
+  scaleEditId: number | null = null;
+  scaleForm: ScaleInput = { name: '', description: '', bands: [] };
+
+  newScale(): void { this.scaleEditId = null; this.scaleForm = { name: '', description: '', bands: [{grade_letter: 'F', min_percentage: 0, max_percentage: 50, grade_points: 0, is_pass: false}, {grade_letter: 'P', min_percentage: 50, max_percentage: 100, grade_points: 5, is_pass: true}] }; this.scaleError.set(''); }
+  editScale(scale: GradingScale): void { this.scaleEditId = scale.id; this.scaleForm = {name: scale.name, description: scale.description ?? '', bands: scale.bands.map(b => ({grade_letter: b.grade_letter, min_percentage: Number(b.min_percentage), max_percentage: Number(b.max_percentage), grade_points: Number(b.grade_points), is_pass: !!b.is_pass}))}; this.scaleError.set(''); }
+  addBand(): void { this.scaleForm.bands.push({grade_letter: '', min_percentage: 0, max_percentage: 0, grade_points: 0, is_pass: false}); }
+  private refreshScales(): void { this.api.listScales().pipe(takeUntilDestroyed(this.destroy)).subscribe({next: r => this.scales.set(r.data), error: () => this.scaleError.set('Scale saved, but refreshing the list failed.')}); }
+  saveScale(): void {
+    const error = validateScaleDraft(this.scaleForm); if (error) { this.scaleError.set(error); return; }
+    this.scaleSaving.set(true); this.scaleError.set(''); this.scaleNotice.set('');
+    const request = this.scaleEditId === null ? this.api.createScale(this.scaleForm) : this.api.updateScale(this.scaleEditId, this.scaleForm);
+    request.pipe(takeUntilDestroyed(this.destroy), finalize(() => this.scaleSaving.set(false))).subscribe({ next: () => { this.scaleNotice.set('Scale saved. It is inactive until made the default.'); this.scaleForm = {name: '', description: '', bands: []}; this.scaleEditId = null; this.refreshScales(); }, error: (e: HttpErrorResponse) => this.scaleError.set(e.error?.message || 'Unable to save the scale.') });
+  }
+  setDefaultScale(scale: GradingScale): void {
+    if (!window.confirm(`Make ${scale.name} the default grading scale for future result processing?`)) return;
+    this.scaleSaving.set(true); this.scaleError.set(''); this.scaleNotice.set('');
+    this.api.setDefaultScale(scale.id).pipe(takeUntilDestroyed(this.destroy), finalize(() => this.scaleSaving.set(false))).subscribe({next: () => { this.scaleNotice.set('Default grading scale updated.'); this.refreshScales(); }, error: (e: HttpErrorResponse) => this.scaleError.set(e.error?.message || 'Unable to change the default scale.')});
+  }
 
   // UI state (new)
   readonly activeTab = signal('directory');
@@ -123,41 +184,73 @@ export class ResultsGrades {
   }
 
   // Summary counts
-  get totalResults(): number { return this.reportRows().length; }
+  get totalResults(): number { return Number(this.adminReport()?.summary.total ?? 0); }
   get draftCount(): number { return this.reportRows().filter(r => r.status === 'draft').length; }
-  get publishedCount(): number { return this.reportRows().filter(r => r.status === 'published' || r.status === 'locked').length; }
-  get pendingCount(): number { return this.reportRows().filter(r => (r.status as string) === 'pending' || r.status === 'draft' || r.status === 'under_review' || r.status === 'approved').length; }
-  get backlogCount(): number { return this.reportRows().filter(r => (r.status as string) === 'backlog' || (r.status as string) === 'supplementary').length; }
+  get publishedCount(): number { return Number(this.adminReport()?.summary.published ?? 0); }
+  get pendingCount(): number { return Number(this.adminReport()?.summary.pending ?? 0); }
+  get backlogCount(): number { return Number(this.adminReport()?.summary.backlogs ?? 0); }
   get avgProgress(): number {
-    const rows = this.reportRows().filter(r => r.sgpa !== null);
-    if (!rows.length) return 0;
-    const avg = rows.reduce((sum, r) => sum + (r.sgpa as number), 0) / rows.length;
-    return Math.round(avg / 10 * 100 * 10) / 10;
+    return Math.round(Number(this.adminReport()?.summary.average_sgpa ?? 0) * 10) / 10;
   }
 
   constructor() {
     this.selectedYearId = String(this.yearCtx.viewingYearId() ?? '');
+    this.reportYear = this.selectedYearId;
     this.yearCtx.onViewingYearChange(id => {
       this.selectedYearId = String(id ?? '');
       this.reportRows.set([]);
       this.reportLoaded.set(false);
+      this.reportYear = String(id ?? '');
+      this.loadAdminReport();
     });
     this.loadChoices();
+    this.studentApi.listSemesters().pipe(takeUntilDestroyed(this.destroy)).subscribe({ next: r => this.allSemesters.set(r.data), error: () => this.adminError.set('Unable to load semesters.') });
+    this.examinations.list({page: 1}).pipe(expand(r => r.pagination.page < r.pagination.totalPages ? this.examinations.list({page: r.pagination.page + 1}) : EMPTY), reduce((all: Examination[], r) => all.concat(r.data), [] as Examination[]), takeUntilDestroyed(this.destroy)).subscribe({ next: r => this.examChoices.set(r), error: () => this.adminError.set('Unable to load examinations.') });
+    this.studentApi.listDepartments().pipe(takeUntilDestroyed(this.destroy)).subscribe({ next: r => this.departments.set(r.data), error: () => this.adminError.set('Unable to load departments.') });
+    this.loadAdminReport();
+  }
+
+  loadAdminReport(page = 1): void {
+    this.reportPage = page; this.adminLoading.set(true); this.adminError.set('');
+    if (page === 1) { this.appliedFilters = this.reportFilters(); this.analysisReady.set(false); }
+    this.api.getAdminReport({ ...this.appliedFilters, page })
+      .pipe(takeUntilDestroyed(this.destroy), finalize(() => this.adminLoading.set(false)))
+      .subscribe({ next: r => this.adminReport.set(r.data), error: (e: HttpErrorResponse) => { this.adminReport.set(null); this.adminError.set(e.error?.message || 'Unable to load results.'); } });
+  }
+
+  private reportFilters(): Record<string, string | number> { return { academicYearId: this.reportYear, departmentId: this.reportDepartment, courseId: this.reportCourse, semesterId: this.reportSemester, examinationId: this.reportExam, status: this.reportStatus }; }
+  private allReportRows(mode: 'print' | 'csv' | 'analysis'): void {
+    const filters = { ...this.appliedFilters }; this.exportLoading.set(true); this.adminError.set('');
+    this.api.getAdminReportSnapshot(filters).pipe(takeUntilDestroyed(this.destroy), finalize(() => this.exportLoading.set(false))).subscribe({
+      next: response => { const rows = response.data; if (mode === 'print') { this.printRows.set(rows); setTimeout(() => window.print()); } else if (mode === 'analysis') { this.analysisRows.set(rows); this.analysisReady.set(true); } else this.downloadCsv(rows); },
+      error: (e: HttpErrorResponse) => this.adminError.set(e.error?.message || 'Could not load the report snapshot.')
+    });
+  }
+  printReport(): void { this.allReportRows('print'); }
+  buildAnalysis(): void { this.allReportRows('analysis'); }
+  exportReport(): void {
+    this.allReportRows('csv');
+  }
+  private downloadCsv(rows: AdminResultRow[]): void {
+    const header = ['Student', 'Enrollment', 'Academic year', 'Department', 'Program', 'Semester', 'Status', 'SGPA', 'CGPA', 'Pass', 'Fail', 'Absent', 'Supplementary'];
+    const safe = (value: unknown) => { let s = String(value ?? ''); if (/^[\s]*[=+@\-\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+    const csv = [header, ...rows.map(r => [r.student_name, r.enrollment_no, r.academic_year, r.department, r.course, r.semester, r.status, r.sgpa, r.cgpa, r.pass_count, r.fail_count, r.absent_count, r.supplementary_count])].map(row => row.map(safe).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'results.csv'; a.click(); URL.revokeObjectURL(url);
   }
 
   private loadChoices(): void {
     this.loadingScales.set(true);
+    this.api.listScales().pipe(takeUntilDestroyed(this.destroy), finalize(() => this.loadingScales.set(false))).subscribe({ next: r => this.scales.set(r.data), error: () => this.scaleError.set('Unable to load grading scales.') });
     forkJoin({
       years: this.dashboard.getAcademicYears(),
       courses: this.studentApi.listCourses(),
-      scales: this.api.listScales(),
     })
-      .pipe(takeUntilDestroyed(this.destroy), finalize(() => this.loadingScales.set(false)))
+      .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: r => {
           this.years.set(r.years);
           this.courses.set(r.courses.data);
-          this.scales.set(r.scales.data);
         },
         error: () => this.reportError.set('Unable to load academic choices.'),
       });
@@ -166,11 +259,12 @@ export class ResultsGrades {
   onCourseChange(): void {
     this.selectedSemesterId = '';
     this.semesters.set([]);
+    this.reportError.set('');
     const id = Number(this.selectedCourseId);
     if (!id) return;
     this.studentApi.listSemesters(id)
       .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({ next: r => this.semesters.set(r.data), error: () => {} });
+      .subscribe({ next: r => this.semesters.set(r.data), error: () => this.reportError.set('Unable to load semesters for the selected program.') });
   }
 
   loadReport(): void {
@@ -217,7 +311,7 @@ export class ResultsGrades {
           this.bulkResults.set(r.data);
           const errors = r.data.filter(x => x.error).length;
           this.toast.success(errors ? `Bulk generation complete — ${errors} student(s) had errors.` : 'Bulk result generation complete.');
-          this.loadReport();
+          this.loadReport(); this.loadAdminReport();
         },
         error: (e: HttpErrorResponse) => this.actionError.set(e.error?.message || 'Bulk generation failed.'),
       });
@@ -229,7 +323,7 @@ export class ResultsGrades {
     this.api.approveResult(id)
       .pipe(takeUntilDestroyed(this.destroy), finalize(() => this.actioning.set(null)))
       .subscribe({
-        next: () => { this.toast.success('Result approved.'); this.loadReport(); },
+        next: () => { this.toast.success('Result approved.'); this.loadReport(); this.loadAdminReport(); },
         error: (e: HttpErrorResponse) => this.actionError.set(e.error?.message || 'Could not approve result.'),
       });
   }
@@ -240,7 +334,7 @@ export class ResultsGrades {
     this.api.publishResult(id)
       .pipe(takeUntilDestroyed(this.destroy), finalize(() => this.actioning.set(null)))
       .subscribe({
-        next: () => { this.toast.success('Result published.'); this.loadReport(); },
+        next: () => { this.toast.success('Result published.'); this.loadReport(); this.loadAdminReport(); },
         error: (e: HttpErrorResponse) => this.actionError.set(e.error?.message || 'Could not publish result.'),
       });
   }
@@ -254,7 +348,7 @@ export class ResultsGrades {
     this.api.publishBulk(semId, yearId)
       .pipe(takeUntilDestroyed(this.destroy), finalize(() => this.generatingBulk.set(false)))
       .subscribe({
-        next: r => { this.toast.success(`${r.data.published} result(s) published.`); this.loadReport(); },
+        next: r => { this.toast.success(`${r.data.published} result(s) published.`); this.loadReport(); this.loadAdminReport(); },
         error: (e: HttpErrorResponse) => this.actionError.set(e.error?.message || 'Bulk publish failed.'),
       });
   }
@@ -265,7 +359,7 @@ export class ResultsGrades {
     this.api.lockResult(id)
       .pipe(takeUntilDestroyed(this.destroy), finalize(() => this.actioning.set(null)))
       .subscribe({
-        next: () => { this.toast.success('Result locked.'); this.loadReport(); },
+        next: () => { this.toast.success('Result locked.'); this.loadReport(); this.loadAdminReport(); },
         error: (e: HttpErrorResponse) => this.actionError.set(e.error?.message || 'Could not lock result.'),
       });
   }

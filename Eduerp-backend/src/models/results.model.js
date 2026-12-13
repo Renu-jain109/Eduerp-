@@ -494,6 +494,22 @@ async function recalculateCGPA(studentId, auth) {
 
 // ── Student-facing results ────────────────────────────────────────────────────
 
+const facultyGradeScope = (sr, sg) => `EXISTS (
+  SELECT 1 FROM subject_allocations sa
+  JOIN faculty f ON f.id = sa.faculty_id
+  JOIN users faculty_user ON faculty_user.identity_id = f.identity_id
+  JOIN sections sec ON sec.id = sa.section_id
+  JOIN student_enrollment_periods ep ON ep.student_id = ${sr}.student_id
+    AND ep.academic_year_id = ${sr}.academic_year_id AND ep.semester_id = ${sr}.semester_id
+    AND ep.section_id = sa.section_id AND ep.course_id = sec.course_id
+    AND (sa.batch_id IS NULL OR ep.batch_id = sa.batch_id)
+  JOIN course_subjects scoped_cs ON scoped_cs.id = sa.course_subject_id
+    AND scoped_cs.course_id = ep.course_id AND scoped_cs.semester_id = ep.semester_id
+  WHERE faculty_user.id = ? AND f.status = 'active' AND f.employment_status = 'active'
+    AND sa.status = 'active' AND sec.academic_year_id = ${sr}.academic_year_id
+    AND sec.semester_id = ${sr}.semester_id AND sa.course_subject_id = ${sg}.course_subject_id
+)`;
+
 async function getStudentTranscript(studentId, auth) {
   // Authorization
   if (auth.role === 'student') {
@@ -515,7 +531,7 @@ async function getStudentTranscript(studentId, auth) {
     throw fail(403, 'Forbidden.');
   }
 
-  const visibleStatuses = ['admin', 'faculty'].includes(auth.role)
+  const visibleStatuses = auth.role === 'admin'
     ? ['draft', 'under_review', 'approved', 'published', 'locked']
     : ['published', 'locked'];
 
@@ -529,9 +545,12 @@ async function getStudentTranscript(studentId, auth) {
      JOIN academic_years ay ON ay.id = sr.academic_year_id
      JOIN semesters sm ON sm.id = sr.semester_id
      WHERE sr.student_id = ? AND sr.status IN (${placeholders})
+     ${auth.role === 'faculty' ? `AND EXISTS (SELECT 1 FROM subject_grades scope_grade WHERE scope_grade.semester_result_id = sr.id AND ${facultyGradeScope('sr', 'scope_grade')})` : ''}
      ORDER BY ay.start_date, sm.semester_number`,
-    [studentId, ...visibleStatuses]
+    [studentId, ...visibleStatuses, ...(auth.role === 'faculty' ? [auth.id] : [])]
   );
+
+  if (auth.role === 'faculty' && !semResults.length) throw fail(403, 'Forbidden.');
 
   const transcript = [];
   for (const sr of semResults) {
@@ -542,16 +561,17 @@ async function getStudentTranscript(studentId, auth) {
               sg.credits_earned, sg.result_status
        FROM subject_grades sg
        JOIN course_subjects cs ON cs.id = sg.course_subject_id
+       JOIN semester_results sr ON sr.id = sg.semester_result_id
        JOIN subjects sub ON sub.id = cs.subject_id
-       WHERE sg.semester_result_id = ?
+       WHERE sg.semester_result_id = ? ${auth.role === 'faculty' ? `AND sr.status IN ('published', 'locked') AND ${facultyGradeScope('sr', 'sg')}` : ''}
        ORDER BY sub.name`,
-      [sr.id]
+      [sr.id, ...(auth.role === 'faculty' ? [auth.id] : [])]
     );
-    transcript.push({ ...sr, subjects: grades });
+    transcript.push({ ...sr, ...(auth.role === 'faculty' ? { sgpa: null, total_credits_registered: null, total_credits_earned: null } : {}), subjects: grades });
   }
 
   // CGPA
-  const [[cgpaRow]] = await db.execute(
+  const [[cgpaRow]] = auth.role === 'faculty' ? [[null]] : await db.execute(
     'SELECT cgpa, total_credits_earned, total_credits_registered FROM cgpa_records WHERE student_id = ? ORDER BY calculated_at DESC LIMIT 1',
     [studentId]
   );
@@ -574,9 +594,9 @@ async function getResultReport(semesterId, academicYearId, auth) {
      JOIN subject_grades sg ON sg.semester_result_id = sr.id
      JOIN course_subjects cs ON cs.id = sg.course_subject_id
      JOIN subjects sub ON sub.id = cs.subject_id
-     WHERE sr.semester_id = ? AND sr.academic_year_id = ?
+     WHERE sr.semester_id = ? AND sr.academic_year_id = ? ${auth.role === 'faculty' ? `AND sr.status IN ('published', 'locked') AND ${facultyGradeScope('sr', 'sg')}` : ''}
      ORDER BY ii.full_name, sub.name`,
-    [semesterId, academicYearId]
+    [semesterId, academicYearId, ...(auth.role === 'faculty' ? [auth.id] : [])]
   );
 
   const byStudent = {};
@@ -588,10 +608,10 @@ async function getResultReport(semesterId, academicYearId, auth) {
         student_name: row.student_name,
         enrollment_no: row.enrollment_no,
         semester_result_id: row.semester_result_id,
-        sgpa: row.sgpa,
+        sgpa: auth.role === 'faculty' ? null : row.sgpa,
         status: row.status,
-        total_credits_registered: row.total_credits_registered,
-        total_credits_earned: row.total_credits_earned,
+        total_credits_registered: auth.role === 'faculty' ? null : row.total_credits_registered,
+        total_credits_earned: auth.role === 'faculty' ? null : row.total_credits_earned,
         subjects: [],
         pass_count: 0,
         fail_count: 0,

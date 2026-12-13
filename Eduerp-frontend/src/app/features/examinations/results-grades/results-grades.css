@@ -244,3 +244,15 @@
 @media (max-width: 480px) {
   .hero-card { background-image: linear-gradient(rgba(248, 244, 255, .9), rgba(248, 244, 255, .9)), url('/images/admin-images/results-and-grades-hero-banner-cropped.png'); }
 }
+.reports-panel { padding: 20px; border: 1px solid #e6ddfa; border-radius: 12px; background: white; color: #312e46; }
+.reports-panel h2 { color: #4c1d95; }
+.reports-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 12px; align-items: end; }
+.reports-filters label { display: grid; gap: 5px; font-size: 12px; font-weight: 600; }
+.reports-filters input, .reports-filters select { width: 100%; padding: 9px; border: 1px solid #d8d0e9; border-radius: 6px; background: white; }
+.report-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 16px 0; }
+.report-actions button { padding: 8px 12px; border: 1px solid #c4b5fd; border-radius: 6px; background: #f5f3ff; color: #5b21b6; }
+.report-scroll { overflow-x: auto; }
+.report-scroll table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.report-scroll th, .report-scroll td { padding: 10px; text-align: left; border-bottom: 1px solid #eee8f8; }
+.print-report { display: none; }
+@media print { .breadcrumb, .hero-card, .summary-grid, .tab-bar, .reports-panel { display: none !important; } .print-report { display: block; } .print-report table { width: 100%; border-collapse: collapse; font-size: 9px; } .print-report td, .print-report th { border: 1px solid #777; padding: 4px; text-align: left; } }

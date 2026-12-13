@@ -1,1 +1,313 @@
-<p>assignments works!</p>
+<app-success-toast></app-success-toast>
+<nav class="breadcrumb" aria-label="Breadcrumb"><span>Admin Portal</span><span aria-hidden="true">/</span><span>Academic Operations</span><span aria-hidden="true">/</span><span class="current" aria-current="page">Assignments</span></nav>
+
+<header class="as-hero">
+  <div class="as-hero-main">
+    <span class="as-hero-icon material-symbols-outlined" aria-hidden="true">assignment</span>
+    <div class="as-hero-text">
+      <span class="as-eyebrow">ACADEMIC OPERATIONS</span>
+      <h1>Assignments</h1>
+      <p>Create, schedule and manage assignments, review submissions and track deadlines across courses and semesters.</p>
+    </div>
+  </div>
+  <button type="button" class="primary hero-btn" (click)="startCreate()" [disabled]="!options()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Create Assignment</button>
+</header>
+
+@if (error()) {
+<div class="as-alert" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span class="msg">{{ error() }}</span>
+  <button type="button" (click)="error.set(''); reloadAll()">Retry</button></div>
+}
+
+<section class="stats" aria-label="Assignment summary" [attr.aria-busy]="!summary()">
+  <article><span class="ico material-symbols-outlined" aria-hidden="true">assignment</span><div><span>Total Assignments</span><strong>{{ summary() ? num(summary()!.total) : '-' }}</strong></div></article>
+  <article><span class="ico material-symbols-outlined" aria-hidden="true">assignment_turned_in</span><div><span>Active Assignments</span><strong>{{ summary() ? num(summary()!.active) : '-' }}</strong></div></article>
+  <article><span class="ico ok material-symbols-outlined" aria-hidden="true">find_in_page</span><div><span>Pending Review</span><strong>{{ summary() ? num(summary()!.pending_review) : '-' }}</strong></div></article>
+  <article><span class="ico material-symbols-outlined" aria-hidden="true">warning</span><div><span>Overdue</span><strong>{{ summary() ? num(summary()!.overdue) : '-' }}</strong></div></article>
+</section>
+
+<section class="panel" [attr.aria-busy]="loading() || tabLoading()">
+  <div class="tabs" role="tablist" aria-label="Assignment sections">
+    @for (t of tabs; track t.id) {
+    <button type="button" role="tab" [class.selected]="tab() === t.id" [attr.aria-selected]="tab() === t.id" (click)="setTab(t.id)">
+      <span class="material-symbols-outlined" aria-hidden="true">{{ t.icon }}</span><span class="tab-label">{{ t.label }}</span></button>
+    }
+  </div>
+
+  <!-- ===== Directory ===== -->
+  @if (tab() === 'directory') {
+  <div class="section-head">
+    <div class="title"><h2>Assignment Directory</h2><p>View, filter and manage all assignments across subjects and programs.</p></div>
+    <button type="button" class="ghost" (click)="exportCsv()"><span class="material-symbols-outlined" aria-hidden="true">download</span>Export</button>
+  </div>
+  <form class="filters" (submit)="$event.preventDefault(); applyFilters()" aria-label="Filter assignments">
+    <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search assignments</span>
+      <input type="search" placeholder="Search by assignment title or keyword..." [value]="draft().search" (input)="setDraft('search', $any($event.target).value)"></label>
+    <label class="fld"><span>Subject</span>
+      <select (change)="setDraft('subject_id', $any($event.target).value)"><option value="" [selected]="!draft().subject_id">All Subjects</option>@for (s of options()?.subjects ?? []; track s.id) {<option [value]="s.id" [selected]="'' + s.id === draft().subject_id">{{ s.name }}</option>}</select></label>
+    <label class="fld"><span>Program</span>
+      <select (change)="setDraft('course_id', $any($event.target).value)"><option value="" [selected]="!draft().course_id">All Programs</option>@for (p of options()?.programs ?? []; track p.id) {<option [value]="p.id" [selected]="'' + p.id === draft().course_id">{{ p.name }}</option>}</select></label>
+    <label class="fld"><span>Semester</span>
+      <select (change)="setDraft('semester_number', $any($event.target).value)"><option value="" [selected]="!draft().semester_number">All Semesters</option>@for (n of filterSemesters(); track n) {<option [value]="n" [selected]="'' + n === draft().semester_number">Semester {{ n }}</option>}</select></label>
+    <label class="fld"><span>Status</span>
+      <select (change)="setDraft('status', $any($event.target).value)"><option value="" [selected]="!draft().status">All Statuses</option>@for (s of statusOptions; track s) {<option [value]="s" [selected]="s === draft().status">{{ statusLabel(s) }}</option>}</select></label>
+    <button type="submit" class="primary">Search</button>
+    <button type="button" class="reset" (click)="resetFilters()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>Clear Filters</button>
+  </form>
+  @if (loading() && !rows().length) {
+  <p class="empty">Loading assignments...</p>
+  } @else if (!rows().length) {
+  <div class="empty"><span class="material-symbols-outlined big" aria-hidden="true">assignment</span><p>No assignments match your filters.</p>
+    <button type="button" class="primary small" (click)="startCreate()">Create the first assignment</button></div>
+  } @else {
+  <div class="table-wrap"><table>
+    <thead><tr><th>Assignment Title</th><th>Subject</th><th>Program &amp; Semester</th><th>Due Date</th><th>Submission Status</th><th>Review Status</th><th class="c-act">Actions</th></tr></thead>
+    <tbody>
+      @for (a of rows(); track a.id) {
+      <tr>
+        <td><span class="title-cell"><span class="doc material-symbols-outlined" aria-hidden="true">description</span>
+          <span><button type="button" class="title-btn" (click)="openView(a)">{{ a.title }}</button><small>{{ a.code }}</small></span></span></td>
+        <td><span class="two"><strong>{{ a.subject_name }}</strong><small>{{ a.subject_code }}</small></span></td>
+        <td><span class="two"><strong>{{ a.course_name || 'All programs' }}</strong><small>{{ a.semester_number ? 'Semester ' + a.semester_number : 'All semesters' }}</small></span></td>
+        <td class="nowrap"><span class="due"><span class="material-symbols-outlined" aria-hidden="true">calendar_today</span>{{ fmtDate(a.due_at) }}</span></td>
+        <td><span class="status st-{{ a.effective_status }}"><i></i>{{ statusLabel(a.effective_status) }}</span></td>
+        <td>
+          @if (a.review_status === 'none') {<span class="review rv-none">-</span>}
+          @else if (a.review_status === 'pending') {<span class="review rv-pending">Pending Review</span>}
+          @else {<span class="review rv-done"><span class="material-symbols-outlined" aria-hidden="true">check</span>Reviewed</span>}
+        </td>
+        <td class="c-act"><span class="acts">
+          <button type="button" class="icon" (click)="openView(a)" aria-label="View" title="View"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+          <button type="button" class="icon" (click)="startEdit(a)" aria-label="Edit" title="Edit" [disabled]="a.status === 'closed'"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
+          <button type="button" class="evaluate" (click)="evaluateAssignment(a)"><span class="material-symbols-outlined" aria-hidden="true">workspace_premium</span>Evaluate</button>
+        </span></td>
+      </tr>
+      }
+    </tbody>
+  </table></div>
+  <div class="pager">
+    <span class="range">Showing {{ (pagination().page - 1) * pagination().limit + 1 }} - {{ (pagination().page - 1) * pagination().limit + rows().length }} of {{ num(pagination().total) }} assignments</span>
+    <nav class="pages" aria-label="Pagination">
+      <button type="button" (click)="goPage(pagination().page - 1, pagination().totalPages)" [disabled]="pagination().page === 1">Previous</button>
+      @for (p of pages(); track $index) {<button type="button" [class.selected]="p === pagination().page" [disabled]="p === '...'" (click)="goPage(p, pagination().totalPages)">{{ p }}</button>}
+      <button type="button" (click)="goPage(pagination().page + 1, pagination().totalPages)" [disabled]="pagination().page === pagination().totalPages">Next</button>
+    </nav>
+  </div>
+  }
+  }
+
+  <!-- ===== Submission review ===== -->
+  @if (tab() === 'review') {
+  <div class="section-head">
+    <div class="title"><h2>Submission Review</h2><p>Check student submissions, award marks and give feedback.</p></div>
+    @if (subAssignment(); as a) {<button type="button" class="primary small" (click)="openRecord()" [disabled]="a.status !== 'published'"><span class="material-symbols-outlined" aria-hidden="true">person_add</span>Record Submission</button>}
+  </div>
+  <form class="filters review-filters" (submit)="$event.preventDefault(); searchSubs()">
+    <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search submissions</span>
+      <input type="search" placeholder="Search by student, ID or assignment..." [value]="subSearch()" (input)="subSearch.set($any($event.target).value)"></label>
+    <label class="fld"><span>Review status</span>
+      <select (change)="setSubStatus($any($event.target).value)"><option value="" [selected]="!subStatus()">All</option><option value="submitted" [selected]="subStatus() === 'submitted'">Pending Review</option><option value="reviewed" [selected]="subStatus() === 'reviewed'">Reviewed</option></select></label>
+    <button type="submit" class="primary">Search</button>
+  </form>
+  @if (subAssignment(); as a) {<div class="chip-row"><span class="chip">{{ a.code }} · {{ a.title }}<button type="button" (click)="clearSubAssignment()" aria-label="Show all assignments"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></span>
+    @if (a.status !== 'published') {<small class="muted">Only a published assignment can take new submissions.</small>}</div>}
+  @if (tabLoading() && !subs().length) {<p class="empty">Loading submissions...</p>}
+  @else if (!subs().length) {<div class="empty"><span class="material-symbols-outlined big" aria-hidden="true">inbox</span><p>No submissions yet.@if (subAssignment()) { Use "Record Submission" to add one.}</p></div>}
+  @else {
+  <div class="table-wrap"><table>
+    <thead><tr><th>Student</th><th>Assignment</th><th>Submitted</th><th>Status</th><th>Marks</th><th class="c-act">Actions</th></tr></thead>
+    <tbody>@for (s of subs(); track s.id) {
+      <tr>
+        <td><span class="person"><span class="avatar" [style.background]="color(s.student_name)">{{ initials(s.student_name) }}</span><span class="two"><strong>{{ s.student_name }}</strong><small>{{ s.student_code }}</small></span></span></td>
+        <td><span class="two"><strong>{{ s.assignment_title }}</strong><small>{{ s.assignment_code }} · {{ s.subject_name }}</small></span></td>
+        <td class="nowrap">{{ fmtDateTime(s.submitted_at) }} @if (s.is_late) {<span class="late">Late</span>}</td>
+        <td>@if (s.status === 'reviewed') {<span class="review rv-done"><span class="material-symbols-outlined" aria-hidden="true">check</span>Reviewed</span>} @else {<span class="review rv-pending">Pending Review</span>}</td>
+        <td class="nowrap">{{ s.marks === null ? '-' : s.marks + ' / ' + s.max_marks }}</td>
+        <td class="c-act"><span class="acts">
+          <button type="button" class="evaluate" (click)="openEvaluate(s)"><span class="material-symbols-outlined" aria-hidden="true">workspace_premium</span>{{ s.status === 'reviewed' ? 'Edit marks' : 'Evaluate' }}</button>
+          @if (s.status === 'reviewed') {<button type="button" class="icon" (click)="sendBack(s)" aria-label="Send back for review" title="Send back for review"><span class="material-symbols-outlined" aria-hidden="true">undo</span></button>}
+          <button type="button" class="icon danger" (click)="askDelete('submission', s.id, 'The submission')" aria-label="Remove submission" title="Remove submission"><span class="material-symbols-outlined" aria-hidden="true">delete</span></button>
+        </span></td></tr>}
+    </tbody></table></div>
+  <div class="pager"><span class="range">Page {{ subPage().page }} of {{ subPage().totalPages }} · {{ num(subPage().total) }} submissions</span>
+    <nav class="pages"><button type="button" (click)="goPage(subPage().page - 1, subPage().totalPages)" [disabled]="subPage().page === 1">Previous</button>
+    <button type="button" (click)="goPage(subPage().page + 1, subPage().totalPages)" [disabled]="subPage().page === subPage().totalPages">Next</button></nav></div>
+  }
+  }
+
+  <!-- ===== Create & schedule ===== -->
+  @if (tab() === 'create') {
+  <div class="section-head">
+    <div class="title"><h2>{{ editing() ? 'Edit ' + editing()!.code : 'Create & Schedule' }}</h2><p>Set the details and deadline, then publish now, schedule it, or keep it as a draft.</p></div>
+    @if (editing()) {<button type="button" class="ghost" (click)="cancelEdit()">Cancel editing</button>}
+  </div>
+  <div class="create-grid">
+    <form [formGroup]="form" class="create-form" (ngSubmit)="save('publish')" novalidate>
+      @if (formError()) {<div class="as-alert wide" role="alert"><span class="msg">{{ formError() }}</span></div>}
+      <label class="field wide"><span>Assignment title *</span><input formControlName="title" maxlength="200" placeholder="e.g. Research Proposal" [class.bad]="form.controls.title.touched && form.controls.title.invalid"></label>
+      <label class="field"><span>Subject *</span>
+        <select formControlName="subject_id" [class.bad]="form.controls.subject_id.touched && form.controls.subject_id.invalid"><option value="">Select subject</option>@for (s of options()?.subjects ?? []; track s.id) {<option [value]="'' + s.id">{{ s.name }} ({{ s.code }})</option>}</select></label>
+      <label class="field"><span>Program</span>
+        <select formControlName="course_id" (change)="onFormProgram()"><option value="">All programs</option>@for (p of formPrograms(); track p.id) {<option [value]="'' + p.id">{{ p.name }}</option>}</select></label>
+      <label class="field"><span>Semester</span>
+        <select formControlName="semester_number"><option value="">All semesters</option>@for (n of formSemesters(); track n) {<option [value]="'' + n">Semester {{ n }}</option>}</select></label>
+      <label class="field"><span>Assigned by (faculty)</span>
+        <select formControlName="faculty_id"><option value="">Not specified</option>@for (f of options()?.faculty ?? []; track f.id) {<option [value]="'' + f.id">{{ f.name }} ({{ f.faculty_code }})</option>}</select></label>
+      <label class="field"><span>Academic year</span>
+        <select formControlName="academic_year_id"><option value="">Not specific</option>@for (y of options()?.academic_years ?? []; track y.id) {<option [value]="'' + y.id">{{ y.name }}</option>}</select></label>
+      <label class="field"><span>Maximum marks *</span><input type="number" formControlName="max_marks" min="0.5" max="1000" step="0.5" [class.bad]="form.controls.max_marks.touched && form.controls.max_marks.invalid"></label>
+      <label class="field"><span>Due date and time *</span><input type="datetime-local" formControlName="due_at" [class.bad]="form.controls.due_at.touched && form.controls.due_at.invalid"></label>
+      <fieldset class="field wide mode"><legend>Publishing</legend>
+        <label class="radio"><input type="radio" name="mode" [checked]="mode() === 'now'" (change)="mode.set('now')"><span>Publish immediately</span></label>
+        <label class="radio"><input type="radio" name="mode" [checked]="mode() === 'schedule'" (change)="mode.set('schedule')"><span>Schedule for later</span></label>
+        @if (mode() === 'schedule') {<input type="datetime-local" formControlName="publish_at" aria-label="Publish date and time">}
+      </fieldset>
+      <label class="field wide"><span>Instructions</span><textarea formControlName="description" rows="4" maxlength="2000" placeholder="What students need to do, format, references..."></textarea></label>
+      <div class="form-actions wide">
+        @if (editing()) {
+          <button type="button" class="ghost" (click)="cancelEdit()">Cancel</button>
+          <button type="button" class="primary" [disabled]="saving()" (click)="save('draft')">{{ saving() ? 'Saving...' : 'Save Changes' }}</button>
+        } @else {
+          <button type="button" class="ghost" [disabled]="saving()" (click)="save('draft')"><span class="material-symbols-outlined" aria-hidden="true">draft</span>Save as Draft</button>
+          <button type="submit" class="primary" [disabled]="saving()">{{ saving() ? 'Saving...' : mode() === 'schedule' ? 'Schedule Assignment' : 'Publish Assignment' }}</button>
+        }
+      </div>
+    </form>
+    <aside class="queue" aria-label="Drafts and scheduled assignments">
+      <h3>Drafts &amp; scheduled</h3>
+      @if (!queued().length) {<p class="muted">Nothing is waiting to be published.</p>}
+      @else {<ul>@for (q of queued(); track q.id) {
+        <li><span class="two"><strong>{{ q.title }}</strong><small>{{ q.code }} · Due {{ fmtDate(q.due_at) }}</small>
+          @if (q.effective_status === 'scheduled') {<small>Goes live {{ fmtDateTime(q.publish_at) }}</small>}</span>
+          <span class="acts"><span class="status st-{{ q.effective_status }}"><i></i>{{ statusLabel(q.effective_status) }}</span>
+            @if (q.status === 'draft') {<button type="button" class="ghost sm ok" (click)="act('publish', q)">Publish</button>}
+            <button type="button" class="ghost sm" (click)="startEdit(q)">Edit</button></span></li>}</ul>}
+    </aside>
+  </div>
+  }
+
+  <!-- ===== Reports ===== -->
+  @if (tab() === 'reports') {
+  <div class="section-head"><div class="title"><h2>Reports</h2><p>Submission progress, scores and upcoming deadlines.</p></div></div>
+  @if (!reports()) {<p class="empty">Loading reports...</p>}
+  @else {
+  <div class="mini-stats">
+    <div><span>Submissions</span><strong>{{ num(reports()!.submissions) }}</strong></div>
+    <div><span>Reviewed</span><strong>{{ num(reports()!.reviewed) }}</strong></div>
+    <div><span>Late submissions</span><strong>{{ num(reports()!.late) }}</strong></div>
+    <div><span>Average score</span><strong>{{ reports()!.avg_score }}%</strong></div>
+  </div>
+  <div class="an-grid">
+    <section class="an-card"><h3>Assignments by status</h3>
+      @if (!reports()!.by_status.length) {<p class="muted">No assignments yet.</p>}
+      @else {<ul class="hbars">@for (s of reports()!.by_status; track s.status) {<li><span class="lbl"><span class="status st-{{ s.status }}"><i></i>{{ statusLabel(s.status) }}</span></span><span class="track"><i [style.width]="barWidth(s.total)"></i></span><b>{{ s.total }}</b></li>}</ul>}</section>
+    <section class="an-card"><h3>Due in the next 14 days</h3>
+      @if (!reports()!.upcoming.length) {<p class="muted">No deadlines coming up.</p>}
+      @else {<ul class="plain">@for (u of reports()!.upcoming; track u.id) {<li><span class="two"><strong>{{ u.title }}</strong><small>{{ u.subject_name }}</small></span><span class="nums">{{ fmtDate(u.due_at) }}</span></li>}</ul>}</section>
+    <section class="an-card wide"><h3>By subject</h3>
+      @if (!reports()!.by_subject.length) {<p class="muted">No data yet.</p>}
+      @else {<div class="table-wrap"><table><thead><tr><th>Subject</th><th class="c-mid">Assignments</th><th class="c-mid">Submissions</th><th class="c-mid">Reviewed</th><th class="c-mid">Avg score</th></tr></thead>
+        <tbody>@for (s of reports()!.by_subject; track s.id) {<tr><td>{{ s.subject_name }}</td><td class="c-mid">{{ s.assignments }}</td><td class="c-mid">{{ s.submissions }}</td><td class="c-mid">{{ s.reviewed }}</td><td class="c-mid">{{ s.reviewed ? s.avg_score + '%' : '-' }}</td></tr>}</tbody></table></div>}</section>
+  </div>
+  }
+  }
+
+  <!-- ===== Audit log ===== -->
+  @if (tab() === 'audit') {
+  <div class="section-head"><div class="title"><h2>Audit Log</h2><p>Every change made to assignments and submissions.</p></div></div>
+  <form class="filters review-filters" (submit)="$event.preventDefault(); searchAudit()">
+    <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search the audit log</span>
+      <input type="search" placeholder="Search by assignment, person or detail..." [value]="auditSearch()" (input)="auditSearch.set($any($event.target).value)"></label>
+    <label class="fld"><span>Action</span>
+      <select (change)="setAuditAction($any($event.target).value)"><option value="" [selected]="!auditAction()">All actions</option>@for (a of auditActions; track a) {<option [value]="a" [selected]="a === auditAction()">{{ actionLabel(a) }}</option>}</select></label>
+    <button type="submit" class="primary">Search</button>
+  </form>
+  @if (tabLoading() && !events().length) {<p class="empty">Loading the audit log...</p>}
+  @else if (!events().length) {<div class="empty"><span class="material-symbols-outlined big" aria-hidden="true">history</span><p>No activity recorded yet.</p></div>}
+  @else {
+  <div class="table-wrap"><table>
+    <thead><tr><th>When</th><th>Assignment</th><th>Action</th><th>Detail</th><th>By</th></tr></thead>
+    <tbody>@for (e of events(); track e.id) {<tr><td class="nowrap">{{ fmtDateTime(e.created_at) }}</td>
+      <td><span class="two"><strong>{{ e.assignment_title }}</strong><small>{{ e.assignment_code }}</small></span></td>
+      <td><span class="tag">{{ actionLabel(e.action) }}</span></td><td>{{ e.detail || '-' }}</td><td>{{ e.actor_name || 'System' }}</td></tr>}</tbody></table></div>
+  <div class="pager"><span class="range">Page {{ auditPage().page }} of {{ auditPage().totalPages }} · {{ num(auditPage().total) }} events</span>
+    <nav class="pages"><button type="button" (click)="goPage(auditPage().page - 1, auditPage().totalPages)" [disabled]="auditPage().page === 1">Previous</button>
+    <button type="button" (click)="goPage(auditPage().page + 1, auditPage().totalPages)" [disabled]="auditPage().page === auditPage().totalPages">Next</button></nav></div>
+  }
+  }
+</section>
+
+<!-- View -->
+<dialog #viewDialog class="dlg" aria-labelledby="as-view-title">
+  @if (selected(); as a) {
+  <header><h2 id="as-view-title">{{ a.title }}</h2><button type="button" class="icon" (click)="closeView()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
+  <div class="dlg-body view">
+    <dl>
+      <div><dt>Code</dt><dd>{{ a.code }}</dd></div>
+      <div><dt>Status</dt><dd><span class="status st-{{ a.effective_status }}"><i></i>{{ statusLabel(a.effective_status) }}</span></dd></div>
+      <div><dt>Subject</dt><dd>{{ a.subject_name }} ({{ a.subject_code }})</dd></div>
+      <div><dt>Program</dt><dd>{{ programLine(a) }}</dd></div>
+      <div><dt>Due</dt><dd>{{ fmtDateTime(a.due_at) }}</dd></div>
+      <div><dt>Publish</dt><dd>{{ a.publish_at ? fmtDateTime(a.publish_at) : (a.status === 'draft' ? 'Not published' : 'Immediately') }}</dd></div>
+      <div><dt>Maximum marks</dt><dd>{{ a.max_marks }}</dd></div>
+      <div><dt>Assigned by</dt><dd>{{ a.faculty_name || 'Not specified' }}</dd></div>
+      <div><dt>Academic year</dt><dd>{{ a.academic_year_name || 'Not specific' }}</dd></div>
+      <div><dt>Submissions</dt><dd>{{ a.submissions }}@if (a.expected) { of {{ a.expected }} students}</dd></div>
+      <div><dt>Pending review</dt><dd>{{ a.pending_reviews }}</dd></div>
+    </dl>
+    @if (a.description) {<p class="desc">{{ a.description }}</p>}
+  </div>
+  <footer>
+    <button type="button" class="ghost danger" (click)="askDelete('assignment', a.id, a.code)"><span class="material-symbols-outlined" aria-hidden="true">delete</span>Delete</button>
+    @if (a.status === 'draft') {<button type="button" class="ghost ok" (click)="act('publish', a)"><span class="material-symbols-outlined" aria-hidden="true">publish</span>Publish</button>}
+    @if (a.status === 'published') {<button type="button" class="ghost" (click)="act('close', a)"><span class="material-symbols-outlined" aria-hidden="true">lock</span>Close</button>
+      <button type="button" class="ghost" (click)="act('unpublish', a)" [disabled]="a.submissions > 0"><span class="material-symbols-outlined" aria-hidden="true">undo</span>Back to draft</button>}
+    @if (a.status === 'closed') {<button type="button" class="ghost" (click)="act('reopen', a)"><span class="material-symbols-outlined" aria-hidden="true">lock_open</span>Reopen</button>}
+    <button type="button" class="ghost" (click)="startEdit(a)" [disabled]="a.status === 'closed'"><span class="material-symbols-outlined" aria-hidden="true">edit</span>Edit</button>
+    <button type="button" class="primary small" (click)="evaluateAssignment(a)"><span class="material-symbols-outlined" aria-hidden="true">workspace_premium</span>Evaluate</button>
+  </footer>
+  }
+</dialog>
+
+<!-- Evaluate -->
+<dialog #evalDialog class="dlg small" aria-labelledby="as-eval-title">
+  <header><h2 id="as-eval-title">Evaluate submission</h2><button type="button" class="icon" (click)="closeEvaluate()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
+  @if (evaluating(); as s) {
+  <form [formGroup]="evalForm" (ngSubmit)="submitEvaluate()" novalidate>
+    <div class="dlg-body">
+      @if (formError()) {<div class="as-alert wide" role="alert"><span class="msg">{{ formError() }}</span></div>}
+      <p class="wide"><strong>{{ s.student_name }}</strong> ({{ s.student_code }})<br><small class="muted">{{ s.assignment_code }} · {{ s.assignment_title }} · submitted {{ fmtDateTime(s.submitted_at) }}@if (s.is_late) { (late)}</small></p>
+      @if (s.remarks) {<p class="wide note-box">{{ s.remarks }}</p>}
+      <label class="field"><span>Marks (out of {{ s.max_marks }}) *</span><input type="number" formControlName="marks" min="0" [max]="s.max_marks" step="0.5"></label>
+      <label class="field wide"><span>Feedback</span><textarea formControlName="feedback" rows="3" maxlength="1000"></textarea></label>
+    </div>
+    <footer><button type="button" class="ghost" (click)="closeEvaluate()">Cancel</button><button type="submit" class="primary small" [disabled]="saving()">{{ saving() ? 'Saving...' : 'Save Evaluation' }}</button></footer>
+  </form>
+  }
+</dialog>
+
+<!-- Record submission -->
+<dialog #recordDialog class="dlg small" aria-labelledby="as-rec-title">
+  <header><h2 id="as-rec-title">Record submission</h2><button type="button" class="icon" (click)="closeRecord()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
+  <form [formGroup]="recordForm" (ngSubmit)="submitRecord()" novalidate>
+    <div class="dlg-body">
+      @if (formError()) {<div class="as-alert wide" role="alert"><span class="msg">{{ formError() }}</span></div>}
+      <label class="field wide"><span>Find student</span><input type="search" placeholder="Type a name or student ID" (input)="loadStudents($any($event.target).value)"></label>
+      <label class="field wide"><span>Student *</span>
+        <select formControlName="student_id"><option value="">Select student</option>@for (s of students(); track s.id) {<option [value]="'' + s.id">{{ s.name }} ({{ s.code }})</option>}</select></label>
+      <label class="field"><span>Submitted on</span><input type="datetime-local" formControlName="submitted_at"></label>
+      <label class="field wide"><span>Remarks</span><textarea formControlName="remarks" rows="2" maxlength="500"></textarea></label>
+    </div>
+    <footer><button type="button" class="ghost" (click)="closeRecord()">Cancel</button><button type="submit" class="primary small" [disabled]="saving()">{{ saving() ? 'Saving...' : 'Record' }}</button></footer>
+  </form>
+</dialog>
+
+<!-- Delete -->
+<dialog #confirmDialog class="dlg small" aria-labelledby="as-del-title">
+  <header><h2 id="as-del-title">Delete {{ confirm()?.kind === 'submission' ? 'submission' : 'assignment' }}</h2><button type="button" class="icon" (click)="closeConfirm()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
+  <div class="dlg-body">
+    @if (formError()) {<div class="as-alert wide" role="alert"><span class="msg">{{ formError() }}</span></div>}
+    <p class="wide">Delete {{ confirm()?.label }}? This cannot be undone.@if (confirm()?.kind === 'assignment') { An assignment with submissions cannot be deleted; close it instead.}</p>
+  </div>
+  <footer><button type="button" class="ghost" (click)="closeConfirm()">Cancel</button>
+    <button type="button" class="primary small danger-fill" (click)="confirmDelete()" [disabled]="saving()">{{ saving() ? 'Deleting...' : 'Delete' }}</button></footer>
+</dialog>

@@ -1,4 +1,4 @@
-﻿<nav class="breadcrumb" aria-label="Breadcrumb"><span>Admin Portal</span><span aria-hidden="true">/</span><span>Academic Management</span><span aria-hidden="true">/</span><span aria-current="page">Academic Calendar</span></nav>
+<nav class="breadcrumb" aria-label="Breadcrumb"><span>Admin Portal</span><span aria-hidden="true">/</span><span>Academic Management</span><span aria-hidden="true">/</span><span aria-current="page">Academic Calendar</span></nav>
 <header class="hero">
   <div class="hero-text"><span class="hero-icon material-symbols-outlined" aria-hidden="true">calendar_month</span>
     <div><span class="eyebrow">ACADEMIC MANAGEMENT</span>
@@ -8,6 +8,14 @@
   </div>
   <button class="primary" type="button" (click)="openForm()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Add Event</button>
 </header>
+
+@if (alertText()) {
+<div role="alert" style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 14px;padding:12px 16px;border:1px solid #fecaca;border-radius:12px;background:#fef2f2;color:#991b1b;font-size:13px">
+  <span class="material-symbols-outlined" aria-hidden="true">error</span>
+  <span style="flex:1;min-width:200px">{{ alertText() }}</span>
+  <button type="button" (click)="loadEvents()" [disabled]="loading()" style="height:34px;padding:0 14px;border:1px solid #ddd0fb;border-radius:9px;background:#fff;color:#5b21b6;font-weight:600">{{ loading() ? 'Retrying...' : 'Retry' }}</button>
+</div>
+}
 
 <section class="summary" aria-label="Calendar summary">
   <article><span class="ico violet material-symbols-outlined" aria-hidden="true">calendar_month</span><div><span>Total Events</span><strong>{{ stats().total }}</strong></div></article>
@@ -28,7 +36,7 @@
 
   <div class="filters">
     <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search event by title</span><input type="search" placeholder="Search event by title..." [value]="search()" (input)="setFilter('search', $any($event.target).value)"></label>
-    <label class="field"><span>Academic Year</span><select [value]="year()" (change)="setFilter('year', $any($event.target).value)">@for (y of years; track y) {<option [value]="y" [selected]="y === year()">{{ y.replace('-', '–') }}</option>}</select></label>
+    <label class="field"><span>Academic Year</span><select [disabled]="!academicYears().length" (change)="setYear($any($event.target).value)">@for (y of academicYears(); track y.id) {<option [value]="y.id" [selected]="y.id === yearId()">{{ y.name }}</option>}</select></label>
     <label class="field"><span>Event Type</span><select (change)="setFilter('type', $any($event.target).value)"><option value="" [selected]="!type()">All Types</option>@for (t of types; track t) {<option [value]="t" [selected]="t === type()">{{ t }}</option>}</select></label>
     <label class="field"><span>Status</span><select (change)="setFilter('status', $any($event.target).value)"><option value="" [selected]="!status()">All Statuses</option>@for (s of statuses; track s) {<option [value]="s" [selected]="s === status()">{{ s }}</option>}</select></label>
     <button class="clear" type="button" (click)="clear()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>Clear Filters</button>

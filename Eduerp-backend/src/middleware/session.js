@@ -3,6 +3,7 @@ const db = require('../config/db');
 const crypto = require('node:crypto');
 const { recordAuthentication } = require('../models/activityLog.model');
 const systemSettings = require('../models/systemSettings.model');
+const permissions = require('./permissions');
 const cookieName = 'eduerp_session';
 function secret() {
   const value = process.env.JWT_SECRET;
@@ -44,15 +45,35 @@ async function authenticate(req, res, next) {
       const gate = await systemSettings.portalGate(rows[0].role);
       if (gate) return res.status(gate.status).json({ success: false, message: gate.message, code: 'PORTAL_UNAVAILABLE' });
     }
+    // Staff roles (admin, faculty) are matrix-checked here so routes that only call authenticate() cannot bypass the matrix.
+    // Student and parent are checked in authorize() instead, so their own-data routes stay available.
+    if (req.permissionGroup && (req.auth.role === 'admin' || req.auth.role === 'faculty')) {
+      const decision = await permissions.check(req);
+      if (!decision.allowed) return denyByMatrix(req, res, decision);
+      req.permissionChecked = true;
+    }
     next();
   } catch (err) {
     if (err.name === 'JsonWebTokenError' || err.name === 'TokenExpiredError' || err.message === 'Invalid token') return res.status(401).json({ success: false, message: 'Invalid session.' });
     next(err);
   }
 }
+async function denyByMatrix(req, res, decision) {
+  await recordAuthentication(req, { category: 'security', action: 'access_denied', outcome: 'failed',
+    actor: req.auth, description: `Access was denied by the permission matrix (${decision.group}: ${decision.action}).` });
+  return res.status(403).json({ success: false, message: 'You do not have permission to perform this action.', code: 'PERMISSION_DENIED' });
+}
 function authorize(...roles) {
-  return async (req, res, next) => {
-    if (roles.includes(req.auth.role)) return next();
+  // The fixed role check always runs first. The permission matrix (see permissions.js) can only narrow it.
+  return async function authorizeRole(req, res, next) {
+    if (roles.includes(req.auth.role)) {
+      if (!req.permissionGroup || req.permissionChecked) return next();
+      try {
+        const decision = await permissions.check(req);
+        if (decision.allowed) return next();
+        return denyByMatrix(req, res, decision);
+      } catch (error) { return next(error); }
+    }
     await recordAuthentication(req, { category: 'security', action: 'access_denied', outcome: 'failed',
       actor: req.auth, description: 'Access was denied by a role restriction.' });
     return res.status(403).json({ success: false, message: 'Forbidden.' });

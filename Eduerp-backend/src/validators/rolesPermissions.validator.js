@@ -10,6 +10,9 @@ const permissionItems = [
   body('permissions.*.can_create').optional().isBoolean(),
   body('permissions.*.can_edit').optional().isBoolean(),
   body('permissions.*.can_delete').optional().isBoolean(),
+  body('permissions.*.can_approve').optional().isBoolean(),
+  body('permissions.*.can_publish').optional().isBoolean(),
+  body('permissions.*.can_export').optional().isBoolean(),
 ];
 
 const fields = (isUpdate) => {

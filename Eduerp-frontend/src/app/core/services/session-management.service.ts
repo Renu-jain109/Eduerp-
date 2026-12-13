@@ -8,7 +8,22 @@ export interface SessionRow {
   id: number; name: string; startDate: string; endDate: string; isCurrent: boolean; status: 'active' | 'inactive';
   lifecycle: Lifecycle; terms: number | null; activeSections: number; activeStudents: number;
 }
-export interface SessionEvent { title: string; date: string; days: number; kind: 'session' | 'term'; }
+export interface SessionEvent { title: string; date: string; days: number; kind: 'session' | 'term' | 'event'; }
+export interface CalendarTerm { term: 'odd' | 'even'; label: string; start_date: string; end_date: string; days: number; working_days: number | null; semesters: number; }
+export interface CalendarItem { id: number; title: string; start_date: string; end_date: string; audience?: string; scoped?: boolean; }
+export interface SemesterSummary {
+  total: number; odd: number; even: number; aligned: number; misaligned: number; no_term: number;
+  items: { course_code: string; name: string; term: string; start_date: string; end_date: string }[];
+}
+export interface CalendarData {
+  available: boolean; reason: 'missing' | 'legacy' | null; status?: string; description: string | null; configured: boolean; weekly_off: string[];
+  milestones: { term: string; start_date: string; end_date: string }[]; terms: CalendarTerm[]; working_days: number | null; total_days: number | null;
+  holidays: CalendarItem[]; holiday_days: number; examinations: CalendarItem[]; milestone_events: CalendarItem[];
+  semesters: SemesterSummary; missing_terms: string[]; warnings: string[];
+}
+export interface CalendarSummary {
+  configured: boolean; workingDays: number | null; totalDays: number | null; holidayDays: number; examinations: number; milestones: number; semesters: SemesterSummary; warnings: string[];
+}
 export interface SessionOverview {
   success: boolean;
   data: SessionRow[];
@@ -16,21 +31,19 @@ export interface SessionOverview {
   stats: {
     current: { id: number; name: string; startDate: string; endDate: string } | null;
     activeTerms: { running: number; total: number } | null;
+    currentCalendar?: CalendarSummary | null;
     upcomingEvents: number; archived: number; total: number;
   };
   timeline: { id: number; name: string; startDate: string; endDate: string; lifecycle: Lifecycle }[];
   highlights: SessionEvent[];
-  termBreakdown: { term: 'odd' | 'even'; label: string; startDate: string; endDate: string; running: boolean }[];
-  meta: { termsAvailable: boolean };
+  termBreakdown: { term: 'odd' | 'even'; label: string; startDate: string; endDate: string; running: boolean; workingDays?: number | null; semesters?: number }[];
+  meta: { termsAvailable: boolean; calendarSetup?: 'ready' | 'missing' | 'legacy' };
 }
 export interface SessionQuery {
   search?: string; lifecycle?: Lifecycle | ''; term?: 'odd' | 'even' | ''; sortBy?: 'start_date' | 'end_date' | 'name';
   sortOrder?: 'asc' | 'desc'; page?: number; limit?: number;
 }
-export interface SessionCalendar {
-  success: boolean;
-  data: { available: boolean; description: string | null; milestones: { term: string; start_date: string; end_date: string }[]; working_days: number | null };
-}
+export interface SessionCalendar { success: boolean; data: CalendarData; }
 
 @Injectable({ providedIn: 'root' })
 export class SessionManagementService {
@@ -44,6 +57,16 @@ export class SessionManagementService {
 
   calendar(id: number) {
     return this.http.get<SessionCalendar>(`${API_BASE_URL}/academic-years/${id}/calendar`, { withCredentials: true });
+  }
+
+  saveCalendar(id: number, body: { weekly_off: string[]; description: string | null }) {
+    return this.http.put<SessionCalendar>(`${API_BASE_URL}/academic-years/${id}/calendar`, body, { withCredentials: true });
+  }
+  saveTerm(id: number, term: 'odd' | 'even', body: { start_date: string; end_date: string }) {
+    return this.http.put<SessionCalendar>(`${API_BASE_URL}/academic-years/${id}/terms/${term}`, body, { withCredentials: true });
+  }
+  removeTerm(id: number, term: 'odd' | 'even') {
+    return this.http.delete<SessionCalendar>(`${API_BASE_URL}/academic-years/${id}/terms/${term}`, { withCredentials: true });
   }
 }
 

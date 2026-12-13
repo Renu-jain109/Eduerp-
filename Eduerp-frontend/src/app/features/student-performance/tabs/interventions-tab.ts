@@ -1,3 +1,4 @@
+import { CanDirective } from '../../../shared/can.directive';
 import { Component, DestroyRef, ElementRef, ViewChild, effect, inject, input, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, ValidationErrors, Validators, AbstractControl } from '@angular/forms';
 import { Subscription } from 'rxjs';
@@ -18,7 +19,7 @@ const futureOrToday = (c: AbstractControl): ValidationErrors | null => {
 
 @Component({
   selector: 'app-interventions-tab',
-  imports: [FormsModule, ReactiveFormsModule, StudentPicker],
+  imports: [FormsModule, ReactiveFormsModule, StudentPicker, CanDirective],
   templateUrl: './interventions-tab.html',
   styleUrl: './perf-shared.css',
 })

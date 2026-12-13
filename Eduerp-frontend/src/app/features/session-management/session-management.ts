@@ -1,5 +1,7 @@
+import { CanDirective } from '../../shared/can.directive';
 import { Component, DestroyRef, ElementRef, ViewChild, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { Observable, Subscription } from 'rxjs';
 import { AcademicYearService } from '../../core/services/academic-year.service';
 import {
@@ -9,7 +11,7 @@ import {
 type Action = 'set-current' | 'close' | 'restore';
 
 @Component({
-  imports: [FormsModule, ReactiveFormsModule],
+  imports: [CanDirective, FormsModule, ReactiveFormsModule, RouterLink],
   selector: 'app-session-management',
   styleUrl: './session-management.css',
   templateUrl: './session-management.html',
@@ -53,6 +55,17 @@ export class SessionManagement {
   readonly calendar = signal<SessionCalendar['data'] | null>(null);
   readonly calendarLoading = signal(false);
   readonly calendarError = signal('');
+
+  // calendar editing (terms and weekly working-day policy)
+  readonly weekdays = [{ id: 'mon', label: 'Mon' }, { id: 'tue', label: 'Tue' }, { id: 'wed', label: 'Wed' }, { id: 'thu', label: 'Thu' }, { id: 'fri', label: 'Fri' }, { id: 'sat', label: 'Sat' }, { id: 'sun', label: 'Sun' }];
+  readonly termIds: ('odd' | 'even')[] = ['odd', 'even'];
+  readonly termDraft = signal<Record<'odd' | 'even', { start: string; end: string }>>({ odd: { start: '', end: '' }, even: { start: '', end: '' } });
+  readonly offDraft = signal<string[]>([]);
+  descDraft = '';
+  readonly calBusy = signal('');
+  readonly calNotice = signal('');
+  readonly calFail = signal('');
+  readonly removing = signal<'odd' | 'even' | null>(null);
 
   readonly pending = signal<{ row: SessionRow; action: Action } | null>(null);
   readonly acting = signal(false);
@@ -167,13 +180,85 @@ export class SessionManagement {
   /* ---------------------------------------------------------------------- view */
   openView(row: SessionRow): void {
     this.viewing.set(row); this.calendar.set(null); this.calendarError.set(''); this.calendarLoading.set(true);
+    this.calNotice.set(''); this.calFail.set(''); this.removing.set(null);
     this.viewDialog?.nativeElement.showModal();
     this.api.calendar(row.id).subscribe({
-      next: (r) => { this.calendar.set(r.data); this.calendarLoading.set(false); },
+      next: (r) => { this.calendar.set(r.data); this.syncDrafts(r.data); this.calendarLoading.set(false); },
       error: (e) => { this.calendarError.set(this.message(e, 'Could not load the calendar.')); this.calendarLoading.set(false); },
     });
   }
   closeView(): void { this.viewDialog?.nativeElement.close(); }
+
+  /* ---------------------------------------------------------- calendar editing */
+  private syncDrafts(c: SessionCalendar['data']): void {
+    const pick = (t: 'odd' | 'even') => { const x = c.terms.find((m) => m.term === t); return { start: x?.start_date ?? '', end: x?.end_date ?? '' }; };
+    this.termDraft.set({ odd: pick('odd'), even: pick('even') });
+    this.offDraft.set([...c.weekly_off]);
+    this.descDraft = c.description ?? '';
+  }
+  canEditCalendar(): boolean { return !!this.calendar()?.available && this.viewing()?.status === 'active'; }
+  setTermDate(term: 'odd' | 'even', field: 'start' | 'end', value: string): void {
+    this.termDraft.update((d) => ({ ...d, [term]: { ...d[term], [field]: value } }));
+  }
+  /** Same rules as the server, so the problem shows before the request is sent. */
+  termProblem(term: 'odd' | 'even'): string {
+    const d = this.termDraft()[term], v = this.viewing();
+    if (!d.start || !d.end || !v) return '';
+    if (d.end <= d.start) return 'The end date must be after the start date.';
+    if (d.start < v.startDate || d.end > v.endDate) return `Dates must stay inside the academic year (${this.day(v.startDate)} to ${this.day(v.endDate)}).`;
+    const other = this.calendar()?.terms.find((m) => m.term !== term);
+    if (other && d.start <= other.end_date && d.end >= other.start_date) return `These dates overlap the ${other.term} term (${this.day(other.start_date)} to ${this.day(other.end_date)}).`;
+    return '';
+  }
+  termSaved(term: 'odd' | 'even') { return this.calendar()?.terms.find((m) => m.term === term) ?? null; }
+  termDirty(term: 'odd' | 'even'): boolean {
+    const d = this.termDraft()[term], s = this.termSaved(term);
+    return !!d.start && !!d.end && (!s || s.start_date !== d.start || s.end_date !== d.end);
+  }
+  private afterCalendar(r: SessionCalendar, notice: string): void {
+    this.calendar.set(r.data); this.syncDrafts(r.data);
+    this.calBusy.set(''); this.calNotice.set(notice); this.calFail.set(''); this.removing.set(null);
+    this.load(this.data()?.pagination.page ?? 1);
+  }
+  private calError(e: unknown): void { this.calBusy.set(''); this.calNotice.set(''); this.calFail.set(this.message(e, 'Could not save the calendar.')); }
+
+  saveTerm(term: 'odd' | 'even'): void {
+    const v = this.viewing(), d = this.termDraft()[term];
+    const problem = this.termProblem(term);
+    if (!v || this.calBusy()) return;
+    if (!d.start || !d.end) { this.calFail.set('Choose both term dates.'); return; }
+    if (problem) { this.calFail.set(problem); return; }
+    this.calBusy.set(term); this.calFail.set(''); this.calNotice.set('');
+    this.api.saveTerm(v.id, term, { start_date: d.start, end_date: d.end }).subscribe({
+      next: (r) => this.afterCalendar(r, `${term === 'odd' ? 'Odd' : 'Even'} term saved.`), error: (e) => this.calError(e),
+    });
+  }
+  askRemove(term: 'odd' | 'even'): void { this.removing.set(term); this.calFail.set(''); this.calNotice.set(''); }
+  removeTerm(): void {
+    const v = this.viewing(), term = this.removing();
+    if (!v || !term || this.calBusy()) return;
+    this.calBusy.set(`remove-${term}`);
+    this.api.removeTerm(v.id, term).subscribe({
+      next: (r) => this.afterCalendar(r, `${term === 'odd' ? 'Odd' : 'Even'} term removed.`), error: (e) => this.calError(e),
+    });
+  }
+  toggleOff(day: string): void { this.offDraft.update((l) => (l.includes(day) ? l.filter((d) => d !== day) : [...l, day])); }
+  policyDirty(): boolean {
+    const c = this.calendar();
+    if (!c) return false;
+    const same = c.weekly_off.length === this.offDraft().length && c.weekly_off.every((d) => this.offDraft().includes(d));
+    return !c.configured || !same || (c.description ?? '') !== this.descDraft.trim();
+  }
+  saveCalendar(): void {
+    const v = this.viewing();
+    if (!v || this.calBusy()) return;
+    if (this.offDraft().length >= 7) { this.calFail.set('At least one weekday must be a working day.'); return; }
+    if (this.descDraft.length > 500) { this.calFail.set('The description can have up to 500 characters.'); return; }
+    this.calBusy.set('policy'); this.calFail.set(''); this.calNotice.set('');
+    this.api.saveCalendar(v.id, { weekly_off: this.offDraft(), description: this.descDraft.trim() || null }).subscribe({
+      next: (r) => this.afterCalendar(r, 'Working-day settings saved.'), error: (e) => this.calError(e),
+    });
+  }
 
   /* ------------------------------------------------------------ lifecycle actions */
   actionFor(row: SessionRow): { action: Action; label: string } | null {

@@ -36,7 +36,7 @@
     <div class="actions">
       <button type="submit" class="primary">Search</button>
       <button type="button" class="secondary" (click)="clear()">Clear Filters</button>
-      <button type="button" class="primary" (click)="openCreate()" [disabled]="blocked()">Add Intervention</button>
+      <button *appCan="'student_performance:create'" type="button" class="primary" (click)="openCreate()" [disabled]="blocked()">Add Intervention</button>
     </div>
   </form>
   @if (filterStudent(); as s) { <p class="muted">Showing records for <strong>{{ s.name }}</strong> ({{ s.code }}). Use Clear Filters to see all.</p> }
@@ -65,7 +65,7 @@
               <td>{{ r.followUpDate ? r.followUpDate.slice(0, 10) : '-' }}</td>
               <td>{{ r.updatedAt.slice(0, 10) }}</td>
               <td>
-                <button type="button" class="link-btn" (click)="openEdit(r)" [attr.aria-label]="'Edit intervention for ' + r.studentName">Edit</button>
+                <button *appCan="'student_performance:edit'" type="button" class="link-btn" (click)="openEdit(r)" [attr.aria-label]="'Edit intervention for ' + r.studentName">Edit</button>
                 <button type="button" class="link-btn" (click)="openHistory(r)" [attr.aria-label]="'View history for ' + r.studentName">History</button>
               </td>
             </tr>

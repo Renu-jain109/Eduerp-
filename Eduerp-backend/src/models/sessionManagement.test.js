@@ -18,7 +18,11 @@ const test = (name, fn) => tests.push({ name, fn });
 function dbWith({ terms }) {
   calls.length = 0;
   handler = (sql) => {
-    if (sql.includes('information_schema')) return [[{ n: terms ? 1 : 0 }]];
+    if (sql.includes('information_schema')) {
+      return [terms ? [{ t: 'academic_year_calendars', c: 'weekly_off' }, { t: 'academic_year_milestones', c: 'term' }, { t: 'academic_year_milestones', c: 'updated_by' }, { t: 'academic_calendar_events', c: 'is_holiday' }] : []];
+    }
+    if (sql.includes('FROM academic_years WHERE id = ?')) return [[{ id: 1, name: '2025-2026', status: 'active', is_current: 1, start_date: '2025-04-01', end_date: '2026-03-31' }]];
+    if (sql.includes('FROM academic_year_calendars WHERE academic_year_id')) return [[{ description: null, weekly_off: 'sun' }]];
     if (sql.includes('SUM(status')) return [[{ archived: '5', total: '12' }]];
     if (sql.includes('COUNT(*) total')) return [[{ total: 12 }]];
     if (sql.includes('FROM academic_years y') && sql.includes('LIMIT ? OFFSET ?')) {
@@ -27,7 +31,7 @@ function dbWith({ terms }) {
     if (sql.includes('is_current = 1 AND status')) return [[{ id: 1, name: '2025-2026', startDate: '2025-04-01', endDate: '2026-03-31' }]];
     if (sql.includes('SUM(status')) return [[{ archived: '5', total: '12' }]];
     if (sql.includes('FROM academic_year_milestones WHERE academic_year_id')) {
-      return [[{ term: 'odd', startDate: '2025-04-01', endDate: '2025-09-30', isRunning: 1 }, { term: 'even', startDate: '2025-10-01', endDate: '2026-03-31', isRunning: 0 }]];
+      return [[{ term: 'odd', startDate: '2025-04-01', endDate: '2025-09-30', start_date: '2025-04-01', end_date: '2025-09-30', isRunning: 1 }, { term: 'even', startDate: '2025-10-01', endDate: '2026-03-31', start_date: '2025-10-01', end_date: '2026-03-31', isRunning: 0 }]];
     }
     if (sql.includes('SELECT title, date, days, kind')) {
       return [[
@@ -51,6 +55,10 @@ test('overview returns derived data and counts events within 60 days only', asyn
   assert.equal(r.stats.archived, 5);
   assert.deepEqual(r.stats.activeTerms, { running: 1, total: 2 });
   assert.equal(r.termBreakdown[1].label, 'Even term');
+  assert.equal(r.stats.currentCalendar.configured, true, 'weekly off row found');
+  assert.ok(r.stats.currentCalendar.workingDays > 0 && r.stats.currentCalendar.workingDays < r.stats.currentCalendar.totalDays, 'working days exclude Sundays');
+  assert.ok(Number.isInteger(r.termBreakdown[0].workingDays), 'each term carries its own working days');
+  assert.equal(r.meta.calendarSetup, 'ready');
   assert.equal(r.highlights[0].date, '2026-01-10');
   assert.ok(!('sortDate' in r.timeline[0]));
 });
@@ -62,6 +70,8 @@ test('without the milestones table terms are null and nothing is invented', asyn
   assert.equal(r.data[0].terms, null);
   assert.equal(r.stats.activeTerms, null);
   assert.deepEqual(r.termBreakdown, []);
+  assert.equal(r.stats.currentCalendar, null);
+  assert.equal(r.meta.calendarSetup, 'missing');
   assert.ok(!calls.some((c) => c.sql.includes("mt.term = ?")), 'term filter is ignored when unsupported');
 });
 
