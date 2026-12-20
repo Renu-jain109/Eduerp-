@@ -30,10 +30,26 @@ describe('Notifications', () => {
     component = fixture.componentInstance;
   });
 
-  afterEach(() => http.verify());
+  // Verify first, then always reset the module so one failing test cannot leave an instantiated TestBed for the next one.
+  afterEach(() => {
+    try { http.verify(); } finally { TestBed.resetTestingModule(); }
+  });
+
+  const prefs = (over: Partial<Record<string, boolean>> = {}) => ({
+    success: true,
+    data: { email_notifications: true, in_app_notifications: true, notice_alerts: true, academic_alerts: true, persisted: true, ...over },
+  });
+
+  /** The page requests the feed and the saved preferences when it is created; both must be answered. */
+  function flushPrefs(body: object = prefs()) {
+    const req = http.expectOne(r => r.method === 'GET' && r.url.endsWith('/notifications/preferences'));
+    expect(req.request.withCredentials).toBe(true);
+    req.flush(body);
+  }
 
   function flushFeed(body = feed()) {
-    http.expectOne(r => r.url.endsWith('/notifications')).flush(body);
+    http.expectOne(r => r.method === 'GET' && r.url.endsWith('/notifications')).flush(body);
+    flushPrefs();
   }
 
   it('loads notifications and computes read counts from the live API', async () => {
@@ -97,6 +113,41 @@ describe('Notifications', () => {
     expect(request.request.params.get('category')).toBeNull();
     expect(request.request.params.get('unread')).toBeNull();
     request.flush(feed());
+  });
+
+  it('shows the saved notification preferences from the API', async () => {
+    fixture.autoDetectChanges();
+    http.expectOne(r => r.method === 'GET' && r.url.endsWith('/notifications')).flush(feed());
+    flushPrefs(prefs({ email_notifications: false, academic_alerts: false }));
+    await fixture.whenStable();
+    expect(component.preferences()).toMatchObject({ email_notifications: false, in_app_notifications: true, notice_alerts: true, academic_alerts: false });
+  });
+
+  it('keeps the default preferences when the preferences API is unavailable', async () => {
+    fixture.autoDetectChanges();
+    http.expectOne(r => r.method === 'GET' && r.url.endsWith('/notifications')).flush(feed());
+    http.expectOne(r => r.method === 'GET' && r.url.endsWith('/notifications/preferences')).flush({ message: 'down' }, { status: 503, statusText: 'Unavailable' });
+    await fixture.whenStable();
+    expect(component.preferences()).toEqual({ email_notifications: true, in_app_notifications: true, notice_alerts: true, academic_alerts: true });
+    expect(component.items().length).toBe(2);
+  });
+
+  it('saves changed preferences and reports a failed save', async () => {
+    fixture.autoDetectChanges();
+    flushFeed();
+    await fixture.whenStable();
+    component.togglePreference('notice_alerts');
+    component.savePreferences();
+    const put = http.expectOne(r => r.method === 'PUT' && r.url.endsWith('/notifications/preferences'));
+    expect(put.request.body).toEqual({ email_notifications: true, in_app_notifications: true, notice_alerts: false, academic_alerts: true });
+    expect(put.request.withCredentials).toBe(true);
+    put.flush(prefs({ notice_alerts: false }));
+    expect(component.prefsSaving()).toBe(false);
+    expect(component.preferences().notice_alerts).toBe(false);
+
+    component.savePreferences();
+    http.expectOne(r => r.method === 'PUT').flush({ message: 'Unable to save preferences.' }, { status: 500, statusText: 'Server Error' });
+    expect(component.prefsError()).toBe('Unable to save preferences.');
   });
 
   it('exposes only whitelisted navigation paths', async () => {

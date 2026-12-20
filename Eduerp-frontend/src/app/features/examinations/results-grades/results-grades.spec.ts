@@ -66,12 +66,22 @@ describe('ResultsGrades (admin)', () => {
   });
 
   it('sends report filters and pagination', () => {
+    const empty = (page: number) => ({ success: true, data: { summary: { total: 0, published: 0, pending: 0, backlogs: 0, average_sgpa: null }, rows: [], page, limit: 20 } });
+    // Page 1 applies the filters. The backend route accepts academicYearId and status as optional query parameters.
     component.reportYear = '36'; component.reportStatus = 'published';
+    component.loadAdminReport(1);
+    const first = http.expectOne(r => r.url.endsWith('/results/admin-report'));
+    expect(first.request.params.get('academicYearId')).toBe('36');
+    expect(first.request.params.get('status')).toBe('published');
+    expect(first.request.params.get('page')).toBe('1');
+    first.flush(empty(1));
+    // Paging keeps the filters that were applied, even if the form was edited after that without pressing Search.
+    component.reportYear = '99'; component.reportStatus = 'pending';
     component.loadAdminReport(2);
     const request = http.expectOne(r => r.url.endsWith('/results/admin-report'));
     expect(request.request.params.get('academicYearId')).toBe('36');
     expect(request.request.params.get('status')).toBe('published');
     expect(request.request.params.get('page')).toBe('2');
-    request.flush({ success: true, data: { summary: { total: 0, published: 0, pending: 0, backlogs: 0, average_sgpa: null }, rows: [], page: 2, limit: 20 } });
+    request.flush(empty(2));
   });
 });

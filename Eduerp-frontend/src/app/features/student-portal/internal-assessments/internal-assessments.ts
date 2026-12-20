@@ -31,7 +31,7 @@ export class InternalAssessments {
   readonly tab = signal<'overview' | 'subjects' | 'schedule' | 'feedback'>('overview');
   readonly search = signal('');
   readonly selectedKey = signal('');
-  readonly bannerSrc = signal('images/student-images/internal-assessment-hero-banner.png');
+  readonly bannerSrc = signal('images/student-images/internal-assessments-hero-banner.png');
 
   readonly cards = computed(() => {
     const q = this.search().trim().toLowerCase();

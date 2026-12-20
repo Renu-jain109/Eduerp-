@@ -1,6 +1,6 @@
-﻿<div class="my-subjects-page">
-  @if (state().loading) {
-  <div class="loading-container">
+<div class="my-subjects-page">
+  @if (state().loading && !state().subjects.length) {
+  <div class="loading-container" role="status">
     <div class="spinner"></div>
     <p>Loading your enrolled subjects...</p>
   </div>
@@ -16,7 +16,7 @@
   <div class="subjects-content">
     <!-- Hero -->
     <section class="editorial-hero subjects-hero" aria-labelledby="subjects-title">
-      <img class="hero-art" src="images/student-images/my-subject-hero-banner.png" alt="" aria-hidden="true">
+      <img class="hero-art" src="images/student-images/my-subjects-hero-banner.png" alt="" aria-hidden="true">
       <div class="editorial-hero-copy subjects-hero-content">
         <span class="editorial-eyebrow">My Academics</span>
         <h1 id="subjects-title">My Subjects</h1>
@@ -34,22 +34,30 @@
     <section class="summary-cards" aria-label="Subject summary">
       <article class="kpi">
         <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6c-1.6-1.2-4-1.8-8-1.8v13c4 0 6.4.6 8 1.8 1.6-1.2 4-1.8 8-1.8v-13c-4 0-6.4.6-8 1.8z"/><path d="M12 6v13"/></svg></span>
-        <div class="kpi-copy"><strong>{{ filteredSubjects().length }}</strong><span>Enrolled Subjects</span></div>
+        <div class="kpi-copy"><strong>{{ filteredSubjects().length }}</strong><span>Enrolled Subjects</span>@if (isFiltered()) { <small class="kpi-scope">of {{ state().subjects.length }} this term</small> } @else { <small class="kpi-scope">this term</small> }</div>
         <img class="kpi-art" src="images/student-images/kpi/results-grades-card-bg.svg" alt="" aria-hidden="true">
       </article>
       <article class="kpi">
         <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 16.8 9 5 9-5"/></svg></span>
-        <div class="kpi-copy"><strong>{{ totalCredits() | number:'1.0-1' }}</strong><span>Semester Credits</span></div>
+        <div class="kpi-copy"><strong>{{ shownCredits() | number:'1.0-1' }}</strong><span>{{ isFiltered() ? 'Credits Shown' : 'Semester Credits' }}</span><small class="kpi-scope">{{ isFiltered() ? 'of ' + (state().totalCredits | number:'1.0-1') + ' this term' : 'enrolled subjects' }}</small></div>
         <img class="kpi-art" src="images/student-images/kpi/layers-card-bg.svg" alt="" aria-hidden="true">
       </article>
       <article class="kpi">
         <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></svg></span>
-        <div class="kpi-copy"><strong>{{ classesThisWeek() !== null ? classesThisWeek() : '—' }}</strong><span>Classes This Week</span></div>
+        <div class="kpi-copy">
+          @switch (scheduleState()) {
+            @case ('ready') { <strong>{{ classesThisWeek() }}</strong><span>Classes This Week</span><small class="kpi-scope">all your subjects</small> }
+            @case ('unpublished') { <strong class="kpi-text">Not published</strong><span>Classes This Week</span><small class="kpi-scope">schedule not published yet</small> }
+            @case ('empty') { <strong class="kpi-text">None set</strong><span>Classes This Week</span><small class="kpi-scope">no schedule entered yet</small> }
+            @case ('past-term') { <strong class="kpi-text">-</strong><span>Classes This Week</span><small class="kpi-scope">current term only</small> }
+            @default { <strong class="kpi-text">Unavailable</strong><span>Classes This Week</span><small class="kpi-scope">could not load</small> }
+          }
+        </div>
         <img class="kpi-art" src="images/student-images/kpi/attendance-card-bg.svg" alt="" aria-hidden="true">
       </article>
       <article class="kpi">
         <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 20v-6M12 20V6M18 20v-10"/></svg></span>
-        <div class="kpi-copy"><strong>—</strong><span>Learning Progress</span></div>
+        <div class="kpi-copy"><strong class="kpi-text">Not tracked</strong><span>Learning Progress</span><small class="kpi-scope">no progress source yet</small></div>
         <img class="kpi-art" src="images/student-images/kpi/cgpa-card-bg.svg" alt="" aria-hidden="true">
       </article>
     </section>
@@ -71,23 +79,27 @@
       <div class="filters-bar">
         <div class="filter-group">
           <label for="yearFilter">Academic Year</label>
-          <select id="yearFilter" disabled><option>{{ state().academicYearName || 'Current Year' }}</option></select>
+          <select id="yearFilter" [disabled]="years().length < 2" [title]="years().length < 2 ? 'Your enrollment has only this academic year' : 'Choose an academic year of your enrollment'" (change)="onYearChange($event)">
+            @for (y of years(); track y.id) { <option [value]="y.id" [selected]="y.id === selectedYearId()">{{ y.name }}</option> }
+            @if (!years().length) { <option>{{ state().academicYearName || 'Current Year' }}</option> }
+          </select>
         </div>
         <div class="filter-group">
           <label for="semFilter">Semester</label>
-          <select id="semFilter" disabled><option>{{ state().semesterName || 'Current Semester' }}</option></select>
+          <select id="semFilter" [disabled]="semesters().length < 2" [title]="semesters().length < 2 ? 'Only one semester in this academic year' : 'Choose a semester'" (change)="onSemesterChange($event)">
+            @for (s of semesters(); track s.id) { <option [value]="s.id" [selected]="s.id === selectedSemesterId()">{{ s.name }}</option> }
+            @if (!semesters().length) { <option>{{ state().semesterName || 'Current Semester' }}</option> }
+          </select>
         </div>
         <div class="filter-group">
           <label for="subjectTypeFilter">Subject Type</label>
-          <select id="subjectTypeFilter" [value]="filterType()" (change)="onTypeChange($event)">
-            <option value="all">All Subjects</option>
-            <option value="theory">Theory</option>
-            <option value="practical">Practical / Lab</option>
-            <option value="theory_practical">Theory + Practical</option>
+          <select id="subjectTypeFilter" (change)="onTypeChange($event)">
+            <option value="all" [selected]="filterType() === 'all'">All Subjects</option>
+            @for (o of typeOptions(); track o.value) { <option [value]="o.value" [selected]="filterType() === o.value">{{ o.label }}</option> }
           </select>
         </div>
         <div class="filter-group search-group">
-          <label for="subjectSearch" class="sr-only">Search</label>
+          <label for="subjectSearch" class="sr-only">Search subjects</label>
           <span class="search-box">
             <span class="material-symbols-outlined" aria-hidden="true">search</span>
             <input id="subjectSearch" type="search" placeholder="Search subject, code or faculty..." [value]="searchQuery()" (input)="onSearch($event)" />
@@ -95,15 +107,20 @@
         </div>
         @if (activeTab() === 'list') {
         <div class="view-toggle" role="group" aria-label="View mode">
-          <button type="button" class="toggle-btn" [class.active]="viewMode() === 'card'" (click)="setViewMode('card')">
+          <button type="button" class="toggle-btn" [class.active]="viewMode() === 'card'" [attr.aria-pressed]="viewMode() === 'card'" (click)="setViewMode('card')">
             <span class="material-symbols-outlined" aria-hidden="true">grid_view</span>Grid View
           </button>
-          <button type="button" class="toggle-btn" [class.active]="viewMode() === 'list'" (click)="setViewMode('list')">
+          <button type="button" class="toggle-btn" [class.active]="viewMode() === 'list'" [attr.aria-pressed]="viewMode() === 'list'" (click)="setViewMode('list')">
             <span class="material-symbols-outlined" aria-hidden="true">view_list</span>List View
           </button>
         </div>
         }
       </div>
+      <p class="scope-note">
+        Showing the subjects of <strong>{{ state().semesterName || 'your current semester' }}</strong>, {{ state().academicYearName || 'current academic year' }}{{ state().isCurrentTerm ? '' : ' (past term)' }}.
+        The year and semester here come from your own enrollment. The year in the top bar shows the same year and cannot be changed by students.
+        @if (state().scope === 'live') { Credits and subject types come from the live programme list. }
+      </p>
     </section>
 
     <!-- Subjects -->
@@ -128,46 +145,55 @@
                 </svg>
               </span>
               <div class="subject-title-wrap">
-                <h3>{{ sub.name }}</h3>
-                <span class="subject-meta">{{ sub.code }} · {{ sub.is_elective ? 'Elective' : 'Core' }}</span>
+                <h3 [title]="sub.name">{{ sub.name }}</h3>
+                <span class="subject-meta"><span class="subject-code">{{ sub.code }}</span> &middot; {{ sub.is_elective ? 'Elective' : 'Core' }} &middot; {{ typeLabel(sub.subject_type) }}</span>
               </div>
               <span class="credits-pill">{{ sub.credits | number:'1.0-1' }} Credits</span>
             </div>
 
             <div class="card-mid">
               <div class="card-lines">
-                <span class="line"><span class="material-symbols-outlined" aria-hidden="true">person</span><strong>{{ sub.faculty_name || 'Faculty not assigned' }}</strong></span>
-                <span class="line"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Next class: {{ nextClassFor(sub) }}</span>
+                <span class="line"><span class="material-symbols-outlined" aria-hidden="true">person</span><strong [title]="sub.faculty_name || ''">{{ sub.faculty_name || 'Faculty not assigned' }}</strong></span>
+                <span class="line"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span><span><span class="line-label">Next class</span> {{ scheduleText(sub) }}</span></span>
+                @if (nextDeadline(sub); as d) {
+                <span class="line"><span class="material-symbols-outlined" aria-hidden="true">assignment_late</span><span><span class="line-label">Next deadline</span> {{ d.due }}{{ d.overdue ? ' (overdue)' : '' }}</span></span>
+                }
               </div>
               <div class="ring-wrap">
-                @if (attendanceFor(sub); as pct) {
-                <span class="ring" [class.low]="isLowAttendance(sub)" [style.--p]="pct"><span>{{ pct }}%</span></span>
-                } @else if (attendanceFor(sub) === 0) {
-                <span class="ring low" style="--p: 0"><span>0%</span></span>
+                @if (att(sub); as a) {
+                  @if (a.pct === null) {
+                  <span class="ring none"><span>-</span></span>
+                  <small>No records yet</small>
+                  } @else {
+                  <span class="ring" [class.low]="isLowAttendance(sub)" [style.--p]="a.pct"><span>{{ a.pct }}%</span></span>
+                  <small class="att-copy">
+                    <span>Attendance</span>
+                    <span>{{ a.attended }} of {{ a.total }} {{ a.total === 1 ? 'class' : 'classes' }} attended</span>
+                    @if (isLowAttendance(sub)) { <span class="att-flag"><span class="material-symbols-outlined" aria-hidden="true">warning</span>Below {{ minimumAttendance() }}%</span> }
+                  </small>
+                  }
+                } @else if (att(sub) === null) {
+                  <span class="ring none"><span>-</span></span>
+                  <small>Attendance unavailable</small>
                 } @else {
-                <span class="ring none"><span>—</span></span>
+                  <span class="ring none"><span>-</span></span>
+                  <small>No records yet</small>
                 }
-                <small>Attendance</small>
               </div>
-            </div>
-
-            <div class="progress-strip">
-              <span class="material-symbols-outlined" aria-hidden="true">show_chart</span>
-              Learning progress: Not available
             </div>
 
             <div class="card-actions">
-              <button type="button" class="action-chip" (click)="openDetails(sub)">
+              <button type="button" class="action-chip" (click)="openSyllabus(sub)" [attr.title]="sub.has_syllabus ? 'Open the published syllabus' : 'Syllabus not published yet'">
                 <span class="material-symbols-outlined" aria-hidden="true">description</span>Syllabus
               </button>
-              <button type="button" class="action-chip" (click)="navigateTo('/student/study-materials')">
-                <span class="material-symbols-outlined" aria-hidden="true">folder_open</span>Materials
+              <button type="button" class="action-chip" (click)="openMaterials(sub)" [attr.aria-label]="'Study materials for ' + sub.name + (materialCount(sub) !== null ? ', ' + materialCount(sub) + ' available' : '')">
+                <span class="material-symbols-outlined" aria-hidden="true">folder_open</span>Materials@if (materialCount(sub) !== null) { <span class="chip-count">{{ materialCount(sub) }}</span> }
               </button>
-              <button type="button" class="action-chip" (click)="navigateTo('/student/assignments')">
-                <span class="material-symbols-outlined" aria-hidden="true">assignment</span>Assignments
+              <button type="button" class="action-chip" (click)="openAssignmentsPage(sub)" [attr.aria-label]="'Assignments for ' + sub.name + (openAssignments(sub) !== null ? ', ' + openAssignments(sub) + ' open' : '')">
+                <span class="material-symbols-outlined" aria-hidden="true">assignment</span>Assignments@if (openAssignments(sub) !== null) { <span class="chip-count" [class.hot]="openAssignments(sub)! > 0">{{ openAssignments(sub) }}</span> }
               </button>
-              <button type="button" class="detail-arrow" aria-label="View subject details" (click)="openDetails(sub)">
-                <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+              <button type="button" class="detail-arrow" title="View subject details" [attr.aria-label]="'View subject details: ' + sub.name" (click)="openDetails(sub)">
+                <span class="detail-label">View subject</span><span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
               </button>
             </div>
           </article>
@@ -176,11 +202,11 @@
         } @else {
         <section class="subjects-table-card">
           <div class="table-scroll">
-            <div class="subjects-table" role="table" aria-label="Enrolled subjects">
+            <div class="subjects-table subjects-table-7" role="table" aria-label="Enrolled subjects">
               <div class="trow thead" role="row">
                 <span role="columnheader">Subject</span><span role="columnheader">Credits</span><span role="columnheader">Faculty</span>
-                <span role="columnheader">Next Class</span><span role="columnheader">Attendance</span><span role="columnheader">Learning Progress</span>
-                <span role="columnheader">Resources</span><span></span>
+                <span role="columnheader">Next Class</span><span role="columnheader">Attendance</span>
+                <span role="columnheader">Resources</span><span role="columnheader"><span class="sr-only">View</span></span>
               </div>
               @for (sub of filteredSubjects(); track sub.id) {
               <div class="trow" role="row">
@@ -191,28 +217,28 @@
                       @else { <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/> }
                     </svg>
                   </span>
-                  <div><strong>{{ sub.name }}</strong><small>{{ sub.code }} • {{ sub.is_elective ? 'Elective' : 'Core' }}</small></div>
+                  <div><strong [title]="sub.name">{{ sub.name }}</strong><small>{{ sub.code }} &middot; {{ sub.is_elective ? 'Elective' : 'Core' }} &middot; {{ typeLabel(sub.subject_type) }}</small></div>
                 </div>
                 <div class="cell" role="cell"><span class="credits-pill">{{ sub.credits | number:'1.0-1' }} Credits</span></div>
-                <div class="cell" role="cell"><span class="material-symbols-outlined" aria-hidden="true">person</span>{{ sub.faculty_name || 'Not assigned' }}</div>
-                <div class="cell" role="cell"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>{{ nextClassFor(sub) }}</div>
-                <div class="cell" role="cell">
-                  @if (attendanceFor(sub); as pct) {
-                  <span class="ring small" [class.low]="isLowAttendance(sub)" [style.--p]="pct"><span>{{ pct }}%</span></span>
-                  } @else if (attendanceFor(sub) === 0) {
-                  <span class="ring small low" style="--p: 0"><span>0%</span></span>
-                  } @else {
-                  <span class="ring small none"><span>—</span></span>
-                  }
+                <div class="cell" role="cell"><span class="material-symbols-outlined" aria-hidden="true">person</span><span [title]="sub.faculty_name || ''">{{ sub.faculty_name || 'Not assigned' }}</span></div>
+                <div class="cell" role="cell"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>{{ scheduleText(sub) }}</div>
+                <div class="cell att-cell" role="cell">
+                  @if (att(sub); as a) {
+                    @if (a.pct === null) { <span class="ring small none"><span>-</span></span><small>No records yet</small> }
+                    @else {
+                    <span class="ring small" [class.low]="isLowAttendance(sub)" [style.--p]="a.pct"><span>{{ a.pct }}%</span></span>
+                    <small>{{ a.attended }} of {{ a.total }} attended@if (isLowAttendance(sub)) { <span class="att-flag">Below {{ minimumAttendance() }}%</span> }</small>
+                    }
+                  } @else if (att(sub) === null) { <span class="ring small none"><span>-</span></span><small>Unavailable</small> }
+                  @else { <span class="ring small none"><span>-</span></span><small>No records yet</small> }
                 </div>
-                <div class="cell" role="cell"><span class="dash-circle" aria-hidden="true">–</span>Unavailable</div>
                 <div class="cell resources" role="cell">
-                  <button type="button" class="action-chip" (click)="openDetails(sub)"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span>Syllabus</button>
-                  <button type="button" class="action-chip" (click)="navigateTo('/student/study-materials')"><span class="material-symbols-outlined" aria-hidden="true">layers</span>Materials</button>
-                  <button type="button" class="action-chip" (click)="navigateTo('/student/assignments')"><span class="material-symbols-outlined" aria-hidden="true">assignment</span>Assignments</button>
+                  <button type="button" class="action-chip" (click)="openSyllabus(sub)" [attr.title]="sub.has_syllabus ? 'Open the published syllabus' : 'Syllabus not published yet'"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span>Syllabus</button>
+                  <button type="button" class="action-chip" (click)="openMaterials(sub)" [attr.aria-label]="'Study materials for ' + sub.name"><span class="material-symbols-outlined" aria-hidden="true">layers</span>Materials@if (materialCount(sub) !== null) { <span class="chip-count">{{ materialCount(sub) }}</span> }</button>
+                  <button type="button" class="action-chip" (click)="openAssignmentsPage(sub)" [attr.aria-label]="'Assignments for ' + sub.name"><span class="material-symbols-outlined" aria-hidden="true">assignment</span>Assignments@if (openAssignments(sub) !== null) { <span class="chip-count" [class.hot]="openAssignments(sub)! > 0">{{ openAssignments(sub) }}</span> }</button>
                 </div>
                 <div class="cell" role="cell">
-                  <button type="button" class="row-arrow" aria-label="View subject details" (click)="openDetails(sub)"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+                  <button type="button" class="row-arrow" title="View subject details" [attr.aria-label]="'View subject details: ' + sub.name" (click)="openDetails(sub)"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
                 </div>
               </div>
               }
@@ -221,11 +247,18 @@
           <p class="table-foot">Showing {{ filteredSubjects().length }} {{ filteredSubjects().length === 1 ? 'subject' : 'subjects' }}</p>
         </section>
         }
-      } @else {
+      } @else if (state().subjects.length === 0 && !state().error) {
       <div class="empty-state">
         <span class="material-symbols-outlined" aria-hidden="true">library_books</span>
-        <h3>No Subjects Found</h3>
-        <p>No enrolled subjects match your current search or filter criteria.</p>
+        <h3>No subjects for this term</h3>
+        <p>No subjects have been set up for {{ state().semesterName || 'this semester' }} yet. Please check again later or contact your department.</p>
+      </div>
+      } @else if (state().subjects.length > 0) {
+      <div class="empty-state">
+        <span class="material-symbols-outlined" aria-hidden="true">search_off</span>
+        <h3>No subjects match</h3>
+        <p>None of your {{ state().subjects.length }} subjects match the search or filter.</p>
+        <button type="button" class="action-chip" (click)="clearFilters()">Clear search and filters</button>
       </div>
       }
     }
@@ -241,7 +274,7 @@
             <button type="button" class="syllabus-item" [class.active]="syllabusSubject()?.id === sub.id"
               [attr.aria-current]="syllabusSubject()?.id === sub.id ? 'true' : null" (click)="selectSyllabus(sub.id)">
               <span class="mini-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6c-1.6-1.2-4-1.8-8-1.8v13c4 0 6.4.6 8 1.8 1.6-1.2 4-1.8 8-1.8v-13c-4 0-6.4.6-8 1.8z"/><path d="M12 6v13"/></svg></span>
-              <span class="si-copy"><strong>{{ sub.name }}</strong><small>{{ sub.code }}</small></span>
+              <span class="si-copy"><strong>{{ sub.name }}</strong><small>{{ sub.code }}{{ sub.has_syllabus ? '' : ' · not published' }}</small></span>
               <span class="material-symbols-outlined chev" aria-hidden="true">chevron_right</span>
             </button>
           </li>
@@ -266,21 +299,26 @@
             </p>
           </div>
         </header>
+        @if (syllabusUnits(sub).length) {
+        <ol class="syl-units">
+          @for (u of syllabusUnits(sub); track $index) { <li>{{ u }}</li> }
+        </ol>
+        } @else {
         <div class="sd-banner">
           <span class="material-symbols-outlined" aria-hidden="true">info</span>
           <strong>Syllabus not published</strong>
-          <button type="button" class="download-btn" disabled><span class="material-symbols-outlined" aria-hidden="true">download</span>Download Syllabus</button>
         </div>
         <div class="sd-empty">
           <img src="images/student-images/dashboard/syllabus-empty-illustration.svg" alt="" aria-hidden="true">
           <h3>No published syllabus for this subject yet.</h3>
-          <p>The syllabus for {{ sub.name }} is not available at the moment.</p>
+          <p>{{ state().scope === 'live' ? 'This term is not linked to a published curriculum, so no syllabus is available.' : 'The curriculum for this term has no syllabus for ' + sub.name + '.' }} Study materials shared by your faculty may still help.</p>
           <div class="sd-links">
-            <button type="button" (click)="navigateTo('/student/study-materials')"><span class="material-symbols-outlined" aria-hidden="true">layers</span>Study Materials →</button>
+            <button type="button" (click)="openMaterials(sub)"><span class="material-symbols-outlined" aria-hidden="true">layers</span>Study Materials </button>
             <span class="vsep" aria-hidden="true"></span>
-            <button type="button" (click)="navigateTo('/student/assignments')"><span class="material-symbols-outlined" aria-hidden="true">assignment</span>Assignments →</button>
+            <button type="button" (click)="openAssignmentsPage(sub)"><span class="material-symbols-outlined" aria-hidden="true">assignment</span>Assignments </button>
           </div>
         </div>
+        }
         } @else {
         <div class="empty-state"><p>No subjects available for syllabus view.</p></div>
         }
@@ -289,60 +327,22 @@
     }
 
     @if (activeTab() === 'progress') {
-    <section class="progress-top">
-      <article class="stat-card">
-        <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 16.8 9 5 9-5"/></svg></span>
-        <div><span>Subjects tracked</span><strong>{{ filteredSubjects().length }}</strong></div>
-      </article>
-      <article class="stat-card">
-        <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg></span>
-        <div><span>Topics completed</span><strong>—</strong></div>
-      </article>
-      <article class="stat-card">
-        <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 20v-6M12 20V6M18 20v-10"/></svg></span>
-        <div><span>Overall completion</span><strong>—</strong></div>
-      </article>
-      <div class="info-banner"><span class="material-symbols-outlined" aria-hidden="true">info</span>Learning progress is not available yet.</div>
-    </section>
-
-    <section class="progress-layout">
-      <article class="panel-card">
-        <h2 class="pl-title">Subject-wise learning progress</h2>
-        @if (filteredSubjects().length > 0) {
-        <div class="table-scroll">
-          <div class="progress-table" role="table" aria-label="Subject-wise learning progress">
-            <div class="prow phead" role="row">
-              <span>Subject</span><span>Faculty</span><span>Topics completed</span><span>Learning progress</span><span>Status</span><span>Action</span>
-            </div>
-            @for (sub of filteredSubjects(); track sub.id) {
-            <div class="prow" role="row">
-              <span class="pcell subj"><span class="mini-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6c-1.6-1.2-4-1.8-8-1.8v13c4 0 6.4.6 8 1.8 1.6-1.2 4-1.8 8-1.8v-13c-4 0-6.4.6-8 1.8z"/><path d="M12 6v13"/></svg></span><strong>{{ sub.name }}</strong></span>
-              <span class="pcell">{{ sub.faculty_name || 'Not assigned' }}</span>
-              <span class="pcell center">—</span>
-              <span class="pcell"><span class="bar" aria-hidden="true"></span><span class="dash">—</span></span>
-              <span class="pcell"><span class="na-pill">Not available</span></span>
-              <span class="pcell"><button type="button" class="open-link" (click)="openDetails(sub)">Open subject →</button></span>
-            </div>
-            }
-          </div>
-        </div>
-        } @else {
-        <div class="empty-state"><p>No subjects match your filters.</p></div>
-        }
-      </article>
-      <aside class="panel-card how-card">
-        <h2>How progress is tracked</h2>
-        <img src="images/student-images/dashboard/progress-tracking-illustration.svg" alt="" aria-hidden="true">
-        <p>Progress appears when learning activity is recorded.</p>
-        <button type="button" class="open-link big" (click)="navigateTo('/student/study-materials')"><span class="material-symbols-outlined" aria-hidden="true">layers</span>Study Materials →</button>
-      </aside>
+    <section class="panel-card progress-empty">
+      <span class="material-symbols-outlined" aria-hidden="true">insights</span>
+      <h2>Learning progress is not tracked yet</h2>
+      <p>No topic-completion record is shared with students at the moment, so no percentage is shown. This does not mean 0% progress. For now, follow each subject through its attendance, study materials and assignments.</p>
+      <div class="progress-links">
+        <button type="button" class="action-chip" (click)="navigateTo('/student/my-attendance')"><span class="material-symbols-outlined" aria-hidden="true">fact_check</span>My Attendance</button>
+        <button type="button" class="action-chip" (click)="navigateTo('/student/study-materials')"><span class="material-symbols-outlined" aria-hidden="true">layers</span>Study Materials</button>
+        <button type="button" class="action-chip" (click)="navigateTo('/student/assignments')"><span class="material-symbols-outlined" aria-hidden="true">assignment</span>Assignments</button>
+      </div>
     </section>
     }
   </div>
 
   @if (selectedSubject(); as sub) {
   <div class="modal-backdrop" (click)="closeDetails()">
-    <div class="modal-card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+    <div class="modal-card" role="dialog" aria-modal="true" [attr.aria-label]="sub.name" (click)="$event.stopPropagation()" (keydown.escape)="closeDetails()">
       <div class="modal-head">
         <div>
           <span class="code-badge">{{ sub.code }}</span>
@@ -354,15 +354,26 @@
       </div>
       <div class="modal-body">
         <div class="detail-row"><span>Classification</span><strong>{{ sub.is_elective ? 'Elective' : 'Core' }}</strong></div>
-        <div class="detail-row"><span>Subject Type</span><strong>{{ sub.subject_type | titlecase }}</strong></div>
+        <div class="detail-row"><span>Subject Type</span><strong>{{ typeLabel(sub.subject_type) }}</strong></div>
         <div class="detail-row"><span>Credits</span><strong>{{ sub.credits | number:'1.0-1' }}</strong></div>
         <div class="detail-row"><span>Assigned Faculty</span><strong>{{ sub.faculty_name || 'Not assigned' }}</strong></div>
         @if (sub.section_name) { <div class="detail-row"><span>Section</span><strong>{{ sub.section_name }}</strong></div> }
         @if (sub.batch_name) { <div class="detail-row"><span>Batch</span><strong>{{ sub.batch_name }}</strong></div> }
+        <div class="detail-row"><span>Next class</span><strong>{{ scheduleText(sub) }}</strong></div>
+        <div class="detail-row"><span>Attendance</span><strong>
+          @if (att(sub); as a) {
+            @if (a.pct === null) { No records yet }
+            @else { {{ a.pct }}% ({{ a.attended }} of {{ a.total }} attended{{ a.excused ? ', ' + a.excused + ' excused' : '' }}){{ isLowAttendance(sub) ? ', below ' + minimumAttendance() + '%' : '' }} }
+          } @else if (att(sub) === null) { Unavailable } @else { No records yet }
+        </strong></div>
+        @if (nextDeadline(sub); as d) { <div class="detail-row"><span>Next deadline</span><strong>{{ d.title }}, {{ d.due }}{{ d.overdue ? ' (overdue)' : '' }}</strong></div> }
+        <div class="detail-row"><span>Syllabus</span><strong>{{ sub.has_syllabus ? 'Published' : 'Not published' }}</strong></div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="action-chip" (click)="navigateTo('/student/study-materials')">Study Materials</button>
-        <button type="button" class="action-chip" (click)="navigateTo('/student/assignments')">Assignments</button>
+        <button type="button" class="action-chip" (click)="openSyllabus(sub)">Syllabus</button>
+        <button type="button" class="action-chip" (click)="openMaterials(sub)">Study Materials@if (materialCount(sub) !== null) { ({{ materialCount(sub) }}) }</button>
+        <button type="button" class="action-chip" (click)="openAssignmentsPage(sub)">Assignments@if (openAssignments(sub) !== null) { ({{ openAssignments(sub) }} open) }</button>
+        <button type="button" class="action-chip" (click)="navigateTo('/student/my-attendance')">My Attendance</button>
       </div>
     </div>
   </div>

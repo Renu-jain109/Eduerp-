@@ -154,17 +154,81 @@
 }
 .program-hero-label { font-size: .72rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
 .program-hero-label .material-symbols-outlined { font-size: 17px; }
-.program-hero.student-hero h1 {
-  margin: 8px 0;
-  padding-bottom: 7px;
-  border-bottom: 1px solid #ffffff80;
-  font-family: inherit;
-  font-size: clamp(1.65rem, 3vw, 3rem);
-  font-weight: 780;
-}
 .program-hero .program-hero-description { margin: 0; color: white; font-size: clamp(.9rem, 1.35vw, 1.3rem); line-height: 1.2; }
 .program-hero-details { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; font-size: .75rem; }
 .program-hero-details span { max-width: 100%; overflow-wrap: anywhere; }
 @media (max-width: 720px) {
   .program-hero .hero-left { max-width: 100%; }
 }
+
+/* ---- My Program refinements ---- */
+.hero-art { filter: saturate(.88) brightness(.94); }
+.kpi-note { display: block; margin-top: 2px; color: var(--muted); font-size: .68rem; line-height: 1.3; }
+.kpi-value.muted, .program-description.muted { color: var(--muted); font-weight: 600; }
+.kpi-value.muted { font-size: .95rem; }
+.kpi-label { line-height: 1.25; }
+
+.config-note { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: #fff7e6; color: #7a4b00; font-size: .8rem; line-height: 1.4; }
+.config-note .material-symbols-outlined { flex: none; font-size: 18px; }
+.journey-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.journey-group { padding: 12px; border: 1px solid #efe8fa; border-radius: 14px; background: #fcfaff; min-width: 0; }
+.journey-group .year-label { display: inline-block; margin: 0 0 12px; font-size: .74rem; }
+.journey-nodes { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; position: relative; }
+.journey-nodes::before { display: none; }
+.journey-step { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; justify-items: start; gap: 2px 10px; text-align: left; }
+.journey-step .node { grid-row: 1 / span 2; align-self: start; }
+.journey-step strong { grid-column: 2; overflow-wrap: anywhere; }
+.journey-step .orig { grid-column: 2; grid-row: 2; color: var(--muted); font-size: .68rem; overflow-wrap: anywhere; }
+.journey-step .state { grid-column: 3; grid-row: 1; }
+.journey-step.upcoming .state { background: #f1ebfb; color: #4c1d95; }
+.journey-step.none .node { border-style: dashed; }
+.orig { color: var(--muted); font-weight: 500; }
+
+.program-description.clamped { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.read-more, .inline-link { padding: 0; border: 0; background: none; color: var(--purple); font: inherit; font-size: .8rem; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.read-more { margin: 4px 0 8px; }
+.scope-note { margin: 0 0 10px; color: var(--muted); font-size: .76rem; }
+.read-more:focus-visible, .inline-link:focus-visible, .doc-action:focus-visible, .sem-tab:focus-visible, .view-curriculum-btn:focus-visible { outline: 2px solid #8b50e5; outline-offset: 2px; }
+
+.outcomes-empty { display: grid; justify-items: center; gap: 6px; padding: 20px 16px; overflow: visible; text-align: center; }
+.outcomes-empty img { display: block; width: 90px; max-width: 100%; height: auto; margin: 0 0 4px; }
+.outcomes-empty strong, .outcomes-empty p { position: relative; margin: 0; line-height: 1.4; text-shadow: none; }
+.outcomes-empty strong { color: #17132c; font-size: .86rem; }
+
+.doc-action { cursor: pointer; }
+.doc-action:disabled { opacity: .6; cursor: progress; }
+.doc-na { color: var(--muted); font-size: .72rem; white-space: nowrap; }
+.doc-error { margin: 8px 0 0; color: #b91c1c; font-size: .78rem; }
+.doc-info small { overflow-wrap: anywhere; }
+@media (max-width: 720px) { .journey-groups { grid-template-columns: 1fr; } }
+
+/* ---- Regression fix: horizontal journey, compact KPI cards, no clipped text ---- */
+.journey-scroll { overflow-x: auto; padding-bottom: 4px; }
+.journey-track { min-width: calc(var(--cols, 1) * 110px); }
+.journey-track.compact { min-width: 0; max-width: calc(var(--cols, 1) * 200px + 40px); margin-inline: auto; }
+.journey-years, .journey-nodes { display: grid; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); gap: 0; }
+.journey-years { margin-bottom: 10px; }
+.journey-years .year-label { justify-self: center; margin: 0; padding: 4px 14px; border-radius: 999px; background: #f1ebfb; color: #4c1d95; font-size: .74rem; font-weight: 700; line-height: 1.3; white-space: nowrap; }
+.journey-nodes { position: relative; margin: 0; padding: 0; list-style: none; }
+.journey-nodes::before { display: block; content: ''; position: absolute; left: calc(50% / var(--cols, 1)); right: calc(50% / var(--cols, 1)); top: 10px; height: 2px; background: linear-gradient(90deg, #7028d8, #c9b4f0); }
+.journey-step { display: grid; grid-template-columns: none; justify-items: center; align-content: start; gap: 4px; padding: 0 6px; text-align: center; position: relative; }
+.journey-step .node { grid-row: auto; align-self: auto; }
+.journey-step strong { grid-column: auto; max-width: 100%; font-size: .78rem; line-height: 1.3; }
+.journey-step .orig { grid-column: auto; grid-row: auto; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; max-width: 100%; overflow: hidden; font-size: .68rem; line-height: 1.3; }
+.journey-step .state { grid-column: auto; grid-row: auto; }
+
+.kpi { min-height: 84px; }
+.kpi-copy { gap: 2px; padding-right: 12px; }
+.kpi-label { white-space: normal; line-height: 1.25; overflow-wrap: anywhere; }
+.kpi-value { font-size: 1.1rem; }
+.kpi-value.muted { font-size: .85rem; line-height: 1.25; }
+.kpi-note { display: block; margin: 0; color: var(--muted); font-size: .68rem; line-height: 1.3; overflow-wrap: anywhere; }
+
+.outcomes-empty { padding: 16px 14px; line-height: 1.4; overflow: visible; }
+.outcomes-empty strong { display: block; height: auto; max-height: none; padding: 2px 0; font-size: .86rem; line-height: 1.4; overflow: visible; text-decoration: none; }
+.outcomes-empty p { line-height: 1.45; }
+.doc-info div { line-height: 1.4; }
+.doc-info strong { line-height: 1.35; }
+.doc-info small { display: block; padding-bottom: 1px; font-size: .72rem; line-height: 1.4; overflow: visible; white-space: normal; text-overflow: clip; }
+.doc-item { align-items: center; min-height: 56px; }
+@media (max-width: 720px) { .journey-track { min-width: calc(var(--cols, 1) * 104px); } .journey-track.compact { min-width: 0; } }

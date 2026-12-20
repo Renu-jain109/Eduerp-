@@ -5,6 +5,9 @@ import { FeeCollection } from './fee-collection';
 import { AcademicYearService } from '../../core/services/academic-year.service';
 import { FeeDue, FeeOptions, FeePayment } from '../../core/models/fee-collection.model';
 
+/** Backend contract: feeCollection.validator requires a UUID v4 idempotency_key; fee_payments has a unique index on it. */
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 /** Every request goes through HttpTestingController, so no test can reach a backend or a database. */
 const OPTIONS: FeeOptions = {
   programs: [{ id: 11, name: 'B.Tech (CSE)', department_id: 3 }, { id: 12, name: 'BBA', department_id: 4 }],
@@ -252,10 +255,37 @@ describe('FeeCollection (API driven)', () => {
       c.saveCollect();
       const post = http.expectOne(r => r.method === 'POST' && url('')(r));
       expect(post.request.withCredentials).toBe(true);
-      expect(post.request.body).toEqual({ due_id: 5, amount: 25000, mode: 'upi', reference_no: 'UTR9', paid_at: '2026-03-28T11:24', note: 'first part' });
+      // The backend requires a UUID v4 idempotency_key (feeCollection.validator) and stores it under a unique index.
+      expect(post.request.body).toEqual({ due_id: 5, idempotency_key: expect.stringMatching(UUID_V4), amount: 25000, mode: 'upi', reference_no: 'UTR9', paid_at: '2026-03-28T11:24', note: 'first part' });
       post.flush({ success: true, data: pay(7) });
       reload([pay(7)]);
       expect(c.saving()).toBe(false);
+    });
+
+    it('keeps the same idempotency key when a failed payment is retried, and uses a new key for the next payment', () => {
+      boot();
+      c.openCollect(due(5));
+      c.collectForm.patchValue({ amount: '100', paid_at: '2026-03-28T11:24' });
+      c.saveCollect();
+      const first = http.expectOne(r => r.method === 'POST');
+      const key = first.request.body.idempotency_key;
+      expect(key).toMatch(UUID_V4);
+      first.flush({ success: false, message: 'Network hiccup.' }, { status: 500, statusText: 'Server Error' });
+      // Retrying the same dialog must send the same key, so the server can treat it as the same payment.
+      c.saveCollect();
+      const retry = http.expectOne(r => r.method === 'POST');
+      expect(retry.request.body.idempotency_key).toBe(key);
+      retry.flush({ success: true, data: pay(7) });
+      reload([pay(7)]);
+      // A new payment dialog is a new payment, so it gets a new key.
+      c.openCollect(due(5));
+      c.collectForm.patchValue({ amount: '100', paid_at: '2026-03-28T11:24' });
+      c.saveCollect();
+      const next = http.expectOne(r => r.method === 'POST');
+      expect(next.request.body.idempotency_key).toMatch(UUID_V4);
+      expect(next.request.body.idempotency_key).not.toBe(key);
+      next.flush({ success: true, data: pay(8) });
+      reload([pay(8)]);
     });
 
     it('sends null for an empty reference on a cash payment', () => {

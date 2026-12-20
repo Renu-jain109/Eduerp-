@@ -2,6 +2,7 @@ import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { StudentAttendanceService, StudentSessionRow, SubjectAttendanceRow } from '../../../core/services/student-attendance.service';
 import { StudentService } from '../../../core/services/student.service';
+import { AcademicYearService } from '../../../core/services/academic-year.service';
 
 export interface SubjectStat {
   subject_id: number; subject_code: string; subject_name: string; semester_name: string;
@@ -19,6 +20,12 @@ export const pctOf = (present: number, late: number, absent: number): number | n
 };
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const PAGE_SIZE = 10;
+/** Quotes a CSV cell and neutralises spreadsheet formulas (leading = + - @ tab CR) in text values. */
+export const csvCell = (v: unknown): string => {
+  const s = String(v ?? '');
+  const safe = typeof v === 'string' && /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
+  return `"${safe.replace(/"/g, '""')}"`;
+};
 
 /** Student > My Attendance. Read-only; every number comes from attendance the faculty recorded. */
 @Component({ selector: 'app-my-attendance', imports: [], styleUrl: './my-attendance.css', templateUrl: './my-attendance.html' })
@@ -26,11 +33,15 @@ export class MyAttendance implements OnInit {
   private readonly api = inject(StudentAttendanceService);
   private readonly students = inject(StudentService);
   private readonly dr = inject(DestroyRef);
+  private readonly yearState = inject(AcademicYearService);
 
   readonly loading = signal(true);
   readonly error = signal('');
   readonly subjects = signal<SubjectStat[]>([]);
   readonly minimum = signal<number | null>(null);
+  readonly minimumSource = signal('');
+  /** 'loading' until the policy call settles; 'unavailable' when it failed or gave no usable value. */
+  readonly policyState = signal<'loading' | 'ready' | 'unavailable'>('loading');
   readonly sessions = signal<StudentSessionRow[]>([]);
   readonly sessionsLoading = signal(false);
   readonly sessionsError = signal('');
@@ -49,9 +60,11 @@ export class MyAttendance implements OnInit {
   readonly overall = computed(() => {
     const s = this.subjects();
     const t = s.reduce((a, x) => ({ p: a.p + x.present, l: a.l + x.late, ab: a.ab + x.absent, e: a.e + x.excused }), { p: 0, l: 0, ab: 0, e: 0 });
-    return { ...t, recorded: t.p + t.l + t.ab, total: t.p + t.l + t.ab + t.e, pct: pctOf(t.p, t.l, t.ab) };
+    return { ...t, attended: t.p + t.l, recorded: t.p + t.l + t.ab, total: t.p + t.l + t.ab + t.e, pct: pctOf(t.p, t.l, t.ab) };
   });
   readonly below = computed(() => { const m = this.minimum(); return m === null ? [] : this.subjects().filter(s => s.pct !== null && s.pct < m); });
+  /** The server currently returns an institution default, not a stored setting, so say so. */
+  readonly thresholdNote = computed(() => this.policyState() === 'unavailable' ? 'Minimum unavailable' : this.minimumSource() === 'default' ? 'Institution default' : 'Set by your institution');
   readonly belowNames = computed(() => this.below().map(s => s.subject_name).join(', '));
 
   readonly filteredSubjects = computed(() => {
@@ -89,10 +102,10 @@ export class MyAttendance implements OnInit {
   ngOnInit(): void { this.load(); }
 
   load(): void {
-    this.loading.set(true); this.error.set('');
-    this.api.policy().pipe(takeUntilDestroyed(this.dr)).subscribe({ next: m => this.minimum.set(m), error: () => this.minimum.set(null) });
+    this.loading.set(true); this.error.set(''); this.policyState.set('loading');
+    this.api.policyDetail().pipe(takeUntilDestroyed(this.dr)).subscribe({ next: p => { this.minimum.set(p.minimum); this.minimumSource.set(p.source); this.policyState.set(p.minimum === null ? 'unavailable' : 'ready'); }, error: () => { this.minimum.set(null); this.policyState.set('unavailable'); } });
     this.students.getMyProfile().pipe(takeUntilDestroyed(this.dr)).subscribe({
-      next: res => { this.academicYear.set(res.data?.academic_year_name ?? ''); this.profileSemester.set(res.data?.semester_name ?? ''); },
+      next: res => { if (res.data?.academic_year_name) this.yearState.ownYearName.set(res.data.academic_year_name); this.academicYear.set(res.data?.academic_year_name ?? ''); this.profileSemester.set(res.data?.semester_name ?? ''); },
       error: () => { /* labels are optional */ },
     });
     this.api.overview().pipe(takeUntilDestroyed(this.dr)).subscribe({
@@ -148,6 +161,13 @@ export class MyAttendance implements OnInit {
   sessionsOf(subject: SubjectStat): StudentSessionRow[] { return this.sessionsByCode().get(subject.subject_code) ?? []; }
   facultyOf(subject: SubjectStat): string { return this.sessionsOf(subject).at(-1)?.faculty_name ?? ''; }
   iconFor(index: number): number { return index % 6; }
+  /** Text for screen readers: the percentage, its basis and how it compares with the minimum. */
+  pctText(s: SubjectStat): string {
+    if (s.pct === null) return 'No attendance recorded yet';
+    const m = this.minimum();
+    return `${s.pct} percent, ${s.present + s.late} of ${s.recorded} counted sessions attended`
+      + (m === null ? '' : this.isLow(s.pct) ? `, below the ${m} percent minimum` : `, meets the ${m} percent minimum`);
+  }
   dateLabel(iso: string): string {
     return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(iso.slice(0, 10) + 'T00:00:00Z'));
   }
@@ -160,13 +180,21 @@ export class MyAttendance implements OnInit {
     return Math.max(1, Math.ceil((min * subject.recorded - 100 * attended) / (100 - min)));
   }
 
+  /** Describes exactly what Export contains: the subject rows currently shown. */
+  exportScope(): string {
+    const parts = [this.academicYear(), this.semester()].filter(Boolean);
+    const f = this.statusFilter(), q = this.search().trim();
+    if (f !== 'all') parts.push({ below: 'below minimum', meeting: 'meeting minimum', none: 'no records' }[f]);
+    if (q) parts.push(`matching "${q}"`);
+    return parts.join(', ');
+  }
   export(): void {
     const rows = this.filteredSubjects().map(s => [s.subject_name, s.subject_code, s.present, s.absent, s.late, s.excused, s.pct === null ? '' : s.pct + '%']);
-    const csv = [['Subject', 'Code', 'Present', 'Absent', 'Late', 'Excused', 'Attendance'], ...rows]
-      .map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const csv = [[`Scope: ${this.exportScope() || 'all subjects'}`], ['Subject', 'Code', 'Present', 'Absent', 'Late', 'Excused', 'Attendance'], ...rows]
+      .map(row => row.map(v => csvCell(v)).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
-    link.href = url; link.download = 'my-attendance.csv'; link.click();
+    link.href = url; link.download = 'my-attendance-subjects.csv'; link.click();
     URL.revokeObjectURL(url);
   }
 }

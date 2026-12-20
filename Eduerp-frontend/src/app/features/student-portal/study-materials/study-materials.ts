@@ -1,12 +1,14 @@
 ﻿import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { API_BASE_URL } from '../../../core/api-config';
 
 export interface StudentMaterial {
   id: number;
   title: string;
   description: string | null;
+  subject_id?: number;
   subject_name: string;
   original_filename: string;
   material_type?: string | null;
@@ -70,7 +72,12 @@ export class StudyMaterials {
     return this.sort() === 'title' ? [...list].sort((a, b) => a.title.localeCompare(b.title)) : list;
   });
 
-  constructor() { this.load(); }
+  constructor() {
+    // "?subject=<name>" comes from My Subjects, so the list opens on that subject's materials.
+    const subject = inject(ActivatedRoute, { optional: true })?.snapshot.queryParamMap.get('subject');
+    if (subject) this.subjectFilter.set(subject);
+    this.load();
+  }
 
   load(): void {
     this.loading.set(true);

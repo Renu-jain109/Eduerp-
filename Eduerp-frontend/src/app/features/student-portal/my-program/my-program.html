@@ -41,7 +41,8 @@
         <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 16.8 9 5 9-5"/></svg></span>
         <div class="kpi-copy">
           <span class="kpi-label">Required Credits</span>
-          <strong class="kpi-value">{{ totalRequiredCredits() !== null ? totalRequiredCredits() : 'Unavailable' }}</strong>
+          <strong class="kpi-value" [class.muted]="totalRequiredCredits() === null">{{ totalRequiredCredits() !== null ? totalRequiredCredits() : 'Not available yet' }}</strong>
+          <small class="kpi-note" [attr.title]="plannedDiffers() ? 'Listed semester plans add up to ' + plannedCredits() + ' credits.' : null">{{ requiredLabel() }}</small>
         </div>
         <img class="kpi-art" src="images/student-images/kpi/fees-card-bg.svg" alt="" aria-hidden="true">
       </article>
@@ -49,7 +50,8 @@
         <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="M8.3 13.6 7 21l5-2.8 5 2.8-1.3-7.4"/><path class="fill" d="m12 6.2.9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2L9.1 8.4l2-.3z"/></svg></span>
         <div class="kpi-copy">
           <span class="kpi-label">Earned Credits</span>
-          <strong class="kpi-value">{{ earnedCredits() !== null ? earnedCredits() : 'Pending' }}</strong>
+          <strong class="kpi-value" [class.muted]="earnedCredits() === null">{{ earnedCredits() !== null ? earnedCredits() : 'Awaiting results' }}</strong>
+          <small class="kpi-note">Published results</small>
         </div>
         <img class="kpi-art" src="images/student-images/kpi/results-grades-card-bg.svg" alt="" aria-hidden="true">
       </article>
@@ -57,7 +59,8 @@
         <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 4 10 5-10 5L2 9z"/><path d="M6 11.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5"/><path d="M22 9v6"/></svg></span>
         <div class="kpi-copy">
           <span class="kpi-label">CGPA</span>
-          <strong class="kpi-value">{{ cgpa() !== null ? cgpa() : 'Unavailable' }}</strong>
+          <strong class="kpi-value" [class.muted]="cgpa() === null">{{ cgpa() !== null ? cgpa() : (transcriptFailed() ? 'Unavailable now' : 'Not available yet') }}</strong>
+          <small class="kpi-note">Published results</small>
         </div>
         <img class="kpi-art" src="images/student-images/kpi/cgpa-card-bg.svg" alt="" aria-hidden="true">
       </article>
@@ -65,9 +68,10 @@
         <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle class="fill" cx="12" cy="12" r="1.4"/></svg></span>
         <div class="kpi-copy">
           <span class="kpi-label">Program Progress</span>
-          <strong class="kpi-value">{{ progressPercentage() !== null ? progressPercentage() + '%' : 'Pending' }}</strong>
+          <strong class="kpi-value" [class.muted]="progressPercentage() === null">{{ progressPercentage() !== null ? progressPercentage() + '%' : 'Not available yet' }}</strong>
+          <small class="kpi-note" [attr.title]="ratioMismatch() ? 'Earned and required credits are not on the same basis, so no ratio is shown.' : null">{{ ratioMismatch() ? 'Scopes differ' : 'Earned vs required credits' }}</small>
           @if (progressPercentage() !== null) {
-          <div class="mini-progress-track"><div class="mini-progress-fill" [style.width.%]="progressPercentage()"></div></div>
+          <div class="mini-progress-track" role="progressbar" aria-label="Credits earned versus required" [attr.aria-valuenow]="progressPercentage()" aria-valuemin="0" aria-valuemax="100"><div class="mini-progress-fill" [style.width.%]="progressPercentage()"></div></div>
           }
         </div>
         <img class="kpi-art" src="images/student-images/kpi/progress-card-bg.svg" alt="" aria-hidden="true">
@@ -85,29 +89,33 @@
         <span class="duration-pill"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Program Duration: {{ program()?.duration_years }} years</span>
         }
       </div>
+      @if (configIssue()) {
+      <p class="config-note" role="status"><span class="material-symbols-outlined" aria-hidden="true">info</span>{{ configIssue() }}</p>
+      }
       @if (semestersList().length > 0) {
       <div class="journey-scroll">
-        <div class="journey-track" [style.--cols]="semestersList().length">
+        <div class="journey-track" [class.compact]="journeyCompact()" [style.--cols]="journeyItems().length">
           <div class="journey-years">
-            @for (year of journeyYears(); track year.label) {
-            <span class="year-label" [style.grid-column]="year.start + ' / span ' + year.span">{{ year.label }}</span>
+            @for (col of journeyColumns(); track col.key) {
+            <h3 class="year-label" [style.grid-column]="col.start + ' / span ' + col.span">{{ col.label }}</h3>
             }
           </div>
-          <div class="journey-nodes">
-            @for (sem of semestersList(); track sem.id; let i = $index) {
-            <div class="journey-step" [class]="'journey-step ' + getSemesterStatus(i)">
+          <ol class="journey-nodes">
+            @for (sem of journeyItems(); track sem.id; let i = $index) {
+            <li class="journey-step" [class]="'journey-step ' + (progression(sem) || 'none')">
               <span class="node">
-                @if (getSemesterStatus(i) === 'completed') { <span class="material-symbols-outlined" aria-hidden="true">check</span> }
+                @if (progression(sem) === 'completed') { <span class="material-symbols-outlined" aria-hidden="true">check</span> }
               </span>
-              <strong>{{ sem.semester_name || ('Semester ' + (sem.semester_number || (i + 1))) }}</strong>
-              <small class="state">{{ getSemesterStatus(i) === 'current' ? 'Current' : getSemesterStatus(i) === 'completed' ? 'Completed' : 'Upcoming' }}</small>
-            </div>
+              <strong [attr.title]="originalName(sem) || null">{{ semLabel(sem, i) }}</strong>
+              @if (originalName(sem)) { <span class="orig">{{ originalName(sem) }}</span> }
+              @if (progressionText(sem)) { <small class="state">{{ progressionText(sem) }}</small> }
+            </li>
             }
-          </div>
+          </ol>
         </div>
       </div>
       } @else {
-      <div class="empty-inline"><p>Program timeline is unavailable.</p></div>
+      <div class="empty-inline"><p>Your semester timeline has not been set up yet.</p></div>
       }
     </section>
 
@@ -120,7 +128,14 @@
             <h2>Program Overview</h2>
           </div>
         </div>
-        <p class="program-description">{{ program()?.description || 'No program description has been published for this curriculum.' }}</p>
+        @if (descriptionText()) {
+        <p class="program-description" id="program-desc" [class.clamped]="descriptionLong() && !descriptionOpen()">{{ descriptionText() }}</p>
+        @if (descriptionLong()) {
+        <button type="button" class="read-more" (click)="toggleDescription()" [attr.aria-expanded]="descriptionOpen()" aria-controls="program-desc">{{ descriptionOpen() ? 'Show less' : 'Read more' }}</button>
+        }
+        } @else {
+        <p class="program-description muted">No program description has been published yet.</p>
+        }
         <div class="overview-meta-list">
           <div class="meta-row"><span class="meta-key"><span class="material-symbols-outlined" aria-hidden="true">badge</span>Program Code</span><span class="meta-val">{{ program()?.code || 'N/A' }}</span></div>
           <div class="meta-row"><span class="meta-key"><span class="material-symbols-outlined" aria-hidden="true">layers</span>Program Level</span><span class="meta-val">{{ program()?.level || 'Not specified' }}</span></div>
@@ -143,11 +158,12 @@
 
         @if (semestersList().length > 0) {
         @if (!showFullCurriculum()) {
+        <p class="scope-note">Semesters of your program{{ version() ? ' · curriculum v' + version()!.number : '' }}. <a class="inline-link" routerLink="/student/my-subjects">Open My Subjects</a></p>
         <div class="semester-tabs" role="tablist">
           @for (sem of semestersList(); track sem.id) {
           <button type="button" role="tab" class="sem-tab" [class.active]="activeSemester()?.id === sem.id"
             [attr.aria-selected]="activeSemester()?.id === sem.id" (click)="selectSemester(sem.id)">
-            {{ sem.semester_name || ('Semester ' + sem.semester_number) }}
+            {{ semLabel(sem) }}
           </button>
           }
         </div>
@@ -177,8 +193,8 @@
         <div class="plan-empty">
           <img src="images/student-images/dashboard/course-plan-illustration.svg" alt="" aria-hidden="true">
           <div>
-            <strong>No course plan available for {{ sem.semester_name }} yet.</strong>
-            <p>The semester-wise curriculum and course plan will appear here once it is published by the department.</p>
+            <strong>No course plan available for {{ semLabel(sem) }} yet.</strong>
+            <p>No published course plan was found for this semester. It will appear here once the department publishes it.</p>
           </div>
         </div>
         }
@@ -188,8 +204,8 @@
           @for (sem of semestersList(); track sem.id) {
           <div class="full-sem-block">
             <div class="full-sem-head">
-              <strong>{{ sem.semester_name }}</strong>
-              <span>{{ sem.total_subjects }} Subjects · {{ sem.total_credits }} Credits</span>
+              <strong>{{ semLabel(sem) }}@if (originalName(sem)) { <small class="orig"> · {{ originalName(sem) }}</small> }</strong>
+              <span>{{ sem.total_subjects }} subjects · {{ sem.total_credits }} credits</span>
             </div>
             @if (sem.subjects.length > 0) {
             <div class="subject-table compact">
@@ -248,18 +264,22 @@
           <div class="doc-item">
             <div class="doc-info">
               <span class="doc-icon material-symbols-outlined" aria-hidden="true">description</span>
-              <div><strong>{{ doc.title }}</strong><small>{{ doc.category }}</small></div>
+              <div><strong>{{ doc.title }}</strong>
+                <small>{{ doc.scope || doc.category }}@if (doc.version) { · v{{ doc.version }} }@if (doc.publishedOn) { · published {{ doc.publishedOn }} }</small></div>
             </div>
             @if (doc.file_url) {
-            <a class="doc-action" [href]="doc.file_url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'Open ' + doc.title">
-              <span class="material-symbols-outlined" aria-hidden="true">download</span>
-            </a>
+            <button type="button" class="doc-action" (click)="downloadCurriculum()" [disabled]="downloading()" [attr.aria-label]="'Download ' + doc.title">
+              <span class="material-symbols-outlined" aria-hidden="true">{{ downloading() ? 'hourglass_empty' : 'download' }}</span>
+            </button>
+            } @else {
+            <span class="doc-na">Not available</span>
             }
           </div>
           }
+          @if (downloadError()) { <p class="doc-error" role="alert">{{ downloadError() }}</p> }
         </div>
         } @else {
-        <div class="empty-inline"><p>No program documents (brochure, scheme, or regulations) are currently available.</p></div>
+        <div class="empty-inline"><p>No program documents have been published for your enrollment yet.</p></div>
         }
       </article>
     </section>

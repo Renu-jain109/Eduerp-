@@ -1,5 +1,28 @@
 import { Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
-import { TimetableEntry, TimetableService } from '../../../core/services/timetable.service';
+import { StudentTimetableStatus, TimetableEntry, TimetableService } from '../../../core/services/timetable.service';
+import { AcademicYearService } from '../../../core/services/academic-year.service';
+
+/** Why the page shows what it shows. Only 'ready' draws a calendar. */
+export type PageState = 'loading' | 'error' | 'no_scope' | 'no_allocations' | 'unpublished' | 'ready';
+/** What the calendar area shows once the timetable is published. */
+export type CalendarState = 'grid' | 'empty_week' | 'empty_day' | 'filtered_out';
+
+/** A spreadsheet formula in a CSV cell would run when the file is opened, so a leading = + - @ tab or CR is neutralised. */
+export const csvCell = (value: unknown): string => {
+  let text = String(value ?? '');
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+};
+
+/** Minutes covered by a set of sessions, counting overlapping time once. */
+export function coveredMinutes(slots: { start: number; end: number }[]): number {
+  const sorted = [...slots].sort((a, b) => a.start - b.start);
+  let total = 0, from = -1, to = -1;
+  for (const s of sorted) {
+    if (s.start > to) { if (to > from) total += to - from; from = s.start; to = s.end; } else to = Math.max(to, s.end);
+  }
+  return total + (to > from ? to - from : 0);
+}
 
 type ViewMode = 'week' | 'day' | 'agenda';
 
@@ -62,6 +85,7 @@ function layout(slots: Slot[]): Slot[] {
 export class MyTimetable {
   private readonly api = inject(TimetableService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly yearState = inject(AcademicYearService);
 
   protected readonly hourPx = HOUR_PX;
   protected readonly weekdays = WEEKDAYS;
@@ -71,6 +95,9 @@ export class MyTimetable {
   readonly selectedDate = signal(campusNow().date);
   readonly entries = signal<TimetableEntry[]>([]);
   readonly upcomingEntries = signal<TimetableEntry[] | null>(null);
+  readonly upcomingFailed = signal(false);
+  readonly status = signal<StudentTimetableStatus | null>(null);
+  readonly statusFailed = signal(false);
   readonly loading = signal(true);
   readonly entriesLoaded = signal(false);
   readonly bannerOk = signal(true);
@@ -81,6 +108,25 @@ export class MyTimetable {
   readonly detail = signal<Slot | null>(null);
   private loadedWeek = '';
   private request = 0;
+  private upcomingFrom = '';
+
+  /** The one place that decides what the page may claim. Counts and "no classes" are only shown in 'ready'. */
+  readonly pageState = computed<PageState>(() => {
+    if (this.statusFailed() || this.error()) return 'error';
+    const status = this.status();
+    if (!status) return 'loading';
+    if (status.state === 'no_scope') return 'no_scope';
+    if (status.state === 'no_allocations') return 'no_allocations';
+    if (status.state === 'not_published') return 'unpublished';
+    return this.entriesLoaded() ? 'ready' : 'loading';
+  });
+  readonly ready = computed(() => this.pageState() === 'ready');
+  readonly scope = computed(() => this.status()?.scope ?? null);
+  readonly scopeLine = computed(() => {
+    const s = this.scope();
+    if (!s) return '';
+    return [s.course_name, s.semester_name, s.section_name ? `Section ${s.section_name}${s.batch_name ? ' / ' + s.batch_name : ''}` : ''].filter(Boolean).join(' · ');
+  });
 
   readonly weekStart = computed(() => mondayOf(this.selectedDate()));
   readonly weekEnd = computed(() => addDays(this.weekStart(), 6));
@@ -96,8 +142,9 @@ export class MyTimetable {
       : `${shortDay.format(new Date(start + 'T00:00:00Z'))} – ${shortDay.format(new Date(end + 'T00:00:00Z'))} ${year}`;
   });
 
-  readonly academicYear = computed(() => (this.entries()[0] ?? this.upcomingEntries()?.[0])?.academic_year_name ?? '');
-  readonly semester = computed(() => (this.entries()[0] ?? this.upcomingEntries()?.[0])?.semester_name ?? '');
+  readonly academicYear = computed(() => this.scope()?.academic_year_name ?? '');
+  readonly semester = computed(() => this.scope()?.semester_name ?? '');
+  readonly filterCount = computed(() => (this.subjectFilter() !== 'all' ? 1 : 0) + (this.typeFilter() !== 'all' ? 1 : 0));
   readonly subjectOptions = computed(() => {
     const seen = new Map<string, string>();
     for (const entry of [...this.entries(), ...(this.upcomingEntries() ?? [])]) seen.set(entry.subject_code, entry.subject_name);
@@ -114,6 +161,7 @@ export class MyTimetable {
     const weekday = isoWeekday(date);
     const slots = source.filter(entry => Number(entry.weekday) === weekday
       && (!entry.effective_from || entry.effective_from <= date) && (!entry.effective_to || entry.effective_to >= date)
+      && (!entry.year_start || entry.year_start <= date) && (!entry.year_end || entry.year_end >= date)
       && (!filtered || this.passes(entry)))
       .map(entry => ({ entry, date, start: toMinutes(entry.start_time), end: toMinutes(entry.end_time), lane: 0, lanes: 1 }));
     return layout(slots);
@@ -188,7 +236,22 @@ export class MyTimetable {
   });
 
   readonly weekSessionCount = computed(() => this.days().reduce((sum, day) => sum + this.occurrences(day.date, this.entries(), false).length, 0));
-  readonly weekHours = computed(() => this.days().reduce((sum, day) => sum + this.hoursOf(this.occurrences(day.date, this.entries(), false)), 0));
+  /** Hours the student is in class this week. Overlapping sessions are counted once. */
+  readonly weekHours = computed(() => this.days().reduce((sum, day) => sum + this.coveredHours(this.occurrences(day.date, this.entries(), false)), 0));
+  readonly isCurrentWeek = computed(() => this.weekStart() === mondayOf(this.now().date));
+  readonly weekBadge = computed(() => this.isCurrentWeek() ? 'Current week' : this.weekStart() < mondayOf(this.now().date) ? 'Past week' : 'Upcoming week');
+  readonly todayLabel = computed(() => fullDay.format(new Date(this.now().date + 'T00:00:00Z')));
+  readonly filteredSessionCount = computed(() => this.days().reduce((sum, day) => sum + day.slots.length, 0));
+
+  /** What the calendar area shows. Empty and filtered-out are different from "grid". */
+  readonly calendarState = computed<CalendarState>(() => {
+    if (!this.weekSessionCount()) return 'empty_week';
+    const view = this.effectiveView();
+    const shown = view === 'day' ? (this.days().find(d => d.date === this.selectedDate())?.slots.length ?? 0) : this.filteredSessionCount();
+    if (shown) return 'grid';
+    if (this.filtersActive()) return 'filtered_out';
+    return view === 'day' ? 'empty_day' : 'empty_week';
+  });
 
   // ---- selected-day agenda
   readonly selectedSlots = computed(() => this.days().find(day => day.date === this.selectedDate())?.slots ?? []);
@@ -198,7 +261,7 @@ export class MyTimetable {
 
   // ---- workload + subject summary
   readonly workload = computed(() => {
-    const rows = this.days().map(day => ({ ...day, hours: this.hoursOf(day.slots) }));
+    const rows = this.days().map(day => ({ ...day, hours: this.coveredHours(day.slots) }));
     const max = Math.max(2, Math.ceil(Math.max(...rows.map(r => r.hours))));
     const ticks = Array.from({ length: max + 1 }, (_, index) => max - index);
     return { rows, max, ticks };
@@ -212,21 +275,42 @@ export class MyTimetable {
     }
     return [...groups.values()].map(group => ({ ...group, hours: this.hoursOf(group.slots) }));
   });
-  readonly hasAnyEntries = computed(() => this.entries().length > 0 || (this.upcomingEntries()?.length ?? 0) > 0);
-  /** True only when the backend answered successfully for both ranges and returned nothing. */
-  readonly unpublished = computed(() => this.entriesLoaded() && this.upcomingEntries() !== null && !this.hasAnyEntries());
-
   constructor() {
-    this.load();
-    this.loadUpcoming();
-    const timer = setInterval(() => this.now.set(campusNow()), 30_000);
+    this.loadStatus();
+    const timer = setInterval(() => this.tick(), 30_000);
     this.destroyRef.onDestroy(() => clearInterval(timer));
+  }
+
+  /** Runs every 30 s. When the campus date changes (midnight, week change) it moves "today" forward and refreshes what depends on it. */
+  tick(now: { date: string; minutes: number } = campusNow()): void {
+    const previous = this.now().date;
+    this.now.set(now);
+    if (now.date === previous) return;
+    if (this.selectedDate() === previous) this.goTo(now.date);
+    if (this.status()?.state === 'published') this.loadUpcoming(now.date);
   }
 
   @HostListener('window:resize')
   onResize(): void { this.mobile.set(window.innerWidth <= 800); }
 
+  @HostListener('document:keydown.escape')
+  onEscape(): void { if (this.detail()) this.closeDetail(); }
+
   // ---- data
+  /** Asks the backend whether the student's timetable is published. Nothing else is loaded until it answers "published". */
+  loadStatus(): void {
+    this.statusFailed.set(false);
+    this.api.studentStatus().subscribe({
+      next: response => {
+        this.status.set(response.data);
+        // The header shows the student's own enrolment year, whichever student page is opened first.
+        if (response.data.scope?.academic_year_name) this.yearState.ownYearName.set(response.data.scope.academic_year_name);
+        if (response.data.state === 'published') { this.load(); this.loadUpcoming(); } else { this.loading.set(false); }
+      },
+      error: () => { this.statusFailed.set(true); this.loading.set(false); this.error.set('Unable to load your timetable.'); },
+    });
+  }
+
   load(): void {
     const week = this.weekStart();
     const request = ++this.request;
@@ -239,20 +323,33 @@ export class MyTimetable {
     });
   }
 
-  loadUpcoming(): void {
-    const monday = mondayOf(campusNow().date);
-    this.api.list({ week_start: monday, week_end: addDays(monday, 13) }).subscribe({
+  /** Today and the next 13 days: the range "Today's Classes" and "Next Class" are searched in. */
+  loadUpcoming(from: string = campusNow().date): void {
+    this.upcomingFrom = from;
+    this.upcomingFailed.set(false);
+    this.api.list({ week_start: from, week_end: addDays(from, 13) }).subscribe({
       next: response => this.upcomingEntries.set(response.data),
-      error: () => this.upcomingEntries.set(null),
+      error: () => { this.upcomingEntries.set(null); this.upcomingFailed.set(true); },
     });
   }
 
-  retry(): void { this.load(); this.loadUpcoming(); }
+  retry(): void {
+    this.error.set('');
+    if (!this.status() || this.statusFailed()) { this.loadStatus(); return; }
+    this.refresh();
+  }
+  /** Asks again, for example when an unpublished timetable may have been published since. */
+  refresh(): void {
+    this.error.set('');
+    this.status.set(null);
+    this.entriesLoaded.set(false);
+    this.loadStatus();
+  }
 
   // ---- navigation
   goTo(date: string): void {
     this.selectedDate.set(date);
-    if (this.weekStart() !== this.loadedWeek) this.load();
+    if (this.status()?.state === 'published' && this.weekStart() !== this.loadedWeek) this.load();
   }
   step(direction: 1 | -1): void { this.goTo(addDays(this.selectedDate(), (this.effectiveView() === 'day' ? 1 : 7) * direction)); }
   today(): void { this.goTo(campusNow().date); }
@@ -269,6 +366,10 @@ export class MyTimetable {
 
   // ---- presentation helpers
   hoursOf(slots: Slot[]): number { return slots.reduce((sum, slot) => sum + (slot.end - slot.start) / 60, 0); }
+  coveredHours(slots: Slot[]): number { return coveredMinutes(slots) / 60; }
+  readonly canDownload = computed(() => this.ready() && this.filteredSessionCount() > 0);
+  readonly downloadHint = computed(() => this.canDownload() ? 'Download the sessions shown for this week as a CSV file' : 'Available when this week has classes to export');
+  readonly todayCount = computed(() => (this.ready() && this.upcomingEntries() !== null ? this.todaySlots().length : null));
   hoursLabel(hours: number): string { return `${+hours.toFixed(1)}h`; }
   time12(time: string): string { return time12(time); }
   typeLabel(entry: TimetableEntry): string { return entry.session_type === 'practical' ? 'Practical' : entry.session_type === 'theory' ? 'Theory' : 'Other'; }
@@ -286,13 +387,13 @@ export class MyTimetable {
   }
 
   download(): void {
+    if (!this.canDownload()) return;
     const header = ['Day', 'Date', 'Start', 'End', 'Subject', 'Code', 'Type', 'Room', 'Faculty'];
     const rows = this.days().flatMap(day => day.slots.map(slot => [
       day.weekday, day.date, slot.entry.start_time, slot.entry.end_time, slot.entry.subject_name, slot.entry.subject_code,
       this.typeLabel(slot.entry), slot.entry.room, slot.entry.faculty_name,
     ]));
-    const escape = (value: string) => `"${String(value ?? '').replace(/"/g, '""')}"`;
-    const csv = [header, ...rows].map(row => row.map(escape).join(',')).join('\r\n');
+    const csv = [header, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;

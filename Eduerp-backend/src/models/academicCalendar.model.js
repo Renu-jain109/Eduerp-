@@ -327,9 +327,15 @@ async function remove(id, actor) {
   }
 }
 
+/**
+ * Events a student may see: published (or published and later cancelled, shown struck through), audience all/students,
+ * in the student's own academic year, and targeted at nobody narrower than the student's department, program,
+ * semester and section. Events have no batch field, so batch cannot narrow them.
+ * The academic year always comes from the student's enrollment; a client-supplied academic_year_id is ignored.
+ */
 async function visibleForStudent(auth, filters = {}) {
   const [[student]] = await db.execute(
-    `SELECT st.id, st.department_id, st.course_id, st.section_id
+    `SELECT st.id, st.department_id, st.course_id, st.semester_id, st.section_id, st.academic_year_id
      FROM students st
      JOIN users u ON u.identity_id = st.identity_id
      WHERE u.id = ? AND st.status = 'active'
@@ -339,15 +345,16 @@ async function visibleForStudent(auth, filters = {}) {
   if (!student) throw fail(404, 'Active student profile not found.');
 
   const where = [
-    "e.status = 'published'",
+    "(e.status = 'published' OR (e.status = 'cancelled' AND e.published_at IS NOT NULL))",
     "e.audience IN ('all', 'students')",
+    'e.academic_year_id = ?',
     '(e.department_id IS NULL OR e.department_id = ?)',
     '(e.course_id IS NULL OR e.course_id = ?)',
+    '(e.semester_id IS NULL OR e.semester_id = ?)',
     '(e.section_id IS NULL OR e.section_id = ?)'
   ];
-  const params = [student.department_id || 0, student.course_id || 0, student.section_id || 0];
+  const params = [student.academic_year_id || 0, student.department_id || 0, student.course_id || 0, student.semester_id || 0, student.section_id || 0];
 
-  if (filters.academic_year_id) { where.push('e.academic_year_id = ?'); params.push(Number(filters.academic_year_id)); }
   if (filters.start_date) { where.push('e.end_date >= ?'); params.push(filters.start_date); }
   if (filters.end_date) { where.push('e.start_date <= ?'); params.push(filters.end_date); }
 
@@ -355,7 +362,7 @@ async function visibleForStudent(auth, filters = {}) {
     `SELECT e.id, e.academic_year_id, ay.name AS academic_year_name, e.title, e.category, e.description,
             DATE_FORMAT(e.start_date, '%Y-%m-%d') AS start_date,
             DATE_FORMAT(e.end_date, '%Y-%m-%d') AS end_date,
-            e.start_time, e.end_time, e.is_all_day, e.is_holiday, e.venue, e.meeting_link
+            e.start_time, e.end_time, e.is_all_day, e.is_holiday, e.venue, e.meeting_link, e.status
      FROM academic_calendar_events e
      JOIN academic_years ay ON ay.id = e.academic_year_id
      WHERE ${where.join(' AND ')}
@@ -368,8 +375,9 @@ async function visibleForStudent(auth, filters = {}) {
 async function upcoming(auth, limit = 10) {
   const cap = Math.min(50, Math.max(1, Number(limit) || 10));
   if (auth.role === 'student') {
-    const rows = await visibleForStudent(auth, { start_date: new Date().toISOString().slice(0, 10) });
-    return rows.slice(0, cap);
+    // Local calendar day (the institution's clock), not the UTC day, which is still "yesterday" until 05:30 IST.
+    const rows = await visibleForStudent(auth, { start_date: require('./attendanceRules').today() });
+    return rows.filter((r) => r.status === 'published').slice(0, cap);
   }
   const audienceFilter = auth.role === 'faculty' ? "AND e.audience IN ('all', 'faculty')" : '';
   const [rows] = await db.execute(
@@ -386,7 +394,6 @@ async function upcoming(auth, limit = 10) {
   );
   return rows;
 }
-
 async function milestones(academicYearId) {
   const [[year]] = await db.execute('SELECT id, name, start_date, end_date FROM academic_years WHERE id = ?', [academicYearId]);
   if (!year) throw fail(404, 'Academic year not found.');

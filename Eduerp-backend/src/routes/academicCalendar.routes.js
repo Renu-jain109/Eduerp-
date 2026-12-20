@@ -13,7 +13,10 @@ const AUDIENCES = ['all', 'students', 'faculty', 'staff'];
 router.use(authenticate);
 
 router.get('/upcoming', controller.upcoming);
-router.get('/student-feed', authorize('student', 'admin'), controller.studentFeed);
+router.get('/student-feed', authorize('student'), [
+  query('start_date').optional({ values: 'falsy' }).isISO8601({ strict: true }).matches(/^\d{4}-\d{2}-\d{2}$/),
+  query('end_date').optional({ values: 'falsy' }).isISO8601({ strict: true }).matches(/^\d{4}-\d{2}-\d{2}$/),
+], controller.studentFeed);
 router.get('/milestones/:academicYearId', param('academicYearId').isInt({ min: 1 }).toInt(), controller.milestones);
 
 router.get(

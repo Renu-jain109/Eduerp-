@@ -13,6 +13,9 @@ export interface StudentSessionRow {
   id: number; session_date: string; subject_code: string; subject_name: string; faculty_name: string; semester_name: string;
   present: number | string | null; absent: number | string | null; late: number | string | null; excused: number | string | null;
 }
+export interface AttendancePolicyResponse { minimumPercentage?: number; source?: string }
+/** minimum is null when the server gave no usable value. source is 'default' when it is the institution default, not a stored setting. */
+export interface AttendancePolicy { minimum: number | null; source: string }
 export interface Paged<T> { data: T[]; pagination: { page: number; limit: number; total: number; totalPages: number } }
 
 /**
@@ -34,8 +37,14 @@ export class StudentAttendanceService {
     for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== '') params = params.set(k, String(v));
     return this.http.get<Paged<StudentSessionRow>>(`${API_BASE_URL}/attendance/sessions`, { ...this.opt, params });
   }
-  policy() {
-    return this.http.get<{ data?: { minimumPercentage?: number }; minimumPercentage?: number }>(`${API_BASE_URL}/attendance/policy`, this.opt)
-      .pipe(map(r => Number(r?.data?.minimumPercentage ?? r?.minimumPercentage ?? 0) || null));
+  /** Minimum percentage only; kept as a number for other pages that use it. */
+  policy() { return this.policyDetail().pipe(map(p => p.minimum)); }
+  policyDetail() {
+    return this.http.get<{ data?: AttendancePolicyResponse } & AttendancePolicyResponse>(`${API_BASE_URL}/attendance/policy`, this.opt)
+      .pipe(map((r): AttendancePolicy => {
+        const body = r?.data ?? r ?? {};
+        return { minimum: Number(body.minimumPercentage) > 0 ? Number(body.minimumPercentage) : null, source: body.source ?? '' };
+      }));
   }
 }
+

@@ -23,13 +23,16 @@ describe('DashboardLayout', () => {
     const html = fixture.nativeElement as HTMLElement;
     expect(html.textContent).toContain('Test User');
     expect(html.textContent).toContain('TU');
+    // Student groups other than OVERVIEW start collapsed (committed behaviour), so open the one holding My Program.
+    expect(html.textContent).not.toContain('My Program');
+    fixture.componentInstance.toggleGroup(fixture.componentInstance.sections().find(section => section.label === 'MY ACADEMICS')!); fixture.detectChanges();
     expect(html.textContent).toContain('My Program');
     expect(html.textContent).not.toContain('Departments');
     user.set({ id: 2, name: 'Faculty User', role: 'faculty' }); fixture.detectChanges();
     expect(html.textContent).toContain('My Classes');
     user.set({ id: 4, name: 'Admin User', role: 'admin' }); fixture.detectChanges();
     expect(fixture.componentInstance.sections().length).toBe(9);
-    expect(fixture.componentInstance.sections().reduce((count, section) => count + section.items.length, 0)).toBe(44);
+    expect(fixture.componentInstance.sections().reduce((count, section) => count + section.items.length, 0)).toBe(45);
     const academic = fixture.componentInstance.sections().find(section => section.label === 'ACADEMIC MANAGEMENT')!;
     fixture.componentInstance.toggleGroup(academic); fixture.detectChanges();
     expect(html.textContent).toContain('Departments');
@@ -88,16 +91,17 @@ describe('DashboardLayout', () => {
     expect(groups.map(group => [group.label, group.items.length])).toEqual([
       ['OVERVIEW', 2],
       ['ACADEMIC MANAGEMENT', 10],
-      ['PEOPLE MANAGEMENT', 7],
+      ['PEOPLE MANAGEMENT', 6],
       ['ACADEMIC OPERATIONS', 7],
       ['STUDENT SERVICES', 3],
       ['FEES & FINANCE', 3],
       ['COMMUNICATION', 3],
       ['ANALYTICS & REPORTS', 6],
-      ['SYSTEM & SECURITY', 4],
+      ['SYSTEM & SECURITY', 5],
     ]);
     const people = groups.find(group => group.label === 'PEOPLE MANAGEMENT')!;
-    expect(people.items.map(item => item.label).slice(1, 4)).toEqual(['Faculty', 'Designations', 'Parents']);
+    expect(people.items.map(item => item.label).slice(1, 4)).toEqual(['Faculty', 'Designations', 'User Accounts']);
+    expect(people.items.map(item => item.label)).not.toContain('Parents');
     expect(fixture.componentInstance.isAvailable(people.items[2])).toBe(true);
     expect(items.filter(item => fixture.componentInstance.isAvailable(item))).toHaveLength(45);
     expect(fixture.componentInstance.isAvailable(items.find(item => item.path === '/admin/activity-history')!)).toBe(true);
@@ -234,7 +238,8 @@ describe('DashboardLayout', () => {
     expect(menu.querySelector('.profile-watermark')?.textContent).toBe('admin_panel_settings');
     const audit = menu.querySelector<HTMLAnchorElement>('a[href="/admin/activity-history"]')!;
     expect(audit.textContent).toContain('View administrative activity history');
-    expect(menu.querySelectorAll('button.admin-profile-action:disabled')).toHaveLength(4);
+    expect(menu.querySelector('a[href="/admin/backup-recovery"]')?.textContent).toContain('Data & Backups');
+    expect([...menu.querySelectorAll('button.admin-profile-action:disabled')].map(b => b.textContent)).toEqual([expect.stringContaining('My Profile'), expect.stringContaining('Account & Security'), expect.stringContaining('System Settings')]);
     const logout = vi.spyOn(fixture.componentInstance, 'logout').mockImplementation(() => {});
     menu.querySelector<HTMLButtonElement>('.admin-sign-out')!.click();
     expect(logout).toHaveBeenCalledOnce();

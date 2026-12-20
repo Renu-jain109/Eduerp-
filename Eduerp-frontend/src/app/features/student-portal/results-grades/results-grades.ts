@@ -67,7 +67,7 @@ export class ResultsGrades implements OnInit {
     return [...list].reverse().find(semester => semester.published) ?? list[0];
   });
 
-  readonly bannerSrc = signal('images/student-images/results-grades-hero-banner.png');
+  readonly bannerSrc = signal('images/student-images/result-and-grades-hero-banner.png');
   readonly publishedList = computed(() => this.semestersList().filter(s => s.published));
   readonly latest = computed(() => {
     const list = this.publishedList();

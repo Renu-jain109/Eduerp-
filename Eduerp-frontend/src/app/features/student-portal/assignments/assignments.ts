@@ -1,5 +1,6 @@
 ﻿import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AssignmentContext, AssignmentState, StudentAssignment, StudentServicesService } from '../../../core/services/student-services.service';
 
@@ -13,7 +14,8 @@ export class Assignments implements OnInit {
   readonly rows = signal<StudentAssignment[]>([]);
   readonly filter = signal<'all' | 'todo' | AssignmentState>('all');
   readonly search = signal('');
-  readonly subject = signal('');
+  /** Subject filter by name. "?subject=<name>" comes from My Subjects. */
+  readonly subject = signal(inject(ActivatedRoute, { optional: true })?.snapshot.queryParamMap.get('subject') ?? '');
   readonly sortDir = signal<'asc' | 'desc'>('asc');
   readonly context = signal<AssignmentContext | null>(null);
   readonly bannerSrc = signal('images/student-images/my-assignments-hero-banner.png');

@@ -1,8 +1,8 @@
-﻿<div class="ac">
+<div class="ac">
   @if (loading()) {
-    <div class="ac-state"><div class="ac-spin"></div><p>Loading academic calendar...</p></div>
+    <div class="ac-state" role="status" aria-live="polite"><div class="ac-spin" aria-hidden="true"></div><p>Loading academic calendar...</p></div>
   } @else if (error()) {
-    <div class="ac-state">
+    <div class="ac-state" role="alert">
       <span class="material-symbols-outlined" aria-hidden="true">error_outline</span>
       <h2>Unable to load calendar</h2>
       <p>{{ error() }}</p>
@@ -19,53 +19,71 @@
         <p>Important academic events, dates and schedules for your semester.</p>
       </div>
     </section>
-    @if (heroSubtitle()) { <p class="editorial-context">{{ heroSubtitle() }}</p> }
+    @if (heroSubtitle()) { <p class="editorial-context">{{ heroSubtitle() }} <span class="ac-muted">· follows your enrollment year and program</span></p> }
+
+    @if (feedState() === 'error') {
+      <div class="ac-banner err" role="alert"><span class="material-symbols-outlined" aria-hidden="true">cloud_off</span><span>{{ feedError() }}</span><button type="button" class="ac-btn" (click)="loadFeed()">Retry</button></div>
+    }
+    @if (notice()) {
+      <div class="ac-banner ok" role="status"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span>{{ notice() }}</span><button type="button" class="ac-x" aria-label="Dismiss" (click)="notice.set(null)">×</button></div>
+    }
 
     <div class="ac-tabs">
-      <div class="ac-tablist" role="tablist">
+      <div class="ac-tablist" role="tablist" aria-label="Calendar sections">
         <button type="button" role="tab" [class.on]="tab() === 'calendar'" [attr.aria-selected]="tab() === 'calendar'" (click)="setTab('calendar')"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Calendar View</button>
         <button type="button" role="tab" [class.on]="tab() === 'events'" [attr.aria-selected]="tab() === 'events'" (click)="setTab('events')"><span class="material-symbols-outlined" aria-hidden="true">event_note</span>Events List</button>
         <button type="button" role="tab" [class.on]="tab() === 'schedule'" [attr.aria-selected]="tab() === 'schedule'" (click)="setTab('schedule')"><span class="material-symbols-outlined" aria-hidden="true">event_available</span>Academic Schedule</button>
         <button type="button" role="tab" [class.on]="tab() === 'dates'" [attr.aria-selected]="tab() === 'dates'" (click)="setTab('dates')"><span class="material-symbols-outlined" aria-hidden="true">bookmark</span>Important Dates</button>
       </div>
-      <button type="button" class="ac-export" (click)="exportCsv()" [disabled]="!filteredEvents().length"><span class="material-symbols-outlined" aria-hidden="true">download</span>Export / Download</button>
+      <div class="ac-export-wrap">
+        <button type="button" class="ac-export" (click)="exportCsv()" [disabled]="feedState() !== 'ok' || !exportRows().length" [title]="exportRows().length ? 'Download these events as a CSV file' : 'There are no events to export in this view'"><span class="material-symbols-outlined" aria-hidden="true">download</span>Export CSV</button>
+        <small class="ac-export-note">{{ exportRows().length }} {{ exportRows().length === 1 ? 'event' : 'events' }} · {{ exportScope() }}</small>
+      </div>
     </div>
 
     @if (tab() === 'calendar') {
       <div class="ac-grid3">
-        <section class="ac-card ac-cal">
+        <section class="ac-card ac-cal" aria-label="Calendar">
           <div class="ac-cal-head">
-            <button type="button" class="ac-round" aria-label="Previous" (click)="prev()"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
-            <h2>{{ monthTitle() }}</h2>
-            <button type="button" class="ac-round" aria-label="Next" (click)="next()"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
-            <div class="ac-seg">
-              <button type="button" [class.on]="mode() === 'month'" (click)="setMode('month')">Month</button>
-              <button type="button" [class.on]="mode() === 'semester'" (click)="setMode('semester')">Semester</button>
-              <button type="button" [class.on]="mode() === 'year'" (click)="setMode('year')">Year</button>
+            <button type="button" class="ac-round" [attr.aria-label]="mode() === 'month' ? 'Previous month' : mode() === 'year' ? 'Previous year' : 'Previous semester'" [disabled]="!canStep(-1)" (click)="prev()"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+            <h2 aria-live="polite">{{ monthTitle() }}</h2>
+            <button type="button" class="ac-round" [attr.aria-label]="mode() === 'month' ? 'Next month' : mode() === 'year' ? 'Next year' : 'Next semester'" [disabled]="!canStep(1)" (click)="next()"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+            <button type="button" class="ac-today-btn" (click)="goToday()">Today</button>
+            <div class="ac-seg" role="group" aria-label="Calendar range">
+              <button type="button" [class.on]="mode() === 'month'" [attr.aria-pressed]="mode() === 'month'" (click)="setMode('month')">Month</button>
+              <button type="button" [class.on]="mode() === 'semester'" [attr.aria-pressed]="mode() === 'semester'" (click)="setMode('semester')">Semester</button>
+              <button type="button" [class.on]="mode() === 'year'" [attr.aria-pressed]="mode() === 'year'" (click)="setMode('year')">Year</button>
             </div>
           </div>
+          @if (viewRange(); as vr) { <p class="ac-range">Showing {{ vr.label }}@if (feedState() === 'ok') { · {{ viewEvents().length }} {{ viewEvents().length === 1 ? 'event' : 'events' }} }</p> }
 
           @if (mode() === 'month') {
-            <div class="ac-week">@for (w of weekdays; track w) { <span [class.red]="$first || $last">{{ w }}</span> }</div>
-            <div class="ac-days">
-              @for (c of monthCells(); track c.date.getTime()) {
-                <button type="button" class="ac-day" [class.out]="!c.inMonth" [class.today]="c.isToday" [class.red]="c.weekend" [class.has]="c.events.length" [class.sel]="selectedDate()?.getTime() === c.date.getTime()" [attr.data-cat]="c.cat" [title]="c.events.length ? c.events[0].title : ''" (click)="selectDay(c)">
-                  {{ c.day }}
-                  @if (c.events.length) { <i class="ac-dot"></i> }
+            <div class="ac-week" aria-hidden="true">@for (w of weekdays; track w) { <span [class.red]="$first || $last">{{ w }}</span> }</div>
+            <div class="ac-days" role="grid" [attr.aria-label]="monthTitle()">
+              @for (c of monthCells(); track c.iso) {
+                <button type="button" role="gridcell" class="ac-day" [class.out]="!c.inMonth" [class.today]="c.isToday" [class.red]="c.weekend" [class.has]="c.events.length" [class.sel]="selectedDate()?.getTime() === c.date.getTime()"
+                        [attr.data-cat]="c.cat" [attr.data-iso]="c.iso" [attr.aria-label]="c.label" [attr.aria-selected]="selectedDate()?.getTime() === c.date.getTime()" [attr.aria-current]="c.isToday ? 'date' : null"
+                        [attr.tabindex]="c.iso === focusIso() ? 0 : -1" (click)="selectDay(c)" (keydown)="onGridKey($event, c)">
+                  <span class="ac-num">{{ c.day }}</span>
+                  @if (c.events.length) {
+                    <span class="ac-mks" aria-hidden="true">@for (k of c.cats; track k) { <i class="ac-mk" [attr.data-cat]="k"></i> }@if (c.more) { <b>+{{ c.more }}</b> }</span>
+                  }
                 </button>
               }
             </div>
           } @else {
             @if (!miniMonths().length) {
-              <p class="ac-empty">No semester dates available.</p>
+              <p class="ac-empty">No semester dates are available for your program.</p>
             } @else {
               <div class="ac-minis">
                 @for (m of miniMonths(); track m.label) {
                   <div class="ac-mini">
                     <h4>{{ m.label }}</h4>
                     <div class="ac-mini-grid">
-                      @for (c of m.cells; track c.date.getTime()) {
-                        <span class="ac-md" [class.out]="!c.inMonth" [class.today]="c.isToday" [attr.data-cat]="c.inMonth ? c.cat : ''">{{ c.day }}</span>
+                      @for (c of m.cells; track c.iso) {
+                        @if (c.inMonth) {
+                          <button type="button" class="ac-md" [class.today]="c.isToday" [class.sel]="selectedDate()?.getTime() === c.date.getTime()" [attr.data-cat]="c.cat" [attr.aria-label]="c.label" [attr.aria-pressed]="selectedDate()?.getTime() === c.date.getTime()" (click)="selectDay(c)">{{ c.day }}</button>
+                        } @else { <span class="ac-md out" aria-hidden="true"></span> }
                       }
                     </div>
                   </div>
@@ -74,40 +92,62 @@
             }
           }
 
-          @if (selectedDate(); as sd) {
-            <div class="ac-sel">
+          @if (feedState() === 'ok' && !events().length) {
+            <p class="ac-empty" role="status">No events have been published for your program in this academic year yet.</p>
+          } @else if (feedState() === 'ok' && !viewEvents().length) {
+            <p class="ac-empty" role="status">No events in this range. Use the arrows or a wider range to look elsewhere.</p>
+          }
+
+          <div class="ac-sel" aria-live="polite">
+            @if (selectedDate(); as sd) {
               <strong>{{ sd | date:'EEEE, d MMM y' }}</strong>
               @for (e of selectedDayEvents(); track e.id) {
-                <div class="ac-sel-row"><i class="ac-sw" [attr.data-cat]="e.category"></i>{{ e.title }}<span>{{ catLabel(e.category) }}</span></div>
+                <article class="ac-ev" [class.cx]="e.cancelled">
+                  <div class="ac-ev-top"><i class="ac-sw" [attr.data-cat]="e.category" aria-hidden="true"></i><b>{{ e.title }}</b><span class="ac-pill" [attr.data-cat]="e.category">{{ catLabel(e.category) }}</span></div>
+                  <dl>
+                    <div><dt>Date</dt><dd>{{ dateRange(e) }}</dd></div>
+                    <div><dt>Time</dt><dd>{{ e.timeText || 'All day' }}</dd></div>
+                    @if (e.venue) { <div><dt>Venue</dt><dd>{{ e.venue }}</dd></div> }
+                    @if (e.cancelled) { <div><dt>Status</dt><dd>Cancelled</dd></div> }
+                  </dl>
+                  @if (e.description) { <p>{{ e.description }}</p> }
+                </article>
               } @empty {
-                <span class="ac-muted">No events on this day.</span>
+                <span class="ac-muted">{{ feedState() === 'ok' ? 'No events on this day.' : 'Events are not available right now.' }}</span>
               }
-            </div>
+            } @else {
+              <span class="ac-muted">Select a date to see its events.</span>
+            }
+          </div>
+        </section>
+
+        <section class="ac-card" aria-labelledby="ac-up-h">
+          <div class="ac-card-head"><span class="ac-ico"><span class="material-symbols-outlined" aria-hidden="true">event</span></span><h3 id="ac-up-h">Upcoming Events</h3><button type="button" class="ac-link" (click)="viewAllUpcoming()">View All →</button></div>
+          <p class="ac-scope">Next events from today in {{ cal.academic_year.name }}</p>
+          @if (feedState() === 'loading') {
+            <p class="ac-empty" role="status">Loading events...</p>
+          } @else if (feedState() === 'error') {
+            <p class="ac-empty" role="alert">Could not load events. <button type="button" class="ac-link" (click)="loadFeed()">Retry</button></p>
+          } @else {
+            @for (e of upcoming(); track e.id) {
+              <button type="button" class="ac-up" (click)="openEvent(e)" [attr.aria-label]="e.title + ', ' + catLabel(e.category) + ', ' + shortRange(e) + '. Show on calendar.'">
+                <span class="ac-ico round" [attr.data-cat]="e.category"><span class="material-symbols-outlined" aria-hidden="true">{{ e.category === 'examination' ? 'menu_book' : e.category === 'holiday' ? 'beach_access' : e.category === 'event' ? 'groups' : 'school' }}</span></span>
+                <div><b>{{ e.title }}</b><small>{{ shortRange(e) }}</small></div>
+                <span class="ac-pill" [attr.data-cat]="e.category">{{ catLabel(e.category) }}</span>
+              </button>
+            } @empty {
+              <p class="ac-empty" role="status">{{ events().length ? 'No events today or later in this academic year.' : 'No events have been published yet.' }}</p>
+            }
           }
         </section>
 
-        <section class="ac-card">
-          <div class="ac-card-head"><span class="ac-ico"><span class="material-symbols-outlined" aria-hidden="true">event</span></span><h3>Upcoming Events</h3><button type="button" class="ac-link" (click)="setTab('events')">View All →</button></div>
-          @for (e of upcoming(); track e.id) {
-            <div class="ac-up">
-              <span class="ac-ico round" [attr.data-cat]="e.category"><span class="material-symbols-outlined" aria-hidden="true">{{ e.category === 'examination' ? 'menu_book' : e.category === 'holiday' ? 'beach_access' : e.category === 'event' ? 'groups' : 'school' }}</span></span>
-              <div><b>{{ e.title }}</b><small>{{ shortRange(e) }}</small></div>
-              <span class="ac-pill" [attr.data-cat]="e.category">{{ catLabel(e.category) }}</span>
-            </div>
-          } @empty {
-            <p class="ac-empty">No upcoming events.</p>
-          }
+        <section class="ac-card" aria-labelledby="ac-leg-h">
+          <div class="ac-card-head"><span class="ac-ico"><span class="material-symbols-outlined" aria-hidden="true">layers</span></span><h3 id="ac-leg-h">Calendar Legend</h3></div>
+          <p class="ac-scope">Event types, each with its own shape. Numbers are events this year.</p>
+          <ul class="ac-legend">
+            @for (k of categoryKeys; track k) { <li><i class="ac-sw" [attr.data-cat]="k" aria-hidden="true"></i>{{ catLabel(k) }}<small>{{ catCounts()[k] ?? 0 }}</small></li> }
+          </ul>
         </section>
-
-        <div class="ac-side">
-          <section class="ac-card">
-            <div class="ac-card-head"><span class="ac-ico"><span class="material-symbols-outlined" aria-hidden="true">layers</span></span><h3>Calendar Legend</h3></div>
-            <ul class="ac-legend">
-              @for (k of categoryKeys; track k) { <li><i class="ac-sw" [attr.data-cat]="k"></i>{{ catLabel(k) }}</li> }
-            </ul>
-          </section>
-          <section class="ac-card ac-art"><span class="material-symbols-outlined" aria-hidden="true">auto_stories</span></section>
-        </div>
       </div>
     }
 
@@ -122,18 +162,23 @@
           <label>Semester
             <select (change)="setSemesterFilter($any($event.target).value)">
               <option value="">All Semesters</option>
-              @for (s of semesters(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }
+              @for (s of semesters(); track s.id) { <option [value]="s.id" [selected]="s.id === fSemester()">{{ s.name }}</option> }
             </select>
           </label>
           <label>Event Category
             <select (change)="setCategory($any($event.target).value)">
-              <option value="">All Categories</option>
-              @for (k of categoryKeys; track k) { <option [value]="k">{{ catLabel(k) }}</option> }
+              <option value="" [selected]="!fCategory()">All Categories</option>
+              @for (k of categoryKeys; track k) { <option [value]="k" [selected]="k === fCategory()">{{ catLabel(k) }}</option> }
             </select>
           </label>
           <label>Status
             <select (change)="setStatus($any($event.target).value)">
-              <option value="">All Status</option><option>Upcoming</option><option>Ongoing</option><option>Completed</option><option>Cancelled</option>
+              <option value="" [selected]="!fStatus()">All Status</option>
+              <option value="Open" [selected]="fStatus() === 'Open'">Upcoming &amp; ongoing</option>
+              <option value="Upcoming" [selected]="fStatus() === 'Upcoming'">Upcoming</option>
+              <option value="Ongoing" [selected]="fStatus() === 'Ongoing'">Ongoing</option>
+              <option value="Completed" [selected]="fStatus() === 'Completed'">Completed</option>
+              <option value="Cancelled" [selected]="fStatus() === 'Cancelled'">Cancelled</option>
             </select>
           </label>
           <label class="grow">Search
@@ -147,16 +192,21 @@
             <thead><tr><th>#</th><th>Date / Duration</th><th>Event Name</th><th>Category</th><th>Status</th><th>Event Details</th></tr></thead>
             <tbody>
               @for (e of pageEvents(); track e.id; let i = $index) {
-                <tr>
+                <tr [class.cx]="e.cancelled">
                   <td>{{ (page() - 1) * pageSize() + i + 1 }}</td>
                   <td class="ac-date"><span class="ac-chip-date"><small>{{ monthShort(e.start) }}</small>{{ dayNum(e.start) }}</span><span>{{ dateRange(e) }}</span></td>
-                  <td><b>{{ e.title }}</b></td>
+                  <td><button type="button" class="ac-title-btn" (click)="openEvent(e)" title="Show on calendar">{{ e.title }}</button></td>
                   <td><span class="ac-pill" [attr.data-cat]="e.category">{{ catLabel(e.category) }}</span></td>
                   <td><span class="ac-status" [attr.data-st]="statusOf(e)">{{ statusOf(e) }}</span></td>
-                  <td class="ac-detail">{{ e.description || (e.venue ? 'Venue: ' + e.venue : '—') }}</td>
+                  <td class="ac-detail">{{ e.description || (e.venue ? 'Venue: ' + e.venue : '—') }}@if (e.description && e.venue) { <small class="ac-venue">Venue: {{ e.venue }}</small> }</td>
                 </tr>
               } @empty {
-                <tr><td colspan="6" class="ac-empty">No events match the current filters.</td></tr>
+                <tr><td colspan="6" class="ac-empty" role="status">
+                  @if (feedState() === 'loading') { Loading events... }
+                  @else if (feedState() === 'error') { Events could not be loaded. <button type="button" class="ac-link" (click)="loadFeed()">Retry</button> }
+                  @else if (!events().length) { No events have been published for your program in this academic year yet. }
+                  @else { No events match the current filters. <button type="button" class="ac-link" (click)="resetFilters()">Clear filters</button> }
+                </td></tr>
               }
             </tbody>
           </table>
@@ -166,7 +216,7 @@
           <span>{{ rangeText() }}</span>
           <div class="ac-pager">
             <button type="button" class="ac-pg" aria-label="Previous page" [disabled]="page() === 1" (click)="goPage(page() - 1)">‹</button>
-            @for (n of pageNumbers(); track n) { <button type="button" class="ac-pg" [class.on]="n === page()" (click)="goPage(n)">{{ n }}</button> }
+            @for (n of pageNumbers(); track n) { <button type="button" class="ac-pg" [class.on]="n === page()" [attr.aria-current]="n === page() ? 'page' : null" (click)="goPage(n)">{{ n }}</button> }
             <button type="button" class="ac-pg" aria-label="Next page" [disabled]="page() >= totalPages()" (click)="goPage(page() + 1)">›</button>
             <label class="ac-rows">Rows per page:
               <select (change)="setPageSize($any($event.target).value)">
@@ -184,7 +234,7 @@
           <section class="ac-card">
             <label class="ac-semsel">
               <span class="ac-ico round"><span class="material-symbols-outlined" aria-hidden="true">school</span></span>
-              <select (change)="selSemId.set(+$any($event.target).value)">
+              <select aria-label="Semester" (change)="selSemId.set(+$any($event.target).value)">
                 @for (s of semesters(); track s.id) { <option [value]="s.id" [selected]="s.id === selectedSemester()?.id">{{ s.name }}</option> }
               </select>
             </label>
@@ -197,11 +247,11 @@
                   <li><span class="ac-ico"><span class="material-symbols-outlined" aria-hidden="true">schedule</span></span><div><b>Days Remaining</b><small>{{ st.remaining }} days</small></div></li>
                 </ul>
               }
-            }
+            } @else { <p class="ac-empty">No semester dates are available for your program.</p> }
           </section>
           <section class="ac-card">
             <div class="ac-card-head"><h3>Calendar Legend</h3></div>
-            <ul class="ac-legend">@for (k of categoryKeys; track k) { <li><i class="ac-sw" [attr.data-cat]="k"></i>{{ catLabel(k) }}</li> }</ul>
+            <ul class="ac-legend">@for (k of categoryKeys; track k) { <li><i class="ac-sw" [attr.data-cat]="k" aria-hidden="true"></i>{{ catLabel(k) }}</li> }</ul>
           </section>
         </aside>
 
@@ -209,9 +259,9 @@
           <div class="ac-card-head">
             <span class="ac-ico"><span class="material-symbols-outlined" aria-hidden="true">layers</span></span>
             <h3>Academic Schedule{{ selectedSemester() ? ' – ' + selectedSemester()!.name : '' }}</h3>
-            <select class="ac-mini-sel" (change)="scheduleFilter.set($any($event.target).value)">
+            <select class="ac-mini-sel" aria-label="Filter by activity type" (change)="scheduleFilter.set($any($event.target).value)">
               <option value="">All Activities</option>
-              @for (k of categoryKeys; track k) { <option [value]="k">{{ catLabel(k) }}</option> }
+              @for (k of categoryKeys; track k) { <option [value]="k" [selected]="k === scheduleFilter()">{{ catLabel(k) }}</option> }
             </select>
           </div>
           @for (g of scheduleGroups(); track g.key) {
@@ -219,16 +269,22 @@
               <div class="ac-tl-m"><b>{{ g.month }}</b><small>{{ g.year }}</small></div>
               <div class="ac-tl-items">
                 @for (e of g.items; track e.id) {
-                  <div class="ac-tl-row" [attr.data-cat]="e.category">
+                  <div class="ac-tl-row" [class.cx]="e.cancelled" [attr.data-cat]="e.category">
                     <span class="ac-ico round" [attr.data-cat]="e.category"><span class="material-symbols-outlined" aria-hidden="true">{{ e.category === 'examination' ? 'edit_calendar' : e.category === 'holiday' ? 'beach_access' : e.category === 'event' ? 'celebration' : e.category === 'enrollment' ? 'how_to_reg' : e.category === 'milestone' ? 'flag' : 'menu_book' }}</span></span>
-                    <div><b>{{ e.title }}</b><small>{{ dateRange(e) }}</small></div>
+                    <div><b>{{ e.title }}</b><small>{{ dateRange(e) }}@if (e.cancelled) { · Cancelled }</small></div>
                     <span class="ac-pill" [attr.data-cat]="e.category">{{ catLabel(e.category) }}</span>
                   </div>
                 }
               </div>
             </div>
           } @empty {
-            <p class="ac-empty">No scheduled activities for this semester.</p>
+            <p class="ac-empty" role="status">
+              @if (feedState() === 'loading') { Loading schedule... }
+              @else if (feedState() === 'error') { The schedule could not be loaded. <button type="button" class="ac-link" (click)="loadFeed()">Retry</button> }
+              @else if (!events().length) { No events have been published for your program in this academic year yet. }
+              @else if (scheduleFilter()) { No {{ catLabel(scheduleFilter()).toLowerCase() }} activities in this semester. }
+              @else { No scheduled activities in this semester. }
+            </p>
           }
         </section>
 
@@ -249,7 +305,7 @@
             <ol class="ac-miles">
               @for (e of milestones(); track e.id) {
                 <li [class.done]="statusOf(e) === 'Completed'"><i></i><div><b>{{ e.title }}</b><small>{{ dateRange(e) }}</small></div></li>
-              } @empty { <li class="ac-empty">No milestones.</li> }
+              } @empty { <li class="ac-empty">No milestones, examinations or enrollment dates in this semester.</li> }
             </ol>
           </section>
         </aside>
@@ -261,10 +317,10 @@
         <section class="ac-card">
           <div class="ac-card-head big">
             <span class="ac-ico big"><span class="material-symbols-outlined" aria-hidden="true">bookmark</span></span>
-            <div><h3>Important Academic Dates</h3><small>Key deadlines and important events for {{ cal.academic_year.name }}</small></div>
-            <select class="ac-mini-sel" (change)="datesFilter.set($any($event.target).value)">
+            <div><h3>Important Academic Dates</h3><small>Published dates for {{ cal.academic_year.name }}, all categories unless filtered</small></div>
+            <select class="ac-mini-sel" aria-label="Filter by category" (change)="datesFilter.set($any($event.target).value)">
               <option value="">All Categories</option>
-              @for (k of categoryKeys; track k) { <option [value]="k">{{ catLabel(k) }}</option> }
+              @for (k of categoryKeys; track k) { <option [value]="k" [selected]="k === datesFilter()">{{ catLabel(k) }}</option> }
             </select>
           </div>
           @for (g of importantGroups(); track g.key) {
@@ -282,20 +338,25 @@
               </div>
             </div>
           } @empty {
-            <p class="ac-empty">No important dates published yet.</p>
+            <p class="ac-empty" role="status">
+              @if (feedState() === 'loading') { Loading dates... }
+              @else if (feedState() === 'error') { Dates could not be loaded. <button type="button" class="ac-link" (click)="loadFeed()">Retry</button> }
+              @else if (!events().length) { No dates have been published for your program in this academic year yet. }
+              @else { No {{ datesFilter() ? catLabel(datesFilter()).toLowerCase() + ' ' : '' }}dates published. }
+            </p>
           }
         </section>
 
         <div class="ac-side">
           <section class="ac-card">
-            <div class="ac-card-head"><span class="ac-ico"><span class="material-symbols-outlined" aria-hidden="true">event</span></span><h3>Upcoming Dates</h3><button type="button" class="ac-link" (click)="setTab('events')">View All →</button></div>
+            <div class="ac-card-head"><span class="ac-ico"><span class="material-symbols-outlined" aria-hidden="true">event</span></span><h3>Upcoming Dates</h3><button type="button" class="ac-link" (click)="viewAllUpcoming()">View All →</button></div>
             @for (e of upcoming().slice(0, 3); track e.id) {
-              <div class="ac-up slim">
+              <button type="button" class="ac-up slim" (click)="openEvent(e)">
                 <span class="ac-chip-date"><small>{{ monthShort(e.start) }}</small>{{ dayNum(e.start) }}</span>
                 <div><b>{{ e.title }}</b><small>{{ dueText(e) }}</small></div>
                 <span class="ac-pill" [attr.data-cat]="e.category">{{ catLabel(e.category) }}</span>
-              </div>
-            } @empty { <p class="ac-empty">No upcoming dates.</p> }
+              </button>
+            } @empty { <p class="ac-empty" role="status">{{ feedState() === 'error' ? 'Could not load dates.' : 'No dates today or later in this academic year.' }}</p> }
           </section>
 
           <section class="ac-next">
@@ -306,14 +367,14 @@
               @if (countdown(); as c) {
                 <div class="ac-count"><div><b>{{ c.days }}</b>Days</div><div><b>{{ c.hours }}</b>Hours</div><div><b>{{ c.minutes }}</b>Minutes</div></div>
               }
-            } @else { <h3>No upcoming date</h3> }
+            } @else { <h3>{{ feedState() === 'error' ? 'Unavailable' : 'No upcoming date' }}</h3> }
           </section>
 
           <section class="ac-card">
             <div class="ac-card-head"><span class="ac-ico"><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span></span><h3>Academic Year at a Glance</h3></div>
             <dl class="ac-dl">
               <div><dt>Academic Year</dt><dd>{{ cal.academic_year.name }}</dd></div>
-              <div><dt>Current Semester</dt><dd>{{ currentSemester()?.name ?? '—' }}</dd></div>
+              <div><dt>Your Semester</dt><dd>{{ currentSemester()?.name ?? '—' }}</dd></div>
               <div><dt>Year Duration</dt><dd>{{ formatDate(cal.academic_year.start_date) }} - {{ formatDate(cal.academic_year.end_date) }}</dd></div>
               <div><dt>Total Days</dt><dd>{{ yearDays() ?? '—' }}</dd></div>
             </dl>

@@ -6,58 +6,14 @@ const StudentProgram = require('../models/studentProgram.model');
  * Get student's enrolled subjects for current semester
  * Returns subjects with faculty, section, and allocation details
  */
+/** Student > My Subjects. Scoping and curriculum rules live in studentSubjects.model (session student only, own terms only). */
 async function getMySubjects(req, res) {
   try {
-    const userId = req.auth.id;
-
-    // Get student's current enrollment
-    const [students] = await db.execute(
-      `SELECT s.id, s.student_id, s.course_id, s.semester_id, s.section_id, s.batch_id, s.academic_year_id
-       FROM students s
-       JOIN users u ON u.identity_id = s.identity_id
-       WHERE u.id = ? AND s.status = 'active' AND s.enrollment_status = 'enrolled'`,
-      [userId]
-    );
-
-    if (!students.length) {
-      return res.status(404).json({ success: false, message: 'No active enrollment found.' });
-    }
-
-    const student = students[0];
-
-    // Get student's subjects for current semester via curriculum mappings
-    const [subjects] = await db.execute(
-      `SELECT
-        s.id, s.code, s.name, s.subject_type, s.credits,
-        cs.id AS course_subject_id, cs.is_elective,
-        f.id AS faculty_id, fi.full_name AS faculty_name,
-        a.id AS allocation_id, a.section_id, a.batch_id,
-        sec.name AS section_name, b.name AS batch_name
-       FROM course_subjects cs
-       JOIN subjects s ON s.id = cs.subject_id
-       LEFT JOIN subject_allocations a ON a.course_subject_id = cs.id AND a.section_id = ? AND a.status = 'active'
-       LEFT JOIN faculty f ON f.id = a.faculty_id
-       LEFT JOIN institutional_identities fi ON fi.id = f.identity_id
-       LEFT JOIN sections sec ON sec.id = a.section_id
-       LEFT JOIN batches b ON b.id = a.batch_id
-       WHERE cs.course_id = ? AND cs.semester_id = ? AND cs.status = 'active' AND s.status = 'active'
-       ORDER BY s.name, s.id`,
-      [student.section_id, student.course_id, student.semester_id]
-    );
-
-    res.json({
-      success: true,
-      data: {
-        student_id: student.student_id,
-        course_id: student.course_id,
-        semester_id: student.semester_id,
-        section_id: student.section_id,
-        batch_id: student.batch_id,
-        academic_year_id: student.academic_year_id,
-        subjects
-      }
-    });
+    res.set('Cache-Control', 'private, no-store');
+    const data = await require('../models/studentSubjects.model').get(req.auth.id, { academic_year_id: req.query.academic_year_id, semester_id: req.query.semester_id });
+    res.json({ success: true, data });
   } catch (err) {
+    if (err.status) return res.status(err.status).json({ success: false, message: err.message });
     console.error(err);
     res.status(500).json({ success: false, message: 'Internal server error.' });
   }
@@ -135,47 +91,43 @@ async function getMyCurriculum(req, res) {
  */
 async function getAcademicCalendar(req, res) {
   try {
-    const userId = req.auth.id;
-    const { academic_year_id } = req.query;
-
-    let ayId = academic_year_id;
-    if (!ayId) {
-      // Get current academic year from student enrollment
-      const [students] = await db.execute(
-        `SELECT s.academic_year_id FROM students s
-         JOIN users u ON u.identity_id = s.identity_id
-         WHERE u.id = ? AND s.status = 'active' AND s.enrollment_status = 'enrolled'`,
-        [userId]
-      );
-      if (!students.length) {
-        return res.status(404).json({ success: false, message: 'No active enrollment found.' });
-      }
-      ayId = students[0].academic_year_id;
+    // The calendar always follows the student's own enrollment: their academic year, program and semester.
+    // A client-supplied academic_year_id is ignored, so a student cannot read another year's scope.
+    const [students] = await db.execute(
+      `SELECT s.academic_year_id, s.course_id, s.semester_id FROM students s
+       JOIN users u ON u.identity_id = s.identity_id
+       WHERE u.id = ? AND s.status = 'active' AND s.enrollment_status = 'enrolled' LIMIT 1`,
+      [req.auth.id]
+    );
+    if (!students.length) {
+      return res.status(404).json({ success: false, message: 'No active enrollment found.' });
     }
+    const me = students[0];
 
-    // Get academic year details
     const [academicYears] = await db.execute(
       `SELECT id, name, start_date, end_date FROM academic_years WHERE id = ? AND status = 'active'`,
-      [ayId]
+      [me.academic_year_id]
     );
-
     if (!academicYears.length) {
       return res.status(404).json({ success: false, message: 'Academic year not found.' });
     }
-
     const academicYear = academicYears[0];
 
-    // Get semester dates
+    // Only the semesters of the student's own program (the table holds every program's semesters).
     const [semesters] = await db.execute(
       `SELECT id, name, semester_number, start_date, end_date
        FROM semesters
-       WHERE status = 'active'
+       WHERE status = 'active' AND course_id = ?
        ORDER BY semester_number`,
-      []
+      [me.course_id]
     );
 
-    // Parse dates for calendar view
-    const formatDate = (d) => d ? new Date(d).toISOString().split('T')[0] : null;
+    // start_date / end_date are DATE columns: read them as the local calendar day, never through UTC.
+    const formatDate = (d) => {
+      if (!d) return null;
+      if (typeof d === 'string') return d.slice(0, 10);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
 
     res.json({
       success: true,
@@ -186,6 +138,7 @@ async function getAcademicCalendar(req, res) {
           start_date: formatDate(academicYear.start_date),
           end_date: formatDate(academicYear.end_date)
         },
+        student_semester_id: me.semester_id || null,
         semesters: semesters.map(s => ({
           id: s.id,
           name: s.name,
@@ -193,7 +146,7 @@ async function getAcademicCalendar(req, res) {
           start_date: formatDate(s.start_date),
           end_date: formatDate(s.end_date)
         })),
-        events: [] // Placeholder for future calendar events
+        events: [] // events come from /api/academic-calendar/student-feed
       }
     });
   } catch (err) {
@@ -201,7 +154,6 @@ async function getAcademicCalendar(req, res) {
     res.status(500).json({ success: false, message: 'Internal server error.' });
   }
 }
-
 let noticeCache = null; // in-memory fallback while the notices table is not migrated yet
 
 /**

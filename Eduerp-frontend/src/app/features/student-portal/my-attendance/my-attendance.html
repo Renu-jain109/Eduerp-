@@ -23,12 +23,13 @@
         </div>
         <div class="ma-threshold">
           <small>Minimum Threshold</small>
-          <span class="ma-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.2 2.9 8 7 9 4.1-1 7-4.8 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg>{{ minimum() === null ? '-' : minimum() + '%' }}</span>
+          <span class="ma-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.2 2.9 8 7 9 4.1-1 7-4.8 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg>{{ minimum() === null ? 'Unavailable' : minimum() + '%' }}</span>
+          <small class="ma-note">{{ thresholdNote() }}</small>
         </div>
       </div>
 
       <div class="ma-dist">
-        <h2><span class="ma-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 16.8 9 5 9-5"/></svg></span>Attendance Distribution <small>({{ overall().total }} {{ overall().total === 1 ? 'Session' : 'Sessions' }})</small></h2>
+        <h2><span class="ma-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 16.8 9 5 9-5"/></svg></span><span class="ma-dist-title">Attendance Distribution<small>{{ overall().attended }} of {{ overall().recorded }} counted sessions attended{{ overall().e ? ' · ' + overall().e + ' excused not counted' : '' }}</small></span></h2>
         <div class="ma-tiles">
           <div class="tile present"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg><div><b>{{ overall().p }}</b><span>Present</span></div></div>
           <div class="tile absent"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg><div><b>{{ overall().ab }}</b><span>Absent</span></div></div>
@@ -64,8 +65,8 @@
       </div>
 
       <div class="ma-filters">
-        <label>Academic Year<select disabled><option>{{ academicYear() || 'Current year' }}</option></select></label>
-        <label>Semester<select disabled><option>{{ semester() || 'Current semester' }}</option></select></label>
+        <p class="ma-scope"><span><small>Academic Year</small><b>{{ academicYear() || 'Current year' }}</b></span><span><small>Semester</small><b>{{ semester() || 'Current semester' }}</b></span>
+          <em>This page shows your current enrolment only. Search and status filters apply to the list below; the summary always covers all your recorded sessions.</em></p>
         <span class="grow"></span>
         <label class="search"><span class="sr-only">Search</span><span class="material-symbols-outlined" aria-hidden="true">search</span><input type="search" placeholder="Search subject or code..." [value]="search()" (input)="onSearch($event)"></label>
         @if (tab() === 'subjects') {
@@ -74,7 +75,8 @@
             <option value="all">All Status</option><option value="below">Below minimum</option><option value="meeting">Meeting minimum</option><option value="none">No records</option>
           </select>
         </label>
-        <button type="button" class="ma-export" (click)="export()" [disabled]="!filteredSubjects().length"><span class="material-symbols-outlined" aria-hidden="true">download</span>Export</button>
+        <button type="button" class="ma-export" (click)="export()" [disabled]="!filteredSubjects().length"><span class="material-symbols-outlined" aria-hidden="true">download</span>Export CSV</button>
+        <small class="ma-export-note">{{ filteredSubjects().length }} {{ filteredSubjects().length === 1 ? 'subject' : 'subjects' }} shown</small>
         }
       </div>
 
@@ -86,7 +88,7 @@
         } @else {
         <div class="ma-table-wrap">
           <div class="ma-grid ma-head" role="row">
-            <span>Subject</span><span>Recorded Sessions</span><span>Present</span><span>Absent</span><span>Late</span><span>Excused</span>
+            <span>Subject</span><span>Attended / Counted</span><span>Present</span><span>Absent</span><span>Late</span><span>Excused</span>
             <span>Attendance{{ minimum() === null ? '' : ' (Threshold ' + minimum() + '%)' }}</span><span></span>
           </div>
           @for (s of filteredSubjects(); track s.subject_id; let i = $index) {
@@ -106,21 +108,18 @@
                 <span><b>{{ s.subject_name }}</b><small>{{ s.subject_code }}</small></span>
               </span>
               <span class="ma-sessions">
-                @for (r of sessionsOf(s).slice(0, 5); track r.id) {
-                  <span class="sess" [class]="'sess ' + statusOf(r)" [attr.title]="dateLabel(r.session_date) + ' - ' + label(statusOf(r))"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/>
-                    @switch (statusOf(r)) { @case ('present') { <path d="m8 12 3 3 5-6"/> } @case ('absent') { <path d="m9 9 6 6M15 9l-6 6"/> } @case ('late') { <path d="M12 7v5l3 2"/> } @default { <path d="M8 12h8"/> } }
-                  </svg></span>
-                }
-                @if (sessionsOf(s).length > 5) { <small>+{{ sessionsOf(s).length - 5 }}</small> }
-                @if (!sessionsOf(s).length) { <small class="muted">{{ sessionsLoading() ? '...' : '-' }}</small> }
+                @if (s.recorded || s.excused) {
+                  <b class="ma-count">{{ s.present + s.late }} of {{ s.recorded }}</b><small>attended@if (s.excused) { , {{ s.excused }} excused }</small>
+                } @else { <small class="muted">None recorded</small> }
               </span>
               <span class="num">{{ s.present }}</span><span class="num">{{ s.absent }}</span><span class="num">{{ s.late }}</span><span class="num">{{ s.excused }}</span>
               <span class="ma-attend">
                 @if (s.pct === null) { <span class="ma-chip">No records yet</span> }
                 @else {
                   <span class="ma-bar"><span class="fill" [style.width.%]="s.pct" [class.low]="isLow(s.pct)"></span>@if (minimum() !== null) { <i [style.left.%]="minimum()"></i> }</span>
-                  <b [class.low]="isLow(s.pct)">{{ s.pct }}%</b>
+                  <b [class.low]="isLow(s.pct)" aria-hidden="true">{{ s.pct }}%</b>
                 }
+                <span class="sr-only">{{ pctText(s) }}</span>
               </span>
               <span class="material-symbols-outlined chev" aria-hidden="true">{{ expanded() === s.subject_id ? 'expand_more' : 'chevron_right' }}</span>
             </button>

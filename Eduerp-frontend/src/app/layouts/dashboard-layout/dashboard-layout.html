@@ -120,15 +120,16 @@
       }
       <div class="popup-anchor">
         <button class="year-button" id="navbar-year-button" type="button" title="Academic year"
-          [attr.aria-label]="'Academic year: ' + (selectedYear()?.name || 'not selected')"
+          [attr.aria-label]="'Academic year: ' + yearLabel()"
           [attr.aria-expanded]="yearsOpen()" (click)="toggleNavbarPanel('years'); loadYearsIfNeeded()">
           <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>
-          <span class="year-copy"><small>Academic year</small><strong>{{ selectedYear()?.name || 'Select year' }}</strong></span>
+          <span class="year-copy"><small>Academic year</small><strong>{{ yearLabel() }}</strong></span>
           <span class="material-symbols-outlined chevron" aria-hidden="true">expand_more</span>
         </button>
         @if (yearsOpen()) {
           <div class="popover year-popover" role="group" aria-label="Academic year options">
-            @if (role() !== 'admin') { <p>Academic year selection is available in the Admin Portal.</p> }
+            @if (role() === 'student') { <p>Your academic year follows your enrollment{{ ownYearName() ? ' (' + ownYearName() + ')' : '' }}. The year selector is an administrator tool.</p> }
+            @else if (role() !== 'admin') { <p>Academic year selection is available in the Admin Portal.</p> }
             @else if (yearsLoading()) { <p role="status">Loading academic years…</p> }
             @else if (yearsError()) {
               <p role="status">{{ yearsError() }}</p>

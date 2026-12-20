@@ -333,6 +333,13 @@ export class DashboardLayout {
   readonly yearsLoading = signal(false);
   readonly yearsError = signal('');
   readonly selectedYear = computed(() => this.years().find(year => year.id === this.academicYears.viewingYearId()));
+  readonly ownYearName = computed(() => this.academicYears.ownYearName());
+  /** Admins pick a viewing year. Students see their own enrollment year, never a "Select year" prompt they cannot use. */
+  readonly yearLabel = computed(() => {
+    if (this.selectedYear()) return this.selectedYear()!.name;
+    if (this.role() === 'student') return this.academicYears.ownYearName() || 'My enrollment';
+    return 'Select year';
+  });
 
   readonly fullscreen = signal(!!this.document.fullscreenElement);
   readonly fullscreenAvailable = !!this.document.fullscreenEnabled;

@@ -17,7 +17,12 @@ export interface StudentSubject {
   batch_id?: number | null;
   section_name?: string | null;
   batch_name?: string | null;
+  /** Published curriculum syllabus (units as stored by the administration); null when the live subject list is used. */
+  syllabus?: unknown[] | null;
+  has_syllabus?: boolean;
 }
+
+export interface SubjectTerm { academic_year_id: number; academic_year_name: string | null; semester_id: number; semester_name: string | null; is_current: boolean }
 
 export interface MySubjectsResponse {
   success: boolean;
@@ -28,6 +33,14 @@ export interface MySubjectsResponse {
     section_id: number | null;
     batch_id: number | null;
     academic_year_id: number;
+    academic_year_name?: string | null;
+    semester_name?: string | null;
+    is_current_term?: boolean;
+    curriculum_scope?: 'published' | 'live';
+    terms?: SubjectTerm[];
+    summary?: { subjects: number; credits: number; core: number; elective: number };
+    /** Active schedule rows for the student's classes: published ones are visible, drafts are not. */
+    timetable?: { published: number; allocations: number };
     subjects: StudentSubject[];
   };
 }
@@ -85,6 +98,8 @@ export interface AcademicCalendarResponse {
       start_date: string;
       end_date: string;
     }>;
+    /** The student's own semester (from enrollment). Semesters above are limited to the student's program. */
+    student_semester_id?: number | null;
     events: AcademicCalendarEvent[];
   };
 }
@@ -109,6 +124,9 @@ export interface ProgramSemesterItem {
   total_credits: number;
   lab_subjects: number;
   project_subjects: number;
+  /** Real progression only: 'current', 'completed', 'upcoming' (later than current) or null (not recorded). */
+  status?: 'current' | 'completed' | 'upcoming' | null;
+  liveTitle?: string | null;
 }
 
 export interface MyProgramResponse {
@@ -145,7 +163,9 @@ export interface MyProgramResponse {
     earned_credits: number | null;
     semesters: ProgramSemesterItem[];
     outcomes: Array<{ id?: number; code?: string; title?: string; description: string }>;
-    documents: Array<{ id: number; title: string; category: string; file_url?: string; file_size?: string }>;
+    documents: Array<{ id: number | string; title: string; category: string; file_url?: string; file_size?: string; scope?: string; version?: number | string; publishedOn?: string | null }>;
+    credits?: { total: number | null; earned: number | null; source?: 'curriculum' | 'program' };
+    curriculumVersion?: { title: string; number: number | string; publishedOn?: string | null } | null;
   };
 }
 
@@ -262,8 +282,11 @@ export class StudentPortalService {
   /**
    * Get authenticated student's enrolled subjects for current semester
    */
-  getMySubjects() {
-    return this.http.get<MySubjectsResponse>(`${this.url}/my-subjects`, { withCredentials: true });
+  getMySubjects(term?: { academic_year_id?: number | null; semester_id?: number | null }) {
+    let params = new HttpParams();
+    if (term?.academic_year_id) params = params.set('academic_year_id', term.academic_year_id);
+    if (term?.semester_id) params = params.set('semester_id', term.semester_id);
+    return this.http.get<MySubjectsResponse>(`${this.url}/my-subjects`, { withCredentials: true, params });
   }
 
   /**
@@ -276,6 +299,11 @@ export class StudentPortalService {
   /**
    * Get complete My Program details for the authenticated student
    */
+  /** The published curriculum as a file, fetched with the student's session. */
+  downloadMyCurriculum() {
+    return this.http.get(this.curriculumUrl, { withCredentials: true, responseType: 'blob', observe: 'response' });
+  }
+
   getMyProgram() {
     return this.http.get<MyProgramResponse>(this.programUrl, { withCredentials: true });
   }

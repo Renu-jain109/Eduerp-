@@ -71,6 +71,7 @@ exports.remove = handle(async (req, res) => {
 });
 
 exports.studentFeed = handle(async (req, res) => {
+  if (!validate(req, res)) return;
   const data = await AcademicCalendar.visibleForStudent(req.auth, req.query);
   res.json({ success: true, data });
 });

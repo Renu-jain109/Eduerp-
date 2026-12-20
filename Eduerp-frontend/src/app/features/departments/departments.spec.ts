@@ -61,8 +61,10 @@ describe('Departments', () => {
     http.expectOne(r => r.url.endsWith('/students')).flush({ success: true, data: [], pagination: { total: 12 } });
     http.expectOne(r => r.url.endsWith('/courses')).flush({ success: true, data: [{ id: 1, code: 'BCA', name: 'BCA' }], pagination: { total: 3 } });
     component.directoryView.set('grid'); fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.grid-record-content').textContent).toContain('Faculty Member');
-    expect(fixture.nativeElement.querySelector('.grid-details').textContent).toContain('View Details');
+    expect(fixture.nativeElement.querySelector('.grid-record-content').textContent).toContain('Computer Science');
+    expect(fixture.nativeElement.querySelector('.grid-hod').textContent).toContain('Faculty Member');
+    expect(fixture.nativeElement.querySelector('button[aria-label="View Computer Science"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('button[aria-label="Edit Computer Science"]')).not.toBeNull();
     component.directoryView.set('card'); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.department-wide-card').textContent).toContain('Computer Science');
     expect(fixture.nativeElement.querySelector('.wide-stats').textContent).toContain('3');

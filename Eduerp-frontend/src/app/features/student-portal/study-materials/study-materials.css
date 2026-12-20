@@ -76,3 +76,7 @@
 .sm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; padding-top: 12px; }
 .sm-cards .sm-row { grid-template-columns: 1fr; justify-items: start; padding: 14px; border: 1px solid var(--line); border-radius: 14px; }
 .sm-cards .sm-row:last-child { border-bottom: 1px solid var(--line); }
+
+/* The banner image already has its own dark text area; drop the shared dark overlay so no extra deep colour covers it. */
+.sm-hero.student-hero::after { display: none; }
+
