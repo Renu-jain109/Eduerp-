@@ -7,12 +7,15 @@ export class AcademicYearService {
   private readonly http = inject(HttpClient);
   private readonly url = `${API_BASE_URL}/academic-years`;
   readonly viewingYearId = signal<number | null>(null);
+  /** The signed-in student's own academic year (set by Student Portal pages that load the enrollment). The top-bar year selector is an administrator tool. */
+  readonly ownYearName = signal<string | null>(null);
   private viewingUserId: number | null = null;
 
   setViewingUser(id: number | null): void {
     if (id === this.viewingUserId) return;
     this.viewingUserId = id;
     this.viewingYearId.set(null);
+    this.ownYearName.set(null);
   }
 
   /** Called from a module's constructor to update its existing year filter. */

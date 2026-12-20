@@ -1,0 +1,269 @@
+<app-success-toast></app-success-toast>
+<nav class="breadcrumb" aria-label="Breadcrumb"><span>Admin Portal</span><span aria-hidden="true">/</span><span>System &amp; Security</span><span aria-hidden="true">/</span><span class="current" aria-current="page">Backup &amp; Recovery</span></nav>
+
+<header class="br-hero">
+  <div class="br-hero-main">
+    <span class="br-hero-icon material-symbols-outlined" aria-hidden="true">cloud_sync</span>
+    <div class="br-hero-text">
+      <span class="br-eyebrow">SYSTEM &amp; SECURITY</span>
+      <h1>Backup &amp; Recovery</h1>
+      <p>Protect institutional data, manage secure backups and monitor recovery readiness.</p>
+    </div>
+  </div>
+  <button type="button" class="primary hero-btn" (click)="createBackup()" [disabled]="creating()">
+    <span class="material-symbols-outlined" aria-hidden="true">{{ creating() ? 'hourglass_top' : 'add' }}</span>{{ creating() ? 'Creating backup...' : 'Create Backup' }}</button>
+</header>
+
+@if (error()) {
+<div class="br-alert" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span class="msg">{{ error() }}</span>
+  <button type="button" (click)="reloadAll()">Retry</button></div>
+}
+
+<section class="stats" aria-label="Backup summary" [attr.aria-busy]="!summary()">
+  <article><span class="ico material-symbols-outlined" aria-hidden="true">database</span><div><span>Total Backups</span><strong>{{ summary() ? num(summary()!.total) : '-' }}</strong></div></article>
+  <article><span class="ico ok material-symbols-outlined" aria-hidden="true">check_circle</span><div><span>Successful Backups</span><strong>{{ summary() ? num(summary()!.successful) : '-' }}</strong></div></article>
+  <article><span class="ico bad material-symbols-outlined" aria-hidden="true">error</span><div><span>Failed Backups</span><strong>{{ summary() ? num(summary()!.failed) : '-' }}</strong></div></article>
+  <article><span class="ico material-symbols-outlined" aria-hidden="true">schedule</span><div><span>Last Successful Backup</span>
+    <strong class="small">{{ summary() ? (summary()!.last_successful_at ? fmtDateTime(summary()!.last_successful_at) : 'None yet') : '-' }}</strong></div></article>
+</section>
+
+<section class="panel" [attr.aria-busy]="loading() || tabLoading()">
+  <div class="tabs" role="tablist" aria-label="Backup and recovery sections">
+    @for (t of tabs; track t.id) {
+    <button type="button" role="tab" [class.selected]="tab() === t.id" [attr.aria-selected]="tab() === t.id" (click)="setTab(t.id)">
+      <span class="material-symbols-outlined" aria-hidden="true">{{ t.icon }}</span><span class="tab-label">{{ t.label }}</span></button>
+    }
+  </div>
+
+  <!-- ===== History ===== -->
+  @if (tab() === 'history') {
+  <div class="section-head"><div class="title"><h2>Backup History</h2><p>Every manual and scheduled backup, newest first.</p></div></div>
+  <form class="filters" (submit)="$event.preventDefault(); applyFilters()" aria-label="Filter backups">
+    <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search backups</span>
+      <input type="search" placeholder="Search by backup ID, name or creator..." [value]="draft().search" (input)="setDraft('search', $any($event.target).value)"></label>
+    <label class="fld"><span>Status</span>
+      <select (change)="setDraft('status', $any($event.target).value)"><option value="" [selected]="!draft().status">All Statuses</option>
+        <option value="completed" [selected]="draft().status === 'completed'">Successful</option><option value="failed" [selected]="draft().status === 'failed'">Failed</option><option value="running" [selected]="draft().status === 'running'">Running</option></select></label>
+    <label class="fld"><span>Type</span>
+      <select (change)="setDraft('type', $any($event.target).value)"><option value="" [selected]="!draft().type">All Types</option>
+        <option value="manual" [selected]="draft().type === 'manual'">Manual</option><option value="scheduled" [selected]="draft().type === 'scheduled'">Scheduled</option></select></label>
+    <label class="fld"><span>From</span><input type="date" [value]="draft().date_from" (change)="setDraft('date_from', $any($event.target).value)"></label>
+    <label class="fld"><span>To</span><input type="date" [value]="draft().date_to" (change)="setDraft('date_to', $any($event.target).value)"></label>
+    <button type="submit" class="primary">Search</button>
+    <button type="button" class="reset" (click)="resetFilters()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>Clear Filters</button>
+  </form>
+  @if (loading() && !rows().length) {
+  <p class="empty">Loading backups...</p>
+  } @else if (!rows().length) {
+  <div class="empty"><span class="material-symbols-outlined big" aria-hidden="true">cloud_off</span>
+    <p>{{ applied() && (applied()['search'] || applied()['status'] || applied()['type'] || applied()['date_from'] || applied()['date_to']) ? 'No backups match your filters.' : 'No backups yet. Create the first one.' }}</p>
+    <button type="button" class="primary small" (click)="createBackup()" [disabled]="creating()">Create Backup</button></div>
+  } @else {
+  <div class="table-wrap"><table>
+    <thead><tr><th>Backup ID</th><th>Backup Name</th><th>Type</th><th>Created By</th><th>Created</th><th>Size</th><th>Duration</th><th>Status</th><th class="c-act">Actions</th></tr></thead>
+    <tbody>
+      @for (b of rows(); track b.id) {
+      <tr>
+        <td><button type="button" class="title-btn" (click)="openDetails(b)">{{ b.code }}</button></td>
+        <td class="name-cell">{{ b.name }}</td>
+        <td><span class="tag t-{{ b.type }}">{{ b.type === 'manual' ? 'Manual' : 'Scheduled' }}</span></td>
+        <td><span class="person"><span class="avatar">{{ initials(b.created_by) }}</span>{{ b.created_by }}</span></td>
+        <td class="nowrap">{{ fmtDateTime(b.started_at) }}</td>
+        <td class="nowrap">{{ fmtSize(b.size_bytes) }}</td>
+        <td class="nowrap">{{ fmtDuration(b.duration_seconds) }}</td>
+        <td><span class="status st-{{ statusClass(b) }}"><i></i>{{ statusLabel(b) }}</span></td>
+        <td class="c-act"><span class="acts">
+          <button type="button" class="icon" (click)="openDetails(b)" aria-label="View details" title="View details"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+          <button type="button" class="icon" (click)="download(b)" [disabled]="!b.file_available" aria-label="Download backup" title="Download backup"><span class="material-symbols-outlined" aria-hidden="true">download</span></button>
+          @if (b.status === 'failed') {<button type="button" class="icon" (click)="retry(b)" [disabled]="creating()" aria-label="Retry failed backup" title="Retry failed backup"><span class="material-symbols-outlined" aria-hidden="true">replay</span></button>}
+        </span></td>
+      </tr>
+      }
+    </tbody>
+  </table></div>
+  <div class="pager">
+    <span class="range">Showing {{ (pagination().page - 1) * pagination().limit + 1 }} - {{ (pagination().page - 1) * pagination().limit + rows().length }} of {{ num(pagination().total) }} backups</span>
+    <nav class="pages" aria-label="Pagination">
+      <button type="button" (click)="goPage(pagination().page - 1, pagination().totalPages)" [disabled]="pagination().page === 1">Previous</button>
+      @for (p of pages(); track $index) {<button type="button" [class.selected]="p === pagination().page" [disabled]="p === '...'" (click)="goPage(p, pagination().totalPages)">{{ p }}</button>}
+      <button type="button" (click)="goPage(pagination().page + 1, pagination().totalPages)" [disabled]="pagination().page === pagination().totalPages">Next</button>
+    </nav>
+  </div>
+  }
+  }
+
+  <!-- ===== Schedule ===== -->
+  @if (tab() === 'schedule') {
+  <div class="section-head"><div class="title"><h2>Scheduled Backups</h2><p>Automatic backups run on the saved frequency. Only one backup can run at a time.</p></div></div>
+  @if (!schedule()) {<p class="empty">Loading the schedule...</p>}
+  @else {
+  <div class="sched-grid">
+    <article class="sched-card"><span class="lbl">Schedule status</span><span class="state s-{{ schedule()!.state }}"><i></i>{{ stateLabel(schedule()!.state) }}</span>
+      <button type="button" class="switch" role="switch" [attr.aria-checked]="settingsForm.controls.auto_backup.value" (click)="toggleAuto()" [disabled]="saving() || !settingsLoaded()">
+        <span class="knob"></span><span class="sw-text">{{ settingsForm.controls.auto_backup.value ? 'Automatic backups on' : 'Automatic backups off' }}</span></button>
+      @if (settingsError()) {<p class="inline-error" role="alert">{{ settingsError() }}</p>}</article>
+    <article class="sched-card"><span class="lbl">Frequency</span><strong>{{ freqLabel(schedule()!.frequency) }}</strong><small>A backup is made when the last one is older than this. Checked every {{ schedule()!.check_interval_minutes }} minutes.</small></article>
+    <article class="sched-card"><span class="lbl">Retention</span><strong>{{ schedule()!.retention_days }} days</strong><small>Older backup files are removed after this period.</small></article>
+    <article class="sched-card"><span class="lbl">Last run</span><strong>{{ fmtDateTime(schedule()!.last_run_at) }}</strong><small>Last success: {{ fmtDateTime(schedule()!.last_success_at) }}</small></article>
+    <article class="sched-card"><span class="lbl">Next run</span>
+      <strong>{{ schedule()!.state === 'due' ? 'Due now' : schedule()!.next_run_at ? fmtDateTime(schedule()!.next_run_at) : 'Not scheduled' }}</strong>
+      <small>{{ schedule()!.state === 'due' ? 'It starts at the next check.' : schedule()!.auto_backup ? 'Based on the last backup and the frequency.' : 'Turn automatic backups on to schedule one.' }}</small></article>
+  </div>
+  <p class="note-line"><span class="material-symbols-outlined" aria-hidden="true">info</span>Change the frequency or retention in the <button type="button" class="link" (click)="setTab('settings')">Backup Settings</button> tab.</p>
+  }
+  }
+
+  <!-- ===== Restore ===== -->
+  @if (tab() === 'restore') {
+  <div class="section-head"><div class="title"><h2>Restore &amp; Recovery</h2><p>Test a backup in a temporary database. Your live database is never changed.</p></div></div>
+  <div class="safe-note" role="note"><span class="material-symbols-outlined" aria-hidden="true">shield</span>
+    <span><strong>Live restore is not available here.</strong> Restoring the live database needs a manual, approved procedure. This page only runs an isolated test.</span></div>
+  @if (restoreError()) {<div class="br-alert" role="alert"><span class="msg">{{ restoreError() }}</span></div>}
+  <div class="restore-grid">
+    <section class="card">
+      <h3>Recovery readiness</h3>
+      @if (!readiness()) {<p class="muted">Checking...</p>}
+      @else {
+      <ul class="checks">@for (c of readiness()!.checks; track c.key) {
+        <li [class.ok]="c.ok" [class.bad]="!c.ok && !c.unknown" [class.unk]="c.unknown">
+          <span class="material-symbols-outlined" aria-hidden="true">{{ c.ok ? 'check_circle' : c.unknown ? 'help' : 'cancel' }}</span><span>{{ c.label }}@if (c.detail) { <small>· {{ c.detail }}</small>}</span></li>}</ul>
+      <p class="ready" [class.yes]="readiness()!.ready">{{ readiness()!.ready ? 'Ready for an isolated restore test.' : 'Not ready. Fix the items marked with a cross.' }}</p>
+      }
+    </section>
+    <section class="card">
+      <h3>Choose a backup</h3>
+      @if (!restorable().length) {<p class="muted">No completed backup with a stored file is available.</p>}
+      @else {
+      <label class="field"><span>Available backups</span>
+        <select (change)="pick($any($event.target).value)">@for (b of restorable(); track b.id) {<option [value]="b.id" [selected]="b.id === pickedId()">{{ b.code }} · {{ fmtDateTime(b.started_at) }} · {{ fmtSize(b.size_bytes) }}</option>}</select></label>
+      @if (picked(); as b) {
+      <dl class="meta"><div><dt>Name</dt><dd>{{ b.name }}</dd></div><div><dt>Type</dt><dd>{{ b.type === 'manual' ? 'Manual' : 'Scheduled' }}</dd></div>
+        <div><dt>Created by</dt><dd>{{ b.created_by }}</dd></div><div><dt>Size</dt><dd>{{ fmtSize(b.size_bytes) }}</dd></div></dl>
+      <div class="btn-row"><button type="button" class="ghost" (click)="verifyPicked()" [disabled]="!!restoreBusy()"><span class="material-symbols-outlined" aria-hidden="true">verified</span>{{ restoreBusy() === 'verify' ? 'Checking...' : 'Check integrity' }}</button></div>
+      @if (pickedIntegrity(); as i) {
+      <ul class="checks small">
+        <li [class.ok]="i.gzip_ok" [class.bad]="!i.gzip_ok"><span class="material-symbols-outlined" aria-hidden="true">{{ i.gzip_ok ? 'check_circle' : 'cancel' }}</span><span>Archive can be read</span></li>
+        <li [class.ok]="i.dump_header && i.dump_complete" [class.bad]="!(i.dump_header && i.dump_complete)"><span class="material-symbols-outlined" aria-hidden="true">{{ i.dump_header && i.dump_complete ? 'check_circle' : 'cancel' }}</span><span>Dump is complete</span></li>
+        <li [class.ok]="i.checksum === 'match'" [class.bad]="i.checksum === 'mismatch'" [class.unk]="i.checksum === 'no_baseline'"><span class="material-symbols-outlined" aria-hidden="true">{{ i.checksum === 'match' ? 'check_circle' : i.checksum === 'mismatch' ? 'cancel' : 'help' }}</span><span>{{ i.checksum === 'match' ? 'Checksum matches' : i.checksum === 'mismatch' ? 'Checksum does not match' : 'No checksum saved for this older backup' }}</span></li>
+      </ul>
+      }
+      }
+      }
+    </section>
+  </div>
+  <section class="card run-card">
+    <h3>Isolated restore test</h3>
+    <p class="muted">The backup is loaded into a temporary database, compared with the live structure, then the temporary database is removed.</p>
+    <label class="check"><input type="checkbox" [checked]="acknowledged()" (change)="acknowledged.set($any($event.target).checked)" [disabled]="!picked()">
+      <span>I understand this only tests the backup in a temporary database and does not change live data.</span></label>
+    <button type="button" class="primary" (click)="runRestoreTest()" [disabled]="!canRestoreTest()">
+      <span class="material-symbols-outlined" aria-hidden="true">science</span>{{ restoreBusy() === 'restore' ? 'Testing restore...' : 'Run isolated restore test' }}</button>
+    @if (restoreResult(); as r) {
+    <div class="result" [class.pass]="r.status === 'passed'" [class.fail]="r.status === 'failed'" role="status">
+      <strong>{{ r.code }}: restore test {{ r.status === 'passed' ? 'passed' : 'failed' }}</strong>
+      @if (r.error) {<p>{{ r.error }}</p>}
+      <ul class="checks small">@for (s of r.steps; track s.key) {<li [class.ok]="s.status === 'passed'" [class.bad]="s.status === 'failed'">
+        <span class="material-symbols-outlined" aria-hidden="true">{{ s.status === 'passed' ? 'check_circle' : 'cancel' }}</span><span>{{ s.label }}@if (s.detail) { <small>· {{ s.detail }}</small>}</span></li>}</ul>
+      <small>Took {{ fmtDuration(r.duration_seconds) }}. Live database changed: no.</small>
+      @if (r.leftover_database) { <p class="inline-error" role="alert">The temporary database <strong>{{ r.leftover_database }}</strong> was not removed. A database administrator must drop it by hand.</p> }
+    </div>
+    }
+  </section>
+  <div class="section-head sub"><div class="title"><h2>Recovery History</h2><p>Past integrity checks and restore tests.</p></div></div>
+  @if (!recovery().length) {<p class="empty slim">No recovery activity recorded yet.</p>}
+  @else {
+  <div class="table-wrap"><table><thead><tr><th>When</th><th>By</th><th>Activity</th><th>Result</th></tr></thead>
+    <tbody>@for (e of recovery(); track e.id) {<tr><td class="nowrap">{{ fmtDateTime(e.created_at) }}</td><td>{{ e.performer_name }}</td><td>{{ e.description }}</td>
+      <td><span class="status st-{{ e.status === 'failed' ? 'failed' : 'completed' }}"><i></i>{{ e.status === 'failed' ? 'Failed' : 'Passed' }}</span></td></tr>}</tbody></table></div>
+  <div class="pager"><span class="range">Page {{ recoveryPage().page }} of {{ recoveryPage().totalPages }}</span>
+    <nav class="pages"><button type="button" (click)="goRecoveryPage(recoveryPage().page - 1)" [disabled]="recoveryPage().page === 1">Previous</button>
+    <button type="button" (click)="goRecoveryPage(recoveryPage().page + 1)" [disabled]="recoveryPage().page === recoveryPage().totalPages">Next</button></nav></div>
+  }
+  }
+
+  <!-- ===== Settings ===== -->
+  @if (tab() === 'settings') {
+  <div class="section-head"><div class="title"><h2>Backup Settings</h2><p>These are the same settings as System Settings, Backup &amp; Maintenance.</p></div></div>
+  @if (!settingsLoaded()) {<p class="empty">Loading settings...</p>}
+  @else {
+  <form class="settings-form" [formGroup]="settingsForm" (ngSubmit)="submitSettings()" novalidate>
+    @if (settingsError()) {<div class="br-alert wide" role="alert"><span class="msg">{{ settingsError() }}</span></div>}
+    <label class="check wide"><input type="checkbox" formControlName="auto_backup"><span>Run automatic backups</span></label>
+    <label class="field"><span>Backup frequency</span>
+      <select formControlName="frequency">@for (f of frequencies; track f) {<option [value]="f">{{ freqLabel(f) }}</option>}</select></label>
+    <label class="field"><span>Retention period</span>
+      <select formControlName="retention_days">@for (r of retentionOptions(); track r) {<option [ngValue]="r">{{ r }} days</option>}</select></label>
+    <div class="field ro"><span>Storage</span><strong>{{ schedule()?.storage || 'Server local storage' }}</strong><small>Backups are kept on the application server. The folder path is not shown.</small></div>
+    <div class="field ro"><span>Compression</span><strong>{{ (schedule()?.compression || 'gzip').toUpperCase() }}</strong><small>Every backup is compressed. This is not configurable.</small></div>
+    <div class="form-actions wide"><button type="submit" class="primary" [disabled]="saving()">{{ saving() ? 'Saving...' : 'Save Settings' }}</button></div>
+  </form>
+  }
+  }
+
+  <!-- ===== Activity ===== -->
+  @if (tab() === 'activity') {
+  <div class="section-head"><div class="title"><h2>Activity Logs</h2><p>Backups, downloads, integrity checks and restore tests.</p></div></div>
+  <form class="filters review-filters" (submit)="$event.preventDefault(); searchEvents()">
+    <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search activity</span>
+      <input type="search" placeholder="Search activity..." [value]="eventSearch()" (input)="eventSearch.set($any($event.target).value)"></label>
+    <button type="submit" class="primary">Search</button>
+  </form>
+  @if (tabLoading() && !events().length) {<p class="empty">Loading activity...</p>}
+  @else if (!events().length) {<div class="empty"><span class="material-symbols-outlined big" aria-hidden="true">fact_check</span><p>No backup activity recorded yet.</p></div>}
+  @else {
+  <div class="table-wrap"><table><thead><tr><th>When</th><th>By</th><th>Activity</th><th>Result</th></tr></thead>
+    <tbody>@for (e of events(); track e.id) {<tr><td class="nowrap">{{ fmtDateTime(e.created_at) }}</td><td>{{ e.performer_name }}</td><td>{{ e.description }}</td>
+      <td><span class="status st-{{ e.status === 'failed' ? 'failed' : 'completed' }}"><i></i>{{ e.status === 'failed' ? 'Failed' : 'Done' }}</span></td></tr>}</tbody></table></div>
+  <div class="pager"><span class="range">Page {{ eventPage().page }} of {{ eventPage().totalPages }} · {{ num(eventPage().total) }} events</span>
+    <nav class="pages"><button type="button" (click)="goEventPage(eventPage().page - 1)" [disabled]="eventPage().page === 1">Previous</button>
+    <button type="button" (click)="goEventPage(eventPage().page + 1)" [disabled]="eventPage().page === eventPage().totalPages">Next</button></nav></div>
+  }
+  }
+</section>
+
+<!-- Confirm a shorter retention period -->
+<dialog #retentionDialog class="dlg" aria-labelledby="br-ret-title" (cancel)="cancelRetention()">
+  <header><h2 id="br-ret-title">Shorten the retention period?</h2><button type="button" class="icon" (click)="cancelRetention()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
+  <div class="dlg-body">
+    @if (retentionChange(); as c) {
+    <p class="err-box"><strong>This removes backup files.</strong> Retention changes from {{ c.from }} days to {{ c.to }} days. At the next backup, {{ c.files }} completed backup file{{ c.files === 1 ? '' : 's' }} older than {{ c.to }} days will be deleted from the server. This cannot be undone. The confirmation expires in 5 minutes.</p>
+    }
+  </div>
+  <footer>
+    <button type="button" class="ghost" (click)="cancelRetention()">Keep current period</button>
+    <button type="button" class="primary small" (click)="confirmRetention()" [disabled]="saving()">Yes, shorten retention</button>
+  </footer>
+</dialog>
+
+<!-- Details -->
+<dialog #detailDialog class="dlg" aria-labelledby="br-detail-title">
+  @if (selected(); as b) {
+  <header><h2 id="br-detail-title">{{ b.code }} · Backup details</h2><button type="button" class="icon" (click)="closeDetails()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
+  <div class="dlg-body">
+    @if (detailError()) {<div class="br-alert" role="alert"><span class="msg">{{ detailError() }}</span></div>}
+    <dl>
+      <div><dt>Status</dt><dd><span class="status st-{{ statusClass(b) }}"><i></i>{{ statusLabel(b) }}</span></dd></div>
+      <div><dt>Type</dt><dd>{{ b.type === 'manual' ? 'Manual' : 'Scheduled' }}</dd></div>
+      <div><dt>File name</dt><dd>{{ b.name }}</dd></div>
+      <div><dt>Created by</dt><dd>{{ b.created_by }}</dd></div>
+      <div><dt>Started</dt><dd>{{ fmtDateTime(b.started_at) }}</dd></div>
+      <div><dt>Finished</dt><dd>{{ fmtDateTime(b.finished_at) }}</dd></div>
+      <div><dt>Duration</dt><dd>{{ fmtDuration(b.duration_seconds) }}</dd></div>
+      <div><dt>Size</dt><dd>{{ fmtSize(b.size_bytes) }}</dd></div>
+    </dl>
+    @if (b.error_message) {<p class="err-box"><strong>Error:</strong> {{ b.error_message }}</p>}
+    @if (integrity(); as i) {
+    <ul class="checks small">
+      <li [class.ok]="i.gzip_ok" [class.bad]="!i.gzip_ok"><span class="material-symbols-outlined" aria-hidden="true">{{ i.gzip_ok ? 'check_circle' : 'cancel' }}</span><span>Archive can be read</span></li>
+      <li [class.ok]="i.dump_complete" [class.bad]="!i.dump_complete"><span class="material-symbols-outlined" aria-hidden="true">{{ i.dump_complete ? 'check_circle' : 'cancel' }}</span><span>Dump is complete</span></li>
+      <li [class.ok]="i.checksum === 'match'" [class.bad]="i.checksum === 'mismatch'" [class.unk]="i.checksum === 'no_baseline'"><span class="material-symbols-outlined" aria-hidden="true">{{ i.checksum === 'match' ? 'check_circle' : i.checksum === 'mismatch' ? 'cancel' : 'help' }}</span><span>{{ i.checksum === 'match' ? 'Checksum matches' : i.checksum === 'mismatch' ? 'Checksum does not match' : 'No checksum saved for this older backup' }}</span></li>
+    </ul>
+    }
+  </div>
+  <footer>
+    @if (b.status === 'failed') {<button type="button" class="ghost" (click)="retry(b)" [disabled]="creating()"><span class="material-symbols-outlined" aria-hidden="true">replay</span>Retry backup</button>}
+    <button type="button" class="ghost" (click)="verifyDetails()" [disabled]="!b.file_available || detailBusy()"><span class="material-symbols-outlined" aria-hidden="true">verified</span>{{ detailBusy() ? 'Checking...' : 'Check integrity' }}</button>
+    <button type="button" class="primary small" (click)="download(b)" [disabled]="!b.file_available"><span class="material-symbols-outlined" aria-hidden="true">download</span>Download</button>
+  </footer>
+  }
+</dialog>

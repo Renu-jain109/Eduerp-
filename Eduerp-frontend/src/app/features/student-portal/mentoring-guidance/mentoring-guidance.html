@@ -1,1 +1,46 @@
-<p>mentoring-guidance works!</p>
+<div class="sx-page">
+  <section class="sx-hero"><div>
+    <span class="sx-tag"><span class="material-symbols-outlined" aria-hidden="true">diversity_3</span>STUDENT SERVICES</span>
+    <h1>Mentoring &amp; Guidance</h1><p>Your mentor, your mentoring sessions and the follow-ups agreed with you.</p>
+  </div></section>
+
+  @if (loading()) { <div class="sx-card sx-state">Loading mentoring details...</div> }
+  @else if (error()) { <div class="sx-card sx-state" role="alert"><b>{{ error() }}</b><button type="button" class="sx-btn" (click)="load()">Retry</button></div> }
+  @else if (data(); as d) {
+    <section class="sx-card">
+      <h2>My Mentor</h2>
+      @if (d.mentor; as m) {
+        <p><b>{{ m.name }}</b> <span [class]="'sx-chip ' + (m.status === 'active' ? 'ok' : 'warn')">{{ label(m.status) }}</span><br />
+          <small>{{ m.designation || 'Faculty' }}{{ m.department ? ' | ' + m.department : '' }}{{ m.allocated_on ? ' | Since ' + m.allocated_on : '' }}</small></p>
+      } @else { <div class="sx-state">No mentor has been assigned to you yet.</div> }
+    </section>
+
+    <section class="sx-kpis">
+      <div class="sx-kpi"><small>Active Cases</small><b>{{ d.summary.active_cases }}</b></div>
+      <div class="sx-kpi"><small>Upcoming Sessions</small><b>{{ d.summary.upcoming_sessions }}</b></div>
+      <div class="sx-kpi"><small>Open Follow-ups</small><b>{{ d.summary.open_actions }}</b></div>
+      <div class="sx-kpi"><small>Next Follow-up</small><b>{{ d.summary.next_follow_up || '-' }}</b></div>
+    </section>
+
+    <section class="sx-card">
+      <h2>Sessions</h2>
+      @if (!d.sessions.length) { <div class="sx-state">No mentoring sessions yet.</div> }
+      @else {
+        <div class="sx-table-wrap"><table class="sx-table"><thead><tr><th>Date</th><th>Time</th><th>Topic</th><th>Mode</th><th>Status</th></tr></thead><tbody>
+          @for (s of d.sessions; track s.id) { <tr><td>{{ s.session_date }}</td><td>{{ s.session_time || '-' }}{{ s.duration_minutes ? ' (' + s.duration_minutes + ' min)' : '' }}</td><td>{{ caseTitle(s.case_id) }}</td><td>{{ label(s.mode) }}</td><td><span [class]="'sx-chip ' + chip(s.status)">{{ label(s.status) }}</span></td></tr> }
+        </tbody></table></div>
+      }
+    </section>
+
+    <section class="sx-card">
+      <h2>Follow-ups</h2>
+      @if (!d.plans.length) { <div class="sx-state">No follow-up actions have been agreed yet.</div> }
+      @else {
+        <ul class="sx-list">@for (p of d.plans; track p.id) {
+          <li><b>{{ p.title }}</b> <span [class]="'sx-chip ' + (p.overdue ? 'bad' : chip(p.status))">{{ p.overdue ? 'Overdue' : label(p.status) }}</span><br />
+            <small>{{ caseTitle(p.case_id) }}{{ p.due_date ? ' | Due ' + p.due_date : '' }}</small>@if (p.details) {<br />{{ p.details }}}</li>
+        }</ul>
+      }
+    </section>
+  }
+</div>

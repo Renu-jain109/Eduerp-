@@ -140,3 +140,168 @@ body {
 .admin-shell .calendar-empty button.erp-empty-button {
   font-family: var(--font-family);
 }
+/* Shared student portal hero typography. */
+.student-hero.student-hero {
+  height: auto;
+  min-height: clamp(155px, 12vw, 180px);
+  padding-block: 16px;
+}
+.student-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  /* Dark overlay removed: the banner images carry their own text area. */
+  background: none;
+  display: none;
+}
+.student-hero .student-hero-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 5px 10px;
+  border: 1px solid #ffffff80;
+  border-radius: 8px;
+  background: #ffffff18;
+  color: #f2eaff;
+  font-size: .74rem;
+  font-weight: 750;
+  letter-spacing: .15em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+.student-hero .student-hero-label::after {
+  content: none;
+}
+.student-hero .student-hero-label .material-symbols-outlined { font-size: 17px; }
+.student-hero.student-hero:not(.learning-hero) h1 {
+  max-width: 19ch;
+  margin: 0 0 8px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid #ffffff80;
+  color: #fff;
+  font-family: inherit;
+  font-size: clamp(1.75rem, 2.6vw, 2.7rem);
+  font-weight: 780;
+  line-height: 1.08;
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+.student-hero .student-hero-description {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(.9rem, 1.35vw, 1.3rem);
+  line-height: 1.2;
+}
+.student-hero .student-hero-meta {
+  margin: 10px 0 0;
+  color: #f2eaff;
+  font-size: .9rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.student-hero .hero-eyebrow, .student-hero .ma-hero-eyebrow,
+.student-hero .as-chips, .student-hero .ia-chips {
+  margin-top: 10px;
+}
+@media (max-width: 720px) {
+  .student-hero.student-hero { min-height: 155px; padding-block: 18px; }
+  .student-hero::after { background: linear-gradient(90deg, rgba(32, 10, 71, .96) 0%, rgba(32, 10, 71, .82) 48%, transparent 85%); }
+  .student-hero.student-hero:not(.learning-hero) h1 { font-size: clamp(1.65rem, 7vw, 2.2rem); }
+}
+
+.learning-hero.learning-hero > div {
+  position: relative;
+  min-width: 0;
+  width: min(48%, 570px);
+  max-width: 100%;
+  padding-block: 10px;
+}
+.learning-hero.learning-hero h1 {
+  max-width: none;
+  margin: 0 0 10px;
+  padding: 0;
+  border: 0;
+  font-family: var(--font-family);
+  font-size: clamp(2.25rem, 2.7vw, 2.5rem);
+  font-weight: 600;
+  font-synthesis: none;
+  line-height: 1.16;
+  letter-spacing: normal;
+}
+.learning-hero.learning-hero .learning-hero-description {
+  margin: 0;
+  color: #eee7f8;
+  font-size: clamp(1rem, 1.15vw, 1.125rem);
+  font-weight: 400;
+  line-height: 1.45;
+}
+@media (max-width: 720px) {
+  .learning-hero.learning-hero > div { width: min(82%, 480px); }
+  .learning-hero.learning-hero h1 { font-size: clamp(1.65rem, 6vw, 2.1rem); }
+}
+@media (max-width: 420px) {
+  .learning-hero.learning-hero > div { width: 88%; }
+  .learning-hero.learning-hero h1 { font-size: clamp(1.55rem, 7vw, 1.85rem); }
+}
+
+/* Student portal hero text. The image and layout remain module-specific. */
+/* Hero text matches the Faculty portal heroes: 11px tag, 34px / 800 title, 15px subtitle. */
+.editorial-hero.editorial-hero.editorial-hero .editorial-hero-copy {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  width: min(58%, 560px);
+  max-width: 100%;
+}
+.editorial-hero.editorial-hero.editorial-hero .editorial-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 5px 12px;
+  border: 1px solid rgba(255, 255, 255, .24);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.editorial-hero.editorial-hero.editorial-hero .editorial-hero-copy h1 {
+  max-width: none;
+  margin: 10px 0 6px;
+  padding: 0;
+  border: 0;
+  color: #fff;
+  font-family: inherit;
+  font-size: 34px;
+  font-weight: 800;
+  font-synthesis: none;
+  line-height: 1.1;
+  letter-spacing: -.02em;
+  text-shadow: none;
+  overflow-wrap: anywhere;
+}
+.editorial-hero.editorial-hero.editorial-hero .editorial-hero-copy > p:not(.hero-meta) {
+  margin: 0 0 16px;
+  max-width: none;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.45;
+  opacity: .92;
+}
+.editorial-context { margin: 8px 0 0; color: #5b5270; font-size: .85rem; }
+@media (max-width: 720px) {
+  .editorial-hero.editorial-hero.editorial-hero .editorial-hero-copy { width: min(80%, 480px); }
+  .editorial-hero.editorial-hero.editorial-hero .editorial-hero-copy h1 { font-size: 26px; }
+}
+@media (max-width: 420px) {
+  .editorial-hero.editorial-hero.editorial-hero .editorial-hero-copy { width: 88%; }
+  .editorial-hero.editorial-hero.editorial-hero .editorial-hero-copy h1 { font-size: 24px; }
+}

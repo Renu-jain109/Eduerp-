@@ -1,1 +1,192 @@
-<p>study-materials works!</p>
+﻿<app-success-toast></app-success-toast>
+<nav class="breadcrumb" aria-label="Breadcrumb">Admin Portal / Academic Management / Study Materials</nav>
+
+<header class="sm-hero">
+  <div class="sm-hero-heading">
+    <span class="sm-hero-icon material-symbols-outlined" aria-hidden="true">auto_stories</span>
+    <div>
+      <span class="sm-eyebrow">ACADEMIC RESOURCES</span>
+      <h1>Study Materials Overview</h1>
+      <p>Monitor study materials, lecture notes, question papers and other learning resources.</p>
+    </div>
+  </div>
+  <div class="sm-hero-actions">
+    <button class="export-button" type="button" (click)="exportCsv()"><span class="material-symbols-outlined" aria-hidden="true">download</span>Export</button>
+  </div>
+</header>
+
+@if (error()) {
+<div class="sm-alert" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span class="msg">{{ error() }}</span>
+  <button type="button" (click)="error.set(''); reloadAll()">Retry</button></div>
+}
+
+<section class="stats" aria-label="Study material summary" [attr.aria-busy]="!summary()">
+  <article><span class="ico material-symbols-outlined" aria-hidden="true">layers</span><div><span>Total Materials</span><strong>{{ summary() ? num(summary()!.total) : '-' }}</strong></div></article>
+  <article><span class="ico ok material-symbols-outlined" aria-hidden="true">task_alt</span><div><span>Published</span><strong>{{ summary() ? num(summary()!.published) : '-' }}</strong></div></article>
+  <article><span class="ico warn material-symbols-outlined" aria-hidden="true">pending_actions</span><div><span>Pending Review</span><strong>{{ summary() ? num(summary()!.pending) : '-' }}</strong></div></article>
+  <article><span class="ico material-symbols-outlined" aria-hidden="true">inventory_2</span><div><span>Archived</span><strong>{{ summary() ? num(summary()!.archived) : '-' }}</strong></div></article>
+</section>
+
+<section class="panel" [attr.aria-busy]="loading() || tabLoading()">
+  <div class="panel-heading">
+    <div class="panel-title">
+      <h2>{{ tabTitle() }}</h2>
+      <p>{{ tabSubtitle() }}</p>
+    </div>
+    <div class="view-switch" role="tablist" aria-label="Study material sections">
+      @for (t of tabs; track t.id) {
+      <button type="button" role="tab" [class.selected]="tab() === t.id" [attr.aria-selected]="tab() === t.id" (click)="setTab(t.id)">
+        <span class="material-symbols-outlined" aria-hidden="true">{{ t.icon }}</span><span class="tab-label">{{ t.label }}</span>
+        @if (t.id === 'queue' && summary() && summary()!.pending) {<span class="badge">{{ summary()!.pending }}</span>}
+      </button>
+      }
+    </div>
+  </div>
+
+  @if (tab() === 'library') {
+  <div class="pills" role="group" aria-label="Filter by status">
+    <button type="button" [attr.aria-pressed]="!draft().status" (click)="setStatusPill('')">All Materials @if (summary()) {<span class="count">{{ summary()!.total }}</span>}</button>
+    @for (s of statusOptions; track s) {
+    <button type="button" [attr.aria-pressed]="draft().status === s" (click)="setStatusPill(s)">{{ statusLabel(s) }}
+      @if (summary() && s !== 'rejected') {<span class="count">{{ summary()![s] }}</span>}</button>
+    }
+  </div>
+  <form class="filters" (submit)="$event.preventDefault(); applyFilters()" aria-label="Filter study materials">
+    <label class="search-label">Search materials
+      <span class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input type="search" placeholder="Search by material title, subject or faculty..." [value]="draft().search" (input)="setDraft('search', $any($event.target).value)"></span></label>
+    <button type="submit" class="primary">Search</button>
+    <label class="fld">Department
+      <select (change)="setDraft('department_id', $any($event.target).value)"><option value="" [selected]="!draft().department_id">All Departments</option>@for (d of options()?.departments ?? []; track d.id) {<option [value]="d.id" [selected]="'' + d.id === draft().department_id">{{ d.name }}</option>}</select></label>
+    <label class="fld">Program
+      <select (change)="setDraft('course_id', $any($event.target).value)"><option value="" [selected]="!draft().course_id">All Programs</option>@for (p of draftPrograms(); track p.id) {<option [value]="p.id" [selected]="'' + p.id === draft().course_id">{{ p.name }}</option>}</select></label>
+    <label class="fld">Semester
+      <select (change)="setDraft('semester_number', $any($event.target).value)"><option value="" [selected]="!draft().semester_number">All Semesters</option>@for (n of semesters(); track n) {<option [value]="n" [selected]="'' + n === draft().semester_number">Semester {{ n }}</option>}</select></label>
+    <label class="fld">Subject
+      <select (change)="setDraft('subject_id', $any($event.target).value)"><option value="" [selected]="!draft().subject_id">All Subjects</option>@for (s of draftSubjects(); track s.id) {<option [value]="s.id" [selected]="'' + s.id === draft().subject_id">{{ s.name }}</option>}</select></label>
+    <label class="fld">Sort by
+      <select (change)="setDraft('sort', $any($event.target).value); applyFilters()">
+        <option value="date:desc" [selected]="draft().sort === 'date:desc'">Newest first</option><option value="date:asc" [selected]="draft().sort === 'date:asc'">Oldest first</option>
+        <option value="title:asc" [selected]="draft().sort === 'title:asc'">Title A-Z</option><option value="title:desc" [selected]="draft().sort === 'title:desc'">Title Z-A</option>
+        <option value="subject:asc" [selected]="draft().sort === 'subject:asc'">Subject A-Z</option></select></label>
+    <button type="button" class="reset-button" (click)="resetFilters()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>Clear Filters</button>
+  </form>
+  @if (uploaderFilter(); as u) {<div class="chip-row"><span class="chip">Uploaded by {{ u.name }}<button type="button" (click)="clearUploader()" aria-label="Clear uploader filter"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></span></div>}
+  }
+  @if (tab() === 'library') { @if (loading() && !rows().length) {
+  <p class="empty">Loading study materials...</p>
+  } @else if (!rows().length) {
+  <div class="empty"><span class="material-symbols-outlined big" aria-hidden="true">folder_open</span><p>No study materials match your filters.</p></div>
+  } @else {
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>Material Title</th><th>Subject</th><th>Uploaded By</th><th>Type</th><th>Uploaded On</th><th>Status</th><th class="c-act">Actions</th></tr></thead>
+      <tbody>
+        @for (m of rows(); track m.id) {
+        <tr [class.is-selected]="selectedIds().includes(m.id)">
+          <td><span class="file-cell"><span class="fico" [class]="'fico ' + fileKind(m.original_filename).cls">{{ fileKind(m.original_filename).label }}</span>
+            <button type="button" class="title-btn" (click)="openView(m)">{{ m.title }}</button></span></td>
+          <td>{{ m.subject_name }}</td>
+          <td><span class="person"><span class="avatar" [style.background]="color(m.uploader_name)">{{ initials(m.uploader_name) }}</span>{{ m.uploader_name }}</span></td>
+          <td><span class="tag t-{{ m.material_type }}"><span class="material-symbols-outlined" aria-hidden="true">{{ typeIcon(m.material_type) }}</span>{{ typeLabel(m.material_type) }}</span></td>
+          <td class="nowrap">{{ fmtDate(m.created_at) }}</td>
+          <td><span class="status st-{{ m.status }}"><i></i>{{ statusLabel(m.status) }}</span></td>
+          <td class="c-act"><span class="acts">
+            <button type="button" class="icon" (click)="openView(m)" aria-label="View" title="View"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+            <button type="button" class="icon" (click)="download(m)" [disabled]="!m.has_file" aria-label="Download" title="Download"><span class="material-symbols-outlined" aria-hidden="true">download</span></button>
+          </span></td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="pager">
+    <span class="range">Showing {{ (pagination().page - 1) * pagination().limit + 1 }} - {{ (pagination().page - 1) * pagination().limit + rows().length }} of {{ num(pagination().total) }} records</span>
+    <nav class="pages" aria-label="Pagination">
+      <button type="button" (click)="goPage(1, pagination().totalPages)" [disabled]="pagination().page === 1" aria-label="First page"><span class="material-symbols-outlined" aria-hidden="true">keyboard_double_arrow_left</span></button>
+      <button type="button" (click)="goPage(pagination().page - 1, pagination().totalPages)" [disabled]="pagination().page === 1" aria-label="Previous page"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+      @for (p of pages(); track $index) {<button type="button" [class.selected]="p === pagination().page" [disabled]="p === '...'" (click)="goPage(p, pagination().totalPages)">{{ p }}</button>}
+      <button type="button" (click)="goPage(pagination().page + 1, pagination().totalPages)" [disabled]="pagination().page === pagination().totalPages" aria-label="Next page"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+      <button type="button" (click)="goPage(pagination().totalPages, pagination().totalPages)" [disabled]="pagination().page === pagination().totalPages" aria-label="Last page"><span class="material-symbols-outlined" aria-hidden="true">keyboard_double_arrow_right</span></button>
+    </nav>
+  </div>
+  }
+  }
+
+  @if (tab() === 'faculty') {
+  @if (tabLoading() && !faculty().length) {<p class="empty">Loading faculty uploads...</p>}
+  @else if (!faculty().length) {<div class="empty"><span class="material-symbols-outlined big" aria-hidden="true">upload_file</span><p>No faculty member has uploaded material yet.</p></div>}
+  @else {
+  <div class="table-wrap"><table>
+    <thead><tr><th>Faculty</th><th class="c-mid">Uploads</th><th class="c-mid">Published</th><th class="c-mid">Pending</th><th class="c-mid">Rejected</th><th>Last Upload</th><th class="c-act">View</th></tr></thead>
+    <tbody>@for (f of faculty(); track f.user_id) {
+      <tr><td><span class="person"><span class="avatar" [style.background]="color(f.name)">{{ initials(f.name) }}</span><span><strong>{{ f.name }}</strong>@if (f.faculty_code) {<small>{{ f.faculty_code }}</small>}</span></span></td>
+        <td class="c-mid">{{ f.uploads }}</td><td class="c-mid">{{ f.published }}</td><td class="c-mid">{{ f.pending }}</td><td class="c-mid">{{ f.rejected }}</td>
+        <td class="nowrap">{{ fmtDate(f.last_upload) }}</td>
+        <td class="c-act"><button type="button" class="ghost sm" (click)="filterByUploader(f)"><span class="material-symbols-outlined" aria-hidden="true">folder_open</span>Materials</button></td></tr>}
+    </tbody></table></div>
+  @if (facultyPage().totalPages > 1) {<div class="pager"><span class="range">Page {{ facultyPage().page }} of {{ facultyPage().totalPages }}</span>
+    <nav class="pages"><button type="button" (click)="goPage(facultyPage().page - 1, facultyPage().totalPages)" [disabled]="facultyPage().page === 1" aria-label="Previous page"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+    <button type="button" (click)="goPage(facultyPage().page + 1, facultyPage().totalPages)" [disabled]="facultyPage().page === facultyPage().totalPages" aria-label="Next page"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button></nav></div>}
+  }
+  }
+
+  @if (tab() === 'analytics') {
+  @if (!analytics()) {<p class="empty">Loading analytics...</p>}
+  @else {
+  <div class="mini-stats">
+    <div><span>Views</span><strong>{{ num(analytics()!.views) }}</strong></div>
+    <div><span>Downloads</span><strong>{{ num(analytics()!.downloads) }}</strong></div>
+    <div><span>Unique readers</span><strong>{{ num(analytics()!.readers) }}</strong></div>
+  </div>
+  <div class="an-grid">
+    <section class="an-card"><h3>Daily activity (14 days)</h3>
+      @if (!analytics()!.daily.length) {<p class="muted">No views or downloads yet.</p>}
+      @else {<div class="bars" role="img" aria-label="Views and downloads per day">
+        @for (d of analytics()!.daily; track d.day) {<div class="bar" [title]="d.day + ': ' + d.views + ' views, ' + d.downloads + ' downloads'"><div class="stack" [style.height]="barHeight(d.views + d.downloads)"><i class="dl" [style.flex]="d.downloads"></i><i class="vw" [style.flex]="d.views"></i></div><small>{{ dayLabel(d.day) }}</small></div>}
+      </div>
+      <p class="legend"><i class="vw"></i>Views <i class="dl"></i>Downloads</p>}
+    </section>
+    <section class="an-card"><h3>Most accessed</h3>
+      @if (!analytics()!.top.length) {<p class="muted">No access recorded yet.</p>}
+      @else {<ol class="top">@for (t of analytics()!.top; track t.id) {<li><span class="tt"><strong>{{ t.title }}</strong><small>{{ t.subject_name }}</small></span><span class="nums">{{ t.views }} views · {{ t.downloads }} downloads</span></li>}</ol>}
+    </section>
+    <section class="an-card"><h3>Published by type</h3>
+      @if (!analytics()!.by_type.length) {<p class="muted">Nothing published yet.</p>}
+      @else {<ul class="types">@for (t of analytics()!.by_type; track t.material_type) {<li><span class="tag t-{{ t.material_type }}"><span class="material-symbols-outlined" aria-hidden="true">{{ typeIcon(t.material_type) }}</span>{{ typeLabel(t.material_type) }}</span><strong>{{ t.total }}</strong></li>}</ul>}
+    </section>
+  </div>
+  }
+  }
+</section>
+
+<!-- View -->
+<dialog #viewDialog class="dlg" aria-labelledby="sm-view-title">
+  @if (selected(); as m) {
+  <header><h2 id="sm-view-title">{{ m.title }}</h2><button type="button" class="icon" (click)="closeView()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
+  <div class="dlg-body view">
+    <dl>
+      <div><dt>Status</dt><dd><span class="status st-{{ m.status }}"><i></i>{{ statusLabel(m.status) }}</span></dd></div>
+      <div><dt>Type</dt><dd>{{ typeLabel(m.material_type) }}</dd></div>
+      <div><dt>Subject</dt><dd>{{ m.subject_name }} ({{ m.subject_code }})</dd></div>
+      <div><dt>Department</dt><dd>{{ m.department_name }}</dd></div>
+      <div><dt>Program</dt><dd>{{ m.course_name || 'Any' }}</dd></div>
+      <div><dt>Semester</dt><dd>{{ m.semester_number ? 'Semester ' + m.semester_number : 'Any' }}</dd></div>
+      <div><dt>Academic year</dt><dd>{{ m.academic_year_name || 'Not specific' }}</dd></div>
+      <div><dt>Uploaded by</dt><dd>{{ m.uploader_name }}</dd></div>
+      <div><dt>Uploaded on</dt><dd>{{ fmtDate(m.created_at) }}</dd></div>
+      <div><dt>File</dt><dd>{{ m.original_filename || 'No file' }} @if (m.size_bytes !== null) {<small>({{ fmtSize(m.size_bytes) }})</small>}</dd></div>
+      <div><dt>Views</dt><dd>{{ m.views }}</dd></div>
+      <div><dt>Downloads</dt><dd>{{ m.downloads }}</dd></div>
+    </dl>
+    @if (m.description) {<p class="desc">{{ m.description }}</p>}
+    @if (m.status === 'rejected' && m.review_note) {<p class="note"><strong>Rejection note:</strong> {{ m.review_note }}</p>}
+  </div>
+  <footer>
+    <button type="button" class="ghost" (click)="preview(m)" [disabled]="!m.has_file"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span>Open</button>
+    <button type="button" class="primary small" (click)="download(m)" [disabled]="!m.has_file"><span class="material-symbols-outlined" aria-hidden="true">download</span>Download</button>
+  </footer>
+  }
+</dialog>
+

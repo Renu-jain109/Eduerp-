@@ -16,8 +16,9 @@ const err = (res, e) =>
 
 /* ── Course Outcomes ── */
 async function getOutcomes(req, res) {
+  if (!valid(req, res)) return;
   try {
-    const data = await model.listOutcomes(req.params.courseSubjectId);
+    const data = await model.listOutcomes(req.params.courseSubjectId, req.auth.id);
     res.json({ success: true, data });
   } catch (e) { err(res, e); }
 }
@@ -84,6 +85,15 @@ async function deleteMaterial(req, res) {
   } catch (e) { err(res, e); }
 }
 
+async function uploadMaterial(req, res) {
+  if (!valid(req, res)) return;
+  try {
+    const mime = (req.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+    await model.uploadFacultyMaterial(req.params.materialId, req.auth.id, req.query.filename, mime, req.body);
+    res.json({ success: true, message: 'File uploaded for review.' });
+  } catch (e) { err(res, e); }
+}
+
 /* ── Summary ── */
 async function getSummary(req, res) {
   if (!valid(req, res)) return;
@@ -95,5 +105,5 @@ async function getSummary(req, res) {
 
 module.exports = {
   getOutcomes, getUnits, addUnit, toggleUnit, removeUnit,
-  getMaterials, addMaterial, deleteMaterial, getSummary,
+  getMaterials, addMaterial, deleteMaterial, uploadMaterial, getSummary,
 };

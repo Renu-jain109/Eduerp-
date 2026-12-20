@@ -1,0 +1,91 @@
+<header class="site-header">
+  <div class="header-inner page-width">
+    <a class="brand" routerLink="/home" (click)="scrollAgain('home')" aria-label="EduERP home">
+      <svg class="brand-icon" viewBox="0 0 48 40" fill="none" aria-hidden="true"><path d="M2 10 24 1l22 9-22 9L2 10Z" fill="currentColor"/><path d="M11 16v13l13 7 13-7V16M43 12v13" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span><strong>EduERP</strong><small>University Management System</small></span>
+    </a>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a routerLink="/home" (click)="scrollAgain('home')" [class.active]="activeSection() === 'home'">Home</a>
+      <a routerLink="/about" (click)="scrollAgain('about')" [class.active]="activeSection() === 'about'">About</a>
+      <a routerLink="/programs" (click)="scrollAgain('programs')" [class.active]="activeSection() === 'programs'">Programs</a>
+      <a routerLink="/admissions" (click)="scrollAgain('admissions')" [class.active]="activeSection() === 'admissions'">Admissions</a>
+    </nav>
+    <a class="header-login" href="#portal-access" (click)="scrollToPortals($event)"><span class="material-symbols-outlined" aria-hidden="true">person</span> Login <span aria-hidden="true">&#8594;</span></a>
+  </div>
+</header>
+
+<main>
+  <section class="hero" id="home" aria-labelledby="hero-title">
+    <div class="hero-art" aria-hidden="true"></div>
+    <div class="hero-content page-width">
+      <div class="hero-copy">
+        <span class="hero-label">WELCOME TO EDUERP UNIVERSITY</span>
+        <h1 id="hero-title">Your Future<br>Begins <span>Here.</span></h1>
+        <p>A modern, technology-driven university offering quality education, excellent faculty and a seamless academic experience.</p>
+        <div class="hero-actions">
+          <a class="button button-primary" routerLink="/apply-admission"><span class="material-symbols-outlined" aria-hidden="true">edit</span> Apply for Admission <span aria-hidden="true">&#8594;</span></a>
+          <a class="button button-outline" routerLink="/programs" (click)="scrollAgain('programs')"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span> Explore Programs</a>
+        </div>
+      </div>
+      <div class="hero-highlights" aria-label="University highlights">
+        <div><span class="material-symbols-outlined" aria-hidden="true">groups</span><p><strong>Student-focused</strong><small>Learning community</small></p></div>
+        <div><span class="material-symbols-outlined" aria-hidden="true">school</span><p><strong>Expert Faculty</strong><small>Guidance that inspires</small></p></div>
+        <div><span class="material-symbols-outlined" aria-hidden="true">apartment</span><p><strong>Programs</strong><small>Built for your future</small></p></div>
+        <div><span class="material-symbols-outlined" aria-hidden="true">emoji_events</span><p><strong>Career Support</strong><small>For your next step</small></p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="about section" id="about" aria-labelledby="about-title">
+    <div class="page-width about-grid">
+      <div class="about-art" aria-hidden="true"><div class="about-art-shape"></div><div class="dots dots-one"></div><div class="dots dots-two"></div></div>
+      <div class="about-copy">
+        <span class="eyebrow">ABOUT OUR UNIVERSITY</span>
+        <h2 id="about-title">Empowering Learners<br>for a Better Tomorrow</h2>
+        <p>EduERP University is committed to academic excellence, innovation and holistic development, supported by modern infrastructure and a technology-enabled campus.</p>
+        <div class="about-features">
+          <div><span class="material-symbols-outlined" aria-hidden="true">school</span><strong>Quality<br>Education</strong></div>
+          <div><span class="material-symbols-outlined" aria-hidden="true">group</span><strong>Expert<br>Faculty</strong></div>
+          <div><span class="material-symbols-outlined" aria-hidden="true">apartment</span><strong>Modern<br>Infrastructure</strong></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="programs section" id="programs" aria-labelledby="programs-title">
+    <div class="page-width">
+      <div class="section-heading"><span class="eyebrow">OUR PROGRAMS</span><h2 id="programs-title">Explore Our Programs</h2><p>Industry-relevant programs designed for your career growth.</p></div>
+      <div class="program-grid">
+        <article class="program-card"><span class="program-icon material-symbols-outlined" aria-hidden="true">code</span><h3>BCA</h3><p>Bachelor of Computer Applications</p><small><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span> 3 Years</small><a routerLink="/apply-admission">Apply Now <span aria-hidden="true">&#8594;</span></a></article>
+        <article class="program-card"><span class="program-icon material-symbols-outlined" aria-hidden="true">computer</span><h3>MCA</h3><p>Master of Computer Applications</p><small><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span> 2 Years</small><a routerLink="/apply-admission">Apply Now <span aria-hidden="true">&#8594;</span></a></article>
+        <article class="program-card"><span class="program-icon material-symbols-outlined" aria-hidden="true">layers</span><h3>B.Sc (CS)</h3><p>Bachelor of Science in Computer Science</p><small><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span> 3 Years</small><a routerLink="/apply-admission">Apply Now <span aria-hidden="true">&#8594;</span></a></article>
+        <article class="program-card"><span class="program-icon material-symbols-outlined" aria-hidden="true">layers</span><h3>M.Sc (CS)</h3><p>Master of Science in Computer Science</p><small><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span> 2 Years</small><a routerLink="/apply-admission">Apply Now <span aria-hidden="true">&#8594;</span></a></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="admissions section" id="admissions" aria-labelledby="admissions-title">
+    <div class="page-width">
+      <div class="section-heading"><span class="eyebrow">ADMISSION PROCESS</span><h2 id="admissions-title">A Simple &amp; Transparent Admission Journey</h2></div>
+      <div class="steps">
+        <article><span class="step-icon material-symbols-outlined" aria-hidden="true">description</span><h3>1. Apply Online</h3><p>Fill out the admission<br>application form.</p></article>
+        <article><span class="step-icon material-symbols-outlined" aria-hidden="true">search</span><h3>2. Verification</h3><p>Your application and<br>documents are verified.</p></article>
+        <article><span class="step-icon material-symbols-outlined" aria-hidden="true">check_circle</span><h3>3. Approval</h3><p>Receive admission<br>confirmation.</p></article>
+        <article><span class="step-icon material-symbols-outlined" aria-hidden="true">badge</span><h3>4. Enrollment</h3><p>Get your enrollment ID<br>and access the student portal.</p></article>
+      </div>
+      <div class="admission-action">
+        <a class="button button-primary" routerLink="/apply-admission"><span class="material-symbols-outlined" aria-hidden="true">edit</span> Apply for Admission Now <span aria-hidden="true">&#8594;</span></a>
+        <p>Already applied? <a routerLink="/track-application">Track your application <span aria-hidden="true">&#8594;</span></a></p>
+      </div>
+      <div class="portal-banner" id="portal-access">
+        <div class="portal-copy"><h2>Access Your<br>EduERP Portal</h2><p>A unified platform for students and faculty to manage academic activities with ease.</p></div>
+        <div class="portal-cards">
+          <article><span class="material-symbols-outlined" aria-hidden="true">school</span><strong>Student Portal</strong><a routerLink="/student/login">Login <span aria-hidden="true">&#8594;</span></a></article>
+          <article><span class="material-symbols-outlined" aria-hidden="true">co_present</span><strong>Faculty Portal</strong><a routerLink="/faculty/login">Login <span aria-hidden="true">&#8594;</span></a></article>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer"><div class="page-width footer-inner"><a class="brand footer-brand" routerLink="/home" (click)="scrollAgain('home')"><svg class="brand-icon" viewBox="0 0 48 40" fill="none" aria-hidden="true"><path d="M2 10 24 1l22 9-22 9L2 10Z" fill="currentColor"/><path d="M11 16v13l13 7 13-7V16M43 12v13" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>EduERP</strong><small>University Management System</small></span></a><p>Empowering education through technology.</p><a href="#portal-access" (click)="scrollToPortals($event)">Access your portal <span aria-hidden="true">&#8594;</span></a></div><div class="page-width footer-bottom">&copy; 2026 EduERP. All rights reserved.</div></footer>

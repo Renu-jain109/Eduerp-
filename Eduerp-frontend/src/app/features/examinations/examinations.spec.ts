@@ -34,7 +34,7 @@ describe('Examinations', () => {
   it('filters the directory when summary cards are selected and switches views', () => {
     const http = TestBed.inject(HttpTestingController);
     const buttons = fixture.nativeElement.querySelectorAll('.summary-card') as NodeListOf<HTMLButtonElement>;
-    for (const [index, status] of [[1, 'scheduled'], [2, 'completed'], [0, '']] as const) {
+    for (const [index, status] of [[1, 'scheduled'], [4, 'completed'], [0, '']] as const) {
       buttons[index].click();
       const request = http.expectOne(r => r.url.endsWith('/examinations'));
       expect(request.request.params.get('status') || '').toBe(status);
@@ -92,5 +92,16 @@ describe('Examinations', () => {
     component.addSchedule();
     expect(component.schedules.length).toBe(0);
     expect(component.formError()).toContain('times and marks');
+  });
+  it('replaces every Coming Soon placeholder with a tab workspace', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const tags: Record<string, string> = { 'schedule-tab': 'app-exam-schedule-tab', 'question-papers': 'app-exam-question-papers-tab', eligibility: 'app-exam-eligibility-tab', 'admit-cards': 'app-exam-admit-cards-tab', reports: 'app-exam-reports-tab', 'audit-log': 'app-exam-audit-log-tab' };
+    for (const [id, tag] of Object.entries(tags)) {
+      component.activeTab.set(id);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector(tag)).not.toBeNull();
+      expect(fixture.nativeElement.textContent).not.toContain('Coming Soon');
+      http.match(() => true).forEach(r => r.flush(r.request.url.endsWith('/filters') ? { data: { actions: [] } } : { data: [], pagination: { page: 1, total: 0, totalPages: 0 } }));
+    }
   });
 });

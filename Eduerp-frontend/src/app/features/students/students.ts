@@ -13,8 +13,6 @@ import { AcademicYearComparisonRow, AdmissionRequest, AdmissionRequestPage, Admi
   RecentStudentReport, StudentImportBatch, StudentImportValidation, StudentOperationPage, StudentReportFilters, StudentReportType } from '../../core/models/student-operations.model';
 import { AcademicProgressionService } from '../../core/services/academic-progression.service';
 import { UserAccountService } from '../../core/services/user-account.service';
-import { ParentService } from '../../core/services/parent.service';
-import { Parent } from '../../core/models/parent.model';
 import { ProgressionDetail } from '../../core/models/academic-progression.model';
 import { AcademicChoices } from '../../core/models/academic-management.model';
 import { openRecordLink } from '../../core/open-record-link';
@@ -50,7 +48,6 @@ export class Students implements OnDestroy {
   private readonly activityLog = inject(ActivityLogService);
   private readonly progressionService = inject(AcademicProgressionService);
   private readonly accounts = inject(UserAccountService);
-  private readonly parents = inject(ParentService);
   private readonly yearContext = inject(AcademicYearService);
   private readonly notifications = inject(SuccessToastService);
   private readonly formDestroy$ = new Subject<void>();
@@ -124,9 +121,6 @@ export class Students implements OnDestroy {
   readonly profileActionError = signal('');
   readonly activationCode = signal<string | null>(null);
   readonly selectedCurriculum = signal<number | null>(null);
-  readonly parentMatches = signal<Parent[]>([]);
-  readonly parentSearchLoading = signal(false);
-  private parentSearchRequest = 0;
   readonly personalDetailsAvailable = signal(false);
   readonly guardianEmailAvailable = signal(false);
   readonly admissionCapabilitiesError = signal('');
@@ -138,11 +132,6 @@ export class Students implements OnDestroy {
   readonly admissionCurriculum = signal<number | null>(null);
   readonly admissionCurriculaLoading = signal(false);
   private admissionCurriculaRequest = 0;
-  readonly admissionParent = signal<Parent | null>(null);
-  readonly admissionParentVerified = signal(false);
-  readonly admissionParentResults = signal<Parent[]>([]);
-  readonly admissionParentLoading = signal(false);
-  private admissionParentRequest = 0;
   readonly draftFiles = inject(AdmissionDocumentDraft);
   readonly sharedDocuments = inject(SharedDocumentsService);
   readonly documentLabels = DOCUMENT_TYPES;
@@ -1035,7 +1024,7 @@ export class Students implements OnDestroy {
           map(response => response.data)
         );
     const rows = [['Student ID', 'Enrollment number', 'Name', 'Email', 'Program', 'Academic year', 'Semester',
-      'Section', 'Batch', 'Enrollment status', 'Account status', 'Verified parent']];
+      'Section', 'Batch', 'Enrollment status', 'Account status']];
     this.exporting.set(true);
     this.exportError.set('');
     records.pipe(
@@ -1044,7 +1033,7 @@ export class Students implements OnDestroy {
           result.push([student.student_id, student.enrollment_number ?? student.student_id, student.full_name,
             student.email ?? '', student.course_name, student.academic_year_name, student.semester_name,
             student.section_name ?? '', student.batch_name ?? '', student.enrollment_status ?? '',
-            this.accountLabel(student), student.has_verified_parent ? 'Yes' : 'No']);
+            this.accountLabel(student)]);
         }
         return result;
       }, rows),
@@ -1091,10 +1080,6 @@ export class Students implements OnDestroy {
     this.admissionCurriculum.set(null);
     this.admissionCurricula.set([]);
     this.admissionCurriculaLoading.set(false);
-    this.admissionParent.set(null);
-    this.admissionParentVerified.set(false);
-    this.admissionParentResults.set([]);
-    this.admissionParentLoading.set(false);
     this.draftFiles.reset();
     this.dialogSections.set([]); this.dialogBatches.set([]);
     // Mark all controls as pristine BEFORE resetting so valueChanges dirty-guards don't fire
@@ -1225,7 +1210,6 @@ export class Students implements OnDestroy {
           (this.dialogSections().length && !this.form.controls.section_id.value) ||
           (this.dialogBatches().length && !this.form.controls.batch_id.value))
           ? 'Select the published curriculum and any applicable section and batch.'
-            : step === 2 && this.admissionParent() && !this.admissionParentVerified() ? 'Confirm the verified parent relationship.'
               : '';
     this.admissionStepError.set(error);
     return !error;
@@ -1259,26 +1243,6 @@ export class Students implements OnDestroy {
     });
   }
 
-  searchAdmissionParents(value: string): void {
-    const id = ++this.admissionParentRequest;
-    const dialog = this.dialogRequest;
-    const search = value.trim();
-    this.admissionParentResults.set([]);
-    this.admissionParentLoading.set(Boolean(search));
-    if (!search) return;
-    this.parents.list({ search, status: 'active', limit: 10 }).pipe(takeUntil(this.formDestroy$)).subscribe({
-      next: response => {
-        if (id !== this.admissionParentRequest || dialog !== this.dialogRequest) return;
-        this.admissionParentLoading.set(false);
-        this.admissionParentResults.set(response.data);
-      },
-      error: () => {
-        if (id !== this.admissionParentRequest || dialog !== this.dialogRequest) return;
-        this.admissionParentLoading.set(false);
-        this.admissionStepError.set('Could not search for an existing parent.');
-      }
-    });
-  }
 
 
   openView(student: Student): void {
@@ -1292,8 +1256,6 @@ export class Students implements OnDestroy {
     this.profileActionWorking.set(false);
     this.activationCode.set(null);
     this.selectedCurriculum.set(null);
-    this.parentMatches.set([]);
-    this.parentSearchLoading.set(false);
     this.reloadStudentProfile();
   }
 
@@ -1483,48 +1445,6 @@ export class Students implements OnDestroy {
     this.profileActionError.set(this.validationMessage(error, fallback));
   }
 
-  searchParents(value: string): void {
-    const search = value.trim();
-    const sequence = ++this.parentSearchRequest;
-    const request = this.profileRequest;
-    this.parentMatches.set([]);
-    this.profileActionError.set('');
-    this.parentSearchLoading.set(Boolean(search));
-    if (!search) return;
-    this.parents.list({ search, status: 'active', limit: 10 }).pipe(takeUntil(this.formDestroy$)).subscribe({
-      next: response => {
-        if (request !== this.profileRequest || sequence !== this.parentSearchRequest) return;
-        this.parentSearchLoading.set(false);
-        this.parentMatches.set(response.data);
-      },
-      error: error => {
-        if (request !== this.profileRequest || sequence !== this.parentSearchRequest) return;
-        this.parentSearchLoading.set(false);
-        this.profileActionError.set(this.validationMessage(error, 'Could not search for parents.'));
-      }
-    });
-  }
-
-  changeParentLink(parentId: number, link: boolean): void {
-    const student = this.viewing();
-    if (!student || this.profileActionWorking()) return;
-    const request = this.profileRequest;
-    const parentChange = link ? this.parents.linkStudent(parentId, student.identity_id, true)
-      : this.parents.unlinkStudent(parentId, student.identity_id);
-    this.profileActionWorking.set(true);
-    this.profileActionError.set('');
-    parentChange.pipe(takeUntil(this.formDestroy$)).subscribe({
-      next: () => {
-        if (request !== this.profileRequest) return;
-        this.profileActionWorking.set(false);
-        this.openView(student);
-        this.selectProfileTab('Parent & Guardian');
-        this.load();
-      },
-      error: error => this.profileActionFailed(request, error, 'Could not update the parent link.')
-    });
-  }
-
   accountLabel(student: Student): string {
     return student.account_status ? this.accountLabels[student.account_status] : student.has_account ? 'Has account' : 'No account';
   }
@@ -1568,7 +1488,7 @@ export class Students implements OnDestroy {
 
   closeForm(): void {
     if (this.saving()) return;
-    const changed = this.form.dirty || this.sameAddress() || this.admissionCurriculum() || this.admissionParent() || this.draftFiles.draft();
+    const changed = this.form.dirty || this.sameAddress() || this.admissionCurriculum() || this.draftFiles.draft();
     if (changed && !window.confirm('Discard your unsaved student details?')) return;
     ++this.dialogRequest; ++this.courseRequest; ++this.semesterRequest;
     this.clearSectionOptions();
@@ -1622,12 +1542,17 @@ export class Students implements OnDestroy {
     const editing = this.editing();
     if (!editing) {
       payload.curriculum_id = this.admissionCurriculum() ?? undefined;
-      payload.parent_id = this.admissionParent()?.id;
-      payload.parent_relationship_verified = payload.parent_id ? this.admissionParentVerified() : undefined;
       payload.entry_type = this.draftFiles.entryType();
       payload.document_draft_id = this.draftFiles.draft()?.id;
     }
-    const { department_id, course_id, academic_year_id, semester_id, section_id, batch_id, enrollment_status, ...editableDetails } = payload;
+    // Program, year and semester changes use the enrollment workflow; section and batch can be edited in place.
+    const { department_id, course_id, academic_year_id, semester_id, enrollment_status, ...editableDetails } = payload;
+    if (editing && [['course_id', course_id], ['academic_year_id', academic_year_id], ['semester_id', semester_id]]
+      .some(([key, value]) => Number(editing[key as 'course_id' | 'academic_year_id' | 'semester_id']) !== value)) {
+      this.saving.set(false);
+      this.formError.set('Program, academic year and semester changes use Transfer Student in the profile History tab.');
+      return;
+    }
     (editing ? this.service.update(editing.id, editableDetails) : this.service.create(payload)).subscribe({
       next: response => {
         this.saving.set(false);

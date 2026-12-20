@@ -1,0 +1,137 @@
+@if (loading() && !state()) {
+  <div class="fd-state" role="status"><span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span> Loading roster…</div>
+} @else if (error()) {
+  <div class="fd-state fd-error" role="alert">
+    <span class="material-symbols-outlined" aria-hidden="true">error</span> {{ error() }}
+    <button type="button" class="fd-btn" (click)="retry.emit()">Retry</button>
+  </div>
+} @else if (state(); as r) {
+  @if (view() === 'roster') {
+    <div class="fd-stats" aria-label="Teaching summary">
+      <div class="fd-stat"><span>Weekly teaching hours</span><strong>{{ r.summary.weeklyTeachingHours | number: '1.0-1' }} h</strong></div>
+      <div class="fd-stat"><span>Subjects</span><strong>{{ r.summary.subjects }}</strong></div>
+      <div class="fd-stat"><span>Courses</span><strong>{{ r.summary.courses }}</strong></div>
+      <div class="fd-stat"><span>Sections</span><strong>{{ r.summary.sections }}</strong></div>
+      <div class="fd-stat"><span>Responsibility hours / week</span><strong>{{ r.summary.responsibilityHoursPerWeek | number: '1.0-1' }} h</strong></div>
+      <div class="fd-stat"><span>Mentees</span><strong>{{ r.summary.mentees }}</strong></div>
+    </div>
+  }
+
+  <section class="fd-section" aria-label="Assigned courses and subjects">
+    <h3>Assigned Courses &amp; Subjects</h3>
+    @if (!r.allocations.available) {
+      <p class="fd-note">Subject allocation data is not available in this database.</p>
+    } @else if (!r.allocations.data.length) {
+      <div class="fd-empty"><span class="material-symbols-outlined" aria-hidden="true">class</span> No active subject allocations.</div>
+    } @else {
+      <div class="fd-scroll"><table class="fd-table">
+        <thead><tr><th>Course</th><th>Semester</th><th>Section / Batch</th><th>Subject</th><th>Year</th><th class="num">Students</th></tr></thead>
+        <tbody>
+          @for (a of r.allocations.data; track a.id) {
+            <tr>
+              <td>{{ a.course_name }}</td><td>{{ a.semester_name }}</td><td>{{ group(a) }}</td>
+              <td><strong>{{ a.subject_name }}</strong> <span class="fd-code">{{ a.subject_code }}</span></td>
+              <td>{{ a.academic_year_name }}</td><td class="num">{{ a.students }}</td>
+            </tr>
+          }
+        </tbody>
+      </table></div>
+    }
+  </section>
+
+  @if (view() === 'roster') {
+    <section class="fd-section" aria-label="Teaching timetable">
+      <h3>Teaching Timetable <span class="fd-sub">published, currently effective · {{ r.timetable.weeklyHours | number: '1.0-1' }} h / week</span></h3>
+      @if (!r.timetable.available) {
+        <p class="fd-note">Timetable data is not available in this database.</p>
+      } @else if (!r.timetable.data.length) {
+        <div class="fd-empty"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span> No published timetable entries.</div>
+      } @else {
+        <div class="fd-week">
+          @for (d of r.timetable.byDay; track d.weekday) {
+            @if (entriesFor(r, d.weekday).length) {
+              <div class="fd-day">
+                <header><strong>{{ d.name }}</strong><span>{{ d.hours | number: '1.0-1' }} h</span></header>
+                @for (e of entriesFor(r, d.weekday); track e.id) {
+                  <div class="fd-slot">
+                    <span class="fd-time">{{ e.start_time }}–{{ e.end_time }}</span>
+                    <strong>{{ e.subject_name }}</strong>
+                    <small>{{ e.course_name }} · {{ e.section_name }}@if (e.batch_name) { · {{ e.batch_name }} } · {{ e.room }} · {{ e.session_type }}</small>
+                  </div>
+                }
+              </div>
+            }
+          }
+        </div>
+      }
+    </section>
+
+    <section class="fd-section" aria-label="Responsibilities and examination duties">
+      <h3>Responsibilities</h3>
+      @if (!r.responsibilities.available) {
+        <p class="fd-note">Faculty responsibilities are not set up in this database.</p>
+      } @else if (!r.responsibilities.data.length) {
+        <div class="fd-empty"><span class="material-symbols-outlined" aria-hidden="true">assignment_ind</span> No responsibilities assigned.</div>
+      } @else {
+        <div class="fd-scroll"><table class="fd-table">
+          <thead><tr><th>Title</th><th>Type</th><th>Period</th><th class="num">Hours / week</th><th>Status</th></tr></thead>
+          <tbody>
+            @for (x of r.responsibilities.data; track x.id) {
+              <tr>
+                <td><strong>{{ x.title }}</strong> <span class="fd-code">{{ x.code }}</span><br /><small>{{ x.department_name }} · {{ x.academic_year_name }}</small></td>
+                <td>{{ typeLabels[x.responsibility_type] || x.responsibility_type }}</td>
+                <td>{{ x.start_date | date: 'dd MMM y' }} – {{ x.end_date | date: 'dd MMM y' }}</td>
+                <td class="num">{{ x.hours_per_week === null ? '—' : (x.hours_per_week | number: '1.0-1') }}</td>
+                <td><span class="fd-chip" [attr.data-v]="x.effective_status">{{ statusLabels[x.effective_status] || x.effective_status }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table></div>
+        @if (r.responsibilities.schedules.length) {
+          <h4>Upcoming duty schedule</h4>
+          <ul class="fd-list">
+            @for (s of r.responsibilities.schedules; track s.id) {
+              <li><strong>{{ s.duty_date | date: 'EEE, dd MMM y' }}</strong> {{ s.start_time }}–{{ s.end_time }} · {{ s.responsibility_title }}@if (s.location) { · {{ s.location }} }</li>
+            }
+          </ul>
+        }
+      }
+
+      <h3 class="fd-gap">Examination Duties <span class="fd-sub">upcoming invigilation</span></h3>
+      @if (!r.examDuties.available) {
+        <p class="fd-note">Examination schedules are not available in this database.</p>
+      } @else if (!r.examDuties.data.length) {
+        <div class="fd-empty"><span class="material-symbols-outlined" aria-hidden="true">fact_check</span> No upcoming examination duties.</div>
+      } @else {
+        <div class="fd-scroll"><table class="fd-table">
+          <thead><tr><th>Date</th><th>Time</th><th>Examination</th><th>Subject</th><th>Room</th></tr></thead>
+          <tbody>
+            @for (d of r.examDuties.data; track d.id) {
+              <tr><td>{{ d.exam_date | date: 'dd MMM y' }}</td><td>{{ d.start_time }}–{{ d.end_time }}</td><td>{{ d.exam_title }}</td>
+                <td>{{ d.subject_name }} <span class="fd-code">{{ d.subject_code }}</span></td><td>{{ d.room || '—' }}</td></tr>
+            }
+          </tbody>
+        </table></div>
+      }
+    </section>
+
+    <section class="fd-section" aria-label="Mentor allocations">
+      <h3>Mentor Allocations</h3>
+      @if (!r.mentees.available) {
+        <p class="fd-note">Mentor allocation is not set up in this database.</p>
+      } @else if (!r.mentees.data.length) {
+        <div class="fd-empty"><span class="material-symbols-outlined" aria-hidden="true">supervisor_account</span> Not mentoring any students.</div>
+      } @else {
+        <div class="fd-scroll"><table class="fd-table">
+          <thead><tr><th>Student</th><th>Enrollment ID</th><th>Program</th><th>Since</th><th>Status</th></tr></thead>
+          <tbody>
+            @for (m of r.mentees.data; track m.id) {
+              <tr><td><strong>{{ m.student_name }}</strong></td><td>{{ m.enrollment_id }}</td><td>{{ m.course_name }} · {{ m.semester_name }}</td>
+                <td>{{ m.allocated_on | date: 'dd MMM y' }}</td><td><span class="fd-chip" [attr.data-v]="m.status">{{ statusLabels[m.status] || m.status }}</span></td></tr>
+            }
+          </tbody>
+        </table></div>
+      }
+    </section>
+  }
+}

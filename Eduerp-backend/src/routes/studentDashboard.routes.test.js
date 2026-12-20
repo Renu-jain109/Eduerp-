@@ -11,6 +11,7 @@ test('student dashboard uses the session identity for private records', async t 
   const identityReads = [];
   t.mock.method(db, 'execute', async (sql, args) => {
     if (sql.includes('FROM auth_sessions')) return [[{ id: Number(args[1]), full_name: 'Test', role: args[2] }]];
+    if (sql.includes('FROM system_settings')) return [[]];
     if (sql.includes('information_schema.tables')) return [[{ total: 0, expiry: 0 }]];
     if (sql.includes('INFORMATION_SCHEMA')) return [[{ available: 1 }]];
     if (sql.includes('FROM notices')) return [[{ title: 'Published notice' }]];
@@ -33,7 +34,8 @@ test('student dashboard uses the session identity for private records', async t 
 
   for (const path of ['profile', 'attendance', 'calendar', 'admit-cards', 'notices']) {
     assert.equal((await request(path)).status, 401);
-    for (const role of ['admin', 'faculty', 'parent']) assert.equal((await request(path, role)).status, 403);
+    for (const role of ['admin', 'faculty']) assert.equal((await request(path, role)).status, 403);
+    assert.equal((await request(path, 'parent')).status, 401);
   }
   assert.equal(identityReads.length, 0);
 

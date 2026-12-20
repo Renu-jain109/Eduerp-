@@ -1,0 +1,21 @@
+:host { display: block; color: #1b2945; font-family: inherit; }
+* { box-sizing: border-box; }
+.material-symbols-outlined { font-size: 19px; vertical-align: middle; }
+.breadcrumb { font-size: 12px; color: #7788a4; margin: 0 0 14px; }
+.breadcrumb span { margin: 0 8px; color: #b2bed0; }
+.breadcrumb strong { color: #5b21b6; }
+.hero-card { position: relative; display: flex; align-items: center; gap: 18px; min-height: 170px; aspect-ratio: 2170 / 385; padding: 24px 28px; margin-bottom: 18px; overflow: hidden; border-radius: 20px; background: #f1e6fc url('/images/admin-images/student-performance-hero-banner.png') center / 100% 188.3% no-repeat; box-shadow: 0 4px 18px #6d28d918; }
+.hero-icon-box { display: grid; place-items: center; flex-shrink: 0; width: 56px; height: 56px; border-radius: 14px; background: #ede4ff; color: #6d28d9; z-index: 1; }
+.hero-icon-box .material-symbols-outlined { font-size: 28px; }
+.hero-left { flex: 0 1 430px; min-width: 0; z-index: 1; }
+.hero-eyebrow { margin: 0 0 6px; font-size: 11px; font-weight: 800; letter-spacing: .08em; color: #7c3aed; }
+.hero-card h1 { margin: 0 0 8px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 800; color: #101c36; }
+.hero-desc { margin: 0; max-width: 420px; font-size: 13px; line-height: 1.6; color: #5b4480; }
+.tab-bar { display: flex; align-items: center; gap: 2px; margin-bottom: 14px; border-bottom: 2px solid #e9e3f8; overflow-x: auto; scrollbar-width: thin; }
+.tab-btn { display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0; padding: 10px 18px; margin-bottom: -2px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #475569; font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.tab-btn:hover { color: #6d28d9; }
+.tab-btn.active { color: #6d28d9; border-bottom-color: #6d28d9; }
+.tab-btn:focus-visible { outline: 2px solid #6366f1; outline-offset: -2px; border-radius: 6px; }
+.panel[hidden] { display: none; }
+@media (max-width: 1000px) { .hero-card { aspect-ratio: auto; background-size: auto 188.3%; background-position: right center; } }
+@media (max-width: 560px) { .hero-card { padding: 18px; } .hero-icon-box { display: none; } .tab-btn { padding: 10px 12px; } }

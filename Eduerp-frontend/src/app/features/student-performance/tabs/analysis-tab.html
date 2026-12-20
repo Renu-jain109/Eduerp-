@@ -1,0 +1,126 @@
+<div class="split">
+  <section class="card" aria-label="Student selection">
+    <h2>Student Selection</h2>
+    <app-student-picker label="Search student" [selected]="current()" (picked)="select($event)" />
+    @if (data(); as d) {
+      <h3 style="margin-top: 14px">Profile</h3>
+      <dl class="muted" style="display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0">
+        <dt>Name</dt><dd style="margin:0;color:#1e293b">{{ d.profile.name }}</dd>
+        <dt>Student ID</dt><dd style="margin:0;color:#1e293b">{{ d.profile.studentCode }}</dd>
+        <dt>Program</dt><dd style="margin:0;color:#1e293b">{{ d.profile.program }}</dd>
+        <dt>Semester</dt><dd style="margin:0;color:#1e293b">{{ d.profile.semester }}</dd>
+        <dt>Section</dt><dd style="margin:0;color:#1e293b">{{ d.profile.section || '-' }}</dd>
+        <dt>Year</dt><dd style="margin:0;color:#1e293b">{{ d.profile.academicYear }}</dd>
+        <dt>Admitted</dt><dd style="margin:0;color:#1e293b">{{ d.profile.admissionDate.slice(0, 10) }}</dd>
+        <dt>Status</dt><dd style="margin:0;color:#1e293b">{{ d.profile.enrollmentStatus }}</dd>
+      </dl>
+    }
+  </section>
+
+  <div>
+    @if (!current()) {
+      <section class="card"><div class="state"><span class="material-symbols-outlined" aria-hidden="true">person_search</span><strong>Select a student</strong>Search and choose a student to see their academic performance.</div></section>
+    } @else if (loading()) {
+      <section class="card"><div class="state" role="status">Loading analysis...</div></section>
+    } @else if (error()) {
+      <div class="banner error" role="alert">{{ error() }} <button type="button" class="link-btn" (click)="load(null)">Retry</button></div>
+    } @else if (data(); as d) {
+      <section class="card">
+        <div class="actions" style="justify-content: space-between">
+          <h2 style="margin: 0">{{ d.profile.name }}</h2>
+          <div class="actions">
+            <button type="button" class="secondary" (click)="viewFullReport()">View Full Report</button>
+            <button type="button" class="primary" (click)="exportReport()" [disabled]="d.subjects.length === 0">Export Report</button>
+          </div>
+        </div>
+        <div class="stats" style="margin-top: 12px">
+          <div class="stat"><span>CGPA</span><strong>{{ d.cgpa && d.cgpa.cgpa !== null ? (d.cgpa.cgpa | number: '1.2-2') : '-' }}</strong></div>
+          <div class="stat"><span>Credits earned</span><strong>{{ d.cgpa ? d.cgpa.creditsEarned : '-' }}</strong></div>
+          <div class="stat"><span>Attendance</span><strong>{{ d.attendance.percentage === null ? '-' : (d.attendance.percentage | number: '1.0-2') + '%' }}</strong></div>
+          <div class="stat"><span>Backlogs</span><strong>{{ d.backlogs.length }}</strong></div>
+        </div>
+        @if (d.unpublishedResults > 0) { <p class="banner info" style="margin-top: 12px">{{ d.unpublishedResults }} result(s) are not published and are excluded.</p> }
+      </section>
+
+      @if (d.semesters.length === 0) {
+        <section class="card"><div class="state"><span class="material-symbols-outlined" aria-hidden="true">info</span><strong>No published results</strong>Marks appear here once a semester result is published.</div></section>
+      } @else {
+        <section class="card">
+          <h2>Semester-wise performance</h2>
+          @if (d.semesters.length >= 2) {
+            <div class="bars" role="img" [attr.aria-label]="'SGPA by semester: ' + d.semesters.length + ' terms'">
+              @for (s of d.semesters; track s.id) {
+                <div class="bar"><span>{{ s.sgpa === null ? '-' : (s.sgpa | number: '1.2-2') }}</span><i [style.height.%]="barHeight(s.sgpa, maxSgpa(d))"></i></div>
+              }
+            </div>
+            <div class="bar-labels">@for (s of d.semesters; track s.id) { <span [title]="s.academicYear">{{ s.semester }}</span> }</div>
+          } @else {
+            <p class="muted">A trend chart needs at least two published semesters.</p>
+          }
+          <div class="table-scroll" style="margin-top: 12px">
+            <table>
+              <thead><tr><th scope="col">Term</th><th scope="col">Year</th><th scope="col" class="num">SGPA</th><th scope="col" class="num">Credits earned / registered</th><th scope="col">Scale</th></tr></thead>
+              <tbody>
+                @for (s of d.semesters; track s.id) {
+                  <tr><td>{{ s.semester }}</td><td>{{ s.academicYear }}</td><td class="num">{{ s.sgpa === null ? '-' : (s.sgpa | number: '1.2-2') }}</td><td class="num">{{ s.creditsEarned }} / {{ s.creditsRegistered }}</td><td>{{ s.gradingScale }}</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="actions" style="justify-content: space-between">
+            <h2 style="margin: 0">Subject-wise marks and grades</h2>
+            <label class="field" style="flex: 0 1 260px">Semester
+              <select [ngModel]="d.selectedSemesterResultId" (ngModelChange)="onSemesterChange($event)" aria-label="Select semester">
+                @for (s of d.semesters; track s.id) { <option [ngValue]="s.id">{{ s.semester }} ({{ s.academicYear }})</option> }
+              </select>
+            </label>
+          </div>
+          <div class="table-scroll" style="margin-top: 12px">
+            <table>
+              <thead><tr><th scope="col">Subject</th><th scope="col" class="num">Internal</th><th scope="col" class="num">Exam</th><th scope="col" class="num">Total</th><th scope="col" class="num">%</th><th scope="col">Grade</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                @for (s of d.subjects; track s.id) {
+                  <tr>
+                    <td><strong>{{ s.name }}</strong><br /><span class="muted">{{ s.code }}</span></td>
+                    <td class="num">{{ s.internalMarks === null ? 'Not available' : s.internalMarks }}</td>
+                    <td class="num">{{ s.examMarks === null ? 'Not available' : s.examMarks }}</td>
+                    <td class="num">{{ s.totalMarks === null ? '-' : s.totalMarks + (s.maxMarks ? ' / ' + s.maxMarks : '') }}</td>
+                    <td class="num">{{ s.percentage === null ? '-' : (s.percentage | number: '1.0-2') }}</td>
+                    <td>{{ s.grade || '-' }}</td>
+                    <td><span class="chip" [attr.data-v]="s.resultStatus">{{ s.resultStatus }}</span></td>
+                  </tr>
+                } @empty { <tr><td colspan="7">No subjects in this result.</td></tr> }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+
+      <div class="two-col">
+        <section class="card">
+          <h2>Attendance</h2>
+          <p class="muted">Present {{ d.attendance.present }} · Late {{ d.attendance.late }} · Absent {{ d.attendance.absent }} · Excused {{ d.attendance.excused }} (minimum {{ d.attendance.minimum }}%)</p>
+          @for (a of d.attendanceBySubject; track a.code) {
+            <p style="margin: 4px 0">{{ a.name }}: <strong>{{ a.percentage === null ? '-' : (a.percentage | number: '1.0-2') + '%' }}</strong></p>
+          } @empty { <p class="muted">No attendance recorded.</p> }
+        </section>
+        <section class="card">
+          <h2>Backlogs</h2>
+          @for (b of d.backlogs; track b.code) { <p style="margin: 4px 0">{{ b.code }} - {{ b.name }} <span class="chip" [attr.data-v]="b.resultStatus">{{ b.resultStatus }}</span></p> }
+          @empty { <p class="muted">No open backlogs in published results.</p> }
+        </section>
+      </div>
+
+      <section class="card">
+        <h2>Strengths and areas needing attention</h2>
+        <p class="muted">Rule-based only. Strength: passed with 75% or more. Attention: fail, absent or supplementary result, or attendance below the minimum.</p>
+        @for (o of d.observations; track $index) {
+          <p style="margin: 6px 0"><span class="chip" [class.ok]="o.type === 'strength'" [class.warn]="o.type === 'attention'">{{ o.type === 'strength' ? 'Strength' : 'Needs attention' }}</span> <strong>{{ o.subject }}</strong> <span class="muted">{{ o.rule }}</span></p>
+        } @empty { <p class="muted">No observations match the documented rules.</p> }
+      </section>
+    }
+  </div>
+</div>

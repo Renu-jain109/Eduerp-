@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import { Component, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -8,7 +9,7 @@ import { SuccessToastComponent, SuccessToastService } from '../../shared/success
 
 @Component({
   selector: 'app-user-accounts',
-  imports: [ReactiveFormsModule, SuccessToastComponent],
+  imports: [ReactiveFormsModule, DecimalPipe, SuccessToastComponent],
   styleUrl: './user-accounts.css',
   templateUrl: './user-accounts.html'
 })
@@ -289,6 +290,22 @@ export class UserAccounts {
       : typeof error.error?.message === 'string'
         ? error.error.message
         : fallback;
+  }
+
+  initials(name: string): string {
+    return (name || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join('');
+  }
+
+  get firstRecord(): number { return this.items().length ? (this.page() - 1) * 10 + 1 : 0; }
+  get lastRecord(): number { return this.items().length ? (this.page() - 1) * 10 + this.items().length : 0; }
+
+  formatDateTime(value: string | null | undefined): string {
+    if (!value) return '—';
+    const d = new Date(value);
+    if (isNaN(d.getTime())) return '—';
+    const date = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    const time = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    return date + ', ' + time;
   }
 
   formatDate(value: string | null | undefined): string {

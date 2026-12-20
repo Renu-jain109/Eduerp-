@@ -9,13 +9,13 @@ async function summary(req,res){if(!valid(req,res))return;try{res.json({success:
 async function report(req,res){if(!valid(req,res))return;try{res.json({success:true,...await model.report(req.auth,req.query)});}catch(e){error(res,e);}}
 async function get(req,res){if(!valid(req,res))return;try{res.json({success:true,data:await model.get(req.params.id,req.auth)});}catch(e){error(res,e);}}
 async function corrections(req,res){if(!valid(req,res))return;try{res.json({success:true,data:await model.corrections(req.params.id,req.auth)});}catch(e){error(res,e);}}
-async function save(req,res){if(!valid(req,res))return;try{const id=await model.save(req.params.id,req.auth,req.body);res.status(req.params.id?200:201).json({success:true,message:'Attendance saved.',data:await model.get(id,req.auth)});}catch(e){error(res,e);}}
+async function save(req,res){if(!valid(req,res))return;try{const id=await model.save(req.params.id,req.auth,req.body);await activity.record({userId:req.auth.id,performerName:req.auth.name,role:req.auth.role,module:'attendance',action:req.params.id?'updated':'created',entityId:Number(id),description:req.params.id?'Attendance session corrected.':'Attendance session created.'});res.status(req.params.id?200:201).json({success:true,message:'Attendance saved.',data:await model.get(id,req.auth)});}catch(e){error(res,e);}}
 async function setStatus(req,res){if(!valid(req,res))return;try{const action=req.params.action;await model.setStatus(req.params.id,req.auth,action==='archive'?'archived':'active');await activity.record({userId:req.auth.id,performerName:req.auth.name,module:'attendance',action:action==='archive'?'archived':'restored',entityId:Number(req.params.id),description:`Attendance session ${action==='archive'?'archived':'restored'}.`});res.json({success:true,message:`Attendance session ${action==='archive'?'archived':'restored'}.`});}catch(e){error(res,e);}}
 
 // ─── getStudentAttendance ─────────────────────────────────────────────────────
 // GET /attendance/student/:studentId
 // Returns per-subject attendance breakdown for a student.
-// Students can only view their own record. Parents can view their linked child.
+// Students can only view their own record.
 async function getStudentAttendance(req, res) {
   if (!valid(req, res)) return;
   try {
@@ -30,16 +30,6 @@ async function getStudentAttendance(req, res) {
         [req.auth.id, studentId]
       );
       if (!own.length) return res.status(403).json({ success: false, message: 'Forbidden.' });
-    } else if (req.auth.role === 'parent') {
-      const [rel] = await pool.execute(
-        `SELECT ps.student_identity_id
-         FROM parent_student_relationships ps
-         JOIN users pu ON pu.identity_id=ps.parent_identity_id
-         JOIN students st ON st.identity_id=ps.student_identity_id
-         WHERE pu.id=? AND st.id=? AND ps.verified_at IS NOT NULL LIMIT 1`,
-        [req.auth.id, studentId]
-      );
-      if (!rel.length) return res.status(403).json({ success: false, message: 'Forbidden.' });
     } else if (!['admin', 'faculty'].includes(req.auth.role)) {
       return res.status(403).json({ success: false, message: 'Forbidden.' });
     }
@@ -144,6 +134,11 @@ async function getSubjectAttendance(req, res) {
     const params = [subjectId, academicYearId];
     const sectionFilter = sectionId ? ' AND sec.id=?' : '';
     if (sectionId) params.push(sectionId);
+    const courseFilter = req.query.courseId ? ' AND cs.course_id=?' : '';
+    if (req.query.courseId) params.push(Number(req.query.courseId));
+    const activeSessions = await model.hasArchiveColumn() ? " AND sess.status='active'" : '';
+    const facultyScope = req.auth.role === 'faculty' ? ' AND EXISTS (SELECT 1 FROM faculty own_f JOIN users own_u ON own_u.identity_id=own_f.identity_id WHERE own_f.id=a.faculty_id AND own_u.id=?)' : '';
+    if (req.auth.role === 'faculty') params.push(req.auth.id);
 
     const [rows] = await pool.execute(
       `SELECT
@@ -161,7 +156,7 @@ async function getSubjectAttendance(req, res) {
        JOIN subjects sub                ON sub.id=cs.subject_id
        JOIN sections sec                ON sec.id=a.section_id
        WHERE sub.id=? AND sec.academic_year_id=?
-         AND a.status='active' AND cs.status='active'${sectionFilter}
+         AND a.status='active' AND cs.status='active' AND ar.status <> 'excused'${sectionFilter}${courseFilter}${activeSessions}${facultyScope}
        GROUP BY st.id, st.student_id, ii.full_name
        ORDER BY ii.full_name, st.id`,
       params
@@ -284,6 +279,7 @@ async function bulkMarkAttendance(req, res) {
     }
 
     await conn.commit();
+    await activity.record({userId:req.auth.id,performerName:req.auth.name,role:req.auth.role,module:'attendance',action:'updated',entityId:sessionId,description:'Attendance session updated in bulk.'});
     return res.json({ success: true, results });
   } catch (e) {
     await conn.rollback();
@@ -361,6 +357,7 @@ async function correctAttendance(req, res) {
     );
 
     await conn.commit();
+    await activity.record({userId:req.auth.id,performerName:req.auth.name,role:req.auth.role,module:'attendance',action:'updated',entityId:record.session_id,description:'Attendance record corrected.'});
     return res.json({
       success: true,
       message: 'Attendance record corrected.',

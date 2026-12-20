@@ -3,21 +3,11 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { API_BASE_URL } from '../api-config';
 import { DepartmentService } from './department.service';
-import { ParentService } from './parent.service';
 import { FacultyService } from './faculty.service';
 
 describe('People portal services', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers:[provideHttpClient(),provideHttpClientTesting()] }));
 
-  it('loads only the signed-in parent’s children', () => {
-    const http = TestBed.inject(HttpTestingController);
-    TestBed.inject(ParentService).myChildren().subscribe();
-    const request = http.expectOne(API_BASE_URL + '/parents/me/children');
-    expect(request.request.withCredentials).toBe(true);
-    expect(request.request.params.keys()).toEqual([]);
-    request.flush({ data:[] });
-    http.verify();
-  });
 
   it('loads only the signed-in faculty member’s students', () => {
     const http = TestBed.inject(HttpTestingController);

@@ -1,1 +1,489 @@
-<p>fee-structure works!</p>
+<app-success-toast />
+
+<nav class="fs-crumbs" aria-label="Breadcrumb">Admin Portal <span>/</span> Fees &amp; Finance <span>/</span> <strong>Fee Structure</strong></nav>
+
+<header class="fs-hero">
+  <span class="fs-hero-icon" aria-hidden="true"><span class="material-symbols-outlined">database</span></span>
+  <div class="fs-hero-text">
+    <span class="fs-eyebrow">FEES &amp; FINANCE</span>
+    <h1>Fee Structure</h1>
+    <p>Define tuition, academic, hostel and transport fee structures for programs, semesters and categories.</p>
+  </div>
+  <button type="button" class="fs-cta" (click)="openStructure()" [disabled]="!options()">
+    <span class="material-symbols-outlined" aria-hidden="true">add</span> Add Fee Structure
+  </button>
+</header>
+
+@if (optionsError()) { <p class="fs-alert" role="alert">{{ optionsError() }}</p> }
+
+<section class="fs-stats" aria-label="Fee structure summary">
+  <article>
+    <span class="fs-stat-icon violet"><span class="material-symbols-outlined" aria-hidden="true">stacks</span></span>
+    <div><small>Total Structures</small><strong>{{ summary()?.total ?? '—' }}</strong></div>
+  </article>
+  <article>
+    <span class="fs-stat-icon violet"><span class="material-symbols-outlined" aria-hidden="true">event_available</span></span>
+    <div><small>Active Structures</small><strong>{{ summary()?.active ?? '—' }}</strong></div>
+  </article>
+  <article>
+    <span class="fs-stat-icon green"><span class="material-symbols-outlined" aria-hidden="true">autorenew</span></span>
+    <div><small>Upcoming Revisions</small><strong>{{ summary()?.upcoming_revisions ?? '—' }}</strong></div>
+  </article>
+  <article>
+    <span class="fs-stat-icon violet"><span class="material-symbols-outlined" aria-hidden="true">inventory_2</span></span>
+    <div><small>Archived Structures</small><strong>{{ summary()?.archived ?? '—' }}</strong></div>
+  </article>
+</section>
+
+<section class="fs-panel">
+  <nav class="fs-tabs" role="tablist" aria-label="Fee structure sections">
+    @for (item of tabs; track item.id) {
+      <button type="button" role="tab" [class.on]="tab() === item.id" [attr.aria-selected]="tab() === item.id" (click)="setTab(item.id)">
+        <span class="material-symbols-outlined" aria-hidden="true">{{ item.icon }}</span> {{ item.label }}
+      </button>
+    }
+  </nav>
+
+  <!-- ============ Fee Directory ============ -->
+  @if (tab() === 'directory') {
+    <div class="fs-filters" role="search" aria-label="Fee structure filters">
+      <div class="fs-search">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input type="search" maxlength="100" placeholder="Search fee structure..." aria-label="Search fee structures" [(ngModel)]="search" (keydown.enter)="applyDirectory()">
+      </div>
+      <label class="fs-field">Academic Year
+        <select [(ngModel)]="yearId"><option value="">All Academic Years</option>@for (item of options()?.academic_years ?? []; track item.id) { <option [value]="item.id">{{ item.name }}</option> }</select>
+      </label>
+      <label class="fs-field">Program
+        <select [(ngModel)]="courseId"><option value="">All Programs</option><option value="all">Applies to all programs</option>@for (item of options()?.courses ?? []; track item.id) { <option [value]="item.id">{{ item.name }}</option> }</select>
+      </label>
+      <label class="fs-field">Fee Category
+        <select [(ngModel)]="categoryId"><option value="">All Categories</option>@for (item of options()?.categories ?? []; track item.id) { <option [value]="item.id">{{ item.name }}</option> }</select>
+      </label>
+      <label class="fs-field">Status
+        <select [(ngModel)]="status"><option value="">All Statuses</option><option value="active">Active</option><option value="draft">Draft</option><option value="archived">Archived</option></select>
+      </label>
+      <button type="button" class="fs-btn fs-btn-solid" (click)="applyDirectory()">Search</button>
+      <button type="button" class="fs-btn fs-btn-soft" (click)="resetDirectory()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span> Clear Filters</button>
+    </div>
+
+    @if (directory.error()) {
+      <div class="fs-state error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ directory.error() }}</span>
+        <button type="button" class="fs-btn fs-btn-line" (click)="loadDirectory(directory.page())">Retry</button></div>
+    } @else if (directory.loading() && !directory.rows().length) {
+      <div class="fs-state" role="status"><span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span> Loading fee structures…</div>
+    } @else if (!directory.rows().length) {
+      <div class="fs-state"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+        <div><strong>No fee structures found</strong><p>Change the filters, or use Add Fee Structure to create one.</p></div></div>
+    } @else {
+      <div class="fs-table-wrap" [class.busy]="directory.loading()" tabindex="0" role="region" aria-label="Fee structures">
+        <table class="fs-table">
+          <thead><tr><th>Structure Name</th><th>Program</th><th>Category</th><th>Academic Year</th><th class="c-amt">Amount</th><th>Status</th><th>Effective From</th><th class="c-act">Actions</th></tr></thead>
+          <tbody>
+            @for (row of directory.rows(); track row.id) {
+              <tr>
+                <td data-label="Structure Name">
+                  <span class="fs-name"><span class="fs-badge">{{ badge(row.name) }}</span>
+                    <span class="fs-text"><button type="button" class="fs-link" (click)="openView(row)">{{ row.name }}</button>
+                      @if (row.next_revision_on) { <small class="fs-next">{{ rupees(row.next_revision_amount) }} from {{ formatDate(row.next_revision_on) }}</small> }</span></span>
+                </td>
+                <td data-label="Program">{{ programLabel(row) }}</td>
+                <td data-label="Category"><span class="fs-cat"><span class="material-symbols-outlined" aria-hidden="true">{{ row.category_icon }}</span>{{ row.category_name }}</span></td>
+                <td data-label="Academic Year" class="nowrap">{{ row.academic_year_name }}</td>
+                <td data-label="Amount" class="c-amt nowrap"><strong>{{ rupees(row.amount) }}</strong></td>
+                <td data-label="Status"><span class="fs-pill" [class]="'fs-pill ' + row.status"><i></i>{{ statusLabel[row.status] }}</span>
+                  @if (row.status === 'active' && row.not_started) { <span class="fs-tag">Starts later</span> }</td>
+                <td data-label="Effective From" class="nowrap">{{ formatDate(row.effective_from) }}</td>
+                <td class="c-act" data-label="Actions">
+                  <span class="fs-actions">
+                    <button type="button" class="fs-icon" title="View" [attr.aria-label]="'View ' + row.name" (click)="openView(row)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+                    <button type="button" class="fs-icon" title="Edit" [attr.aria-label]="'Edit ' + row.name" [disabled]="!canEdit(row)" (click)="openStructure(row)"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
+                    <button type="button" class="fs-icon" title="More actions" aria-haspopup="menu" [attr.aria-expanded]="menu()?.row?.id === row.id" [attr.aria-label]="'More actions for ' + row.name" (click)="openMenu(row, $event)"><span class="material-symbols-outlined" aria-hidden="true">more_horiz</span></button>
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    <div class="fs-foot">
+      <span>Showing {{ directory.first() }}–{{ directory.last() }} of {{ directory.total() }} structures</span>
+      <nav class="fs-pager" aria-label="Fee structure pages">
+        <button type="button" aria-label="First page" [disabled]="directory.page() <= 1" (click)="goTo(1)"><span class="material-symbols-outlined" aria-hidden="true">keyboard_double_arrow_left</span></button>
+        <button type="button" aria-label="Previous page" [disabled]="directory.page() <= 1" (click)="goTo(directory.page() - 1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+        @for (item of pageItems(directory.page(), directory.pages()); track item) {
+          <button type="button" [class.on]="item === directory.page()" [attr.aria-current]="item === directory.page() ? 'page' : null" (click)="goTo(item)">{{ item }}</button>
+        }
+        <button type="button" aria-label="Next page" [disabled]="directory.page() >= directory.pages()" (click)="goTo(directory.page() + 1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+        <button type="button" aria-label="Last page" [disabled]="directory.page() >= directory.pages()" (click)="goTo(directory.pages())"><span class="material-symbols-outlined" aria-hidden="true">keyboard_double_arrow_right</span></button>
+      </nav>
+    </div>
+  }
+
+  <!-- ============ Category Rules ============ -->
+  @if (tab() === 'categories') {
+    <div class="fs-toolbar">
+      <span class="fs-count">Each category sets the rules its fee structures must follow.</span>
+      <button type="button" class="fs-btn fs-btn-solid" (click)="openCategory()"><span class="material-symbols-outlined" aria-hidden="true">add</span> New Category</button>
+    </div>
+    @if (categoriesError()) {
+      <div class="fs-state error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ categoriesError() }}</span>
+        <button type="button" class="fs-btn fs-btn-line" (click)="loadCategories()">Retry</button></div>
+    } @else if (categoriesLoading() && !categoryList().length) {
+      <div class="fs-state" role="status"><span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span> Loading categories…</div>
+    } @else if (!categoryList().length) {
+      <div class="fs-state"><span class="material-symbols-outlined" aria-hidden="true">sell</span><div><strong>No fee categories yet</strong><p>Add one so fee structures can be created.</p></div></div>
+    } @else {
+      <div class="fs-cards">
+        @for (item of categoryList(); track item.id) {
+          <article class="fs-card" [class.off]="item.status === 'inactive'">
+            <div class="fs-card-head">
+              <span class="fs-card-icon"><span class="material-symbols-outlined" aria-hidden="true">{{ item.icon }}</span></span>
+              <div><strong>{{ item.name }}</strong><small>{{ item.description || 'No description' }}</small></div>
+              <span class="fs-pill" [class]="'fs-pill ' + (item.status === 'active' ? 'active' : 'archived')"><i></i>{{ item.status === 'active' ? 'On' : 'Off' }}</span>
+            </div>
+            <ul class="fs-rules">
+              <li><span class="material-symbols-outlined" aria-hidden="true">{{ item.requires_program ? 'check_circle' : 'remove_circle' }}</span>
+                {{ item.requires_program ? 'Needs a specific program' : 'Can apply to all programs' }}</li>
+              <li><span class="material-symbols-outlined" aria-hidden="true">{{ item.allow_multiple_active ? 'layers' : 'looks_one' }}</span>
+                {{ item.allow_multiple_active ? 'Several active structures allowed' : 'One active structure per program and year' }}</li>
+            </ul>
+            <dl>
+              <div><dt>Structures</dt><dd>{{ item.structure_count }}</dd></div>
+              <div><dt>Active</dt><dd>{{ item.active_count }}</dd></div>
+            </dl>
+            <div class="fs-card-foot">
+              <button type="button" class="fs-btn fs-btn-line small" (click)="openCategory(item)"><span class="material-symbols-outlined" aria-hidden="true">edit</span> Edit rules</button>
+              <button type="button" class="fs-btn fs-btn-line small" [disabled]="saving()" (click)="toggleCategory(item)">{{ item.status === 'active' ? 'Switch off' : 'Switch on' }}</button>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  }
+
+  <!-- ============ Revision History ============ -->
+  @if (tab() === 'revisions') {
+    <div class="fs-filters" role="search" aria-label="Revision filters">
+      <div class="fs-search">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input type="search" maxlength="100" placeholder="Search by structure, category or reason..." aria-label="Search revisions" [(ngModel)]="revisionSearch" (keydown.enter)="applyRevisions()">
+      </div>
+      <label class="fs-field">State
+        <select [(ngModel)]="revisionState"><option value="">All revisions</option><option value="upcoming">Upcoming</option><option value="applied">Applied</option><option value="cancelled">Cancelled</option></select>
+      </label>
+      <button type="button" class="fs-btn fs-btn-solid" (click)="applyRevisions()">Search</button>
+      <button type="button" class="fs-btn fs-btn-soft" (click)="resetRevisions()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span> Clear Filters</button>
+    </div>
+    @if (revisionList.error()) {
+      <div class="fs-state error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ revisionList.error() }}</span>
+        <button type="button" class="fs-btn fs-btn-line" (click)="loadRevisions(revisionList.page())">Retry</button></div>
+    } @else if (revisionList.loading() && !revisionList.rows().length) {
+      <div class="fs-state" role="status"><span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span> Loading revisions…</div>
+    } @else if (!revisionList.rows().length) {
+      <div class="fs-state"><span class="material-symbols-outlined" aria-hidden="true">history</span>
+        <div><strong>No revisions yet</strong><p>Change an active structure's amount with "Schedule revision" and it appears here.</p></div></div>
+    } @else {
+      <div class="fs-table-wrap" [class.busy]="revisionList.loading()" tabindex="0" role="region" aria-label="Revisions">
+        <table class="fs-table">
+          <thead><tr><th>Structure</th><th>Change</th><th>Effective From</th><th>State</th><th>Reason</th><th>Scheduled By</th><th class="c-act">Actions</th></tr></thead>
+          <tbody>
+            @for (item of revisionList.rows(); track item.id) {
+              <tr>
+                <td data-label="Structure"><span class="fs-text"><button type="button" class="fs-link" (click)="openView({ id: item.structure_id })">{{ item.structure_name }}</button>
+                  <small>{{ item.category_name }} &bull; {{ programLabel(item) }} &bull; {{ item.academic_year_name }}</small></span></td>
+                <td data-label="Change" class="nowrap"><span class="fs-change">{{ rupees(item.previous_amount) }} <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span> <strong>{{ rupees(item.new_amount) }}</strong></span>
+                  <small class="fs-delta" [class.down]="item.new_amount < item.previous_amount">{{ change(item.previous_amount, item.new_amount) }}</small></td>
+                <td data-label="Effective From" class="nowrap">{{ formatDate(item.effective_from) }}</td>
+                <td data-label="State"><span class="fs-pill" [class]="'fs-pill rev-' + item.state"><i></i>{{ stateLabel[item.state] }}</span></td>
+                <td data-label="Reason" class="fs-reason">{{ item.reason }}</td>
+                <td data-label="Scheduled By">{{ item.created_by_name || '—' }}<small class="fs-sub">{{ formatDateTime(item.created_at) }}</small></td>
+                <td class="c-act" data-label="Actions">
+                  <button type="button" class="fs-btn fs-btn-danger small" [disabled]="!item.can_cancel" [title]="item.can_cancel ? 'Cancel this revision' : item.state === 'upcoming' ? 'Cancel the later revision first' : 'Only upcoming revisions can be cancelled'"
+                    (click)="askCancelRevision({ id: item.id, effective_from: item.effective_from, new_amount: item.new_amount })">Cancel</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    <div class="fs-foot">
+      <span>Showing {{ revisionList.first() }}–{{ revisionList.last() }} of {{ revisionList.total() }} revisions</span>
+      <nav class="fs-pager" aria-label="Revision pages">
+        <button type="button" aria-label="Previous page" [disabled]="revisionList.page() <= 1" (click)="loadRevisions(revisionList.page() - 1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+        <span class="fs-page-text">Page {{ revisionList.page() }} of {{ revisionList.pages() }}</span>
+        <button type="button" aria-label="Next page" [disabled]="revisionList.page() >= revisionList.pages()" (click)="loadRevisions(revisionList.page() + 1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+      </nav>
+    </div>
+  }
+
+  <!-- ============ Reports ============ -->
+  @if (tab() === 'reports') {
+    <div class="fs-filters">
+      <label class="fs-field">Academic Year
+        <select [(ngModel)]="reportYear" (ngModelChange)="loadReport()"><option value="">All Academic Years</option>@for (item of options()?.academic_years ?? []; track item.id) { <option [value]="item.id">{{ item.name }}</option> }</select>
+      </label>
+    </div>
+    @if (reportError()) {
+      <div class="fs-state error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ reportError() }}</span>
+        <button type="button" class="fs-btn fs-btn-line" (click)="loadReport()">Retry</button></div>
+    } @else if (reportLoading() && !report()) {
+      <div class="fs-state" role="status"><span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span> Building the report…</div>
+    } @else if (report(); as data) {
+      <div class="fs-report" [class.busy]="reportLoading()">
+        <div class="fs-kpis">
+          <article><small>Structures</small><strong>{{ data.totals.total }}</strong></article>
+          <article><small>Active</small><strong>{{ data.totals.active }}</strong></article>
+          <article><small>Drafts</small><strong>{{ data.totals.draft }}</strong></article>
+          <article><small>Average active amount</small><strong>{{ rupees(data.totals.average_active) }}</strong></article>
+        </div>
+        <div class="fs-report-grid">
+          <section class="fs-report-card wide">
+            <h3>By category</h3>
+            <div class="fs-mini-wrap" tabindex="0" role="region" aria-label="Fees by category">
+              <table class="fs-mini">
+                <thead><tr><th>Category</th><th>Structures</th><th>Active</th><th>Lowest</th><th>Highest</th><th>Active total</th></tr></thead>
+                <tbody>@for (item of data.by_category; track item.id) {
+                  <tr><td><span class="fs-cat"><span class="material-symbols-outlined" aria-hidden="true">{{ item.icon }}</span>{{ item.name }}</span></td>
+                    <td>{{ item.total }}</td><td>{{ item.active }}</td><td>{{ rupees(item.lowest) }}</td><td>{{ rupees(item.highest) }}</td><td><strong>{{ rupees(item.active_value) }}</strong></td></tr>
+                }</tbody>
+              </table>
+            </div>
+          </section>
+          <section class="fs-report-card">
+            <h3>Active fees by program</h3>
+            @if (!data.by_program.length) { <p class="fs-muted">No fee structures in this range.</p> }
+            @for (item of data.by_program; track item.id ?? 'all') {
+              <div class="fs-bar-row"><span>{{ item.name }}</span><span class="fs-bar"><i [style.width.%]="barWidth(item.active_value, maxOf(programValues(data)))"></i></span><b>{{ rupees(item.active_value) }}</b></div>
+            }
+          </section>
+          <section class="fs-report-card">
+            <h3>By academic year</h3>
+            @if (!data.by_year.length) { <p class="fs-muted">No fee structures yet.</p> }
+            @for (item of data.by_year; track item.id) {
+              <div class="fs-year-row"><strong>{{ item.name }}</strong><span>{{ item.active }} active</span><span>{{ item.draft }} draft</span><span>{{ item.archived }} archived</span></div>
+            }
+          </section>
+          <section class="fs-report-card wide">
+            <h3>Next revisions</h3>
+            @if (!data.upcoming.length) { <p class="fs-muted">No revisions are scheduled.</p> }
+            @for (item of data.upcoming; track item.id) {
+              <div class="fs-upcoming">
+                <button type="button" class="fs-link" (click)="openView({ id: item.structure_id })">{{ item.structure_name }}</button>
+                <span>{{ rupees(item.previous_amount) }} → <strong>{{ rupees(item.new_amount) }}</strong> from {{ formatDate(item.effective_from) }}</span>
+                <small>{{ item.reason }}</small>
+              </div>
+            }
+          </section>
+        </div>
+      </div>
+    }
+  }
+</section>
+
+<!-- ============ Row action menu ============ -->
+@if (menu(); as open) {
+  <div class="fs-menu" role="menu" [style.top.px]="open.top" [style.left.px]="open.left" (click)="$event.stopPropagation()">
+    <button type="button" role="menuitem" (click)="openView(open.row)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span> View details</button>
+    @if (canEdit(open.row)) { <button type="button" role="menuitem" (click)="openStructure(open.row)"><span class="material-symbols-outlined" aria-hidden="true">edit</span> Edit</button> }
+    @if (open.row.status === 'draft') { <button type="button" role="menuitem" (click)="askActivate(open.row)"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span> Activate</button> }
+    @if (open.row.status === 'active') { <button type="button" role="menuitem" (click)="openRevision(open.row)"><span class="material-symbols-outlined" aria-hidden="true">autorenew</span> Schedule revision</button> }
+    @if (open.row.status === 'archived') { <button type="button" role="menuitem" (click)="askRestore(open.row)"><span class="material-symbols-outlined" aria-hidden="true">unarchive</span> Restore</button> }
+    @if (open.row.status !== 'archived') { <button type="button" role="menuitem" class="danger" (click)="askArchive(open.row)"><span class="material-symbols-outlined" aria-hidden="true">archive</span> Archive</button> }
+  </div>
+}
+
+<!-- ============ View dialog ============ -->
+<dialog #viewDialog class="fs-dlg wide" aria-labelledby="fs-view-title">
+  <header class="fs-dlg-head">
+    <span class="fs-dlg-icon"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span></span>
+    <div><h2 id="fs-view-title">{{ viewing()?.name || 'Fee structure' }}</h2><p>{{ viewing() ? viewing()!.category_name + ' • ' + programLabel(viewing()!) + ' • ' + viewing()!.academic_year_name : 'Loading…' }}</p></div>
+    <button type="button" class="fs-dlg-close" aria-label="Close" (click)="closeDialog(viewDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+  </header>
+  <div class="fs-dlg-body">
+    @if (viewLoading()) { <p class="fs-hint" role="status">Loading details…</p> }
+    @if (viewError()) { <p class="fs-form-error" role="alert">{{ viewError() }}</p> }
+    @if (viewing(); as item) {
+      <div class="fs-view-top">
+        <span class="fs-name"><span class="fs-badge big">{{ badge(item.name) }}</span>
+          <span class="fs-text"><strong class="fs-big-amount">{{ rupees(item.amount) }}</strong><small>Amount in force today</small></span></span>
+        <span class="fs-pill" [class]="'fs-pill ' + item.status"><i></i>{{ statusLabel[item.status] }}</span>
+      </div>
+      <dl class="fs-view-grid">
+        <div><dt>Category</dt><dd><span class="fs-cat"><span class="material-symbols-outlined" aria-hidden="true">{{ item.category_icon }}</span>{{ item.category_name }}</span></dd></div>
+        <div><dt>Program</dt><dd>{{ programLabel(item) }}</dd></div>
+        <div><dt>Academic Year</dt><dd>{{ item.academic_year_name }}</dd></div>
+        <div><dt>Effective From</dt><dd>{{ formatDate(item.effective_from) }}@if (item.not_started) { <span class="fs-tag">Starts later</span> }</dd></div>
+        @if (item.base_amount !== item.amount) { <div><dt>Starting Amount</dt><dd>{{ rupees(item.base_amount) }}</dd></div> }
+        @if (item.next_revision_on) { <div><dt>Next Revision</dt><dd>{{ rupees(item.next_revision_amount) }} from {{ formatDate(item.next_revision_on) }}</dd></div> }
+        @if (item.description) { <div class="wide"><dt>Description</dt><dd class="pre">{{ item.description }}</dd></div> }
+      </dl>
+
+      <h3 class="fs-sub-title">Revisions</h3>
+      @if (!item.revisions.length) { <p class="fs-muted">No revisions. The amount has not changed since it started.</p> }
+      <ul class="fs-revs">
+        @for (rev of item.revisions; track rev.id) {
+          <li>
+            <span class="fs-pill" [class]="'fs-pill rev-' + rev.state"><i></i>{{ stateLabel[rev.state] }}</span>
+            <div>
+              <strong>{{ rupees(rev.previous_amount) }} → {{ rupees(rev.new_amount) }}</strong>
+              <small>from {{ formatDate(rev.effective_from) }} &bull; {{ rev.reason }}</small>
+            </div>
+            @if (rev.can_cancel) { <button type="button" class="fs-btn fs-btn-danger small" (click)="askCancelRevision({ id: rev.id, effective_from: rev.effective_from, new_amount: rev.new_amount })">Cancel</button> }
+          </li>
+        }
+      </ul>
+
+      <h3 class="fs-sub-title">History</h3>
+      <ol class="fs-timeline">
+        @for (event of item.events; track event.id) {
+          <li><span class="fs-pill">{{ eventLabel[event.action] }}</span>
+            <div><small>{{ formatDateTime(event.created_at) }} &middot; {{ event.performer_name }}</small>@if (event.note) { <p>{{ event.note }}</p> }</div></li>
+        }
+      </ol>
+    }
+  </div>
+  <footer class="fs-dlg-foot">
+    @if (viewing(); as item) {
+      @if (item.status === 'archived') {
+        <button type="button" class="fs-btn fs-btn-line left" (click)="askRestore(item)"><span class="material-symbols-outlined" aria-hidden="true">unarchive</span> Restore</button>
+      } @else {
+        <button type="button" class="fs-btn fs-btn-danger left" (click)="askArchive(item)">Archive</button>
+        <button type="button" class="fs-btn fs-btn-line" (click)="openStructure(item)"><span class="material-symbols-outlined" aria-hidden="true">edit</span> Edit</button>
+      }
+      @if (item.status === 'active') { <button type="button" class="fs-btn fs-btn-line" (click)="openRevision(item)"><span class="material-symbols-outlined" aria-hidden="true">autorenew</span> Schedule revision</button> }
+      @if (item.status === 'draft') { <button type="button" class="fs-btn fs-btn-solid" (click)="askActivate(item)"><span class="material-symbols-outlined" aria-hidden="true">check</span> Activate</button> }
+    }
+    <button type="button" class="fs-btn fs-btn-line" (click)="closeDialog(viewDialog)">Close</button>
+  </footer>
+</dialog>
+
+<!-- ============ Add / edit dialog ============ -->
+<dialog #structureDialog class="fs-dlg wide" aria-labelledby="fs-structure-title" (cancel)="saving() && $event.preventDefault()">
+  <header class="fs-dlg-head">
+    <span class="fs-dlg-icon"><span class="material-symbols-outlined" aria-hidden="true">{{ editing() ? 'edit_note' : 'add_card' }}</span></span>
+    <div><h2 id="fs-structure-title">{{ editing() ? 'Edit Fee Structure' : 'Add Fee Structure' }}</h2>
+      <p>{{ identityLocked() ? 'Active structure: only the name and description can change.' : 'Set the category, program, year and amount.' }}</p></div>
+    <button type="button" class="fs-dlg-close" aria-label="Close" (click)="closeDialog(structureDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+  </header>
+  <div class="fs-dlg-body">
+    <div class="fs-form-grid">
+      <label class="fs-form-label span2">Structure Name <em>*</em><input type="text" maxlength="150" placeholder="e.g. B.Tech Sem 1 Tuition" [(ngModel)]="fName"></label>
+      <label class="fs-form-label">Fee Category <em>*</em>
+        <select [(ngModel)]="fCategory" [disabled]="identityLocked()">
+          <option value="">Select a category</option>
+          @for (item of activeCategories(); track item.id) { <option [ngValue]="item.id">{{ item.name }}</option> }
+        </select>
+      </label>
+      <label class="fs-form-label">Program @if (selectedCategory()?.requires_program) { <em>*</em> }
+        <select [(ngModel)]="fCourse" [disabled]="identityLocked()">
+          <option [ngValue]="''" [disabled]="!!selectedCategory()?.requires_program">All Programs</option>
+          @for (item of options()?.courses ?? []; track item.id) { <option [ngValue]="item.id">{{ item.name }}</option> }
+        </select>
+      </label>
+      <label class="fs-form-label">Academic Year <em>*</em>
+        <select [(ngModel)]="fYear" [disabled]="identityLocked()">
+          <option value="">Select a year</option>
+          @for (item of options()?.academic_years ?? []; track item.id) { <option [ngValue]="item.id">{{ item.name }}{{ item.is_current ? ' (current)' : '' }}</option> }
+        </select>
+      </label>
+      <label class="fs-form-label">Amount (₹) <em>*</em>
+        <input type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="e.g. 125000" [(ngModel)]="fAmount" [disabled]="identityLocked()">
+      </label>
+      <label class="fs-form-label">Effective From <em>*</em>
+        <input type="date" [(ngModel)]="fStart" [disabled]="identityLocked()">
+      </label>
+      <label class="fs-form-label span2">Description (optional)
+        <textarea rows="2" maxlength="500" [(ngModel)]="fDescription"></textarea>
+      </label>
+    </div>
+    @if (selectedCategory(); as category) {
+      <p class="fs-hint">{{ category.name }}: {{ category.requires_program ? 'needs a specific program' : 'can apply to all programs' }}; {{ category.allow_multiple_active ? 'several active structures are allowed.' : 'only one can be active per program and year.' }}</p>
+    }
+    @if (identityLocked()) { <p class="fs-hint">To change the amount of an active structure, use Schedule revision. That keeps a record of every change.</p> }
+    @if (formError()) { <p class="fs-form-error" role="alert">{{ formError() }}</p> }
+  </div>
+  <footer class="fs-dlg-foot">
+    <button type="button" class="fs-btn fs-btn-line" [disabled]="saving()" (click)="closeDialog(structureDialog)">Cancel</button>
+    @if (editing()) {
+      <button type="button" class="fs-btn fs-btn-solid" [disabled]="saving()" (click)="submitStructure(false)"><span class="material-symbols-outlined" aria-hidden="true">check</span> {{ saving() ? 'Saving…' : 'Save Changes' }}</button>
+    } @else {
+      <button type="button" class="fs-btn fs-btn-line" [disabled]="saving()" (click)="submitStructure(false)">{{ saving() ? 'Saving…' : 'Save as Draft' }}</button>
+      <button type="button" class="fs-btn fs-btn-solid" [disabled]="saving()" (click)="submitStructure(true)"><span class="material-symbols-outlined" aria-hidden="true">check</span> Save &amp; Activate</button>
+    }
+  </footer>
+</dialog>
+
+<!-- ============ Schedule revision dialog ============ -->
+<dialog #revisionDialog class="fs-dlg" aria-labelledby="fs-revision-title" (cancel)="saving() && $event.preventDefault()">
+  <header class="fs-dlg-head">
+    <span class="fs-dlg-icon"><span class="material-symbols-outlined" aria-hidden="true">autorenew</span></span>
+    <div><h2 id="fs-revision-title">Schedule Revision</h2><p>{{ revisionTarget()?.name }}</p></div>
+    <button type="button" class="fs-dlg-close" aria-label="Close" (click)="closeDialog(revisionDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+  </header>
+  <div class="fs-dlg-body">
+    <p class="fs-current">Amount today: <strong>{{ rupees(revisionTarget()?.amount) }}</strong>@if (revisionTarget()?.next_revision_on) { <span> &middot; next change {{ rupees(revisionTarget()?.next_revision_amount) }} on {{ formatDate(revisionTarget()?.next_revision_on) }}</span> }</p>
+    <div class="fs-form-grid">
+      <label class="fs-form-label">New Amount (₹) <em>*</em><input type="number" min="0.01" step="0.01" inputmode="decimal" [(ngModel)]="rAmount"></label>
+      <label class="fs-form-label">Takes Effect On <em>*</em><input type="date" [min]="revisionMinDate()" [(ngModel)]="rDate"></label>
+      <label class="fs-form-label span2">Reason <em>*</em><input type="text" maxlength="300" placeholder="e.g. Annual fee increase approved by the board" [(ngModel)]="rReason"></label>
+    </div>
+    <p class="fs-hint">A new revision must be dated after any revision already scheduled. The amount changes by itself on that date.</p>
+    @if (formError()) { <p class="fs-form-error" role="alert">{{ formError() }}</p> }
+  </div>
+  <footer class="fs-dlg-foot">
+    <button type="button" class="fs-btn fs-btn-line" [disabled]="saving()" (click)="closeDialog(revisionDialog)">Cancel</button>
+    <button type="button" class="fs-btn fs-btn-solid" [disabled]="saving()" (click)="submitRevision()"><span class="material-symbols-outlined" aria-hidden="true">event_upcoming</span> {{ saving() ? 'Saving…' : 'Schedule' }}</button>
+  </footer>
+</dialog>
+
+<!-- ============ Confirm dialog ============ -->
+<dialog #confirmDialog class="fs-dlg small" aria-labelledby="fs-confirm-title" (cancel)="saving() && $event.preventDefault()">
+  <header class="fs-dlg-head">
+    <span class="fs-dlg-icon"><span class="material-symbols-outlined" aria-hidden="true">{{ confirmState()?.danger ? 'warning' : 'help' }}</span></span>
+    <div><h2 id="fs-confirm-title">{{ confirmState()?.title }}</h2></div>
+    <button type="button" class="fs-dlg-close" aria-label="Close" (click)="closeDialog(confirmDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+  </header>
+  <div class="fs-dlg-body">
+    <p>{{ confirmState()?.message }}</p>
+    @if (confirmState()?.askNote) {
+      <label class="fs-form-label">Note (optional)<input type="text" maxlength="500" [(ngModel)]="confirmNote"></label>
+    }
+    @if (formError()) { <p class="fs-form-error" role="alert">{{ formError() }}</p> }
+  </div>
+  <footer class="fs-dlg-foot">
+    <button type="button" class="fs-btn fs-btn-line" [disabled]="saving()" (click)="closeDialog(confirmDialog)">Back</button>
+    <button type="button" class="fs-btn" [class.fs-btn-danger-solid]="confirmState()?.danger" [class.fs-btn-solid]="!confirmState()?.danger" [disabled]="saving()" (click)="confirmRun()">{{ saving() ? 'Saving…' : confirmState()?.label }}</button>
+  </footer>
+</dialog>
+
+<!-- ============ Category dialog ============ -->
+<dialog #categoryDialog class="fs-dlg" aria-labelledby="fs-category-title" (cancel)="saving() && $event.preventDefault()">
+  <header class="fs-dlg-head">
+    <span class="fs-dlg-icon"><span class="material-symbols-outlined" aria-hidden="true">{{ categoryDraft.icon }}</span></span>
+    <div><h2 id="fs-category-title">{{ editingCategory() ? 'Edit Category Rules' : 'New Fee Category' }}</h2><p>Rules apply when a fee structure is saved or activated.</p></div>
+    <button type="button" class="fs-dlg-close" aria-label="Close" (click)="closeDialog(categoryDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+  </header>
+  <div class="fs-dlg-body">
+    <div class="fs-form-grid">
+      <label class="fs-form-label span2">Name <em>*</em><input type="text" maxlength="80" [(ngModel)]="categoryDraft.name"></label>
+      <label class="fs-form-label span2">Description<input type="text" maxlength="300" [ngModel]="categoryDraft.description ?? ''" (ngModelChange)="categoryDraft.description = $event"></label>
+      <label class="fs-form-label">Icon
+        <select [(ngModel)]="categoryDraft.icon">@for (icon of options()?.icons ?? [categoryDraft.icon]; track icon) { <option [value]="icon">{{ iconLabel[icon] || icon }}</option> }</select>
+      </label>
+      <label class="fs-form-label">Status
+        <select [(ngModel)]="categoryDraft.status"><option value="active">On</option><option value="inactive">Off</option></select>
+      </label>
+      <label class="fs-check span2"><input type="checkbox" [(ngModel)]="categoryDraft.requires_program"> Every structure needs a specific program</label>
+      <label class="fs-check span2"><input type="checkbox" [(ngModel)]="categoryDraft.allow_multiple_active"> Allow several active structures for the same program and year</label>
+    </div>
+    <p class="fs-hint">A rule can only be tightened when the structures that already exist follow it.</p>
+    @if (formError()) { <p class="fs-form-error" role="alert">{{ formError() }}</p> }
+  </div>
+  <footer class="fs-dlg-foot">
+    <button type="button" class="fs-btn fs-btn-line" [disabled]="saving()" (click)="closeDialog(categoryDialog)">Cancel</button>
+    <button type="button" class="fs-btn fs-btn-solid" [disabled]="saving() || !categoryChanged()" (click)="submitCategory()"><span class="material-symbols-outlined" aria-hidden="true">check</span> {{ saving() ? 'Saving…' : 'Save' }}</button>
+  </footer>
+</dialog>

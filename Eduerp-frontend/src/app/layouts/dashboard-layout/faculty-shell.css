@@ -1,0 +1,597 @@
+/* Faculty portal shell styles (split from dashboard-layout.css to stay within the component style budget). */
+/* =====================================================================
+   FACULTY PORTAL SHELL — full-height sidebar, header beside it,
+   living aurora background. Scoped to .admin-shell.faculty-shell only.
+   ===================================================================== */
+.admin-shell.faculty-shell {
+  --header-height: 64px;
+  --fp-ink: #1e1b4b;
+  --fp-muted: #6b6290;
+  --fp-violet: #7c3aed;
+  --fp-glass: rgba(255, 255, 255, .58);
+  --fp-glass-strong: rgba(255, 255, 255, .82);
+  --fp-glass-line: rgba(255, 255, 255, .75);
+  --fp-ring: rgba(139, 92, 246, .22);
+  --fp-ease: cubic-bezier(.2, .7, .2, 1);
+  background: #f5f2fc;
+}
+
+/* ---------- Header: sits beside the sidebar ---------- */
+.admin-shell.faculty-shell .navbar {
+  position: sticky; top: 0; z-index: 40;
+  height: var(--header-height);
+  margin-left: var(--sidebar-width);
+  grid-template-columns: auto minmax(200px, 440px) 1fr;
+  gap: 14px; padding: 0 20px;
+  color: var(--fp-ink);
+  background: linear-gradient(100deg, #f3eeff 0%, #ece3ff 38%, #e4d7ff 70%, #efe8ff 100%);
+  border-bottom: 1px solid rgba(124, 58, 237, .1);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 8px 24px -20px rgba(76, 29, 149, .45);
+  transition: margin-left .26s var(--fp-ease);
+}
+.admin-shell.faculty-shell .navbar > :not(.faculty-aurora) { position: relative; z-index: 1; }
+.admin-shell.faculty-shell .nav-waves,
+.admin-shell.faculty-shell .navbar .brand-icon,
+.admin-shell.faculty-shell .navbar .brand-copy,
+.admin-shell.faculty-shell .popup-anchor:has(.year-button),
+.admin-shell.faculty-shell .popup-anchor:has(.fullscreen-button) { display: none; }
+.admin-shell.faculty-shell .nav-actions { justify-self: end; gap: 8px; }
+
+/* Aurora layer: clipped to the header, never takes pointer events */
+.faculty-aurora { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; contain: strict; }
+.fa-orb { position: absolute; border-radius: 50%; filter: blur(28px); opacity: .55; will-change: transform; }
+.fa-orb-1 { width: 340px; height: 140px; left: 6%; top: -60px; background: radial-gradient(closest-side, #c4b5fd, transparent); animation: fa-drift-a 26s ease-in-out infinite alternate; }
+.fa-orb-2 { width: 420px; height: 160px; left: 44%; top: -40px; background: radial-gradient(closest-side, #a5b4fc, transparent); opacity: .45; animation: fa-drift-b 30s ease-in-out infinite alternate; }
+.fa-orb-3 { width: 300px; height: 150px; right: -40px; top: -30px; background: radial-gradient(closest-side, #d8b4fe, transparent); animation: fa-drift-a 22s ease-in-out -8s infinite alternate-reverse; }
+.fa-ribbons { position: absolute; left: -10%; bottom: -6px; width: 120%; height: 100%; fill: none; stroke-width: 1.2; will-change: transform; animation: fa-ribbon 24s ease-in-out infinite alternate; }
+.fa-ribbons path:first-child { stroke: rgba(124, 58, 237, .22); }
+.fa-ribbons path:last-child { stroke: rgba(255, 255, 255, .75); }
+.fa-particles { position: absolute; inset: -40px 0 0; background-image: radial-gradient(1.6px 1.6px at 12% 30%, rgba(255, 255, 255, .9), transparent 60%), radial-gradient(1.4px 1.4px at 28% 70%, rgba(167, 139, 250, .8), transparent 60%), radial-gradient(1.8px 1.8px at 47% 40%, rgba(255, 255, 255, .85), transparent 60%), radial-gradient(1.3px 1.3px at 63% 75%, rgba(196, 181, 253, .9), transparent 60%), radial-gradient(1.6px 1.6px at 81% 35%, rgba(255, 255, 255, .9), transparent 60%), radial-gradient(1.4px 1.4px at 93% 65%, rgba(167, 139, 250, .8), transparent 60%); will-change: transform, opacity; animation: fa-rise 18s linear infinite, fa-twinkle 6s ease-in-out infinite alternate; }
+.fa-icon { position: absolute; font-size: 22px !important; color: #6d28d9; opacity: .09; will-change: transform; }
+.fa-icon-1 { left: 52%; top: 10px; animation: fa-float 20s ease-in-out infinite alternate; }
+.fa-icon-2 { left: 66%; top: 30px; font-size: 20px !important; animation: fa-float 24s ease-in-out -6s infinite alternate-reverse; }
+.fa-icon-3 { left: 38%; top: 28px; font-size: 16px !important; animation: fa-float 28s ease-in-out -3s infinite alternate; }
+.fa-icon-4 { left: 80%; top: 8px; font-size: 18px !important; animation: fa-float 22s ease-in-out -10s infinite alternate-reverse; }
+@keyframes fa-drift-a { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(120px, 18px, 0) scale(1.15); } }
+@keyframes fa-drift-b { from { transform: translate3d(0, 0, 0) scale(1.05); } to { transform: translate3d(-140px, 12px, 0) scale(.92); } }
+@keyframes fa-ribbon { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-6%, 4px, 0); } }
+@keyframes fa-rise { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, -40px, 0); } }
+@keyframes fa-twinkle { from { opacity: .35; } to { opacity: .9; } }
+@keyframes fa-float { from { transform: translate3d(0, 0, 0) rotate(-6deg); } to { transform: translate3d(18px, -6px, 0) rotate(8deg); } }
+
+/* Glass controls */
+.admin-shell.faculty-shell .toggle,
+.admin-shell.faculty-shell .notification {
+  width: 38px; height: 38px; flex: 0 0 38px;
+  border: 1px solid var(--fp-glass-line); border-radius: 9px;
+  background: var(--fp-glass); color: var(--fp-ink);
+  -webkit-backdrop-filter: blur(12px) saturate(140%); backdrop-filter: blur(12px) saturate(140%);
+  box-shadow: 0 1px 2px rgba(76, 29, 149, .06);
+  transition: background .2s, transform .2s var(--fp-ease), box-shadow .2s;
+}
+.admin-shell.faculty-shell .toggle:hover,
+.admin-shell.faculty-shell .notification:hover { background: var(--fp-glass-strong); transform: translateY(-1px); box-shadow: 0 6px 14px -8px rgba(76, 29, 149, .4); }
+.admin-shell.faculty-shell .toggle .material-symbols-outlined,
+.admin-shell.faculty-shell .notification .material-symbols-outlined { font-size: 20px; }
+.admin-shell.faculty-shell .notification-badge { background: linear-gradient(135deg, #8b5cf6, #6d28d9); border: 2px solid #f3eeff; }
+
+.faculty-search {
+  display: flex; align-items: center; gap: 9px; width: 100%; height: 38px; padding: 0 12px;
+  border: 1px solid var(--fp-glass-line); border-radius: 9px;
+  background: var(--fp-glass); color: #7c6aa6;
+  -webkit-backdrop-filter: blur(12px) saturate(140%); backdrop-filter: blur(12px) saturate(140%);
+  transition: background .22s, box-shadow .22s, border-color .22s;
+}
+.faculty-search:hover { background: var(--fp-glass-strong); }
+.faculty-search:focus-within { background: #fff; border-color: rgba(139, 92, 246, .45); box-shadow: 0 0 0 4px var(--fp-ring); color: var(--fp-violet); }
+.faculty-search .material-symbols-outlined { font-size: 19px; transition: transform .22s var(--fp-ease); }
+.faculty-search:focus-within .material-symbols-outlined { transform: scale(1.08); }
+.faculty-search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--fp-ink); font: inherit; font-size: 13px; outline: none; }
+.faculty-search input::placeholder { color: var(--fp-muted); }
+
+.faculty-next-class {
+  display: inline-flex; align-items: center; gap: 9px; height: 40px; padding: 0 12px 0 10px;
+  border: 1px solid var(--fp-glass-line); border-radius: 9px;
+  background: var(--fp-glass); color: var(--fp-ink); text-decoration: none;
+  -webkit-backdrop-filter: blur(12px) saturate(140%); backdrop-filter: blur(12px) saturate(140%);
+  transition: background .2s, transform .2s var(--fp-ease), box-shadow .2s;
+}
+.faculty-next-class:hover { background: var(--fp-glass-strong); transform: translateY(-1px); box-shadow: 0 6px 14px -8px rgba(76, 29, 149, .4); }
+.faculty-next-class:focus-visible { outline: 2px solid var(--fp-violet); outline-offset: 2px; }
+.faculty-next-class > .material-symbols-outlined { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: linear-gradient(135deg, #ede9fe, #ddd6fe); color: #6d28d9; font-size: 17px; }
+.faculty-next-class .next-copy { display: flex; flex-direction: column; line-height: 1.15; }
+.faculty-next-class small { font-size: 10.5px; font-weight: 600; letter-spacing: .02em; color: var(--fp-muted); }
+.faculty-next-class strong { font-size: 12.5px; font-weight: 700; color: #3b1785; white-space: nowrap; }
+.faculty-next-class.is-live > .material-symbols-outlined { background: linear-gradient(135deg, #d1fae5, #a7f3d0); color: #047857; }
+
+.admin-shell.faculty-shell .navbar .profile-button {
+  height: 42px; min-height: 0; gap: 9px; padding: 3px 10px 3px 3px;
+  border: 1px solid var(--fp-glass-line); border-radius: 10px;
+  background: var(--fp-glass); color: var(--fp-ink);
+  -webkit-backdrop-filter: blur(12px) saturate(140%); backdrop-filter: blur(12px) saturate(140%);
+  box-shadow: none; transition: background .2s, box-shadow .2s;
+}
+.admin-shell.faculty-shell .navbar .profile-button:hover,
+.admin-shell.faculty-shell .navbar .profile-button[aria-expanded='true'] { background: var(--fp-glass-strong); box-shadow: 0 6px 14px -8px rgba(76, 29, 149, .4); }
+.admin-shell.faculty-shell .navbar .profile-button .avatar { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 8px; color: #fff; font-size: 12px; font-weight: 700; background: linear-gradient(135deg, #8b5cf6, #5b21b6); }
+.admin-shell.faculty-shell .navbar .profile-copy strong { color: var(--fp-ink); font-size: 12.5px; font-weight: 700; }
+.admin-shell.faculty-shell .navbar .profile-copy span { color: var(--fp-muted); font-size: 11px; }
+.admin-shell.faculty-shell .navbar .profile-button .chevron { color: var(--fp-muted); font-size: 18px; transition: transform .22s var(--fp-ease); }
+.admin-shell.faculty-shell .navbar .profile-button[aria-expanded='true'] .chevron { transform: rotate(180deg); }
+
+/* Dropdowns: glass panels with a soft entrance */
+.admin-shell.faculty-shell .navbar .popover {
+  top: calc(100% + 10px);
+  border: 1px solid rgba(124, 58, 237, .12); border-radius: 12px;
+  background: rgba(255, 255, 255, .92);
+  -webkit-backdrop-filter: blur(16px) saturate(150%); backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: 0 18px 40px -18px rgba(46, 16, 101, .45);
+  transform-origin: top right; animation: fp-pop .2s var(--fp-ease);
+}
+.admin-shell.faculty-shell .profile-menu { min-width: 230px; }
+.admin-shell.faculty-shell .profile-menu button { border-radius: 8px; transition: background .15s; }
+.admin-shell.faculty-shell .profile-menu button:hover:not(:disabled) { background: #f5f0ff; }
+@keyframes fp-pop { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
+
+/* ---------- Sidebar: full viewport height, independently scrollable ---------- */
+.admin-shell.faculty-shell .sidebar {
+  top: 0; z-index: 42; isolation: isolate;
+  background: linear-gradient(180deg, #1a1040 0%, #221354 42%, #2a1566 74%, #1c0f45 100%);
+  border-right: 1px solid rgba(196, 181, 253, .1);
+  box-shadow: 8px 0 30px -24px rgba(20, 8, 60, .9);
+}
+.admin-shell.faculty-shell .sidebar::before {
+  content: ''; position: absolute; z-index: -1; width: 360px; height: 360px; left: -140px; top: 18%;
+  border-radius: 50%; background: radial-gradient(closest-side, rgba(139, 92, 246, .32), transparent);
+  filter: blur(10px); pointer-events: none; will-change: transform;
+  animation: fs-orb 28s ease-in-out infinite alternate;
+}
+.admin-shell.faculty-shell .sidebar::after {
+  content: ''; position: absolute; z-index: -1; width: 300px; height: 300px; right: -170px; bottom: 6%;
+  border-radius: 50%; background: radial-gradient(closest-side, rgba(99, 102, 241, .28), transparent);
+  filter: blur(10px); pointer-events: none; will-change: transform;
+  animation: fs-orb 24s ease-in-out -9s infinite alternate-reverse;
+}
+@keyframes fs-orb { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(60px, -80px, 0) scale(1.2); } }
+
+.admin-shell.faculty-shell .workspace { position: relative; min-height: var(--header-height); height: var(--header-height); margin: 0; padding: 0 14px 0 16px; border: 0; border-bottom: 1px solid rgba(196, 181, 253, .1); border-radius: 0; background: transparent; }
+.admin-shell.faculty-shell .workspace-icon { width: 36px; height: 36px; flex: 0 0 36px; border: 0; border-radius: 10px; color: #fff; background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 60%, #4c1d95 100%); box-shadow: 0 6px 14px -6px rgba(139, 92, 246, .8); }
+.admin-shell.faculty-shell .workspace-icon .material-symbols-outlined { font-size: 20px; }
+.admin-shell.faculty-shell .ws-brand { color: #fff; font-size: 17px; font-weight: 800; letter-spacing: -.01em; text-transform: none; }
+.admin-shell.faculty-shell .ws-brand span { color: #c4b5fd; }
+.admin-shell.faculty-shell .workspace-copy > span { color: #a99bd6; font-size: 11px; margin-top: 1px; }
+.admin-shell.faculty-shell .sidebar-collapse { width: 30px; height: 30px; border: 1px solid rgba(196, 181, 253, .16); border-radius: 8px; background: rgba(255, 255, 255, .05); color: #ddd6fe; transition: background .2s; }
+.admin-shell.faculty-shell .sidebar-collapse:hover { background: rgba(255, 255, 255, .12); }
+
+.admin-shell.faculty-shell .module-search { position: relative; margin: 12px 12px 4px; border-color: rgba(196, 181, 253, .14); background: rgba(255, 255, 255, .05); }
+.admin-shell.faculty-shell .nav-list { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 10px 16px; scrollbar-width: thin; scrollbar-color: rgba(196, 181, 253, .25) transparent; }
+.admin-shell.faculty-shell .section-toggle { border-radius: 9px; transition: background .2s, color .2s; }
+.admin-shell.faculty-shell .section-toggle:hover { background: rgba(255, 255, 255, .06); }
+.admin-shell.faculty-shell .group-chevron { transition: transform .25s var(--fp-ease); }
+.admin-shell.faculty-shell .section-items { animation: fs-expand .28s var(--fp-ease); transform-origin: top; }
+@keyframes fs-expand { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+.admin-shell.faculty-shell .nav-item { position: relative; border-radius: 9px; transition: background .2s, color .2s, transform .2s var(--fp-ease); }
+.admin-shell.faculty-shell a.nav-item:hover { transform: translateX(2px); }
+.admin-shell.faculty-shell .nav-item.active {
+  color: #fff;
+  background: linear-gradient(100deg, rgba(139, 92, 246, .95) 0%, rgba(109, 40, 217, .9) 60%, rgba(91, 33, 182, .75) 100%);
+  box-shadow: 0 8px 20px -10px rgba(139, 92, 246, .9), inset 0 0 0 1px rgba(255, 255, 255, .14);
+}
+.admin-shell.faculty-shell .nav-item.active::after {
+  content: ''; position: absolute; right: 8px; top: 50%; width: 6px; height: 6px; margin-top: -3px;
+  border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, .18), 0 0 10px 2px rgba(221, 214, 254, .9);
+}
+.admin-shell.faculty-shell .sidebar-footer { position: relative; background: rgba(20, 10, 52, .55); border-top-color: rgba(196, 181, 253, .1); }
+
+/* Main column follows the sidebar width */
+.admin-shell.faculty-shell .main-area { min-height: calc(100dvh - var(--header-height)); }
+
+/* Collapsed sidebar */
+.admin-shell.faculty-shell.collapsed .workspace { justify-content: center; padding: 0; }
+.admin-shell.faculty-shell.collapsed .nav-item.active::after { display: none; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1100px) {
+  .admin-shell.faculty-shell .navbar { grid-template-columns: auto minmax(160px, 1fr) auto; }
+  .faculty-next-class .next-copy { display: none; }
+}
+@media (max-width: 800px) {
+  .admin-shell.faculty-shell .navbar { margin-left: 0; padding: 0 12px; gap: 10px; }
+  .admin-shell.faculty-shell .sidebar { z-index: 50; }
+  .admin-shell.faculty-shell .backdrop { z-index: 49; }
+  .admin-shell.faculty-shell .navbar .profile-copy,
+  .admin-shell.faculty-shell .navbar .profile-button .chevron { display: none; }
+  .admin-shell.faculty-shell .navbar .profile-button { padding: 3px; }
+  .fa-icon { display: none; }
+}
+@media (max-width: 560px) {
+  .admin-shell.faculty-shell .navbar { grid-template-columns: auto 1fr auto; }
+  .faculty-search { display: none; }
+  .faculty-next-class { padding: 0 7px; }
+}
+
+/* Reduced motion: keep the look, stop the movement */
+@media (prefers-reduced-motion: reduce) {
+  .faculty-aurora *, .admin-shell.faculty-shell .sidebar::before, .admin-shell.faculty-shell .sidebar::after,
+  .admin-shell.faculty-shell .section-items, .admin-shell.faculty-shell .navbar .popover { animation: none !important; }
+  .admin-shell.faculty-shell .navbar, .admin-shell.faculty-shell .nav-item, .admin-shell.faculty-shell .toggle,
+  .admin-shell.faculty-shell .notification, .faculty-search, .faculty-next-class,
+  .admin-shell.faculty-shell .navbar .profile-button { transition: none; }
+}
+
+/* ===== Faculty header: stronger floating background (sits behind all controls) ===== */
+.admin-shell.faculty-shell .navbar { background: linear-gradient(100deg, #efe7ff 0%, #e6d9ff 35%, #dccbff 65%, #ebe2ff 100%); }
+/* Seamless drifting cloud sheet: 200% wide, two identical halves, slides by -50% */
+.faculty-aurora::before {
+  content: ''; position: absolute; top: -30%; bottom: -30%; left: 0; width: 200%;
+  background:
+    radial-gradient(22% 70% at 8% 60%, rgba(167, 139, 250, .55), transparent 70%),
+    radial-gradient(18% 80% at 22% 20%, rgba(255, 255, 255, .7), transparent 70%),
+    radial-gradient(20% 75% at 36% 70%, rgba(139, 92, 246, .45), transparent 70%),
+    radial-gradient(16% 70% at 46% 30%, rgba(216, 180, 254, .6), transparent 70%),
+    radial-gradient(22% 70% at 58% 60%, rgba(167, 139, 250, .55), transparent 70%),
+    radial-gradient(18% 80% at 72% 20%, rgba(255, 255, 255, .7), transparent 70%),
+    radial-gradient(20% 75% at 86% 70%, rgba(139, 92, 246, .45), transparent 70%),
+    radial-gradient(16% 70% at 96% 30%, rgba(216, 180, 254, .6), transparent 70%);
+  filter: blur(6px); will-change: transform;
+  animation: fa-sheet 28s linear infinite;
+}
+/* Big soft wave that rises and sinks slowly */
+.faculty-aurora::after {
+  content: ''; position: absolute; left: -10%; right: -10%; bottom: -70%; height: 140%;
+  border-radius: 48% 52% 0 0 / 60% 60% 0 0;
+  background: linear-gradient(90deg, rgba(196, 181, 253, 0), rgba(167, 139, 250, .38) 40%, rgba(139, 92, 246, .3) 70%, rgba(196, 181, 253, 0));
+  will-change: transform;
+  animation: fa-swell 18s ease-in-out infinite alternate;
+}
+@keyframes fa-sheet { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
+@keyframes fa-swell { from { transform: translate3d(-4%, 8%, 0) rotate(-2deg); } to { transform: translate3d(4%, -6%, 0) rotate(2deg); } }
+.admin-shell.faculty-shell .fa-orb { opacity: .75; filter: blur(22px); }
+.admin-shell.faculty-shell .fa-ribbons path:first-child { stroke: rgba(124, 58, 237, .32); }
+.admin-shell.faculty-shell .fa-icon { opacity: .16; }
+.admin-shell.faculty-shell .fa-icon-1 { left: 50%; top: 14px; font-size: 30px !important; color: #7c3aed; }
+@media (prefers-reduced-motion: reduce) { .faculty-aurora::before, .faculty-aurora::after { animation: none !important; } }
+
+/* ===== Faculty sidebar footer: campus artwork anchored to the bottom ===== */
+/* Swap --ff-campus for a clean campus-only asset; the text and buttons are real HTML, never baked into the image. */
+.admin-shell.faculty-shell { --ff-speed: .3s; }
+.admin-shell.faculty-shell .sidebar { transition: width var(--ff-speed) var(--fp-ease); }
+.admin-shell.faculty-shell .navbar { transition: margin-left var(--ff-speed) var(--fp-ease); }
+.admin-shell.faculty-shell .main-area { transition: margin-left var(--ff-speed) var(--fp-ease); }
+
+.faculty-footer { position: relative; flex-shrink: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; min-height: 210px; padding: 14px 14px 14px; overflow: hidden; isolation: isolate; }
+/* Artwork: only the campus half of the banner, sized to the panel width, faded into the sidebar on every edge */
+.ff-art {
+  position: absolute; inset: 0; z-index: -1;
+  background: var(--ff-campus) 84% 100% / auto 118% no-repeat;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, .35) 22%, #000 52%, #000 82%, rgba(0, 0, 0, .55) 100%), linear-gradient(90deg, rgba(0, 0, 0, .55), #000 18%, #000 82%, rgba(0, 0, 0, .55));
+  -webkit-mask-composite: source-in; mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, .35) 22%, #000 52%, #000 82%, rgba(0, 0, 0, .55) 100%), linear-gradient(90deg, rgba(0, 0, 0, .55), #000 18%, #000 82%, rgba(0, 0, 0, .55));
+  mask-composite: intersect;
+  opacity: .9; transform: translate3d(0, 0, 0);
+  transition: opacity var(--ff-speed) ease, transform var(--ff-speed) var(--fp-ease);
+}
+/* Tint so the photo takes the sidebar's purple and the text stays readable */
+.ff-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #221354 0%, rgba(42, 21, 102, .55) 38%, rgba(42, 21, 102, .25) 65%, rgba(28, 15, 69, .85) 100%); mix-blend-mode: normal; }
+.ff-copy { display: flex; align-items: center; gap: 10px; margin-bottom: auto; padding: 10px 12px; border: 1px solid rgba(196, 181, 253, .16); border-radius: 10px; background: rgba(30, 14, 74, .45); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: opacity var(--ff-speed) ease, transform var(--ff-speed) var(--fp-ease); }
+.ff-badge { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 9px; background: linear-gradient(135deg, #8b5cf6, #5b21b6); color: #fff; font-size: 18px !important; }
+.ff-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.ff-text strong { color: #fff; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.ff-text small { color: #c4b5fd; font-size: 11px; white-space: nowrap; }
+.ff-actions { display: flex; gap: 8px; }
+.ff-btn { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid rgba(196, 181, 253, .2); border-radius: 9px; background: rgba(30, 14, 74, .55); color: #ede9fe; cursor: pointer; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: background .2s, transform .2s var(--fp-ease); }
+.ff-btn:hover:not(:disabled) { background: rgba(139, 92, 246, .45); transform: translateY(-1px); }
+.ff-btn:focus-visible { outline: 2px solid #c4b5fd; outline-offset: 2px; }
+.ff-btn:disabled { opacity: .55; cursor: wait; }
+.ff-btn .material-symbols-outlined { font-size: 19px; }
+
+/* Expanded: art and text rise in */
+.admin-shell.faculty-shell:not(.collapsed) .ff-art,
+.admin-shell.faculty-shell:not(.collapsed) .ff-copy { animation: ff-rise .32s var(--fp-ease) both; }
+@keyframes ff-rise { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: none; } }
+.admin-shell.faculty-shell:not(.collapsed) .ff-art { animation-name: ff-rise-art; }
+@keyframes ff-rise-art { from { opacity: 0; transform: translate3d(0, 14px, 0); } to { opacity: .9; transform: none; } }
+
+/* Collapsed: fade art and text out, keep the two buttons stacked and usable */
+.admin-shell.faculty-shell.collapsed .faculty-footer { min-height: 0; padding: 10px 0 14px; align-items: center; }
+.admin-shell.faculty-shell.collapsed .ff-art,
+.admin-shell.faculty-shell.collapsed .ff-copy { opacity: 0; transform: translate3d(0, 10px, 0); pointer-events: none; }
+.admin-shell.faculty-shell.collapsed .ff-copy { position: absolute; left: 14px; width: 232px; visibility: hidden; transition: opacity var(--ff-speed) ease, transform var(--ff-speed) var(--fp-ease), visibility 0s linear var(--ff-speed); }
+.admin-shell.faculty-shell.collapsed .ff-actions { flex-direction: column; }
+
+/* Mobile drawer is always full width: show the full footer */
+@media (max-width: 800px) {
+  .admin-shell.faculty-shell.mobile-open .faculty-footer { min-height: 200px; padding: 14px; align-items: stretch; }
+  .admin-shell.faculty-shell.mobile-open .ff-art, .admin-shell.faculty-shell.mobile-open .ff-copy { opacity: 1; transform: none; visibility: visible; position: relative; left: auto; width: auto; pointer-events: auto; }
+  .admin-shell.faculty-shell.mobile-open .ff-actions { flex-direction: row; }
+}
+/* Short screens: drop the artwork so the menu keeps its room */
+@media (max-height: 700px) {
+  .faculty-footer { min-height: 0; }
+  .ff-art { display: none; }
+}
+@media (max-height: 560px) { .ff-copy { display: none; } }
+
+/* Navbar moving background: a little more visible */
+.admin-shell.faculty-shell .faculty-aurora::before { opacity: 1; filter: blur(4px); }
+.admin-shell.faculty-shell .faculty-aurora::after { background: linear-gradient(90deg, rgba(196, 181, 253, 0), rgba(167, 139, 250, .5) 40%, rgba(139, 92, 246, .42) 70%, rgba(196, 181, 253, 0)); }
+.admin-shell.faculty-shell .fa-orb { opacity: .9; }
+.admin-shell.faculty-shell .fa-icon { opacity: .22; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ff-art, .ff-copy, .ff-btn { animation: none !important; transition: none !important; }
+}
+
+/* ===== Faculty footer: user's card artwork (faculty-navbar-image.png, 222x263) ===== */
+/* The artwork already carries the motto, so the HTML motto is hidden; the real buttons sit over the drawn icons. */
+
+.admin-shell.faculty-shell:not(.collapsed) .faculty-footer,
+.admin-shell.faculty-shell.mobile-open .faculty-footer { position: relative; min-height: 0; margin: 8px 12px 12px; padding: 0; aspect-ratio: 222 / 263; border-radius: 14px; }
+.admin-shell.faculty-shell .ff-art { inset: 0; background: var(--ff-campus) center / 100% 100% no-repeat; border-radius: 14px; -webkit-mask-image: none; mask-image: none; opacity: 1; }
+.admin-shell.faculty-shell .ff-art::after { display: none; }
+.admin-shell.faculty-shell:not(.collapsed) .ff-art { animation-name: ff-rise; }
+.admin-shell.faculty-shell .ff-copy { display: none; }
+.admin-shell.faculty-shell:not(.collapsed) .ff-actions,
+.admin-shell.faculty-shell.mobile-open .ff-actions { position: absolute; left: 6.5%; bottom: 4.5%; flex-direction: row; gap: 4%; width: 40%; }
+.admin-shell.faculty-shell:not(.collapsed) .ff-btn,
+.admin-shell.faculty-shell.mobile-open .ff-btn { width: 44%; height: auto; aspect-ratio: 1; border-color: rgba(196, 181, 253, .35); background: #2b1670; }
+.admin-shell.faculty-shell:not(.collapsed) .ff-btn:hover:not(:disabled) { background: #5b21b6; }
+@media (max-height: 700px) {
+  .admin-shell.faculty-shell:not(.collapsed) .faculty-footer { aspect-ratio: auto; margin: 6px 12px 10px; }
+  .admin-shell.faculty-shell:not(.collapsed) .ff-actions { position: static; width: auto; padding: 6px 0; }
+  .admin-shell.faculty-shell:not(.collapsed) .ff-btn { width: 36px; aspect-ratio: auto; height: 36px; }
+}
+
+/* ===== Faculty footer: blend the card artwork into the sidebar (no visible box) ===== */
+.admin-shell.faculty-shell:not(.collapsed) .faculty-footer,
+.admin-shell.faculty-shell.mobile-open .faculty-footer { margin: 0; border-radius: 0; background: transparent; }
+.admin-shell.faculty-shell .ff-art {
+  inset: 0;
+  border-radius: 0;
+  background: var(--ff-campus) center / 100% 100% no-repeat;
+  /* fade top and both sides into the sidebar purple */
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, .7) 7%, #000 14%), linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, .7) 7%, #000 14%), linear-gradient(90deg, transparent 0%, #000 8%, #000 92%, transparent 100%);
+  mask-composite: intersect;
+}
+/* same purple as the sidebar bottom laid over the edges, so no colour step shows */
+.admin-shell.faculty-shell .ff-art::after {
+  display: block; content: ''; position: absolute; inset: 0;
+  background: radial-gradient(120% 80% at 50% 100%, transparent 55%, rgba(28, 15, 69, .55) 100%), linear-gradient(180deg, rgba(34, 19, 84, .35) 0%, transparent 35%, transparent 80%, rgba(28, 15, 69, .5) 100%);
+}
+.admin-shell.faculty-shell:not(.collapsed) .ff-btn,
+.admin-shell.faculty-shell.mobile-open .ff-btn { border-color: rgba(196, 181, 253, .28); background: rgba(43, 22, 112, .85); }
+
+/* ===== Faculty footer: real, bold motto drawn over the artwork's printed text ===== */
+.admin-shell.faculty-shell:not(.collapsed) .ff-copy,
+.admin-shell.faculty-shell.mobile-open .ff-copy {
+  display: flex; position: absolute; z-index: 1;
+  left: 7%; right: 7%; top: 12%; height: 31%;
+  margin: 0; padding: 0 12px; gap: 10px;
+  border: 1px solid rgba(196, 181, 253, .3); border-radius: 12px;
+  background: linear-gradient(135deg, #3a1d8f 0%, #2d1675 100%);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: 0 8px 20px -12px rgba(10, 4, 40, .8);
+}
+.admin-shell.faculty-shell .ff-copy .ff-badge { width: 34px; height: 34px; font-size: 19px !important; }
+.admin-shell.faculty-shell .ff-text { gap: 3px; }
+.admin-shell.faculty-shell .ff-text strong { font-size: 13px; font-weight: 800; letter-spacing: .01em; color: #fff; }
+.admin-shell.faculty-shell .ff-text small { font-size: 11.5px; font-weight: 700; line-height: 1.3; color: #ddd6fe; white-space: normal; }
+@media (max-height: 700px) {
+  .admin-shell.faculty-shell:not(.collapsed) .ff-copy { position: relative; left: auto; right: auto; top: auto; height: auto; padding: 10px 12px; }
+}
+
+/* ===== Faculty navbar: one unified glass set, bold text, nothing clipped or overlapping ===== */
+.admin-shell.faculty-shell .navbar { grid-template-columns: auto minmax(220px, 420px) minmax(0, 1fr); column-gap: 12px; padding: 0 18px; overflow: visible; }
+.admin-shell.faculty-shell .nav-identity { gap: 0; min-width: 0; }
+.admin-shell.faculty-shell .nav-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; flex-wrap: nowrap; }
+.admin-shell.faculty-shell .nav-actions > * { flex: none; }
+
+/* Same height, radius, glass and border for every control */
+.admin-shell.faculty-shell .toggle,
+.admin-shell.faculty-shell .notification,
+.faculty-search,
+.faculty-next-class,
+.admin-shell.faculty-shell .navbar .profile-button {
+  height: 42px; border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, .85);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .78), rgba(255, 255, 255, .58));
+  -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 4px 14px -8px rgba(76, 29, 149, .35);
+}
+.admin-shell.faculty-shell .toggle,
+.admin-shell.faculty-shell .notification { width: 42px; flex: 0 0 42px; }
+
+/* Bold, readable text that never gets cut */
+.faculty-search input { font-weight: 600; font-size: 13.5px; }
+.faculty-search input::placeholder { font-weight: 600; color: #7a6fa3; }
+.faculty-next-class { height: 42px; padding: 0 14px 0 8px; gap: 10px; }
+.faculty-next-class small { font-weight: 700; font-size: 11px; color: #6b5fa0; }
+.faculty-next-class strong { font-weight: 800; font-size: 13px; color: #3b1785; overflow: visible; text-overflow: clip; }
+.admin-shell.faculty-shell .navbar .profile-button { padding: 3px 12px 3px 4px; gap: 10px; }
+.admin-shell.faculty-shell .navbar .profile-copy { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.admin-shell.faculty-shell .navbar .profile-copy strong { font-weight: 800; font-size: 13px; white-space: nowrap; overflow: visible; text-overflow: clip; max-width: none; }
+.admin-shell.faculty-shell .navbar .profile-copy span { font-weight: 700; font-size: 11.5px; color: #5b4d8a; white-space: nowrap; }
+.admin-shell.faculty-shell .navbar .profile-button .avatar { font-weight: 800; }
+.admin-shell.faculty-shell .notification .material-symbols-outlined,
+.admin-shell.faculty-shell .toggle .material-symbols-outlined { font-variation-settings: 'wght' 600; color: #2e1065; }
+
+/* Keep floating art in the empty middle band so it never sits behind or over a control */
+.admin-shell.faculty-shell .fa-icon-1 { left: 47%; }
+.admin-shell.faculty-shell .fa-icon-2 { left: 54%; top: 34px; }
+.admin-shell.faculty-shell .fa-icon-3 { left: 41%; top: 30px; }
+.admin-shell.faculty-shell .fa-icon-4 { left: 58%; top: 10px; }
+
+@media (max-width: 1280px) {
+  .admin-shell.faculty-shell .navbar { grid-template-columns: auto minmax(180px, 320px) minmax(0, 1fr); }
+  .admin-shell.faculty-shell .fa-icon { display: none; }
+}
+@media (max-width: 1100px) {
+  .faculty-next-class { width: 42px; padding: 0; justify-content: center; }
+  .faculty-next-class .next-copy { display: none; }
+}
+@media (max-width: 900px) {
+  .admin-shell.faculty-shell .navbar .profile-copy,
+  .admin-shell.faculty-shell .navbar .profile-button .chevron { display: none; }
+  .admin-shell.faculty-shell .navbar .profile-button { padding: 3px; }
+}
+
+/* ===== Faculty footer motto: soft glass that melts into the artwork ===== */
+.admin-shell.faculty-shell:not(.collapsed) .ff-copy,
+.admin-shell.faculty-shell.mobile-open .ff-copy {
+  border: 0;
+  border-radius: 14px;
+  background: radial-gradient(120% 140% at 0% 0%, rgba(76, 38, 170, .82) 0%, rgba(52, 24, 128, .74) 55%, rgba(40, 18, 104, .5) 100%);
+  -webkit-backdrop-filter: blur(10px) saturate(130%); backdrop-filter: blur(10px) saturate(130%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 10px 24px -16px rgba(10, 4, 40, .7);
+  -webkit-mask-image: linear-gradient(180deg, #000 70%, rgba(0, 0, 0, .75) 100%);
+  mask-image: linear-gradient(180deg, #000 70%, rgba(0, 0, 0, .75) 100%);
+}
+.admin-shell.faculty-shell .ff-copy .ff-badge { box-shadow: 0 4px 12px -4px rgba(139, 92, 246, .8); }
+.admin-shell.faculty-shell .ff-text strong { text-shadow: 0 1px 8px rgba(20, 8, 60, .45); }
+.admin-shell.faculty-shell .ff-text small { color: #e4dcff; opacity: .92; }
+
+/* =====================================================================
+   FACULTY PORTAL — refinement pass (visual polish only; overrides above)
+   ===================================================================== */
+
+/* ---------- Header: softer lavender, calmer aurora ---------- */
+.admin-shell.faculty-shell .navbar {
+  height: 60px;
+  background: linear-gradient(100deg, #f8f6fd 0%, #f3effb 40%, #eee8fa 72%, #f5f2fc 100%);
+  border-bottom: 1px solid rgba(91, 33, 182, .07);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .8) inset, 0 6px 20px -18px rgba(46, 16, 101, .35);
+}
+.admin-shell.faculty-shell { --header-height: 60px; }
+.admin-shell.faculty-shell .faculty-aurora::before { opacity: .5; filter: blur(10px); animation-duration: 34s; }
+.admin-shell.faculty-shell .faculty-aurora::after { background: linear-gradient(90deg, rgba(221, 214, 254, 0), rgba(196, 181, 253, .26) 40%, rgba(165, 180, 252, .22) 70%, rgba(221, 214, 254, 0)); animation-duration: 24s; }
+.admin-shell.faculty-shell .fa-orb { opacity: .38; filter: blur(30px); }
+.admin-shell.faculty-shell .fa-orb-2 { background: radial-gradient(closest-side, #c7d2fe, transparent); }
+.admin-shell.faculty-shell .fa-ribbons path:first-child { stroke: rgba(124, 58, 237, .14); }
+.admin-shell.faculty-shell .fa-ribbons path:last-child { stroke: rgba(255, 255, 255, .9); }
+.admin-shell.faculty-shell .fa-particles { opacity: .6; }
+.admin-shell.faculty-shell .fa-icon { opacity: .1; color: #6d28d9; font-variation-settings: 'wght' 200; }
+.admin-shell.faculty-shell .fa-icon-1 { font-size: 24px !important; top: 16px; }
+
+/* ---------- Header controls: compact, refined glass ---------- */
+.admin-shell.faculty-shell .navbar { column-gap: 10px; padding: 0 16px; }
+.admin-shell.faculty-shell .nav-actions { gap: 8px; }
+.admin-shell.faculty-shell .toggle,
+.admin-shell.faculty-shell .notification,
+.faculty-search,
+.faculty-next-class,
+.admin-shell.faculty-shell .navbar .profile-button {
+  height: 38px; border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, .9);
+  background: rgba(255, 255, 255, .62);
+  -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%);
+  box-shadow: 0 0 0 1px rgba(91, 33, 182, .05), 0 2px 8px -6px rgba(46, 16, 101, .3);
+  transition: background .2s ease, box-shadow .2s ease, transform .2s var(--fp-ease);
+}
+.admin-shell.faculty-shell .toggle,
+.admin-shell.faculty-shell .notification { width: 38px; flex: 0 0 38px; }
+.admin-shell.faculty-shell .toggle:hover,
+.admin-shell.faculty-shell .notification:hover,
+.faculty-next-class:hover,
+.admin-shell.faculty-shell .navbar .profile-button:hover { background: rgba(255, 255, 255, .85); transform: none; box-shadow: 0 0 0 1px rgba(91, 33, 182, .08), 0 6px 16px -10px rgba(46, 16, 101, .35); }
+.faculty-search:focus-within { background: #fff; border-color: rgba(139, 92, 246, .35); box-shadow: 0 0 0 3px rgba(139, 92, 246, .14); }
+.faculty-search input { font-size: 13px; font-weight: 600; }
+.faculty-next-class { padding: 0 12px 0 6px; gap: 8px; }
+.faculty-next-class > .material-symbols-outlined { width: 26px; height: 26px; border-radius: 7px; background: #f1ecfd; font-size: 16px; }
+.faculty-next-class small { font-size: 10.5px; font-weight: 700; }
+.faculty-next-class strong { font-size: 12.5px; font-weight: 800; }
+.admin-shell.faculty-shell .navbar .profile-button { padding: 2px 10px 2px 3px; gap: 8px; }
+.admin-shell.faculty-shell .navbar .profile-button .avatar { width: 32px; height: 32px; flex: 0 0 32px; border-radius: 8px; font-size: 11.5px; }
+.admin-shell.faculty-shell .navbar .profile-copy strong { font-size: 12.5px; font-weight: 800; }
+.admin-shell.faculty-shell .navbar .profile-copy span { font-size: 11px; font-weight: 600; }
+.admin-shell.faculty-shell .notification-badge { min-width: 16px; height: 16px; font-size: 9.5px; }
+
+/* ---------- Sidebar: calmer, less glow ---------- */
+.admin-shell.faculty-shell .sidebar {
+  background: linear-gradient(180deg, #1b1240 0%, #20144c 45%, #241657 78%, #1d1246 100%);
+  box-shadow: 1px 0 0 rgba(196, 181, 253, .06);
+  transition: width .3s var(--fp-ease), transform .3s var(--fp-ease);
+}
+.admin-shell.faculty-shell .sidebar::before { opacity: .45; animation-duration: 36s; }
+.admin-shell.faculty-shell .sidebar::after { opacity: .35; animation-duration: 32s; }
+.admin-shell.faculty-shell .workspace-icon { box-shadow: none; }
+.admin-shell.faculty-shell .section-toggle { min-height: 38px; font-size: 12.5px; color: #d9d3f2; }
+.admin-shell.faculty-shell .section-toggle[aria-expanded='true'] { background: rgba(255, 255, 255, .04); color: #fff; }
+.admin-shell.faculty-shell .nav-item { min-height: 36px; font-size: 12.5px; color: #cfc8ea; }
+.admin-shell.faculty-shell a.nav-item:hover { background: rgba(255, 255, 255, .06); color: #fff; transform: none; }
+.admin-shell.faculty-shell .nav-item.active {
+  background: linear-gradient(90deg, rgba(139, 92, 246, .5) 0%, rgba(124, 58, 237, .3) 70%, rgba(124, 58, 237, .14) 100%);
+  box-shadow: inset 2px 0 0 #c4b5fd;
+}
+.admin-shell.faculty-shell .nav-item.active::after { width: 5px; height: 5px; margin-top: -2.5px; box-shadow: none; background: #ddd6fe; opacity: .9; }
+.admin-shell.faculty-shell .nav-text { transition: opacity .2s ease; }
+.admin-shell.faculty-shell.collapsed .nav-text { opacity: 0; }
+
+/* Scrollbar */
+.admin-shell.faculty-shell .nav-list { scrollbar-width: thin; scrollbar-color: rgba(196, 181, 253, .22) transparent; scrollbar-gutter: stable; }
+.admin-shell.faculty-shell .nav-list::-webkit-scrollbar { width: 6px; }
+.admin-shell.faculty-shell .nav-list::-webkit-scrollbar-track { background: transparent; }
+.admin-shell.faculty-shell .nav-list::-webkit-scrollbar-thumb { border-radius: 6px; background: rgba(196, 181, 253, .2); }
+.admin-shell.faculty-shell .nav-list:hover::-webkit-scrollbar-thumb { background: rgba(196, 181, 253, .38); }
+
+/* ---------- Footer: artwork melts into the sidebar, motto sits on it ---------- */
+.admin-shell.faculty-shell:not(.collapsed) .faculty-footer,
+.admin-shell.faculty-shell.mobile-open .faculty-footer { margin: 0; aspect-ratio: 222 / 263; }
+/* Fade the artwork's printed card away; only the campus remains, blended on every edge */
+.admin-shell.faculty-shell .ff-art {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, transparent 38%, rgba(0, 0, 0, .6) 50%, #000 62%, #000 76%, transparent 94%), linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, transparent 38%, rgba(0, 0, 0, .6) 50%, #000 62%, #000 76%, transparent 94%), linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+  opacity: .85;
+}
+.admin-shell.faculty-shell .ff-art::after { background: linear-gradient(180deg, rgba(29, 18, 70, .4) 0%, transparent 35%, transparent 70%, rgba(29, 18, 70, .75) 100%); }
+/* Motto: plain text over the artwork, no card */
+.admin-shell.faculty-shell:not(.collapsed) .ff-copy,
+.admin-shell.faculty-shell.mobile-open .ff-copy {
+  left: 16px; right: 16px; top: 18%; height: auto; padding: 0; gap: 10px;
+  border: 0; border-radius: 0; background: none; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-mask-image: none; mask-image: none;
+}
+.admin-shell.faculty-shell .ff-copy .ff-badge { width: 30px; height: 30px; border-radius: 8px; font-size: 17px !important; background: rgba(139, 92, 246, .35); border: 1px solid rgba(196, 181, 253, .3); box-shadow: none; }
+.admin-shell.faculty-shell .ff-text strong { font-size: 12.5px; font-weight: 800; text-shadow: 0 1px 10px rgba(15, 6, 45, .6); }
+.admin-shell.faculty-shell .ff-text small { font-size: 11px; font-weight: 600; color: #cfc6f0; text-shadow: 0 1px 8px rgba(15, 6, 45, .6); }
+/* Compact settings / logout */
+.admin-shell.faculty-shell:not(.collapsed) .ff-actions,
+.admin-shell.faculty-shell.mobile-open .ff-actions { left: 14px; bottom: 12px; width: auto; gap: 6px; }
+.admin-shell.faculty-shell .ff-btn,
+.admin-shell.faculty-shell:not(.collapsed) .ff-btn,
+.admin-shell.faculty-shell.mobile-open .ff-btn {
+  width: 32px; height: 32px; aspect-ratio: auto; border-radius: 8px;
+  border: 1px solid rgba(196, 181, 253, .18); background: rgba(24, 12, 62, .7);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #e4dcff;
+}
+.admin-shell.faculty-shell .ff-btn .material-symbols-outlined { font-size: 17px; }
+.admin-shell.faculty-shell .ff-btn:hover:not(:disabled) { background: rgba(91, 33, 182, .55); transform: none; }
+.admin-shell.faculty-shell.collapsed .ff-btn { background: rgba(255, 255, 255, .05); }
+
+@media (max-width: 1100px) { .faculty-next-class { width: 38px; } }
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell.faculty-shell .nav-text, .admin-shell.faculty-shell .sidebar { transition: none; }
+}
+
+/* ===== Faculty footer (final): compact motto + settings/sign-out, no campus artwork ===== */
+.admin-shell.faculty-shell .faculty-footer,
+.admin-shell.faculty-shell:not(.collapsed) .faculty-footer,
+.admin-shell.faculty-shell.mobile-open .faculty-footer {
+  position: relative !important; display: flex; flex-direction: column; justify-content: flex-start; gap: 10px;
+  aspect-ratio: auto !important; min-height: 0 !important; margin: 0 !important; padding: 12px 14px 14px !important;
+  border-radius: 0 !important; background: transparent !important; border-top: 1px solid rgba(196, 181, 253, .14); overflow: visible;
+}
+.admin-shell.faculty-shell:not(.collapsed) .ff-copy,
+.admin-shell.faculty-shell.mobile-open .ff-copy {
+  display: flex !important; position: static !important; width: auto !important; height: auto !important; margin: 0 !important; padding: 0 !important;
+  opacity: 1 !important; visibility: visible !important; transform: none !important; animation: none !important;
+}
+.admin-shell.faculty-shell:not(.collapsed) .ff-actions,
+.admin-shell.faculty-shell.mobile-open .ff-actions { position: static !important; width: auto !important; flex-direction: row; gap: 8px; }
+.admin-shell.faculty-shell:not(.collapsed) .ff-btn,
+.admin-shell.faculty-shell.mobile-open .ff-btn { width: 36px !important; height: 36px !important; aspect-ratio: auto !important; }
+.admin-shell.faculty-shell.collapsed .faculty-footer { align-items: center; padding: 10px 0 14px !important; border-top: 0; }
+.admin-shell.faculty-shell.collapsed .ff-copy { display: none !important; }
+.admin-shell.faculty-shell.collapsed .ff-actions { flex-direction: column; }

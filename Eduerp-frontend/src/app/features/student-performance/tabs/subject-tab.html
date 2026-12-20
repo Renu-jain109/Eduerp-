@@ -1,0 +1,111 @@
+<section class="card" aria-label="Subject filters">
+  <form class="filter-bar" (ngSubmit)="load(1)">
+    <label class="field">Program
+      <select name="course" [(ngModel)]="courseId" (ngModelChange)="onCourseChange()">
+        <option value="">Select program</option>
+        @for (c of lookups.courses(); track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }
+      </select>
+    </label>
+    <label class="field">Semester
+      <select name="semester" [(ngModel)]="semesterId" (ngModelChange)="onSemesterChange()" [disabled]="courseId === ''">
+        <option value="">Select semester</option>
+        @for (s of lookups.semesters(); track s.id) { <option [ngValue]="s.id">{{ s.name }}</option> }
+      </select>
+    </label>
+    <label class="field">Section
+      <select name="section" [(ngModel)]="sectionId" [disabled]="courseId === ''">
+        <option value="">All sections</option>
+        @for (s of lookups.sections(); track s.id) { <option [ngValue]="s.id">{{ s.name }}</option> }
+      </select>
+    </label>
+    <label class="field">Subject
+      <select name="subject" [(ngModel)]="courseSubjectId" [disabled]="subjects().length === 0">
+        <option value="">Select subject</option>
+        @for (s of subjects(); track s.id) { <option [ngValue]="s.id">{{ s.code }} - {{ s.name }}</option> }
+      </select>
+    </label>
+    <label class="field">Academic year
+      <select name="year" [(ngModel)]="academicYearId">
+        <option value="">All years</option>
+        @for (y of lookups.years(); track y.id) { <option [ngValue]="y.id">{{ y.name }}</option> }
+      </select>
+    </label>
+    <button type="submit" class="primary" [disabled]="courseSubjectId === ''">View Performance</button>
+  </form>
+</section>
+
+@if (error()) { <div class="banner error" role="alert">{{ error() }}</div> }
+@if (notice()) { <div class="banner ok" role="status">{{ notice() }}</div> }
+
+@if (loading()) {
+  <section class="card"><div class="state" role="status">Loading subject performance...</div></section>
+} @else if (!result()) {
+  <section class="card"><div class="state"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span><strong>Choose a subject</strong>Pick a program, semester and subject to see published results.</div></section>
+} @else if (result(); as r) {
+  <section class="card">
+    <h2>Subject information</h2>
+    <div class="stats">
+      <div class="stat"><span>Subject</span><strong style="font-size: 15px">{{ r.subject.code }} - {{ r.subject.name }}</strong></div>
+      <div class="stat"><span>Course / semester</span><strong style="font-size: 15px">{{ r.subject.program }} / {{ r.subject.semester }}</strong></div>
+      <div class="stat"><span>Faculty</span><strong style="font-size: 15px">{{ r.subject.faculty.length ? r.subject.faculty.join(', ') : 'Not assigned' }}</strong></div>
+      <div class="stat"><span>Max marks</span><strong>{{ r.subject.maxMarks ?? '-' }}</strong></div>
+      <div class="stat"><span>Students</span><strong>{{ r.analysis.students }}</strong></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Subject analysis</h2>
+    @if (r.analysis.students === 0) {
+      <p class="muted">No published results for this subject with the selected filters.</p>
+    } @else {
+      <div class="stats">
+        <div class="stat"><span>Average %</span><strong>{{ r.analysis.averagePercentage === null ? '-' : (r.analysis.averagePercentage | number: '1.0-2') }}</strong></div>
+        <div class="stat"><span>Pass %</span><strong>{{ r.analysis.passPercentage === null ? '-' : (r.analysis.passPercentage | number: '1.0-2') + '%' }}</strong></div>
+        <div class="stat"><span>Highest marks</span><strong>{{ r.analysis.highest ?? '-' }}</strong></div>
+        <div class="stat"><span>Lowest marks</span><strong>{{ r.analysis.lowest ?? '-' }}</strong></div>
+        <div class="stat"><span>Need attention</span><strong>{{ r.analysis.attention }}</strong></div>
+        <div class="stat"><span>Incomplete</span><strong>{{ r.analysis.incomplete }}</strong></div>
+      </div>
+      @if (r.analysis.gradeDistribution.length) {
+        <h3 style="margin-top: 14px">Grade distribution</h3>
+        <div class="bars" role="img" aria-label="Grade distribution">
+          @for (g of r.analysis.gradeDistribution; track g.grade) {
+            <div class="bar"><span>{{ g.count }}</span><i class="alt" [style.height.%]="(g.count / maxCount(r)) * 100"></i></div>
+          }
+        </div>
+        <div class="bar-labels">@for (g of r.analysis.gradeDistribution; track g.grade) { <span>{{ g.grade }}</span> }</div>
+      }
+      <p class="muted">Students needing attention have a fail, absent or supplementary result. Missing marks are not counted as zero.</p>
+    }
+  </section>
+
+  <section class="card">
+    <div class="actions" style="justify-content: space-between">
+      <h2 style="margin: 0">Subject performance</h2>
+      <button type="button" class="secondary" (click)="exportCsv()" [disabled]="exporting() || r.analysis.students === 0">{{ exporting() ? 'Exporting...' : 'Export CSV' }}</button>
+    </div>
+    <div class="table-scroll" style="margin-top: 12px">
+      <table>
+        <thead><tr><th scope="col">Student ID</th><th scope="col">Student Name</th><th scope="col" class="num">Internal</th><th scope="col" class="num">Exam</th><th scope="col" class="num">Total</th><th scope="col">Grade</th><th scope="col">Result</th></tr></thead>
+        <tbody>
+          @for (s of r.data; track s.id) {
+            <tr>
+              <td>{{ s.studentCode }}</td><td><strong>{{ s.name }}</strong></td>
+              <td class="num">{{ s.internalMarks ?? 'N/A' }}</td><td class="num">{{ s.examMarks ?? 'N/A' }}</td>
+              <td class="num">{{ s.totalMarks === null ? '-' : s.totalMarks + (s.maxMarks ? ' / ' + s.maxMarks : '') }}</td>
+              <td>{{ s.grade || '-' }}</td>
+              <td><span class="chip" [attr.data-v]="s.resultStatus">{{ s.resultStatus }}</span></td>
+            </tr>
+          } @empty { <tr><td colspan="7">No students to show.</td></tr> }
+        </tbody>
+      </table>
+    </div>
+    <div class="pager">
+      <span>Page {{ r.pagination.page }} of {{ r.pagination.totalPages || 1 }} · {{ r.pagination.total }} students</span>
+      <span class="actions">
+        <button type="button" class="secondary" (click)="go(-1)" [disabled]="r.pagination.page <= 1">Previous</button>
+        <button type="button" class="secondary" (click)="go(1)" [disabled]="r.pagination.page >= r.pagination.totalPages">Next</button>
+      </span>
+    </div>
+  </section>
+}

@@ -1,1 +1,37 @@
-<p>student-performance works!</p>
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  Admin Portal <span>/</span> Academic Operations <span>/</span> <strong aria-current="page">Student Performance</strong>
+</nav>
+
+<header class="hero-card">
+  <div class="hero-icon-box" aria-hidden="true"><span class="material-symbols-outlined">bar_chart</span></div>
+  <div class="hero-left">
+    <p class="hero-eyebrow">ACADEMIC OPERATIONS</p>
+    <h1>Student Performance</h1>
+    <p class="hero-desc">Track, analyse and improve individual and overall student academic performance across subjects and terms.</p>
+  </div>
+</header>
+
+<div class="tab-bar" role="tablist" aria-label="Student performance sections" (keydown)="onTabKey($event)">
+  @for (tab of tabs; track tab.id) {
+    <button type="button" role="tab" class="tab-btn" [id]="'perf-tab-' + tab.id"
+      [class.active]="activeTab() === tab.id" [attr.aria-selected]="activeTab() === tab.id"
+      [attr.aria-controls]="'perf-panel-' + tab.id" [attr.tabindex]="activeTab() === tab.id ? 0 : -1" (click)="select(tab.id)">
+      <span class="material-symbols-outlined" aria-hidden="true">{{ tab.icon }}</span> {{ tab.label }}
+    </button>
+  }
+</div>
+
+@for (tab of tabs; track tab.id) {
+  @if (visited().has(tab.id)) {
+    <section role="tabpanel" [id]="'perf-panel-' + tab.id" [attr.aria-labelledby]="'perf-tab-' + tab.id" [hidden]="activeTab() !== tab.id" class="panel">
+      @switch (tab.id) {
+        @case ('overview') { <app-overview-tab (openStudent)="openStudent($event)" /> }
+        @case ('analysis') { <app-analysis-tab [student]="focus()" (openStudent)="openStudent($event)" /> }
+        @case ('subject') { <app-subject-tab /> }
+        @case ('comparison') { <app-comparison-tab [student]="focus()" /> }
+        @case ('reports') { <app-reports-tab [student]="focus()" /> }
+        @case ('interventions') { <app-interventions-tab [student]="focus()" /> }
+      }
+    </section>
+  }
+}

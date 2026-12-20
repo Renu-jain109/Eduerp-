@@ -1,1 +1,175 @@
-<p>assignments works!</p>
+<app-success-toast></app-success-toast>
+<nav class="breadcrumb" aria-label="Breadcrumb"><span>Admin Portal</span><span aria-hidden="true">/</span><span>Academic Operations</span><span aria-hidden="true">/</span><span class="current" aria-current="page">Assignments</span></nav>
+
+<header class="as-hero">
+  <div class="as-hero-main">
+    <span class="as-hero-icon material-symbols-outlined" aria-hidden="true">assignment</span>
+    <div class="as-hero-text">
+      <span class="as-eyebrow">ACADEMIC OPERATIONS</span>
+      <h1>Assignment Overview</h1>
+      <p>Monitor assignments, submissions and deadlines across courses and semesters.</p>
+    </div>
+  </div>
+</header>
+
+@if (error()) {
+<div class="as-alert" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span class="msg">{{ error() }}</span>
+  <button type="button" (click)="error.set(''); reloadAll()">Retry</button></div>
+}
+
+<section class="stats" aria-label="Assignment summary" [attr.aria-busy]="!summary()">
+  <article><span class="ico material-symbols-outlined" aria-hidden="true">assignment</span><div><span>Total Assignments</span><strong>{{ summary() ? num(summary()!.total) : '-' }}</strong></div></article>
+  <article><span class="ico material-symbols-outlined" aria-hidden="true">assignment_turned_in</span><div><span>Active Assignments</span><strong>{{ summary() ? num(summary()!.active) : '-' }}</strong></div></article>
+  <article><span class="ico ok material-symbols-outlined" aria-hidden="true">find_in_page</span><div><span>Pending Review</span><strong>{{ summary() ? num(summary()!.pending_review) : '-' }}</strong></div></article>
+  <article><span class="ico material-symbols-outlined" aria-hidden="true">analytics</span><div><span>Submission Rate</span><strong aria-label="Unavailable until class assignments are verified">—</strong><small>Requires verified class assignments</small></div></article>
+</section>
+
+<section class="panel" [attr.aria-busy]="loading() || tabLoading()">
+  <div class="tabs" role="tablist" aria-label="Assignment sections">
+    @for (t of tabs; track t.id) {
+    <button type="button" role="tab" [class.selected]="tab() === t.id" [attr.aria-selected]="tab() === t.id" (click)="setTab(t.id)">
+      <span class="material-symbols-outlined" aria-hidden="true">{{ t.icon }}</span><span class="tab-label">{{ t.label }}</span></button>
+    }
+  </div>
+
+  <!-- ===== Directory ===== -->
+  @if (tab() === 'directory') {
+  <div class="section-head">
+    <div class="title"><h2>Assignment Directory</h2><p>View and filter assignments across subjects and programs.</p></div>
+    <button type="button" class="ghost" (click)="exportCsv()"><span class="material-symbols-outlined" aria-hidden="true">download</span>Export</button>
+  </div>
+  <form class="filters" (submit)="$event.preventDefault(); applyFilters()" aria-label="Filter assignments">
+    <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search assignments</span>
+      <input type="search" placeholder="Search by assignment title or keyword..." [value]="draft().search" (input)="setDraft('search', $any($event.target).value)"></label>
+    <label class="fld"><span>Department</span>
+      <select (change)="setDraft('department_id', $any($event.target).value)"><option value="" [selected]="!draft().department_id">All Departments</option>@for (d of options()?.departments ?? []; track d.id) {<option [value]="d.id" [selected]="'' + d.id === draft().department_id">{{ d.name }}</option>}</select></label>
+    <label class="fld"><span>Faculty</span>
+      <select (change)="setDraft('faculty_id', $any($event.target).value)"><option value="" [selected]="!draft().faculty_id">All Faculty</option>@for (f of options()?.faculty ?? []; track f.id) {<option [value]="f.id" [selected]="'' + f.id === draft().faculty_id">{{ f.name }}</option>}</select></label>
+    <label class="fld"><span>Academic Year</span>
+      <select (change)="setDraft('academic_year_id', $any($event.target).value)"><option value="" [selected]="!draft().academic_year_id">All Academic Years</option>@for (y of options()?.academic_years ?? []; track y.id) {<option [value]="y.id" [selected]="'' + y.id === draft().academic_year_id">{{ y.name }}</option>}</select></label>
+    <label class="fld"><span>Subject</span>
+      <select (change)="setDraft('subject_id', $any($event.target).value)"><option value="" [selected]="!draft().subject_id">All Subjects</option>@for (s of options()?.subjects ?? []; track s.id) {<option [value]="s.id" [selected]="'' + s.id === draft().subject_id">{{ s.name }}</option>}</select></label>
+    <label class="fld"><span>Program</span>
+      <select (change)="setDraft('course_id', $any($event.target).value)"><option value="" [selected]="!draft().course_id">All Programs</option>@for (p of options()?.programs ?? []; track p.id) {<option [value]="p.id" [selected]="'' + p.id === draft().course_id">{{ p.name }}</option>}</select></label>
+    <label class="fld"><span>Semester</span>
+      <select (change)="setDraft('semester_number', $any($event.target).value)"><option value="" [selected]="!draft().semester_number">All Semesters</option>@for (n of filterSemesters(); track n) {<option [value]="n" [selected]="'' + n === draft().semester_number">Semester {{ n }}</option>}</select></label>
+    <label class="fld"><span>Status</span>
+      <select (change)="setDraft('status', $any($event.target).value)"><option value="" [selected]="!draft().status">All Statuses</option>@for (s of statusOptions; track s) {<option [value]="s" [selected]="s === draft().status">{{ statusLabel(s) }}</option>}</select></label>
+    <button type="submit" class="primary">Search</button>
+    <button type="button" class="reset" (click)="resetFilters()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>Clear Filters</button>
+  </form>
+  @if (loading() && !rows().length) {
+  <p class="empty">Loading assignments...</p>
+  } @else if (!rows().length) {
+  <div class="empty"><span class="material-symbols-outlined big" aria-hidden="true">assignment</span><p>No assignments match your filters.</p></div>
+  } @else {
+  <div class="table-wrap"><table>
+    <thead><tr><th>Assignment Title</th><th>Subject</th><th>Program &amp; Semester</th><th>Due Date</th><th>Submission Status</th><th>Review Status</th><th class="c-act">Actions</th></tr></thead>
+    <tbody>
+      @for (a of rows(); track a.id) {
+      <tr>
+        <td><span class="title-cell"><span class="doc material-symbols-outlined" aria-hidden="true">description</span>
+          <span><button type="button" class="title-btn" (click)="openView(a)">{{ a.title }}</button><small>{{ a.code }}</small></span></span></td>
+        <td><span class="two"><strong>{{ a.subject_name }}</strong><small>{{ a.subject_code }}</small></span></td>
+        <td><span class="two"><strong>{{ a.course_name || 'All programs' }}</strong><small>{{ a.semester_number ? 'Semester ' + a.semester_number : 'All semesters' }}</small></span></td>
+        <td class="nowrap"><span class="due"><span class="material-symbols-outlined" aria-hidden="true">calendar_today</span>{{ fmtDate(a.due_at) }}</span></td>
+        <td><span class="status st-{{ a.effective_status }}"><i></i>{{ statusLabel(a.effective_status) }}</span></td>
+        <td>
+          @if (a.review_status === 'none') {<span class="review rv-none">-</span>}
+          @else if (a.review_status === 'pending') {<span class="review rv-pending">Pending Review</span>}
+          @else {<span class="review rv-done"><span class="material-symbols-outlined" aria-hidden="true">check</span>Reviewed</span>}
+        </td>
+        <td class="c-act"><span class="acts">
+          <button type="button" class="icon" (click)="openView(a)" aria-label="View" title="View"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+        </span></td>
+      </tr>
+      }
+    </tbody>
+  </table></div>
+  <div class="pager">
+    <span class="range">Showing {{ (pagination().page - 1) * pagination().limit + 1 }} - {{ (pagination().page - 1) * pagination().limit + rows().length }} of {{ num(pagination().total) }} assignments</span>
+    <nav class="pages" aria-label="Pagination">
+      <button type="button" (click)="goPage(pagination().page - 1, pagination().totalPages)" [disabled]="pagination().page === 1">Previous</button>
+      @for (p of pages(); track $index) {<button type="button" [class.selected]="p === pagination().page" [disabled]="p === '...'" (click)="goPage(p, pagination().totalPages)">{{ p }}</button>}
+      <button type="button" (click)="goPage(pagination().page + 1, pagination().totalPages)" [disabled]="pagination().page === pagination().totalPages">Next</button>
+    </nav>
+  </div>
+  }
+  }
+
+  <!-- ===== Reports ===== -->
+  @if (tab() === 'reports') {
+  <div class="section-head"><div class="title"><h2>Reports</h2><p>Submission progress, scores and upcoming deadlines.</p></div></div>
+  @if (!reports()) {<p class="empty">Loading reports...</p>}
+  @else {
+  <div class="mini-stats">
+    <div><span>Submissions</span><strong>{{ num(reports()!.submissions) }}</strong></div>
+    <div><span>Reviewed</span><strong>{{ num(reports()!.reviewed) }}</strong></div>
+    <div><span>Late submissions</span><strong>{{ num(reports()!.late) }}</strong></div>
+    <div><span>Average score</span><strong>{{ reports()!.avg_score }}%</strong></div>
+  </div>
+  <div class="an-grid">
+    <section class="an-card"><h3>Assignments by status</h3>
+      @if (!reports()!.by_status.length) {<p class="muted">No assignments yet.</p>}
+      @else {<ul class="hbars">@for (s of reports()!.by_status; track s.status) {<li><span class="lbl"><span class="status st-{{ s.status }}"><i></i>{{ statusLabel(s.status) }}</span></span><span class="track"><i [style.width]="barWidth(s.total)"></i></span><b>{{ s.total }}</b></li>}</ul>}</section>
+    <section class="an-card"><h3>Due in the next 14 days</h3>
+      @if (!reports()!.upcoming.length) {<p class="muted">No deadlines coming up.</p>}
+      @else {<ul class="plain">@for (u of reports()!.upcoming; track u.id) {<li><span class="two"><strong>{{ u.title }}</strong><small>{{ u.subject_name }}</small></span><span class="nums">{{ fmtDate(u.due_at) }}</span></li>}</ul>}</section>
+    <section class="an-card wide"><h3>By subject</h3>
+      @if (!reports()!.by_subject.length) {<p class="muted">No data yet.</p>}
+      @else {<div class="table-wrap"><table><thead><tr><th>Subject</th><th class="c-mid">Assignments</th><th class="c-mid">Submissions</th><th class="c-mid">Reviewed</th><th class="c-mid">Avg score</th></tr></thead>
+        <tbody>@for (s of reports()!.by_subject; track s.id) {<tr><td>{{ s.subject_name }}</td><td class="c-mid">{{ s.assignments }}</td><td class="c-mid">{{ s.submissions }}</td><td class="c-mid">{{ s.reviewed }}</td><td class="c-mid">{{ s.reviewed ? s.avg_score + '%' : '-' }}</td></tr>}</tbody></table></div>}</section>
+  </div>
+  }
+  }
+
+  <!-- ===== Audit log ===== -->
+  @if (tab() === 'audit') {
+  <div class="section-head"><div class="title"><h2>Audit Log</h2><p>Every change made to assignments and submissions.</p></div></div>
+  <form class="filters review-filters" (submit)="$event.preventDefault(); searchAudit()">
+    <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search the audit log</span>
+      <input type="search" placeholder="Search by assignment, person or detail..." [value]="auditSearch()" (input)="auditSearch.set($any($event.target).value)"></label>
+    <label class="fld"><span>Action</span>
+      <select (change)="setAuditAction($any($event.target).value)"><option value="" [selected]="!auditAction()">All actions</option>@for (a of auditActions; track a) {<option [value]="a" [selected]="a === auditAction()">{{ actionLabel(a) }}</option>}</select></label>
+    <button type="submit" class="primary">Search</button>
+  </form>
+  @if (tabLoading() && !events().length) {<p class="empty">Loading the audit log...</p>}
+  @else if (!events().length) {<div class="empty"><span class="material-symbols-outlined big" aria-hidden="true">history</span><p>No activity recorded yet.</p></div>}
+  @else {
+  <div class="table-wrap"><table>
+    <thead><tr><th>When</th><th>Assignment</th><th>Action</th><th>Detail</th><th>By</th></tr></thead>
+    <tbody>@for (e of events(); track e.id) {<tr><td class="nowrap">{{ fmtDateTime(e.created_at) }}</td>
+      <td><span class="two"><strong>{{ e.assignment_title }}</strong><small>{{ e.assignment_code }}</small></span></td>
+      <td><span class="tag">{{ actionLabel(e.action) }}</span></td><td>{{ e.detail || '-' }}</td><td>{{ e.actor_name || 'System' }}</td></tr>}</tbody></table></div>
+  <div class="pager"><span class="range">Page {{ auditPage().page }} of {{ auditPage().totalPages }} · {{ num(auditPage().total) }} events</span>
+    <nav class="pages"><button type="button" (click)="goPage(auditPage().page - 1, auditPage().totalPages)" [disabled]="auditPage().page === 1">Previous</button>
+    <button type="button" (click)="goPage(auditPage().page + 1, auditPage().totalPages)" [disabled]="auditPage().page === auditPage().totalPages">Next</button></nav></div>
+  }
+  }
+</section>
+
+<!-- View -->
+<dialog #viewDialog class="dlg" aria-labelledby="as-view-title">
+  @if (selected(); as a) {
+  <header><h2 id="as-view-title">{{ a.title }}</h2><button type="button" class="icon" (click)="closeView()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
+  <div class="dlg-body view">
+    <dl>
+      <div><dt>Code</dt><dd>{{ a.code }}</dd></div>
+      <div><dt>Status</dt><dd><span class="status st-{{ a.effective_status }}"><i></i>{{ statusLabel(a.effective_status) }}</span></dd></div>
+      <div><dt>Subject</dt><dd>{{ a.subject_name }} ({{ a.subject_code }})</dd></div>
+      <div><dt>Program</dt><dd>{{ programLine(a) }}</dd></div>
+      <div><dt>Due</dt><dd>{{ fmtDateTime(a.due_at) }}</dd></div>
+      <div><dt>Publish</dt><dd>{{ a.publish_at ? fmtDateTime(a.publish_at) : (a.status === 'draft' ? 'Not published' : 'Immediately') }}</dd></div>
+      <div><dt>Maximum marks</dt><dd>{{ a.max_marks }}</dd></div>
+      <div><dt>Assigned by</dt><dd>{{ a.faculty_name || 'Not specified' }}</dd></div>
+      <div><dt>Academic year</dt><dd>{{ a.academic_year_name || 'Not specific' }}</dd></div>
+      <div><dt>Submissions</dt><dd>{{ a.submissions }}@if (a.expected) { of {{ a.expected }} students}</dd></div>
+      <div><dt>Pending review</dt><dd>{{ a.pending_reviews }}</dd></div>
+    </dl>
+    @if (a.description) {<p class="desc">{{ a.description }}</p>}
+  </div>
+  <footer>
+    <button type="button" class="ghost" (click)="closeView()">Close</button>
+  </footer>
+  }
+</dialog>

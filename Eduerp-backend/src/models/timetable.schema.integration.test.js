@@ -24,7 +24,7 @@ test('real schema supports timetable publication and linked attendance', { skip:
     'courses', 'academic_years', 'faculty', 'semesters', 'sections', 'batches', 'students', 'subjects',
     'course_subjects', 'subject_allocations', 'attendance_sessions', 'attendance_records', 'timetable_entries',
     'activity_log', 'curriculum_versions', 'curriculum_elective_groups', 'curriculum_version_subjects',
-    'student_enrollment_periods', 'student_elective_selections', 'parent_student_relationships'];
+    'student_enrollment_periods', 'student_elective_selections'];
   await control.query('SET FOREIGN_KEY_CHECKS=0');
   try {
     for (const table of tables) {

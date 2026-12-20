@@ -2,7 +2,7 @@ const { param, query } = require('express-validator');
 
 const listUserAccountValidator = [
   query('search').optional().isString(),
-  query('role').optional().isIn(['admin', 'student', 'faculty', 'parent']),
+  query('role').optional().isIn(['admin', 'student', 'faculty']),
   query('account_status').optional().isIn(['pending_activation', 'active', 'suspended', 'no_account', 'identity_inactive']),
   query('page').optional().isInt({ min: 1 }).toInt(),
   query('limit').optional().isInt({ min: 1, max: 100 }).toInt(),

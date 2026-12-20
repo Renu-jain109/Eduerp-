@@ -1,0 +1,212 @@
+<div class="ia-page">
+
+  <section class="ia-hero" aria-label="Internal Assessments">
+    @if (bannerOk()) {
+      <img class="ia-hero-img" src="images/faculty-images/internal-assessment-hero-banner.png" alt="" aria-hidden="true" (error)="bannerOk.set(false)" />
+    }
+    <div class="ia-hero-body">
+      <span class="ia-eyebrow"><span class="material-symbols-outlined" aria-hidden="true">rule</span>MY ACADEMICS</span>
+      <h1>Internal Assessments</h1>
+      <p>Create internal assessments, schedule them, and enter student marks for continuous evaluation.</p>
+      <div class="ia-hero-actions">
+        <button type="button" class="ia-btn light" (click)="openCreate()" [disabled]="!classes().length"><span class="material-symbols-outlined" aria-hidden="true">add</span>Create Assessment</button>
+        <button type="button" class="ia-btn ghost-light" (click)="enterMarksShortcut()" [disabled]="!components().length"><span class="material-symbols-outlined" aria-hidden="true">edit</span>Enter Marks</button>
+      </div>
+    </div>
+  </section>
+
+  @if (error()) { <div class="ia-alert" role="alert"><span>{{ error() }}</span><button type="button" (click)="load()">Retry</button></div> }
+  @if (notice()) { <div class="ia-notice" role="status"><span>{{ notice() }}</span><button type="button" (click)="dismiss()" aria-label="Dismiss">&times;</button></div> }
+
+  @if (loading() && !components().length && !classes().length) {
+    <div class="ia-skeleton" aria-label="Loading internal assessments"><i></i><i></i><i></i><i></i></div>
+  } @else if (!classes().length && !error()) {
+    <section class="ia-card ia-empty-page">
+      <span class="material-symbols-outlined big" aria-hidden="true">event_busy</span>
+      <h2>No teaching allocations yet</h2>
+      <p>You can create assessments only for subjects the administration has allocated to you.</p>
+    </section>
+  } @else if (classes().length) {
+
+  <section class="ia-kpis" aria-label="Summary" [attr.aria-busy]="loading()">
+    <article class="ia-kpi"><span class="ia-kpi-ico"><span class="material-symbols-outlined" aria-hidden="true">event_note</span></span>
+      <div><span>Scheduled</span><strong>{{ summary().scheduled }}</strong></div></article>
+    <article class="ia-kpi info"><span class="ia-kpi-ico"><span class="material-symbols-outlined" aria-hidden="true">autorenew</span></span>
+      <div><span>In Progress</span><strong>{{ summary().in_progress }}</strong></div></article>
+    <article class="ia-kpi warn"><span class="ia-kpi-ico"><span class="material-symbols-outlined" aria-hidden="true">error</span></span>
+      <div><span>Marks Pending</span><strong>{{ summary().marks_pending }}</strong>@if (!dated()) { <small>needs assessment dates</small> }</div></article>
+    <article class="ia-kpi ok"><span class="ia-kpi-ico"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span></span>
+      <div><span>Submitted</span><strong>{{ summary().submitted }}</strong></div></article>
+  </section>
+
+  <section class="ia-card ia-filters" aria-label="Filters">
+    <label><span>Academic Year</span>
+      <select (change)="onYear($any($event.target).value)" aria-label="Academic year">
+        @for (y of years(); track y.id) { <option [value]="y.id" [selected]="y.id === yearId()">{{ y.name }}</option> }
+      </select></label>
+    <label class="wide"><span>Subject / Class</span>
+      <select (change)="onClass($any($event.target).value)" aria-label="Subject and class">
+        <option value="" [selected]="!allocationId()">All my classes</option>
+        @for (c of classes(); track c.allocation_id) { <option [value]="c.allocation_id" [selected]="c.allocation_id === allocationId()">{{ classLabel(c) }}</option> }
+      </select></label>
+    @if (selectedClass(); as c) {
+      <div class="ia-chips"><span class="chip"><span class="material-symbols-outlined" aria-hidden="true">school</span>{{ c.course_name }} &middot; {{ c.semester_name }}</span>
+        <span class="chip"><span class="material-symbols-outlined" aria-hidden="true">groups</span>{{ c.batch_name ? c.section_name + ' \u00b7 ' + c.batch_name : 'Section ' + c.section_name }}</span></div>
+    }
+    <label><span>Month</span><input type="month" [value]="month()" (change)="onMonth($any($event.target).value)" aria-label="Month" [disabled]="!dated()" /></label>
+  </section>
+
+  <section class="ia-card" aria-label="Assessment schedule">
+    <header class="ia-card-head"><h2><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Assessment Schedule</h2>
+      @if (dated()) {
+        <div class="ia-monthnav" role="group" aria-label="Change month">
+          <button type="button" class="icon" (click)="moveMonth(-1)" aria-label="Previous month"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+          <span aria-live="polite">{{ monthLabel() }}</span>
+          <button type="button" class="icon" (click)="moveMonth(1)" aria-label="Next month"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+        </div>
+      }
+    </header>
+    @if (!dated()) {
+      <p class="ia-hint">Assessment dates are not available yet. They need a small database update (migration 144) that has not been applied. You can still create assessments and enter marks.</p>
+    } @else if (loading() && !schedule().length) {
+      <div class="ia-strip skeleton"><i></i><i></i><i></i><i></i></div>
+    } @else if (!schedule().length) {
+      <p class="ia-hint">No assessments are scheduled in {{ monthLabel() }}.</p>
+    } @else {
+      <div class="ia-strip">
+        @for (c of schedule(); track c.id) {
+          <button type="button" class="day st-{{ c.status }}" [class.on]="selectedId() === c.id" (click)="select(c)" [attr.aria-label]="c.name + ', ' + fmtDate(c.scheduled_date) + ', ' + stateLabel[c.status]">
+            <b>{{ fmtShort(c.scheduled_date!) }}</b>
+            <span><span class="material-symbols-outlined" aria-hidden="true">{{ icon(c.component_type) }}</span>{{ c.name }}</span>
+            <em class="st-{{ c.status }}">{{ stateLabel[c.status] }}</em>
+          </button>
+        }
+      </div>
+    }
+  </section>
+
+  <div class="ia-split">
+    <section class="ia-card" aria-label="Internal assessments list">
+      <header class="ia-card-head"><h2><span class="material-symbols-outlined" aria-hidden="true">checklist</span>Internal Assessments</h2></header>
+      @if (!components().length && !loading()) {
+        <div class="ia-empty"><span class="material-symbols-outlined big" aria-hidden="true">assignment_add</span><p>No assessments yet.</p>
+          <small>Use Create Assessment to add a quiz, class test, practical or viva for one of your classes.</small>
+          <button type="button" class="ia-btn primary" (click)="openCreate()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Create Assessment</button></div>
+      } @else {
+        <div class="ia-table-wrap">
+          <table class="ia-table">
+            <thead><tr><th scope="col">#</th><th scope="col">Assessment</th><th scope="col">Date</th><th scope="col">Max Marks</th><th scope="col">Status</th><th scope="col" class="act">Actions</th></tr></thead>
+            <tbody>
+              @for (c of components(); track c.id; let i = $index) {
+                <tr [class.on]="selectedId() === c.id" (click)="select(c)">
+                  <td data-label="#">{{ i + 1 }}</td>
+                  <td data-label="Assessment"><span class="name"><span class="ico"><span class="material-symbols-outlined" aria-hidden="true">{{ icon(c.component_type) }}</span></span>
+                    <span><b>{{ c.name }}</b><small>{{ c.subject_code }} &middot; {{ c.class_label }}</small></span></span></td>
+                  <td data-label="Date" class="nowrap">{{ fmtDate(c.scheduled_date) }}</td>
+                  <td data-label="Max Marks">{{ c.max_marks }}</td>
+                  <td data-label="Status"><span class="pill st-{{ c.status }}">{{ stateLabel[c.status] }}</span></td>
+                  <td class="act" data-label="Actions" (click)="$event.stopPropagation()">
+                    <button type="button" class="icon" (click)="select(c)" aria-label="Open marks entry" title="Open marks entry"><span class="material-symbols-outlined" aria-hidden="true">edit_note</span></button>
+                    @if (c.can_edit_structure) { <button type="button" class="icon" (click)="openEdit(c)" aria-label="Edit assessment" title="Edit assessment"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button> }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <section class="ia-card ia-marks" aria-label="Enter marks" [attr.aria-busy]="rosterLoading()">
+      @if (selected(); as c) {
+        <header class="ia-card-head"><h2><span class="material-symbols-outlined" aria-hidden="true">edit_square</span>{{ c.name }} &ndash; Enter Marks</h2></header>
+        <div class="ia-chips">
+          <span class="chip">{{ c.subject_code }}</span><span class="chip">{{ c.class_label }}</span><span class="chip">{{ fmtDate(c.scheduled_date) }}</span>
+          <span class="chip"><span class="material-symbols-outlined" aria-hidden="true">emoji_events</span>Max Marks: {{ c.max_marks }}</span>
+          <span class="pill st-{{ c.status }}">{{ stateLabel[c.status] }}</span>
+        </div>
+        @if (readOnlyReason()) { <p class="ia-hint">{{ readOnlyReason() }}</p> }
+        @if (rejection()) { <p class="ia-alert-line" role="alert"><b>Returned for correction:</b> {{ rejection() }}</p> }
+        @if (rosterError()) {
+          <div class="ia-empty"><p>{{ rosterError() }}</p><button type="button" class="ia-btn primary" (click)="select(c)">Try again</button></div>
+        } @else if (rosterLoading()) {
+          <div class="ia-skeleton rows"><i></i><i></i><i></i><i></i></div>
+        } @else if (!rows().length) {
+          <div class="ia-empty"><span class="material-symbols-outlined big" aria-hidden="true">group_off</span><p>No enrolled students found for this class.</p></div>
+        } @else {
+          <div class="ia-table-wrap roster">
+            <table class="ia-table">
+              <thead><tr><th scope="col">#</th><th scope="col">Roll No.</th><th scope="col">Student Name</th><th scope="col">Marks (out of {{ c.max_marks }})</th><th scope="col">Status</th></tr></thead>
+              <tbody>
+                @for (r of rows(); track r.studentId; let i = $index) {
+                  <tr>
+                    <td data-label="#">{{ i + 1 }}</td><td data-label="Roll No.">{{ r.enrollmentNumber }}</td><td data-label="Student">{{ r.studentName }}</td>
+                    <td data-label="Marks"><input type="text" inputmode="decimal" class="mark" [class.bad]="invalid(r)" [value]="r.value" [disabled]="readOnly() || r.status !== 'present'"
+                      (input)="setValue(i, $any($event.target).value)" [attr.aria-label]="'Marks for ' + r.studentName" [attr.aria-invalid]="invalid(r)" maxlength="6" /></td>
+                    <td data-label="Status"><select class="state" [disabled]="readOnly()" (change)="setStatus(i, $any($event.target).value)" [attr.aria-label]="'Attendance status for ' + r.studentName">
+                      <option value="present" [selected]="r.status === 'present'">Present</option><option value="absent" [selected]="r.status === 'absent'">Absent</option><option value="exempted" [selected]="r.status === 'exempted'">Exempted</option></select></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="ia-count">{{ enteredCount() }} of {{ rows().length }} entered@if (dirty()) { &middot; <b>unsaved changes</b> }</p>
+          @if (marksMessage()) { <p class="ia-msg" role="status">{{ marksMessage() }}</p> }
+          @if (!readOnly()) {
+            <div class="ia-actions">
+              <button type="button" class="ia-btn" (click)="saveDraft()" [disabled]="marksBusy() !== ''"><span class="material-symbols-outlined" aria-hidden="true">save</span>{{ marksBusy() === 'save' ? 'Saving...' : 'Save Draft' }}</button>
+              <button type="button" class="ia-btn primary" (click)="askSubmit()" [disabled]="marksBusy() !== ''"><span class="material-symbols-outlined" aria-hidden="true">check</span>{{ marksBusy() === 'submit' ? 'Submitting...' : 'Submit Marks' }}</button>
+            </div>
+          }
+        }
+      } @else {
+        <div class="ia-empty"><span class="material-symbols-outlined big" aria-hidden="true">touch_app</span><p>Select an assessment</p><small>Choose one from the schedule or the list to enter marks.</small></div>
+      }
+    </section>
+  </div>
+
+  }
+</div>
+
+@if (dialogOpen()) {
+<div class="ia-overlay" (click)="closeDialog()"></div>
+<div class="ia-modal" role="dialog" aria-modal="true" aria-labelledby="ia-dlg-title" (keydown.escape)="closeDialog()">
+  <header><h2 id="ia-dlg-title">{{ editingId() ? 'Edit Assessment' : 'Create Assessment' }}</h2><button type="button" class="icon" (click)="closeDialog()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
+  <form [formGroup]="form" (ngSubmit)="saveAssessment()" novalidate>
+    <div class="body">
+      @if (formError()) { <div class="ia-alert" role="alert">{{ formError() }}</div> }
+      @if (formBlock()) { <p class="ia-hint">{{ formBlock() }}</p> }
+      <label class="f"><span>Subject / Class *</span>
+        <select formControlName="allocation_id" [class.bad]="form.controls.allocation_id.touched && form.controls.allocation_id.invalid">
+          <option [ngValue]="0">Choose a subject and class</option>
+          @for (c of classes(); track c.allocation_id) { <option [ngValue]="c.allocation_id">{{ classLabel(c) }}</option> }
+        </select></label>
+      <div class="two">
+        <label class="f"><span>Assessment name *</span><input type="text" formControlName="name" maxlength="100" [class.bad]="form.controls.name.touched && form.controls.name.invalid" /></label>
+        <label class="f"><span>Type *</span><select formControlName="component_type">@for (t of types; track t) { <option [value]="t">{{ typeLabel[t] }}</option> }</select></label>
+      </div>
+      <div class="two">
+        <label class="f"><span>Maximum marks *</span><input type="number" formControlName="max_marks" min="1" max="9999" [class.bad]="form.controls.max_marks.touched && form.controls.max_marks.invalid" /></label>
+        <label class="f"><span>Passing marks</span><input type="number" formControlName="passing_marks" min="0" /></label>
+      </div>
+      <div class="two">
+        <label class="f"><span>Weightage (%) *</span><input type="number" formControlName="weightage" min="1" max="100" [class.bad]="form.controls.weightage.touched && form.controls.weightage.invalid" />
+          @if (formAlloc()) { <small>{{ remainingWeight() }}% is still free for this class.</small> }</label>
+        @if (dated()) { <label class="f"><span>Date</span><input type="date" formControlName="scheduled_date" /><small>Must fall inside the academic year and not on a holiday.</small></label> }
+      </div>
+      @if (!dated()) { <p class="ia-hint">The date field appears after the database update (migration 144) is approved and applied.</p> }
+    </div>
+    <footer><button type="button" class="ia-btn" (click)="closeDialog()">Cancel</button><button type="submit" class="ia-btn primary" [disabled]="saving() || !!formBlock()">{{ saving() ? 'Saving...' : editingId() ? 'Save changes' : 'Create assessment' }}</button></footer>
+  </form>
+</div>
+}
+
+@if (confirmSubmit()) {
+<div class="ia-overlay" (click)="confirmSubmit.set(false)"></div>
+<div class="ia-modal small" role="alertdialog" aria-modal="true" aria-labelledby="ia-sub-title" (keydown.escape)="confirmSubmit.set(false)">
+  <header><h2 id="ia-sub-title">Submit these marks?</h2></header>
+  <div class="body"><p>After you submit, the marks cannot be edited. The administration reviews them, and may send them back for correction.</p>
+    @if (selected(); as c) { <p class="muted"><b>{{ c.name }}</b> &middot; {{ c.class_label }} &middot; {{ rows().length }} students</p> }</div>
+  <footer><button type="button" class="ia-btn" (click)="confirmSubmit.set(false)">Not yet</button><button type="button" class="ia-btn primary" (click)="submit()" [disabled]="marksBusy() !== ''">Submit marks</button></footer>
+</div>
+}

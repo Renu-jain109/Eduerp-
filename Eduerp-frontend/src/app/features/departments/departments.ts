@@ -15,7 +15,8 @@ type FacultyChoice = { id: number; full_name: string; faculty_code: string };
 type FacultyPage = { success: boolean; data: FacultyChoice[]; pagination: { page: number; totalPages: number } };
 type RelatedItem = { id: number; name?: string; full_name?: string; code?: string; faculty_code?: string; status?: string };
 type RelatedPage = { success: boolean; data: RelatedItem[]; pagination: { total: number; totalPages: number } };
-@Component({ selector: 'app-departments', imports: [ReactiveFormsModule, SuccessToastComponent], templateUrl: './departments.html', styleUrls: ['../academic-structure/academic-structure.css', '../academic-structure/academic-cards.css', './departments.css'] })
+import { CanDirective } from '../../shared/can.directive';
+@Component({ selector: 'app-departments', imports: [ReactiveFormsModule, SuccessToastComponent, CanDirective], templateUrl: './departments.html', styleUrls: ['../academic-structure/academic-structure.css', '../academic-structure/academic-cards.css', './departments.css'] })
 export class Departments implements OnInit {
   constructor() {
     openRecordLink(id => this.service.get(id), record => this.open(record, true), message => this.error.set(message));

@@ -45,7 +45,6 @@ export class DocumentDirectory {
   readonly history = signal<DocumentHistory | null>(null);
   readonly previousVersions = computed(() => this.history()?.versions.filter(version => version.id !== this.selected()?.id) ?? []);
   readonly rejection = signal('');
-  readonly parentAccess = signal(false);
   readonly facultyAccess = signal('');
   readonly uploadOwnerType = signal<DocumentOwner['type']>('student');
   readonly uploadOwnerId = signal('');
@@ -185,7 +184,6 @@ export class DocumentDirectory {
     this.rejection.set('');
     this.replacementFile.set(null);
     this.replacementFileError.set('');
-    this.parentAccess.set(Boolean(doc.share_with_parent));
     this.facultyAccess.set(doc.faculty_user_id ? String(doc.faculty_user_id) : '');
     this.history.set(null);
     this.error.set('');
@@ -259,7 +257,7 @@ export class DocumentDirectory {
 
   saveAccess(doc: SharedDocument): void {
     void this.run(async () => {
-      await firstValueFrom(this.api.access(doc.id, this.parentAccess(), Number(this.facultyAccess()) || null));
+      await firstValueFrom(this.api.access(doc.id, Number(this.facultyAccess()) || null));
       this.toast.success('Document access permissions updated.');
       this.close();
     });

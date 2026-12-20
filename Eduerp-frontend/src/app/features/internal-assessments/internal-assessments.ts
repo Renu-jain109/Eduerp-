@@ -1,4 +1,4 @@
-﻿import { DecimalPipe, TitleCasePipe } from '@angular/common';
+﻿import { DatePipe, DecimalPipe, TitleCasePipe } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule, NgForm } from '@angular/forms';
@@ -12,7 +12,7 @@ import { InternalAssessmentService } from '../../core/services/internal-assessme
 import { Allocation, SubjectAllocationService } from '../../core/services/subject-allocation.service';
 
 @Component({
-  imports: [DecimalPipe, TitleCasePipe, FormsModule, MatIconModule],
+  imports: [DatePipe, DecimalPipe, TitleCasePipe, FormsModule, MatIconModule],
   selector: 'app-internal-assessments',
   styleUrl: './internal-assessments.css',
   templateUrl: './internal-assessments.html',
@@ -69,6 +69,116 @@ export class InternalAssessments {
   submissionAction: 'submit' | 'reject' = 'submit';
   confirmation: 'publish' | 'lock' = 'publish';
   readonly types: ComponentType[] = ['quiz', 'class_test', 'assignment', 'practical', 'other'];
+  readonly activeTab = signal('directory');
+  readonly viewMode = signal<'list' | 'grid' | 'compact'>('list');
+  readonly Math = Math;
+
+  assessmentTypeIcon(type: string): string {
+    const map: Record<string, string> = {
+      quiz: 'quiz',
+      class_test: 'description',
+      assignment: 'assignment',
+      practical: 'science',
+      other: 'article',
+    };
+    return map[type] ?? 'article';
+  }
+
+  assessmentTypeLabel(type: string): string {
+    const map: Record<string, string> = {
+      quiz: 'Quiz',
+      class_test: 'Class Test',
+      assignment: 'Assignment',
+      practical: 'Practical',
+      other: 'Other',
+    };
+    return map[type] ?? type;
+  }
+
+  getPaginationRange(total: number): number[] {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+
+  readonly tabs = [
+    { id: 'directory', label: 'Assessment Directory', icon: 'event_note' },
+    { id: 'marks', label: 'Marks Entry', icon: 'edit' },
+    { id: 'evaluation', label: 'Evaluation', icon: 'check_circle' },
+    { id: 'weightage', label: 'Weightage & Settings', icon: 'tune' },
+    { id: 'reports', label: 'Reports', icon: 'description' },
+    { id: 'audit', label: 'Audit Log', icon: 'history' },
+  ];
+  readonly advanced = signal(false);
+  readonly statusFilter = signal('');
+  readonly subjectFilter = signal('');
+  readonly classFilter = signal('');
+  readonly checked = signal<Set<number>>(new Set());
+
+  allocationFor(config: AssessmentConfig): Allocation | undefined {
+    return this.allocations().find(row => row.id === config.subject_allocation_id);
+  }
+
+  classLabel(row?: Allocation): string {
+    return row ? `${row.course_name} - ${row.semester_name} / ${row.section_name}` : '';
+  }
+
+  get subjectOptions(): string[] {
+    return [...new Set(this.allocations().map(row => row.subject_name))].sort();
+  }
+
+  get classOptions(): string[] {
+    return [...new Set(this.allocations().map(row => this.classLabel(row)))].sort();
+  }
+
+  statusLabel(status: string): string {
+    return status === 'locked' ? 'Locked' : status === 'published' ? 'Published' : 'Draft';
+  }
+
+  get rows() {
+    const status = this.statusFilter();
+    const subject = this.subjectFilter();
+    const klass = this.classFilter();
+    return this.visibleConfigs.filter(config => {
+      const allocation = this.allocationFor(config);
+      return (!status || config.status === status)
+        && (!subject || allocation?.subject_name === subject)
+        && (!klass || this.classLabel(allocation) === klass);
+    });
+  }
+
+  count(status: string): number {
+    return (this.page()?.data ?? []).filter(config => config.status === status).length;
+  }
+
+  clearFilters() {
+    this.search = '';
+    this.statusFilter.set('');
+    this.subjectFilter.set('');
+    this.classFilter.set('');
+    if (this.year || this.allocation) {
+      this.year = null;
+      this.changeYear();
+    }
+  }
+
+  pageItems(current: number, total: number): (number | string)[] {
+    if (total <= 6) return this.getPaginationRange(total);
+    const items: (number | string)[] = [1, 2, 3];
+    items.push('…');
+    items.push(total);
+    if (current > 3 && current < total) items.splice(3, 0, current);
+    return items;
+  }
+
+  toggleChecked(id: number) {
+    const next = new Set(this.checked());
+    next.has(id) ? next.delete(id) : next.add(id);
+    this.checked.set(next);
+  }
+
+  toggleAll() {
+    const ids = this.rows.map(row => row.id);
+    this.checked.set(ids.length && ids.every(id => this.checked().has(id)) ? new Set() : new Set(ids));
+  }
 
   ngOnInit() {
     this.dashboard.getAcademicYears().pipe(takeUntilDestroyed(this.destroy)).subscribe({

@@ -1,0 +1,357 @@
+<div class="lp-page">
+
+  <section class="lp-hero" aria-label="Lesson Planning">
+    @if (bannerOk()) {
+      <img class="lp-hero-img" src="images/faculty-images/lesson-planning-hero-banner.png" alt="" aria-hidden="true" (error)="bannerOk.set(false)" />
+    }
+    <div class="lp-hero-body">
+      <span class="lp-eyebrow"><span class="material-symbols-outlined" aria-hidden="true">edit_calendar</span>TEACHING &amp; ASSESSMENT</span>
+      <h1>Lesson Planning</h1>
+      <p>Plan lessons, organize teaching activities and track classroom delivery.</p>
+      <div class="lp-hero-actions">
+        <button type="button" class="lp-btn light" (click)="openCreate()" [disabled]="!hasAllocations()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Create Lesson Plan</button>
+        <button type="button" class="lp-btn ghost-light" (click)="viewSyllabus()"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span>View Official Syllabus</button>
+      </div>
+    </div>
+  </section>
+
+  @if (error()) {
+    <div class="lp-alert" role="alert"><span>{{ error() }}</span><button type="button" (click)="boot()">Retry</button></div>
+  }
+  @if (notice()) {
+    <div class="lp-notice" role="status"><span>{{ notice() }}</span><button type="button" (click)="dismiss()" aria-label="Dismiss">&times;</button></div>
+  }
+  @if (warning()) { <div class="lp-warn" role="status">{{ warning() }}</div> }
+
+  @if (booting()) {
+    <div class="lp-skeleton" aria-label="Loading lesson planning"><i></i><i></i><i></i><i></i></div>
+  } @else if (!hasAllocations() && !error()) {
+    <section class="lp-card lp-empty-page">
+      <span class="material-symbols-outlined big" aria-hidden="true">event_busy</span>
+      <h2>No teaching allocations yet</h2>
+      <p>You can plan lessons only for subjects the administration has allocated to you. Once an allocation is made, it appears here.</p>
+    </section>
+  } @else if (hasAllocations()) {
+
+  <section class="lp-kpis" aria-label="Summary" [attr.aria-busy]="weekLoading()">
+    <article class="lp-kpi"><span class="lp-kpi-ico"><span class="material-symbols-outlined" aria-hidden="true">event_note</span></span>
+      <div><span>Planned Lessons This Week</span>@if (summary(); as s) { <strong>{{ s.planned_this_week }}</strong> } @else { <i class="sk"></i> }</div></article>
+    <article class="lp-kpi ok"><span class="lp-kpi-ico"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span></span>
+      <div><span>Delivered Lectures</span>@if (summary(); as s) { <strong>{{ s.delivered_this_week }}</strong><small>this week &middot; {{ s.delivered_total }} in total</small> } @else { <i class="sk"></i> }</div></article>
+    <article class="lp-kpi warn"><span class="lp-kpi-ico"><span class="material-symbols-outlined" aria-hidden="true">pending_actions</span></span>
+      <div><span>Pending Teaching Plans</span>@if (summary(); as s) { <strong>{{ s.pending_plans }}</strong><small>planned, date passed, not delivered</small> } @else { <i class="sk"></i> }</div></article>
+    <article class="lp-kpi"><span class="lp-kpi-ico"><span class="material-symbols-outlined" aria-hidden="true">schedule</span></span>
+      <div><span>Upcoming Teaching Sessions</span>@if (!weekLoading() || summary()) { <strong>{{ upcomingSessions() }}</strong>
+        @if (nextSession(); as n) { <small>Next: {{ fmtDate(n.day.date) }}, {{ n.entry.start_time }}</small> } @else { <small>in the viewed week</small> } } @else { <i class="sk"></i> }</div></article>
+  </section>
+
+  <section class="lp-card lp-filters" aria-label="Filters">
+    <label><span>Academic Year</span>
+      <select (change)="onYear($any($event.target).value)" aria-label="Academic year">
+        @for (y of years(); track y.id) { <option [value]="y.id" [selected]="y.id === yearId()">{{ y.name }}</option> }
+      </select></label>
+    <label><span>Semester</span>
+      <select (change)="onSemester($any($event.target).value)" aria-label="Semester">
+        <option value="" [selected]="!semesterId()">All semesters</option>
+        @for (s of semesters(); track s.id) { <option [value]="s.id" [selected]="s.id === semesterId()">{{ s.name }}</option> }
+      </select></label>
+    <label class="wide"><span>Subject / Class / Lab Batch</span>
+      <select (change)="onClass($any($event.target).value)" aria-label="Subject and class">
+        <option value="" [selected]="!allocationId()">All my classes</option>
+        @for (c of classes(); track c.allocation_id) { <option [value]="c.allocation_id" [selected]="c.allocation_id === allocationId()">{{ classLabel(c) }}</option> }
+      </select></label>
+    <div class="lp-quick">
+      <button type="button" class="lp-btn primary" (click)="openCreate()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Add Lesson Plan</button>
+      <button type="button" class="lp-btn" (click)="viewSyllabus()"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span>View Syllabus</button>
+    </div>
+  </section>
+
+  <section class="lp-card lp-week" aria-label="Weekly lesson planner" [attr.aria-busy]="weekLoading()">
+    <header class="lp-card-head">
+      <h2><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Weekly Lesson Planning</h2>
+      <div class="lp-weeknav" role="group" aria-label="Change week">
+        <button type="button" class="icon" (click)="moveWeek(-1)" aria-label="Previous week"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+        <span class="range" aria-live="polite">{{ weekLabel() }}</span>
+        <button type="button" class="icon" (click)="moveWeek(1)" aria-label="Next week"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+        <button type="button" class="lp-btn small" (click)="goToday()">Today</button>
+      </div>
+    </header>
+    @if (weekLoading() && !weekPlans().length && !entries().length) {
+      <div class="lp-days skeleton"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    } @else {
+      <div class="lp-days">
+        @for (d of days(); track d.index) {
+          <article class="lp-day st-{{ d.state }}" [class.today]="d.today">
+            <header><b>{{ d.name }}, {{ d.num }}</b>
+              <span class="lp-state st-{{ d.state }}">{{ d.state === 'holiday' ? 'Holiday' : d.state === 'planned' ? 'Planned' : d.state === 'delivered' ? 'Delivered' : d.state === 'cancelled' ? 'Cancelled' : d.state === 'unplanned' ? 'Not planned' : 'No class' }}</span></header>
+            @if (d.holiday) { <p class="hol">{{ d.holiday }}</p> }
+            @for (p of d.plans; track p.id) {
+              <button type="button" class="chip st-{{ statusClass(p) }}" [class.on]="selected()?.id === p.id" (click)="selectPlan(p); setTab('plans')" [attr.title]="p.title">
+                <b>{{ p.title }}</b><small>{{ p.subject_code }} &middot; {{ p.class_label }}</small></button>
+            }
+            @for (s of d.sessions; track s.entry.id) {
+              @if (!s.planned) {
+                <button type="button" class="chip add" (click)="openCreate({ date: d.date, allocation_id: s.entry.allocation_id, timetable_entry_id: s.entry.id })">
+                  <b>+ Plan {{ s.entry.start_time }}&ndash;{{ s.entry.end_time }}</b><small>{{ s.entry.subject_code }} &middot; {{ s.entry.batch_name ? s.entry.section_name + ' \u00b7 ' + s.entry.batch_name : s.entry.section_name }}</small></button>
+              }
+            }
+          </article>
+        }
+      </div>
+    }
+  </section>
+
+  <div class="lp-tabs" role="tablist" aria-label="Lesson planning sections">
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'plans'" [class.on]="tab() === 'plans'" (click)="setTab('plans')"><span class="material-symbols-outlined" aria-hidden="true">checklist</span>Lesson Plans</button>
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'history'" [class.on]="tab() === 'history'" (click)="setTab('history')"><span class="material-symbols-outlined" aria-hidden="true">history</span>Lecture History</button>
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'progress'" [class.on]="tab() === 'progress'" (click)="setTab('progress')"><span class="material-symbols-outlined" aria-hidden="true">insights</span>Teaching Progress</button>
+  </div>
+
+  @if (tab() === 'plans') {
+  <div class="lp-split">
+    <section class="lp-card lp-table-card" aria-label="Lesson plans">
+      <header class="lp-card-head"><h2>Lesson Plans</h2></header>
+      <form class="lp-tfilters" (submit)="$event.preventDefault(); applyTable()">
+        <label class="grow"><span class="sr-only">Search</span><input type="search" placeholder="Search title, topic, unit or subject" [value]="search()" (input)="search.set($any($event.target).value)" maxlength="100" /></label>
+        <label><span class="sr-only">Status</span>
+          <select (change)="statusFilter.set($any($event.target).value); applyTable()" aria-label="Status">
+            <option value="" [selected]="!statusFilter()">All statuses</option>
+            <option value="planned" [selected]="statusFilter() === 'planned'">Planned</option><option value="taught" [selected]="statusFilter() === 'taught'">Delivered</option><option value="cancelled" [selected]="statusFilter() === 'cancelled'">Cancelled</option>
+          </select></label>
+        <label><span class="sr-only">From date</span><input type="date" [value]="from()" (change)="from.set($any($event.target).value)" aria-label="From date" /></label>
+        <label><span class="sr-only">To date</span><input type="date" [value]="to()" (change)="to.set($any($event.target).value)" aria-label="To date" /></label>
+        <button type="submit" class="lp-btn primary">Search</button>
+        <button type="button" class="lp-btn" (click)="clearTable()">Clear</button>
+      </form>
+      @if (tableError()) {
+        <div class="lp-empty"><p>{{ tableError() }}</p><button type="button" class="lp-btn primary" (click)="loadTable(1)">Try again</button></div>
+      } @else if (tableLoading() && !plans().length) {
+        <div class="lp-skeleton rows"><i></i><i></i><i></i><i></i></div>
+      } @else if (!plans().length) {
+        <div class="lp-empty"><span class="material-symbols-outlined big" aria-hidden="true">edit_note</span>
+          <p>{{ search() || statusFilter() || from() || to() ? 'No lesson plans match these filters.' : 'No lesson plans yet.' }}</p>
+          <small>Create a plan for one of your classes, or pick an unplanned session in the weekly planner.</small></div>
+      } @else {
+        <div class="lp-table-wrap">
+          <table class="lp-table">
+            <thead><tr><th scope="col">Date</th><th scope="col">Subject / Class</th><th scope="col">Unit</th><th scope="col">Topic</th><th scope="col">Learning Objective</th><th scope="col">Duration</th><th scope="col">Status</th><th scope="col" class="act">Actions</th></tr></thead>
+            <tbody>
+              @for (p of plans(); track p.id) {
+                <tr [class.on]="selected()?.id === p.id" (click)="selectPlan(p)">
+                  <td data-label="Date" class="nowrap">{{ fmtDate(p.planned_date) }}</td>
+                  <td data-label="Subject / Class"><b>{{ p.subject_code }}</b><small>{{ p.class_label }}</small></td>
+                  <td data-label="Unit">{{ p.unit_title ? (p.is_official_unit ? 'Unit ' + p.master_unit_no : p.unit_title) : '-' }}</td>
+                  <td data-label="Topic">{{ p.topic_title || p.title }}</td>
+                  <td data-label="Objective" class="obj">{{ p.objectives || '-' }}</td>
+                  <td data-label="Duration" class="nowrap">{{ p.planned_minutes }} min</td>
+                  <td data-label="Status"><span class="pill st-{{ statusClass(p) }}">{{ statusText(p) }}</span></td>
+                  <td class="act" data-label="Actions" (click)="$event.stopPropagation()">
+                    <button type="button" class="icon" (click)="selectPlan(p)" aria-label="View lesson details" title="View"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+                    @if (p.status === 'planned') {
+                      <button type="button" class="icon" (click)="openEdit(p)" aria-label="Edit lesson plan" title="Edit"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
+                      <button type="button" class="icon" (click)="openLecture(p)" aria-label="Record lecture as delivered" title="Record lecture"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span></button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="lp-pager"><span>{{ rangeText() }}</span>
+          <nav aria-label="Pagination"><button type="button" (click)="goPage(planPage().page - 1)" [disabled]="planPage().page === 1">Previous</button>
+            <span>Page {{ planPage().page }} of {{ planPage().totalPages }}</span>
+            <button type="button" (click)="goPage(planPage().page + 1)" [disabled]="planPage().page === planPage().totalPages">Next</button></nav></div>
+      }
+    </section>
+
+    <aside class="lp-card lp-details" aria-label="Lesson details" [attr.aria-busy]="detailLoading()">
+      <header class="lp-card-head"><h2><span class="material-symbols-outlined" aria-hidden="true">menu_book</span>Lesson Details</h2></header>
+      @if (detailLoading()) { <div class="lp-skeleton rows"><i></i><i></i><i></i></div> }
+      @else if (selected(); as d) {
+        <div class="d-title"><h3>{{ d.title }}</h3><span class="pill st-{{ statusClass(d) }}">{{ statusText(d) }}</span></div>
+        <div class="d-tags">
+          <span><span class="material-symbols-outlined" aria-hidden="true">event</span>{{ fmtLong(d.planned_date) }}@if (selectedSession(); as s) { &middot; {{ s.start_time }}&ndash;{{ s.end_time }} }</span>
+          <span><span class="material-symbols-outlined" aria-hidden="true">layers</span>{{ d.subject_code }}</span>
+          <span><span class="material-symbols-outlined" aria-hidden="true">groups</span>{{ d.class_label }}</span>
+        </div>
+        <dl>
+          <div><dt>Unit</dt><dd>{{ d.unit_title ? (d.is_official_unit ? 'Unit ' + d.master_unit_no + ' \u2013 ' : '') + d.unit_title : 'Not linked' }}@if (d.unit_title && !d.is_official_unit) { <small class="tag">Added by you</small> }</dd></div>
+          <div><dt>Topic</dt><dd>{{ d.topic_title || 'Not linked' }}</dd></div>
+          <div><dt>Learning objectives</dt><dd>{{ d.objectives || 'Not written yet' }}</dd></div>
+          @if (d.teaching_method) { <div><dt>Teaching method</dt><dd>{{ method(d.teaching_method) }}</dd></div> }
+          @if (d.activities) { <div><dt>Teaching activities</dt><dd class="pre">{{ d.activities }}</dd></div> }
+          <div><dt>Planned duration</dt><dd>{{ d.planned_minutes }} min</dd></div>
+          <div><dt>Resources</dt><dd>
+            @if (d.materials.length) { <ul class="res">@for (m of d.materials; track m.id) { <li><button type="button" class="link" (click)="downloadMaterial(m)" [disabled]="!m.original_filename"><span class="material-symbols-outlined" aria-hidden="true">attach_file</span>{{ m.title }}</button></li> }</ul> }
+            @else { None linked }</dd></div>
+          @if (d.teaching_notes) { <div><dt>Teacher notes</dt><dd class="pre">{{ d.teaching_notes }}</dd></div> }
+          @if (d.lecture; as l) { <div class="delivered"><dt>Delivered</dt><dd>{{ fmtLong(l.lecture_date) }} &middot; {{ l.duration_minutes }} min@if (l.summary) { <small>{{ l.summary }}</small> }</dd></div> }
+        </dl>
+        <div class="d-actions">
+          @if (d.status === 'planned') {
+            <button type="button" class="lp-btn primary" (click)="openLecture(d)"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span>Record lecture</button>
+            <button type="button" class="lp-btn" (click)="openEdit(d)"><span class="material-symbols-outlined" aria-hidden="true">edit</span>Edit</button>
+            <button type="button" class="lp-btn" (click)="ask('cancel', d)">Cancel plan</button>
+          }
+          @if (d.status === 'cancelled') { <button type="button" class="lp-btn" (click)="ask('reinstate', d)">Reinstate</button> }
+          @if (d.status !== 'taught') { <button type="button" class="lp-btn danger" (click)="ask('delete', d)">Delete</button> }
+        </div>
+      } @else {
+        <div class="lp-empty slim"><p>Select a lesson</p><small>Choose a plan in the table or the weekly planner to see its details here.</small></div>
+      }
+    </aside>
+  </div>
+  }
+
+  @if (tab() === 'history') {
+  <section class="lp-card" aria-label="Lecture history">
+    <header class="lp-card-head"><h2>Lecture History</h2><p class="sub">Lectures you recorded as delivered. A plan is never counted as delivered until you record it.</p></header>
+    <form class="lp-tfilters" (submit)="$event.preventDefault(); loadLectures(1)">
+      <label class="grow"><span class="sr-only">Search</span><input type="search" placeholder="Search remarks, topic, unit or subject" [value]="lectureSearch()" (input)="lectureSearch.set($any($event.target).value)" maxlength="100" /></label>
+      <button type="submit" class="lp-btn primary">Search</button>
+    </form>
+    @if (tabError()) { <div class="lp-empty"><p>{{ tabError() }}</p><button type="button" class="lp-btn primary" (click)="loadLectures(1)">Try again</button></div> }
+    @else if (lectureLoading() && !lectures().length) { <div class="lp-skeleton rows"><i></i><i></i><i></i></div> }
+    @else if (!lectures().length) { <div class="lp-empty"><span class="material-symbols-outlined big" aria-hidden="true">history_edu</span><p>No lectures recorded yet.</p><small>Open a lesson plan and choose Record lecture after you have taught it.</small></div> }
+    @else {
+      <div class="lp-table-wrap"><table class="lp-table">
+        <thead><tr><th scope="col">Date</th><th scope="col">Class</th><th scope="col">Subject</th><th scope="col">Topic covered</th><th scope="col">Duration</th><th scope="col">Status</th><th scope="col">Remarks</th></tr></thead>
+        <tbody>@for (l of lectures(); track l.id) {
+          <tr><td data-label="Date" class="nowrap">{{ fmtDate(l.lecture_date) }}</td><td data-label="Class">{{ l.class_label }}</td>
+            <td data-label="Subject"><b>{{ l.subject_code }}</b><small>{{ l.subject_name }}</small></td>
+            <td data-label="Topic">{{ l.topic_title || l.plan_title || '-' }}<small>{{ l.unit_title || '' }}@if (l.unit_title && !l.is_official_unit) { &middot; added by you }</small></td>
+            <td data-label="Duration" class="nowrap">{{ l.duration_minutes }} min</td>
+            <td data-label="Status"><span class="pill st-taught">Delivered</span>@if (l.attendance_taken) { <small>Attendance taken</small> }</td>
+            <td data-label="Remarks" class="obj">{{ l.summary || '-' }}</td></tr> }</tbody></table></div>
+      <div class="lp-pager"><span>{{ lectureRange() }}</span>
+        <nav aria-label="Pagination"><button type="button" (click)="goLecturePage(lecturePage().page - 1)" [disabled]="lecturePage().page === 1">Previous</button>
+          <span>Page {{ lecturePage().page }} of {{ lecturePage().totalPages }}</span>
+          <button type="button" (click)="goLecturePage(lecturePage().page + 1)" [disabled]="lecturePage().page === lecturePage().totalPages">Next</button></nav></div>
+    }
+  </section>
+  }
+
+  @if (tab() === 'progress') {
+  <section class="lp-card" aria-label="Teaching progress">
+    <header class="lp-card-head"><h2>Teaching Progress</h2><p class="sub">Coverage counts each topic once, from lectures you recorded. Topics you added yourself are shown separately and never raise official coverage.</p></header>
+    @if (tabError()) { <div class="lp-empty"><p>{{ tabError() }}</p><button type="button" class="lp-btn primary" (click)="loadCoverage()">Try again</button></div> }
+    @else if (coverageLoading() && !coverage().length) { <div class="lp-skeleton rows"><i></i><i></i></div> }
+    @else if (!coverage().length) { <div class="lp-empty"><p>No classes to report on.</p></div> }
+    @else {
+      <div class="lp-cover">
+        @for (c of coverage(); track c.allocation_id) {
+          <article class="cover-card">
+            <header><b>{{ c.subject_code }}</b><span>{{ c.subject_name }}</span><small>{{ c.class_label }}</small></header>
+            @if (c.official_topics > 0) {
+              <div class="bar" role="progressbar" [attr.aria-valuenow]="c.topic_coverage_pct" aria-valuemin="0" aria-valuemax="100" [attr.aria-label]="'Official topics covered for ' + c.subject_code"><i [style.width.%]="c.topic_coverage_pct"></i></div>
+              <p><strong>{{ c.topic_coverage_pct }}%</strong> of official topics covered ({{ c.official_topics_covered }} of {{ c.official_topics }})</p>
+            } @else if (c.official_units > 0) {
+              <div class="bar" role="progressbar" [attr.aria-valuenow]="c.unit_coverage_pct" aria-valuemin="0" aria-valuemax="100" [attr.aria-label]="'Official units completed for ' + c.subject_code"><i [style.width.%]="c.unit_coverage_pct"></i></div>
+              <p><strong>{{ c.unit_coverage_pct }}%</strong> of official units completed ({{ c.official_units_completed }} of {{ c.official_units }}). No topics are listed under the official units yet.</p>
+            } @else {
+              <p class="muted">No official syllabus has been copied for this class yet. Open My Subjects &amp; Syllabus to sync it.</p>
+            }
+            <ul class="facts"><li><b>{{ c.lectures }}</b> lectures</li><li><b>{{ c.hours_delivered }}</b> hrs delivered</li><li><b>{{ c.plans_open }}</b> open plans</li>
+              @if (c.supplementary_topics_covered) { <li><b>{{ c.supplementary_topics_covered }}</b> extra topics (not official)</li> }</ul>
+          </article>
+        }
+      </div>
+    }
+  </section>
+  }
+
+  }
+</div>
+
+@if (drawerOpen()) {
+<div class="lp-overlay" (click)="closeDrawer()"></div>
+<aside class="lp-drawer" role="dialog" aria-modal="true" aria-labelledby="lp-drawer-title" (keydown.escape)="closeDrawer()">
+  <header><h2 id="lp-drawer-title">{{ editingId() ? 'Edit Lesson Plan' : 'Create Lesson Plan' }}</h2><button type="button" class="icon" (click)="closeDrawer()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
+  <form [formGroup]="planForm" (ngSubmit)="savePlan()" novalidate>
+    <div class="body">
+      @if (formError()) { <div class="lp-alert" role="alert">{{ formError() }}</div> }
+      <label class="f"><span>Assigned subject and class *</span>
+        <select formControlName="allocation_id" [class.bad]="planForm.controls.allocation_id.touched && planForm.controls.allocation_id.invalid">
+          <option [ngValue]="0">Choose a subject and class</option>
+          @for (c of subjects(); track c.allocation_id) { <option [ngValue]="c.allocation_id">{{ classLabel(c) }}</option> }
+        </select></label>
+      <div class="two">
+        <label class="f"><span>Planned date *</span><input type="date" formControlName="planned_date" [class.bad]="planForm.controls.planned_date.touched && planForm.controls.planned_date.invalid" /></label>
+        <label class="f"><span>Planned duration (minutes) *</span><input type="number" formControlName="planned_minutes" min="5" max="600" [class.bad]="planForm.controls.planned_minutes.touched && planForm.controls.planned_minutes.invalid" /></label>
+      </div>
+      @if (formHoliday()) { <p class="hint bad">This date is an institutional holiday ({{ formHoliday() }}). Pick another date.</p> }
+      @if (caps().extended) {
+        <label class="f"><span>Timetable session</span>
+          <select formControlName="timetable_entry_id">
+            <option [ngValue]="0">No specific session</option>
+            @for (s of formSessions(); track s.id) { <option [ngValue]="s.id">{{ s.start_time }}&ndash;{{ s.end_time }} &middot; {{ s.session_type === 'practical' ? 'Practical' : 'Theory' }}{{ s.room ? ' \u00b7 Room ' + s.room : '' }}</option> }
+          </select>
+          <small>Sessions come from the published timetable. A lesson plan does not change the timetable.</small></label>
+      }
+      <label class="f"><span>Lesson title *</span><input type="text" formControlName="title" maxlength="300" [class.bad]="planForm.controls.title.touched && planForm.controls.title.invalid" /></label>
+      <div class="two">
+        <label class="f"><span>Official syllabus unit</span>
+          <select formControlName="unit_id">
+            <option [ngValue]="0">Not linked</option>
+            @for (u of formUnits(); track u.id) { <option [ngValue]="u.id">{{ u.is_master ? 'Unit ' + u.master_unit_no + ' \u2013 ' : '' }}{{ u.title }}{{ u.is_master ? '' : ' (added by you)' }}</option> }
+          </select></label>
+        <label class="f"><span>Syllabus topic</span>
+          <select formControlName="topic_id">
+            <option [ngValue]="0">Not linked</option>
+            @for (t of formTopics(); track t.id) { <option [ngValue]="t.id">{{ t.title }}</option> }
+          </select></label>
+      </div>
+      @if (noOfficialUnits()) { <p class="hint">No official syllabus units were found for this class. You can still save the plan; sync the syllabus in My Subjects &amp; Syllabus to link units. Official content cannot be edited here.</p> }
+      <label class="f"><span>Learning objectives</span><textarea formControlName="objectives" rows="3" maxlength="2000"></textarea></label>
+      @if (caps().extended) {
+        <label class="f"><span>Teaching method</span>
+          <select formControlName="teaching_method"><option value="">Not set</option>@for (m of caps().methods; track m) { <option [value]="m">{{ method(m) }}</option> }</select></label>
+        <label class="f"><span>Teaching activities</span><textarea formControlName="activities" rows="3" maxlength="4000"></textarea></label>
+        <fieldset class="f mats"><legend>Linked study materials</legend>
+          @if (formContextLoading()) { <small>Loading materials...</small> }
+          @else if (!formMaterials().length) { <small>No published study materials exist for this subject yet. Upload them in Study Materials.</small> }
+          @else { @for (m of formMaterials(); track m.id) { <label class="chk"><input type="checkbox" [checked]="materialIds().includes(m.id)" (change)="toggleMaterial(m.id)" /><span>{{ m.title }}</span></label> } }
+        </fieldset>
+        <label class="f"><span>Teaching notes</span><textarea formControlName="teaching_notes" rows="3" maxlength="4000"></textarea></label>
+      } @else {
+        <p class="hint">Teaching method, activities, linked materials, a timetable session link and teaching notes become available after the database update (migration 143) is approved and applied.</p>
+      }
+    </div>
+    <footer><button type="button" class="lp-btn" (click)="closeDrawer()">Cancel</button><button type="submit" class="lp-btn primary" [disabled]="saving()">{{ saving() ? 'Saving...' : editingId() ? 'Save changes' : 'Save lesson plan' }}</button></footer>
+  </form>
+</aside>
+}
+
+@if (lecturePlan(); as lp) {
+<div class="lp-overlay" (click)="closeLecture()"></div>
+<div class="lp-modal" role="dialog" aria-modal="true" aria-labelledby="lp-lec-title" (keydown.escape)="closeLecture()">
+  <header><h2 id="lp-lec-title">Record lecture as delivered</h2><button type="button" class="icon" (click)="closeLecture()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
+  <form [formGroup]="lectureForm" (ngSubmit)="saveLecture()" novalidate>
+    <div class="body">
+      <p class="muted"><b>{{ lp.title }}</b> &middot; {{ lp.subject_code }} &middot; {{ lp.class_label }}. Planned for {{ fmtLong(lp.planned_date) }}.</p>
+      @if (lectureError()) { <div class="lp-alert" role="alert">{{ lectureError() }}</div> }
+      <div class="two">
+        <label class="f"><span>Date taught *</span><input type="date" formControlName="lecture_date" [max]="today" /></label>
+        <label class="f"><span>Delivered duration (minutes) *</span><input type="number" formControlName="duration_minutes" min="5" max="600" /></label>
+      </div>
+      <label class="f"><span>Teaching remarks</span><textarea formControlName="summary" rows="3" maxlength="2000"></textarea></label>
+      @if (lp.topic_id) { <label class="chk"><input type="checkbox" formControlName="complete_topic" /><span>Mark the topic &ldquo;{{ lp.topic_title }}&rdquo; as covered</span></label> }
+    </div>
+    <footer><button type="button" class="lp-btn" (click)="closeLecture()">Cancel</button><button type="submit" class="lp-btn primary" [disabled]="lectureSaving()">{{ lectureSaving() ? 'Saving...' : 'Record lecture' }}</button></footer>
+  </form>
+</div>
+}
+
+@if (confirm(); as c) {
+<div class="lp-overlay" (click)="confirm.set(null)"></div>
+<div class="lp-modal small" role="alertdialog" aria-modal="true" aria-labelledby="lp-conf-title" (keydown.escape)="confirm.set(null)">
+  <header><h2 id="lp-conf-title">{{ c.kind === 'delete' ? 'Delete this lesson plan?' : c.kind === 'cancel' ? 'Cancel this lesson plan?' : 'Reinstate this lesson plan?' }}</h2></header>
+  <div class="body">
+    <p>{{ c.kind === 'delete' ? 'The plan is removed for good. A delivered lecture is never deleted.' : c.kind === 'cancel' ? 'The plan stays in your list as cancelled and is not counted as pending.' : 'The plan returns to Planned.' }}</p>
+    <p class="muted"><b>{{ c.plan.title }}</b> &middot; {{ fmtLong(c.plan.planned_date) }}</p>
+    @if (confirmError()) { <div class="lp-alert" role="alert">{{ confirmError() }}</div> }
+  </div>
+  <footer><button type="button" class="lp-btn" (click)="confirm.set(null)">Keep it</button>
+    <button type="button" class="lp-btn" [class.danger]="c.kind === 'delete'" [class.primary]="c.kind !== 'delete'" (click)="runConfirm()" [disabled]="confirmBusy()">{{ confirmBusy() ? 'Working...' : c.kind === 'delete' ? 'Delete' : c.kind === 'cancel' ? 'Cancel plan' : 'Reinstate' }}</button></footer>
+</div>
+}

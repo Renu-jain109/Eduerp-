@@ -1,0 +1,230 @@
+<div class="mc-page">
+
+  <!-- HERO -->
+  <section class="mc-hero" aria-label="My Classes">
+    @if (bannerOk()) {
+      <img class="mc-hero-img" src="images/faculty-images/my-classes-hero-banner.png" alt="" aria-hidden="true" (error)="bannerOk.set(false)" />
+    }
+    <div class="mc-hero-copy">
+      <span class="mc-tag"><span class="material-symbols-outlined" aria-hidden="true">auto_stories</span>MY ACADEMICS</span>
+      <h1>My Classes</h1>
+      <p>Your allocated classes, sections and teaching responsibilities, all in one organized workspace.</p>
+    </div>
+  </section>
+
+  @if (forbidden()) {
+    <div class="mc-state" role="alert"><span class="material-symbols-outlined" aria-hidden="true">lock</span><strong>You do not have access to this page</strong>My Classes is available to signed-in faculty only.</div>
+  } @else {
+
+  <!-- KPI -->
+  <section class="mc-kpis" aria-label="Summary" [attr.aria-busy]="loading()">
+    @for (k of [
+      { label: 'Active Class Allocations', icon: 'co_present', value: summary()?.classes },
+      { label: 'Unique Assigned Students', icon: 'groups', value: summary()?.students },
+      { label: 'Assigned Subjects', icon: 'menu_book', value: summary()?.subjects },
+      { label: 'Sessions This Week', icon: 'calendar_view_week', value: summary()?.sessions_week }
+    ]; track k.label) {
+      <div class="mc-kpi">
+        <span class="mc-kpi-ico" aria-hidden="true"><span class="material-symbols-outlined">{{ k.icon }}</span></span>
+        <div><small>{{ k.label }}</small>
+          @if (loading()) { <span class="mc-skel w40"></span> } @else { <b>{{ k.value ?? '—' }}</b> }
+        </div>
+      </div>
+    }
+  </section>
+
+  <!-- FILTER BAR -->
+  <section class="mc-filters" aria-label="Filters">
+    @if (years().length > 1) {
+      <div class="mc-filter">
+        <button type="button" class="mc-filter-btn" aria-haspopup="listbox" [attr.aria-expanded]="openFilter() === 'year'" (click)="toggleFilter('year', $event)">
+          <span>Year:</span><b>{{ yearName() }}</b><span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+        </button>
+        @if (openFilter() === 'year') {
+          <ul class="mc-menu" role="listbox" aria-label="Academic year">
+            @for (y of years(); track y.id) {
+              <li role="option" [attr.aria-selected]="y.id === yearId()"><button type="button" [class.on]="y.id === yearId()" (click)="setFilter('year', '' + y.id)">{{ y.name }}@if (y.is_current) { <small> (current)</small> }</button></li>
+            }
+          </ul>
+        }
+      </div>
+    }
+    @for (f of filterDefs(); track f.key) {
+      <div class="mc-filter">
+        <button type="button" class="mc-filter-btn" aria-haspopup="listbox" [attr.aria-expanded]="openFilter() === f.key" (click)="toggleFilter(f.key, $event)">
+          <span>{{ f.label }}:</span><b>{{ f.value || 'All' }}</b><span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+        </button>
+        @if (openFilter() === f.key) {
+          <ul class="mc-menu" role="listbox" [attr.aria-label]="f.label">
+            <li role="option" [attr.aria-selected]="!f.value"><button type="button" [class.on]="!f.value" (click)="setFilter(f.key, '')">All</button></li>
+            @for (o of f.options; track o) {
+              <li role="option" [attr.aria-selected]="f.value === o"><button type="button" [class.on]="f.value === o" (click)="setFilter(f.key, o)">{{ o }}</button></li>
+            }
+          </ul>
+        }
+      </div>
+    }
+    <label class="mc-search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" placeholder="Search class, subject or code..." aria-label="Search classes" />
+    </label>
+    <button type="button" class="mc-clear" (click)="clearFilters()" [disabled]="!hasFilters()">Clear filters</button>
+  </section>
+
+  @if (error()) {
+    <div class="mc-alert" role="alert">{{ error() }} <button type="button" (click)="load()">Retry</button></div>
+  }
+
+  <div class="mc-main">
+    <!-- CLASSES -->
+    <section class="mc-card mc-list" aria-label="My assigned classes">
+      <header class="mc-list-head">
+        <div>
+          <h2>My Assigned Classes @if (!loading()) { <span class="mc-count">{{ classes().length }} {{ classes().length === 1 ? 'allocation' : 'allocations' }}</span> }</h2>
+          <p>Only classes assigned by the administration appear here.</p>
+        </div>
+        <button type="button" class="mc-view-btn" (click)="view.set(view() === 'table' ? 'cards' : 'table')" [attr.aria-label]="view() === 'table' ? 'Switch to card view' : 'Switch to table view'">
+          <span class="material-symbols-outlined" aria-hidden="true">{{ view() === 'table' ? 'grid_view' : 'table_rows' }}</span>{{ view() === 'table' ? 'Card View' : 'Table View' }}
+        </button>
+      </header>
+
+      <nav class="mc-tabs" role="tablist" aria-label="Class type">
+        @for (t of tabs; track t.id) {
+          <button type="button" role="tab" [class.on]="tab() === t.id" [attr.aria-selected]="tab() === t.id" (click)="tab.set(t.id)">
+            {{ t.label }} @if (!loading()) { <small>{{ tabCount(t.id) }}</small> }
+          </button>
+        }
+      </nav>
+
+      @if (loading()) {
+        <div class="mc-skel-rows" role="status" aria-label="Loading classes">
+          @for (i of [1, 2, 3, 4]; track i) { <div class="mc-skel-row"><span class="mc-skel w60"></span><span class="mc-skel w40"></span><span class="mc-skel w20"></span></div> }
+        </div>
+      } @else if (!classes().length) {
+        <div class="mc-state"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span><strong>No classes allocated</strong>
+          No teaching allocations exist for you{{ yearName() ? ' in ' + yearName() : '' }}. Subject allocation is managed by the administration.</div>
+      } @else if (!filtered().length) {
+        <div class="mc-state"><span class="material-symbols-outlined" aria-hidden="true">search_off</span><strong>No matching classes</strong>Try other filters.
+          <button type="button" class="mc-clear" (click)="clearFilters()">Clear filters</button></div>
+      } @else if (view() === 'table') {
+        <div class="mc-table-wrap">
+          <table class="mc-table">
+            <thead><tr><th scope="col">Subject / Code</th><th scope="col">Class &amp; Section</th><th scope="col">Type</th><th scope="col" class="num">Students</th><th scope="col" class="num">Sessions / Week</th><th scope="col">Actions</th></tr></thead>
+            <tbody>
+              @for (c of filtered(); track c.allocation_id) {
+                <tr [class.sel]="c.allocation_id === selId()" (click)="select(c)">
+                  <td><b>{{ c.subject_name }}</b><small>{{ c.subject_code }}</small></td>
+                  <td>{{ classLabel(c) }}</td>
+                  <td><span class="mc-type" [class.lab]="isLab(c)">{{ typeLabel(c) }}</span></td>
+                  <td class="num">{{ c.student_count }}</td>
+                  <td class="num">{{ c.sessions_week }}</td>
+                  <td><button type="button" class="mc-btn sm" (click)="$event.stopPropagation(); select(c)" [attr.aria-label]="'View details of ' + c.subject_name + ', ' + placement(c)">View Details <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="mc-cards">
+          @for (c of filtered(); track c.allocation_id) {
+            <article class="mc-ccard" [class.sel]="c.allocation_id === selId()">
+              <div class="mc-ccard-top">
+                <span class="mc-code">{{ c.subject_code }}</span>
+                <span class="mc-type" [class.lab]="isLab(c)">{{ typeLabel(c) }}</span>
+              </div>
+              <h3>{{ c.subject_name }}</h3>
+              <p>{{ classLabel(c) }}</p>
+              <dl>
+                <div><dt>Students</dt><dd>{{ c.student_count }}</dd></div>
+                <div><dt>Sessions / week</dt><dd>{{ c.sessions_week }}</dd></div>
+                <div><dt>Room</dt><dd>{{ c.rooms || '—' }}</dd></div>
+              </dl>
+              <div class="mc-ccard-actions">
+                <button type="button" class="mc-btn primary" (click)="select(c)">View Class</button>
+                <button type="button" class="mc-btn" (click)="openRoster(c)">View Roster</button>
+              </div>
+            </article>
+          }
+        </div>
+      }
+
+      @if (!loading() && filtered().length) {
+        <footer class="mc-list-foot">Showing {{ filtered().length }} of {{ classes().length }} allocated {{ classes().length === 1 ? 'class' : 'classes' }}</footer>
+      }
+    </section>
+
+    <!-- RIGHT -->
+    <aside class="mc-side">
+      <section class="mc-card mc-detail" aria-label="Selected class details">
+        <h3>Selected Class Details</h3>
+        @if (selected(); as c) {
+          <h4>{{ c.subject_name }}</h4>
+          <p class="mc-sub">{{ c.subject_code }} · {{ semLabel(c) }} · {{ placement(c) }}</p>
+          <dl>
+            <div><dt>Type</dt><dd>{{ typeLabel(c) }}</dd></div>
+            <div><dt>Program</dt><dd>{{ c.course_name }}</dd></div>
+            @if (c.department_name) { <div><dt>Department</dt><dd>{{ c.department_name }}</dd></div> }
+            <div><dt>Enrolled students</dt><dd>{{ c.student_count }}</dd></div>
+            <div><dt>Weekly sessions</dt><dd>{{ c.sessions_week }}@if (c.weekly_hours) { <small> · {{ c.weekly_hours }} h</small> }</dd></div>
+            <div><dt>Room</dt><dd>{{ c.rooms || 'Not scheduled' }}</dd></div>
+            <div><dt>Allocation status</dt><dd><span class="mc-status" [class.on]="c.status === 'active'">{{ c.status === 'active' ? 'Active' : c.status }}</span></dd></div>
+          </dl>
+          @if (!c.sessions_week) { <p class="mc-note">No published timetable sessions this week for this class.</p> }
+          <div class="mc-detail-actions">
+            <button type="button" class="mc-btn primary" (click)="openRoster(c)">View Roster <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button>
+            <button type="button" class="mc-btn" (click)="go('/faculty/my-timetable')">Class Schedule</button>
+          </div>
+        } @else {
+          <div class="mc-state flat"><span class="material-symbols-outlined" aria-hidden="true">touch_app</span>{{ loading() ? 'Loading…' : 'Select a class to see its details.' }}</div>
+        }
+      </section>
+
+      <section class="mc-card mc-quick" aria-label="Quick navigation">
+        <h3>Quick Navigation</h3>
+        <div class="mc-quick-grid">
+          <button type="button" (click)="go('/faculty/my-students')"><span class="material-symbols-outlined" aria-hidden="true">groups</span>My Students</button>
+          <button type="button" (click)="go('/faculty/my-timetable')"><span class="material-symbols-outlined" aria-hidden="true">calendar_view_week</span>Timetable</button>
+          <button type="button" (click)="go('/faculty/attendance')"><span class="material-symbols-outlined" aria-hidden="true">fact_check</span>Attendance</button>
+          <button type="button" (click)="go('/faculty/my-subjects')"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span>Syllabus</button>
+        </div>
+      </section>
+    </aside>
+  </div>
+  }
+</div>
+
+@if (rosterOpen() && selected(); as c) {
+  <div class="mc-backdrop" (click)="rosterOpen.set(false)">
+    <section class="mc-modal" role="dialog" aria-modal="true" [attr.aria-label]="'Roster for ' + c.subject_name" (click)="$event.stopPropagation()">
+      <header>
+        <div><h3>{{ c.subject_name }} · Roster</h3><p>{{ classLabel(c) }}</p></div>
+        <button type="button" class="mc-x" (click)="rosterOpen.set(false)" aria-label="Close"><span class="material-symbols-outlined">close</span></button>
+      </header>
+      <label class="mc-search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input type="search" [ngModel]="rosterSearch()" (ngModelChange)="rosterSearch.set($event)" placeholder="Search name or enrollment no..." aria-label="Search roster" />
+      </label>
+      @if (rosterLoading()) {
+        <div class="mc-skel-rows" role="status" aria-label="Loading roster">@for (i of [1, 2, 3]; track i) { <div class="mc-skel-row"><span class="mc-skel w60"></span><span class="mc-skel w20"></span></div> }</div>
+      } @else if (rosterError()) {
+        <div class="mc-alert" role="alert">{{ rosterError() }} <button type="button" (click)="openRoster(c)">Retry</button></div>
+      } @else if (roster(); as r) {
+        @if (!r.students.length) {
+          <div class="mc-state flat"><span class="material-symbols-outlined" aria-hidden="true">person_off</span>No students are enrolled in this class.</div>
+        } @else {
+          <div class="mc-table-wrap">
+            <table class="mc-table">
+              <thead><tr><th scope="col">Enrollment No.</th><th scope="col">Student</th><th scope="col" class="num">Attendance</th><th scope="col">Status</th></tr></thead>
+              <tbody>
+                @for (s of rosterRows(); track s.id) {
+                  <tr><td>{{ s.enrollment_no }}</td><td><b>{{ s.full_name }}</b></td>
+                    <td class="num">{{ s.attendance === null ? '—' : s.attendance + '%' }}</td>
+                    <td><span class="mc-sstat" [ngClass]="s.status">{{ statusLabel(s.status) }}</span></td></tr>
+                } @empty { <tr><td colspan="4" class="mc-muted">No students match.</td></tr> }
+              </tbody>
+            </table>
+          </div>
+          <p class="mc-note">Attendance counts this class's sessions only: (present + late) ÷ (present + late + absent). "Needs attention" means below {{ r.minimum_attendance }}%.</p>
+        }
+      }
+    </section>
+  </div>
+}

@@ -98,12 +98,12 @@ describe('Students', () => {
   });
 
   it('updates personal details without resubmitting enrollment placement or status', () => {
-    component.editing.set({ id: 41, enrollment_status: 'withdrawn' } as Student);
+    component.editing.set({ id: 41, enrollment_status: 'withdrawn', course_id: 9, academic_year_id: 15, semester_id: 11 } as Student);
     component.serviceAvailable.set(true);
     component.admissionStep.set(4);
     component.form.patchValue({
       full_name: 'Student', email: 'student@example.test', department_id: '13', course_id: '9',
-      academic_year_id: '15', semester_id: '11', admission_date: '2026-06-04',
+      academic_year_id: '15', semester_id: '11', section_id: '47', batch_id: '', admission_date: '2026-06-04',
       enrollment_status: 'enrolled',
     }, { emitEvent: false });
     component.save();
@@ -114,6 +114,22 @@ describe('Students', () => {
     expect(payload).not.toHaveProperty('course_id');
     expect(payload).not.toHaveProperty('academic_year_id');
     expect(payload).not.toHaveProperty('semester_id');
+    expect(payload.section_id).toBe(47);
+    expect(payload.batch_id).toBeNull();
+  });
+
+  it('blocks program, year or semester changes from the edit form', () => {
+    component.editing.set({ id: 41, enrollment_status: 'enrolled', course_id: 9, academic_year_id: 15, semester_id: 11 } as Student);
+    component.serviceAvailable.set(true);
+    component.admissionStep.set(4);
+    component.form.patchValue({
+      full_name: 'Student', email: 'student@example.test', department_id: '13', course_id: '9',
+      academic_year_id: '15', semester_id: '12', admission_date: '2026-06-04', enrollment_status: 'enrolled',
+    }, { emitEvent: false });
+    component.save();
+    expect(service.update).not.toHaveBeenCalled();
+    expect(component.formError()).toContain('Transfer Student');
+    expect(component.saving()).toBe(false);
   });
 });
 

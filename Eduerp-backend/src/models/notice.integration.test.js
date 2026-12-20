@@ -26,7 +26,6 @@ test('notice targeting, expiry and read receipts stay scoped to each recipient',
     CREATE TABLE users (id BIGINT UNSIGNED PRIMARY KEY, identity_id BIGINT UNSIGNED);
     CREATE TABLE faculty (id BIGINT UNSIGNED PRIMARY KEY, identity_id BIGINT UNSIGNED, department_id BIGINT UNSIGNED, status VARCHAR(20), employment_status VARCHAR(20));
     CREATE TABLE students (id BIGINT UNSIGNED PRIMARY KEY, identity_id BIGINT UNSIGNED, department_id BIGINT UNSIGNED, course_id BIGINT UNSIGNED, status VARCHAR(20), enrollment_status VARCHAR(20));
-    CREATE TABLE parent_student_relationships (parent_identity_id BIGINT UNSIGNED, student_identity_id BIGINT UNSIGNED, verified_at DATETIME);
     CREATE TABLE course_subjects (id BIGINT UNSIGNED PRIMARY KEY, course_id BIGINT UNSIGNED);
     CREATE TABLE subject_allocations (id BIGINT UNSIGNED PRIMARY KEY, faculty_id BIGINT UNSIGNED, course_subject_id BIGINT UNSIGNED, status VARCHAR(20));
     CREATE TABLE activity_log (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, performed_by BIGINT UNSIGNED,
@@ -36,7 +35,6 @@ test('notice targeting, expiry and read receipts stay scoped to each recipient',
     INSERT INTO institutional_identities VALUES (1,'active'),(2,'active'),(3,'active'),(4,'active'),(5,'active');
     INSERT INTO users VALUES (1,1),(2,2),(3,3),(4,4),(5,5);
     INSERT INTO students VALUES (1,2,1,1,'active','enrolled'),(2,3,2,2,'active','enrolled');
-    INSERT INTO parent_student_relationships VALUES (4,2,UTC_TIMESTAMP());
     INSERT INTO faculty VALUES (1,5,1,'active','active');
     INSERT INTO course_subjects VALUES (1,1);
     INSERT INTO subject_allocations VALUES (1,1,1,'active');
@@ -59,14 +57,12 @@ test('notice targeting, expiry and read receipts stay scoped to each recipient',
   assert.equal((await Notice.summary()).published,1);
   assert.equal((await Notice.visible({ id:2,role:'student' })).length,1);
   assert.equal((await Notice.visible({ id:3,role:'student' })).length,0);
-  assert.equal((await Notice.visible({ id:4,role:'parent' })).length,1);
   assert.equal((await Notice.visible({ id:5,role:'faculty' })).length,1);
   await assert.rejects(() => Notice.markRead({ id:3,role:'student' },id),{ status:404 });
   await Notice.markRead({ id:2,role:'student' },id);
   assert.equal((await Notice.list({search:'Administrator'})).total,1);
   assert.equal((await Notice.list({})).data[0].read_count,1);
   assert.ok((await Notice.visible({ id:2,role:'student' }))[0].read_at);
-  assert.equal((await Notice.visible({ id:4,role:'parent' }))[0].read_at,null);
   const notifications = require('./notification.model');
   const event = { key:'test:1', category:'account', title:'Account', message:'Status updated' };
   await notifications.emit(pool,event,[2]);
@@ -85,8 +81,6 @@ test('notice targeting, expiry and read receipts stay scoped to each recipient',
   await assert.rejects(() => notifications.read({ id:3,role:'student' },'event',eventId),{status:404});
   await notifications.read({ id:2,role:'student' },'event',eventId);
   assert.equal((await notifications.list({ id:2,role:'student' })).unread_count,0);
-  await notifications.readAll({ id:4,role:'parent' });
-  assert.ok((await Notice.visible({ id:4,role:'parent' }))[0].read_at);
   await assert.rejects(() => Notice.setTargeting(id,{ department_ids:[],course_ids:[],identity_ids:[],expires_at:null },admin),{ status:409 });
   await pool.execute("UPDATE notices SET expires_at='2020-02-01' WHERE id=?",[id]);
   assert.equal((await Notice.visible({ id:2,role:'student' })).length,0);

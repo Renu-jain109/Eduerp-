@@ -22,13 +22,14 @@ async function assertOwnership(conn, allocationId, userId) {
 
 /* ─── Course Outcomes ──────────────────────────────────────────── */
 
-async function listOutcomes(courseSubjectId) {
+async function listOutcomes(courseSubjectId, userId) {
   const [rows] = await db.execute(
     `SELECT id, code, description, status
      FROM course_outcomes
      WHERE course_subject_id = ? AND status = 'active'
+       AND EXISTS (SELECT 1 FROM subject_allocations a JOIN faculty f ON f.id=a.faculty_id JOIN users u ON u.identity_id=f.identity_id WHERE a.course_subject_id=course_outcomes.course_subject_id AND a.status='active' AND u.id=?)
      ORDER BY code`,
-    [courseSubjectId]
+    [courseSubjectId, userId]
   );
   return rows;
 }
@@ -125,10 +126,11 @@ async function deleteUnit(unitId, userId) {
     );
     if (!unit) throw fail(404, 'Unit not found.');
     await assertOwnership(conn, unit.allocation_id, userId);
+    if (unit.master_unit_no) throw fail(403, 'Units from the approved master syllabus cannot be deleted.');
 
     // Check no materials reference this unit
     const [mats] = await conn.execute(
-      "SELECT id FROM study_materials WHERE unit_id = ? AND status = 'active' LIMIT 1",
+      "SELECT id FROM study_materials WHERE unit_id = ? AND status <> 'archived' LIMIT 1",
       [unitId]
     );
     if (mats.length) throw fail(409, 'Remove linked materials before deleting this unit.');
@@ -147,10 +149,10 @@ async function listMaterials(allocationId, userId) {
     await assertOwnership(conn, allocationId, userId);
     const [rows] = await conn.execute(
       `SELECT sm.id, sm.allocation_id, sm.unit_id, su.title AS unit_title,
-              sm.filename, sm.material_type, sm.status, sm.created_at
+              sm.title AS filename, CASE WHEN sm.material_type = 'notes' THEN 'lecture_note' ELSE sm.material_type END AS material_type, sm.status, sm.created_at
        FROM study_materials sm
        LEFT JOIN syllabus_units su ON su.id = sm.unit_id
-       WHERE sm.allocation_id = ? AND sm.status = 'active'
+       WHERE sm.allocation_id = ? AND sm.status <> 'archived'
        ORDER BY sm.created_at DESC`,
       [allocationId]
     );
@@ -174,16 +176,16 @@ async function addMaterial(allocationId, userId, data) {
     }
 
     // Get user's users.id from req.auth.id directly (auth middleware sets users.id)
-    const [result] = await conn.execute(
-      `INSERT INTO study_materials
-         (allocation_id, unit_id, filename, material_type, uploaded_by)
-       VALUES (?, ?, ?, ?, ?)`,
-      [allocationId,
-       data.unit_id || null,
-       data.filename.trim(),
-       data.material_type || 'course_note',
-       userId]
-    );
+    const [allocations] = await conn.execute(`SELECT cs.subject_id, cs.course_id, sem.semester_number, sec.academic_year_id
+      FROM subject_allocations a JOIN course_subjects cs ON cs.id=a.course_subject_id
+      JOIN semesters sem ON sem.id=cs.semester_id JOIN sections sec ON sec.id=a.section_id WHERE a.id=?`, [allocationId]);
+    if (!allocations.length) throw fail(404, 'Allocation not found.');
+    const a = allocations[0];
+    const type = ['course_note', 'lecture_note'].includes(data.material_type) ? 'notes' : data.material_type || 'notes';
+    const [result] = await conn.execute(`INSERT INTO study_materials
+      (allocation_id, unit_id, title, material_type, subject_id, course_id, semester_number, academic_year_id, status, uploaded_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+      [allocationId, data.unit_id || null, data.filename.trim(), type, a.subject_id, a.course_id, a.semester_number, a.academic_year_id, userId]);
     await conn.commit();
     return result.insertId;
   } catch (e) { await conn.rollback(); throw e; }
@@ -195,18 +197,34 @@ async function removeMaterial(materialId, userId) {
   try {
     await conn.beginTransaction();
     const [[mat]] = await conn.execute(
-      "SELECT * FROM study_materials WHERE id = ? AND status = 'active' FOR UPDATE",
+      "SELECT * FROM study_materials WHERE id = ? AND status <> 'archived' FOR UPDATE",
       [materialId]
     );
     if (!mat) throw fail(404, 'Material not found.');
     await assertOwnership(conn, mat.allocation_id, userId);
 
     await conn.execute(
-      "UPDATE study_materials SET status = 'removed' WHERE id = ?", [materialId]
+      "UPDATE study_materials SET status = 'archived' WHERE id = ?", [materialId]
     );
     await conn.commit();
   } catch (e) { await conn.rollback(); throw e; }
   finally { conn.release(); }
+}
+
+async function uploadFacultyMaterial(materialId, userId, filename, mime, body) {
+  const file = require('./studyMaterial.model').inspectFile(filename, mime, body);
+  const hash = require('node:crypto').createHash('sha256').update(file.body).digest('hex');
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [[material]] = await conn.execute('SELECT allocation_id, uploaded_by, status FROM study_materials WHERE id = ? FOR UPDATE', [materialId]);
+    if (!material || !material.allocation_id || Number(material.uploaded_by) !== Number(userId)) throw fail(404, 'Material not found.');
+    await assertOwnership(conn, material.allocation_id, userId);
+    if (!['pending', 'rejected'].includes(material.status)) throw fail(409, 'Only pending or rejected materials can be changed.');
+    await conn.execute(`INSERT INTO study_material_files (material_id,original_filename,mime_type,size_bytes,sha256,contents) VALUES (?,?,?,?,?,?)
+      ON DUPLICATE KEY UPDATE original_filename=VALUES(original_filename),mime_type=VALUES(mime_type),size_bytes=VALUES(size_bytes),sha256=VALUES(sha256),contents=VALUES(contents)`, [materialId,file.name,file.mime,file.body.length,hash,file.body]);
+    await conn.commit();
+  } catch (error) { await conn.rollback(); throw error; } finally { conn.release(); }
 }
 
 /* ─── Syllabus summary (pct + hours) per allocation ───────────── */
@@ -239,5 +257,6 @@ module.exports = {
   listOutcomes,
   listUnits, createUnit, toggleUnit, deleteUnit,
   listMaterials, addMaterial, removeMaterial,
+  uploadFacultyMaterial,
   syllabusSummary,
 };

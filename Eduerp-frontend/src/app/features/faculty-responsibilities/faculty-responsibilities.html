@@ -1,1 +1,314 @@
-<p>faculty-responsibilities works!</p>
+<nav class="breadcrumb" aria-label="Breadcrumb"><span>Admin Portal</span><span aria-hidden="true">/</span><span>People Management</span><span aria-hidden="true">/</span><span aria-current="page">Faculty Responsibilities</span></nav>
+
+<header class="fr-hero">
+  <div class="fr-hero-main">
+    <span class="fr-hero-icon" aria-hidden="true"><span class="material-symbols-outlined">assignment_ind</span></span>
+    <div class="fr-hero-text">
+      <span class="fr-eyebrow">FACULTY MANAGEMENT</span>
+      <h1>Faculty Responsibilities</h1>
+      <p>Assign, manage and track academic, administrative and institutional responsibilities for faculty members.</p>
+    </div>
+  </div>
+  <button type="button" class="primary" (click)="openForm()" [disabled]="!options()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Assign Responsibility</button>
+</header>
+
+<app-success-toast></app-success-toast>
+
+@if (error()) {
+<div class="fr-alert" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span class="msg">{{ error() }}</span>
+  <button type="button" (click)="reloadAll()">Retry</button></div>
+}
+
+<section class="stats" aria-label="Responsibility summary" [attr.aria-busy]="!summary()">
+  <article class="s-violet"><span class="ico material-symbols-outlined" aria-hidden="true">groups</span><div><strong>{{ summary() ? num(summary()!.total) : '–' }}</strong><span>Total Responsibilities</span></div></article>
+  <article class="s-green"><span class="ico material-symbols-outlined" aria-hidden="true">play_arrow</span><div><strong>{{ summary() ? num(summary()!.active) : '–' }}</strong><span>Active</span></div></article>
+  <article class="s-blue"><span class="ico material-symbols-outlined" aria-hidden="true">check</span><div><strong>{{ summary() ? num(summary()!.completed) : '–' }}</strong><span>Completed</span></div></article>
+  <article class="s-red"><span class="ico material-symbols-outlined" aria-hidden="true">warning</span><div><strong>{{ summary() ? num(summary()!.overdue) : '–' }}</strong><span>Overdue</span></div></article>
+</section>
+
+<div class="tabs" role="tablist" aria-label="Faculty responsibility sections">
+  @for (t of tabs; track t.id) {
+  <button type="button" role="tab" [class.selected]="tab() === t.id" [attr.aria-selected]="tab() === t.id" (click)="setTab(t.id)"><span class="material-symbols-outlined" aria-hidden="true">{{ t.icon }}</span><span class="tab-label">{{ t.label }}</span></button>
+  }
+</div>
+
+<section class="panel" [attr.aria-busy]="loading() || tabLoading()">
+  <div class="panel-top">
+    <div class="panel-title"><span class="pt-ico material-symbols-outlined" aria-hidden="true">{{ tab() === 'directory' ? 'format_list_bulleted' : tab() === 'workload' ? 'layers' : tab() === 'schedule' ? 'calendar_month' : 'history' }}</span>
+      <div><h2>{{ tab() === 'directory' ? 'Responsibility Directory' : tab() === 'workload' ? 'Faculty Workload' : tab() === 'schedule' ? 'Duty Scheduling' : 'Responsibility History' }}</h2>
+        <p>{{ tab() === 'directory' ? 'Search, filter and manage every assigned responsibility.' : tab() === 'workload' ? 'See how many duties and weekly hours each faculty member carries.' : tab() === 'schedule' ? 'Book and track time slots for active responsibilities.' : 'A record of every assignment, change and duty booking.' }}</p></div></div>
+    <div class="bar-actions">
+    @if (tab() === 'directory') {
+    <button type="button" class="ghost" (click)="showAdvanced.set(!showAdvanced())" [attr.aria-expanded]="showAdvanced()"><span class="material-symbols-outlined" aria-hidden="true">tune</span>Advanced Filters</button>
+    <button type="button" class="ghost" (click)="exportCsv()"><span class="material-symbols-outlined" aria-hidden="true">download</span>Export</button>
+    <div class="view-toggle" role="group" aria-label="Directory view">
+      <button type="button" [class.selected]="view() === 'list'" [attr.aria-pressed]="view() === 'list'" (click)="view.set('list')" aria-label="List view"><span class="material-symbols-outlined" aria-hidden="true">format_list_bulleted</span></button>
+      <button type="button" [class.selected]="view() === 'grid'" [attr.aria-pressed]="view() === 'grid'" (click)="view.set('grid')" aria-label="Grid view"><span class="material-symbols-outlined" aria-hidden="true">grid_view</span></button>
+    </div>
+    }
+    @if (tab() === 'schedule') {<button type="button" class="primary small" (click)="openDuty()" [disabled]="!options()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Schedule Duty</button>}
+    </div>
+  </div>
+  <!-- shared filter bar -->
+  <div class="toolbar">
+    <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search</span>
+      <input type="search" [placeholder]="tab() === 'directory' ? 'Search by faculty, responsibility or ID...' : tab() === 'history' ? 'Search by faculty or responsibility...' : tab() === 'schedule' ? 'Search by faculty, responsibility or place...' : 'Search by faculty name or code...'" [value]="search()" (input)="onSearch($any($event.target).value)"></label>
+    @if (tab() !== 'history') {
+    <label class="select"><span class="sr-only">Academic year</span><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>
+      <select (change)="setYear($any($event.target).value)" [disabled]="!options()?.academic_years?.length"><option value="" [selected]="!yearId()">All Years</option>@for (y of options()?.academic_years ?? []; track y.id) {<option [value]="y.id" [selected]="y.id === yearId()">AY {{ y.name }}</option>}</select></label>
+    }
+    @if (tab() === 'directory' || tab() === 'workload') {
+    <label class="select"><span class="sr-only">Department</span>
+      <select (change)="setDepartment($any($event.target).value)"><option value="" [selected]="!departmentId()">All Departments</option>@for (d of options()?.departments ?? []; track d.id) {<option [value]="d.id" [selected]="'' + d.id === departmentId()">{{ d.name }}</option>}</select></label>
+    }
+    @if (tab() === 'directory') {
+    <label class="select"><span class="sr-only">Type</span>
+      <select (change)="setType($any($event.target).value)"><option value="" [selected]="!type()">All Types</option>@for (t of typeOptions; track t) {<option [value]="t" [selected]="t === type()">{{ typeLabel(t) }}</option>}</select></label>
+    <label class="select"><span class="sr-only">Status</span>
+      <select (change)="setStatus($any($event.target).value)"><option value="" [selected]="!status()">All Status</option>@for (s of statusOptions; track s.value) {<option [value]="s.value" [selected]="s.value === status()">{{ s.label }}</option>}</select></label>
+    }
+    @if (tab() === 'schedule') {
+    <label class="select"><span class="sr-only">Duty status</span>
+      <select (change)="setScheduleFilter('status', $any($event.target).value)"><option value="" [selected]="!scheduleStatus()">All Status</option>@for (s of scheduleStatuses; track s) {<option [value]="s" [selected]="s === scheduleStatus()">{{ scheduleLabel(s) }}</option>}</select></label>
+    <label class="select date"><span class="sr-only">From date</span><input type="date" [value]="scheduleFrom()" (change)="setScheduleFilter('from', $any($event.target).value)" aria-label="From date"></label>
+    <label class="select date"><span class="sr-only">To date</span><input type="date" [value]="scheduleTo()" (change)="setScheduleFilter('to', $any($event.target).value)" aria-label="To date"></label>
+    }
+    @if (tab() === 'history') {
+    <label class="select"><span class="sr-only">Action</span>
+      <select (change)="setEventAction($any($event.target).value)"><option value="" [selected]="!eventAction()">All Actions</option>@for (a of eventActions; track a) {<option [value]="a" [selected]="a === eventAction()">{{ eventMeta(a).title }}</option>}</select></label>
+    }
+    @if (hasFilters() || scheduleStatus() || scheduleFrom() || scheduleTo() || eventAction()) {<button type="button" class="ghost" (click)="clear()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>Clear</button>}
+  </div>
+
+  @if (tab() === 'directory' && showAdvanced()) {
+  <div class="advanced">
+    <label class="field"><span>Faculty</span><select (change)="setAdvanced('faculty', $any($event.target).value)"><option value="" [selected]="!facultyId()">Any faculty</option>@for (f of options()?.faculty ?? []; track f.id) {<option [value]="f.id" [selected]="'' + f.id === facultyId()">{{ f.name }} ({{ f.faculty_code }})</option>}</select></label>
+    <label class="field"><span>Active on or after</span><input type="date" [value]="dateFrom()" (change)="setAdvanced('from', $any($event.target).value)"></label>
+    <label class="field"><span>Active on or before</span><input type="date" [value]="dateTo()" (change)="setAdvanced('to', $any($event.target).value)"></label>
+  </div>
+  }
+
+  <!-- DIRECTORY -->
+  @if (tab() === 'directory') {
+    @if (selectedIds().length) {
+    <div class="bulk" role="group" aria-label="Bulk actions"><strong>{{ selectedIds().length }} selected</strong>
+      <button type="button" class="ghost" [disabled]="saving()" (click)="bulk('complete')"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Mark completed</button>
+      <button type="button" class="ghost danger" [disabled]="saving()" (click)="bulk('cancel')"><span class="material-symbols-outlined" aria-hidden="true">cancel</span>Cancel</button>
+      <button type="button" class="link" (click)="selectedIds.set([])">Clear selection</button></div>
+    }
+    @if (view() === 'list') {
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th class="c-chk"><input type="checkbox" [checked]="allSelected()" (change)="toggleAll()" aria-label="Select all on this page"></th>
+          <th><button type="button" class="th-sort" (click)="toggleSort('code')">ID <span class="material-symbols-outlined" aria-hidden="true">{{ sortIcon('code') }}</span></button></th>
+          <th><button type="button" class="th-sort" (click)="toggleSort('faculty')">Faculty <span class="material-symbols-outlined" aria-hidden="true">{{ sortIcon('faculty') }}</span></button></th>
+          <th><button type="button" class="th-sort" (click)="toggleSort('title')">Responsibility <span class="material-symbols-outlined" aria-hidden="true">{{ sortIcon('title') }}</span></button></th>
+          <th><button type="button" class="th-sort" (click)="toggleSort('type')">Type <span class="material-symbols-outlined" aria-hidden="true">{{ sortIcon('type') }}</span></button></th>
+          <th><button type="button" class="th-sort" (click)="toggleSort('department')">Department <span class="material-symbols-outlined" aria-hidden="true">{{ sortIcon('department') }}</span></button></th>
+          <th><button type="button" class="th-sort" (click)="toggleSort('duration')">Duration <span class="material-symbols-outlined" aria-hidden="true">{{ sortIcon('duration') }}</span></button></th>
+          <th>Status</th><th class="c-act">Actions</th>
+        </tr></thead>
+        <tbody>
+          @if (loading() && !rows().length) { @for (n of [1,2,3]; track n) {<tr class="skeleton"><td colspan="9"><span></span></td></tr>} }
+          @for (r of rows(); track r.id) {
+          <tr [class.is-selected]="selectedIds().includes(r.id)">
+            <td class="c-chk"><input type="checkbox" [checked]="selectedIds().includes(r.id)" (change)="toggleRow(r.id)" [attr.aria-label]="'Select ' + r.code"></td>
+            <td data-label="ID"><strong class="code">{{ r.code }}</strong></td>
+            <td data-label="Faculty"><span class="person"><span class="avatar" [style.background]="avatarColor(r.faculty_id)" aria-hidden="true">{{ initials(r.faculty_name) }}</span><span><strong>{{ r.faculty_name }}</strong><small>{{ r.faculty_code }}</small></span></span></td>
+            <td data-label="Responsibility" class="title-cell">{{ r.title }}</td>
+            <td data-label="Type"><span class="tag t-{{ r.responsibility_type }}">{{ typeLabel(r.responsibility_type) }}</span></td>
+            <td data-label="Department">{{ r.department_name }}</td>
+            <td data-label="Duration" class="nowrap"><span class="dur"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>{{ duration(r) }}</span></td>
+            <td data-label="Status"><span class="status st-{{ r.effective_status }}"><span class="dot"></span>{{ statusLabel(r.effective_status) }}</span></td>
+            <td class="c-act"><span class="actions">
+              <button type="button" class="icon-btn" (click)="openView(r)" [attr.aria-label]="'View ' + r.code" title="View"><span class="material-symbols-outlined">visibility</span></button>
+              <button type="button" class="icon-btn" (click)="openForm(r)" [disabled]="r.status === 'cancelled'" [attr.aria-label]="'Edit ' + r.code" title="Edit"><span class="material-symbols-outlined">edit</span></button>
+              <span class="more"><button type="button" class="icon-btn" (click)="toggleMenu($event, r.id)" [attr.aria-expanded]="menuFor() === r.id" aria-haspopup="menu" [attr.aria-label]="'More actions for ' + r.code"><span class="material-symbols-outlined">more_horiz</span></button>
+                @if (menuFor() === r.id) {<span class="menu" role="menu">
+                  @if (r.status === 'active') {
+                    <button type="button" role="menuitem" (click)="askConfirm(r, 'complete')"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Mark completed</button>
+                    <button type="button" role="menuitem" (click)="openDuty(r)"><span class="material-symbols-outlined" aria-hidden="true">event</span>Schedule duty</button>
+                    <button type="button" role="menuitem" class="warn" (click)="askConfirm(r, 'cancel')"><span class="material-symbols-outlined" aria-hidden="true">cancel</span>Cancel</button>
+                  } @else {
+                    <button type="button" role="menuitem" (click)="askConfirm(r, 'reopen')"><span class="material-symbols-outlined" aria-hidden="true">replay</span>Reopen</button>
+                  }
+                </span>}</span>
+            </span></td>
+          </tr>
+          } @empty { @if (!loading()) {<tr class="empty"><td colspan="9"><span class="material-symbols-outlined" aria-hidden="true">assignment_ind</span><strong>{{ error() ? 'Responsibilities could not be loaded' : hasFilters() ? 'No responsibilities match your filters' : 'No responsibilities assigned yet' }}</strong></td></tr>} }
+        </tbody>
+      </table>
+    </div>
+    } @else {
+    <div class="grid">
+      @for (r of rows(); track r.id) {
+      <article class="card" [class.is-selected]="selectedIds().includes(r.id)">
+        <header><input type="checkbox" [checked]="selectedIds().includes(r.id)" (change)="toggleRow(r.id)" [attr.aria-label]="'Select ' + r.code"><strong class="code">{{ r.code }}</strong><span class="status st-{{ r.effective_status }}"><span class="dot"></span>{{ statusLabel(r.effective_status) }}</span></header>
+        <h3>{{ r.title }}</h3>
+        <span class="person"><span class="avatar" [style.background]="avatarColor(r.faculty_id)" aria-hidden="true">{{ initials(r.faculty_name) }}</span><span><strong>{{ r.faculty_name }}</strong><small>{{ r.faculty_code }} · {{ r.department_name }}</small></span></span>
+        <div class="card-meta"><span class="tag t-{{ r.responsibility_type }}">{{ typeLabel(r.responsibility_type) }}</span><span class="dur"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>{{ duration(r) }}</span></div>
+        <footer>
+          <button type="button" class="btn" (click)="openView(r)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span>View</button>
+          <button type="button" class="btn" (click)="openForm(r)" [disabled]="r.status === 'cancelled'"><span class="material-symbols-outlined" aria-hidden="true">edit</span>Edit</button>
+          @if (r.status === 'active') {<button type="button" class="btn" (click)="askConfirm(r, 'complete')"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Complete</button>}
+          @else {<button type="button" class="btn" (click)="askConfirm(r, 'reopen')"><span class="material-symbols-outlined" aria-hidden="true">replay</span>Reopen</button>}
+        </footer>
+      </article>
+      } @empty { @if (!loading()) {<div class="empty-box"><span class="material-symbols-outlined" aria-hidden="true">assignment_ind</span><strong>{{ hasFilters() ? 'No responsibilities match your filters' : 'No responsibilities assigned yet' }}</strong></div>} }
+    </div>
+    }
+  }
+
+  <!-- WORKLOAD -->
+  @if (tab() === 'workload') {
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Faculty</th><th>Department</th><th class="c-mid">Active</th><th class="c-mid">Overdue</th><th class="c-mid">Completed</th><th>Active hours per week</th></tr></thead>
+      <tbody>
+        @for (w of workload(); track w.faculty_id) {
+        <tr>
+          <td data-label="Faculty"><span class="person"><span class="avatar" [style.background]="avatarColor(w.faculty_id)" aria-hidden="true">{{ initials(w.faculty_name) }}</span><span><strong>{{ w.faculty_name }}</strong><small>{{ w.faculty_code }}</small></span></span></td>
+          <td data-label="Department">{{ w.department_name }}</td>
+          <td data-label="Active" class="c-mid"><span class="count g">{{ w.active }}</span></td>
+          <td data-label="Overdue" class="c-mid"><span class="count" [class.r]="w.overdue > 0">{{ w.overdue }}</span></td>
+          <td data-label="Completed" class="c-mid"><span class="count b">{{ w.completed }}</span></td>
+          <td data-label="Hours/week"><span class="bar" role="img" [attr.aria-label]="w.active_hours + ' hours per week'"><span [style.width.%]="barWidth(w)"></span></span><strong class="hrs">{{ w.active_hours }} h</strong></td>
+        </tr>
+        } @empty { @if (!tabLoading()) {<tr class="empty"><td colspan="6"><span class="material-symbols-outlined" aria-hidden="true">groups</span><strong>No faculty found</strong></td></tr>} }
+      </tbody>
+    </table>
+  </div>
+  }
+
+  <!-- DUTY SCHEDULING -->
+  @if (tab() === 'schedule') {
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Date</th><th>Time</th><th>Faculty</th><th>Responsibility</th><th>Location</th><th>Status</th><th class="c-act">Actions</th></tr></thead>
+      <tbody>
+        @for (d of schedules(); track d.id) {
+        <tr>
+          <td data-label="Date" class="nowrap"><strong>{{ fmtDate(d.duty_date) }}</strong></td>
+          <td data-label="Time" class="nowrap">{{ d.start_time }} – {{ d.end_time }}</td>
+          <td data-label="Faculty"><span class="person"><span class="avatar" [style.background]="avatarColor(d.faculty_id)" aria-hidden="true">{{ initials(d.faculty_name) }}</span><span><strong>{{ d.faculty_name }}</strong><small>{{ d.faculty_code }}</small></span></span></td>
+          <td data-label="Responsibility">{{ d.responsibility_title }}<small class="sub">{{ d.responsibility_code }}</small></td>
+          <td data-label="Location">{{ d.location || '—' }}</td>
+          <td data-label="Status"><span class="status sc-{{ d.status }}"><span class="dot"></span>{{ scheduleLabel(d.status) }}</span></td>
+          <td class="c-act"><span class="actions">
+            @if (d.status === 'scheduled') {
+            <button type="button" class="btn" [disabled]="saving()" (click)="setDutyStatus(d, 'completed')"><span class="material-symbols-outlined" aria-hidden="true">check</span>Done</button>
+            <button type="button" class="btn warn" [disabled]="saving()" (click)="setDutyStatus(d, 'cancelled')"><span class="material-symbols-outlined" aria-hidden="true">close</span>Cancel</button>
+            } @else if (d.status === 'cancelled') {
+            <button type="button" class="btn" [disabled]="saving()" (click)="setDutyStatus(d, 'scheduled')"><span class="material-symbols-outlined" aria-hidden="true">replay</span>Reschedule</button>
+            } @else { <span class="muted">—</span> }
+          </span></td>
+        </tr>
+        } @empty { @if (!tabLoading()) {<tr class="empty"><td colspan="7"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span><strong>No duties scheduled</strong></td></tr>} }
+      </tbody>
+    </table>
+  </div>
+  }
+
+  <!-- HISTORY -->
+  @if (tab() === 'history') {
+  <ol class="feed">
+    @for (e of events(); track e.id) {
+    <li><span class="feed-ico tone-{{ eventMeta(e.action).tone }} material-symbols-outlined" aria-hidden="true">{{ eventMeta(e.action).icon }}</span>
+      <div class="feed-body"><strong>{{ eventMeta(e.action).title }}: “{{ e.title }}”</strong><p>{{ e.faculty_name }}@if (e.code) { · {{ e.code }} } · {{ e.description }}</p></div>
+      <div class="feed-when">{{ fmtStamp(e.created_at) }}<small>by {{ e.performer_name || 'System' }}</small></div></li>
+    } @empty { @if (!tabLoading()) {<li class="empty-row"><span class="material-symbols-outlined" aria-hidden="true">history</span>No history recorded yet.</li>} }
+  </ol>
+  }
+
+  <footer class="pager"><span>{{ rangeText() }}</span>
+    <nav aria-label="Pagination">
+      <button type="button" class="pg" [disabled]="currentPage().page === 1" (click)="go(currentPage().page - 1)" aria-label="Previous page"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+      @for (p of pageNumbers(); track p) {<button type="button" class="pg" [class.current]="p === currentPage().page" [attr.aria-current]="p === currentPage().page ? 'page' : null" (click)="go(p)">{{ p }}</button>}
+      <button type="button" class="pg" [disabled]="currentPage().page >= currentPage().totalPages" (click)="go(currentPage().page + 1)" aria-label="Next page"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+    </nav>
+  </footer>
+</section>
+
+<!-- Assign / edit -->
+<dialog #formDialog class="dlg erp-record-editor" aria-labelledby="fr-form-title">
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">assignment_ind</span>
+    <div><h2 id="fr-form-title">{{ editing() ? 'Edit ' + editing()!.code : 'Assign Responsibility' }}</h2><p>{{ editing() ? 'Update the details of this responsibility' : 'Give a faculty member an academic, administrative or institutional duty' }}</p></div>
+    <button type="button" aria-label="Close" (click)="close(formDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <div class="dlg-body">
+      <label class="full" for="fr-faculty"><span class="erp-field-label">Faculty <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">person</span>
+        <select id="fr-faculty" formControlName="faculty_id" (change)="onFacultyPicked($any($event.target).value)"><option value="">Select faculty</option>@for (f of options()?.faculty ?? []; track f.id) {<option [value]="f.id">{{ f.name }} ({{ f.faculty_code }})</option>}</select></span>
+        @if (form.controls.faculty_id.touched && form.controls.faculty_id.invalid) {<span class="error">Select a faculty member.</span>}</label>
+      <label class="full" for="fr-title"><span class="erp-field-label">Responsibility <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">assignment</span><input id="fr-title" formControlName="title" maxlength="150" placeholder="e.g. Examination Coordination"></span>
+        @if (form.controls.title.touched && form.controls.title.invalid) {<span class="error">Enter a title of 2 to 150 characters.</span>}</label>
+      <label for="fr-type"><span class="erp-field-label">Type</span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">category</span><select id="fr-type" formControlName="responsibility_type">@for (t of typeOptions; track t) {<option [value]="t">{{ typeLabel(t) }}</option>}</select></span></label>
+      <label for="fr-dept"><span class="erp-field-label">Department</span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">apartment</span><select id="fr-dept" formControlName="department_id"><option value="">Faculty's department</option>@for (d of options()?.departments ?? []; track d.id) {<option [value]="d.id">{{ d.name }}</option>}</select></span></label>
+      <label for="fr-year"><span class="erp-field-label">Academic Year <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">calendar_month</span><select id="fr-year" formControlName="academic_year_id"><option value="">Select year</option>@for (y of options()?.academic_years ?? []; track y.id) {<option [value]="y.id">{{ y.name }}</option>}</select></span>
+        @if (form.controls.academic_year_id.touched && form.controls.academic_year_id.invalid) {<span class="error">Select an academic year.</span>}</label>
+      <label for="fr-hours"><span class="erp-optional-label"><span>Hours per week</span><span class="erp-optional">Optional</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">schedule</span><input id="fr-hours" type="number" min="0" max="80" step="0.5" formControlName="hours_per_week" placeholder="e.g. 4"></span>
+        @if (form.controls.hours_per_week.invalid) {<span class="error">Enter a number from 0 to 80.</span>}</label>
+      <label for="fr-start"><span class="erp-field-label">Start Date <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">event</span><input id="fr-start" type="date" formControlName="start_date"></span>
+        @if (form.controls.start_date.touched && form.controls.start_date.invalid) {<span class="error">Start date is required.</span>}</label>
+      <label for="fr-end"><span class="erp-field-label">End Date <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">event_available</span><input id="fr-end" type="date" formControlName="end_date"></span>
+        @if (form.controls.end_date.touched && form.controls.end_date.invalid) {<span class="error">End date is required.</span>}</label>
+      <label class="full" for="fr-desc"><span class="erp-optional-label"><span>Description</span><span class="erp-optional">Optional</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">notes</span><textarea id="fr-desc" rows="3" maxlength="1000" formControlName="description" placeholder="What does this responsibility involve?"></textarea></span></label>
+      @if (formError()) {<p class="error-box full" role="alert">{{ formError() }}</p>}
+    </div>
+    <div class="dialog-actions"><button type="button" (click)="close(formDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Cancel</span></button><button type="submit" [disabled]="saving()"><span class="material-symbols-outlined" aria-hidden="true">check</span><span>{{ saving() ? 'Saving...' : editing() ? 'Save Changes' : 'Assign Responsibility' }}</span></button></div>
+  </form>
+</dialog>
+
+<!-- View -->
+<dialog #viewDialog class="dlg erp-record-editor" aria-labelledby="fr-view-title">
+  @if (selected(); as s) {
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">assignment_ind</span>
+    <div><h2 id="fr-view-title">{{ s.title }}</h2><p>{{ s.code }} · {{ s.faculty_name }}</p></div>
+    <button type="button" aria-label="Close" (click)="close(viewDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <div class="dlg-body details">
+    <p><span>Faculty</span><b>{{ s.faculty_name }} ({{ s.faculty_code }})</b></p>
+    <p><span>Department</span><b>{{ s.department_name }}</b></p>
+    <p><span>Type</span><span class="tag t-{{ s.responsibility_type }}">{{ typeLabel(s.responsibility_type) }}</span></p>
+    <p><span>Status</span><span class="status st-{{ s.effective_status }}"><span class="dot"></span>{{ statusLabel(s.effective_status) }}</span></p>
+    <p><span>Academic Year</span><b>{{ s.academic_year_name }}</b></p>
+    <p><span>Hours per week</span><b>{{ s.hours_per_week === null ? 'Not set' : s.hours_per_week }}</b></p>
+    <p class="full"><span>Duration</span><b>{{ duration(s) }}</b></p>
+    <p class="full"><span>Description</span><b>{{ s.description || 'No description added.' }}</b></p>
+    @if (s.completed_at) {<p class="full"><span>Completed</span><b>{{ fmtStamp(s.completed_at) }}</b></p>}
+  </div>
+  <div class="dialog-actions"><button type="button" (click)="close(viewDialog); openForm(s)" [disabled]="s.status === 'cancelled'"><span class="material-symbols-outlined" aria-hidden="true">edit</span><span>Edit</span></button><button type="button" class="solid" (click)="close(viewDialog)"><span>Close</span></button></div>
+  }
+</dialog>
+
+<!-- Schedule duty -->
+<dialog #dutyDialog class="dlg erp-record-editor" aria-labelledby="fr-duty-title">
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">event</span>
+    <div><h2 id="fr-duty-title">Schedule Duty</h2><p>Book a time slot for an active responsibility</p></div>
+    <button type="button" aria-label="Close" (click)="close(dutyDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <form [formGroup]="dutyForm" (ngSubmit)="saveDuty()">
+    <div class="dlg-body">
+      <label class="full" for="fd-resp"><span class="erp-field-label">Responsibility <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">assignment</span>
+        <select id="fd-resp" formControlName="responsibility_id"><option value="">Select an active responsibility</option>@for (r of activeResponsibilities(); track r.id) {<option [value]="r.id">{{ r.code }} · {{ r.title }} · {{ r.faculty_name }}</option>}</select></span>
+        @if (dutyForm.controls.responsibility_id.touched && dutyForm.controls.responsibility_id.invalid) {<span class="error">Select a responsibility.</span>}</label>
+      <label class="full" for="fd-date"><span class="erp-field-label">Duty Date <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">event</span><input id="fd-date" type="date" formControlName="duty_date"></span></label>
+      <label for="fd-start"><span class="erp-field-label">Start Time <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">schedule</span><input id="fd-start" type="time" formControlName="start_time"></span></label>
+      <label for="fd-end"><span class="erp-field-label">End Time <span class="erp-required" aria-hidden="true">*</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">schedule</span><input id="fd-end" type="time" formControlName="end_time"></span></label>
+      <label class="full" for="fd-loc"><span class="erp-optional-label"><span>Location</span><span class="erp-optional">Optional</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">location_on</span><input id="fd-loc" formControlName="location" maxlength="150" placeholder="e.g. Examination Hall 2"></span></label>
+      <label class="full" for="fd-notes"><span class="erp-optional-label"><span>Notes</span><span class="erp-optional">Optional</span></span><span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">notes</span><textarea id="fd-notes" rows="2" maxlength="500" formControlName="notes"></textarea></span></label>
+      @if (formError()) {<p class="error-box full" role="alert">{{ formError() }}</p>}
+    </div>
+    <div class="dialog-actions"><button type="button" (click)="close(dutyDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Cancel</span></button><button type="submit" [disabled]="saving()"><span class="material-symbols-outlined" aria-hidden="true">check</span><span>{{ saving() ? 'Saving...' : 'Schedule Duty' }}</span></button></div>
+  </form>
+</dialog>
+
+<!-- Confirm -->
+<dialog #confirmDialog class="dlg small erp-record-editor" aria-labelledby="fr-confirm-title">
+  @if (confirm(); as c) {
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">{{ c.action === 'complete' ? 'check_circle' : c.action === 'cancel' ? 'cancel' : 'replay' }}</span>
+    <div><h2 id="fr-confirm-title">{{ c.action === 'complete' ? 'Mark as completed?' : c.action === 'cancel' ? 'Cancel responsibility?' : 'Reopen responsibility?' }}</h2><p>{{ c.item.code }} · {{ c.item.title }}</p></div>
+    <button type="button" aria-label="Close" (click)="close(confirmDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <div class="dlg-body one"><p class="plain">{{ c.action === 'complete' ? 'The responsibility will be recorded as completed.' : c.action === 'cancel' ? 'It will be cancelled and its scheduled duties will be cancelled too. You can reopen it later.' : 'It will become active again.' }}</p>
+    @if (formError()) {<p class="error-box" role="alert">{{ formError() }}</p>}</div>
+  <div class="dialog-actions"><button type="button" (click)="close(confirmDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Back</span></button><button type="button" class="solid" [class.danger-solid]="c.action === 'cancel'" [disabled]="saving()" (click)="runConfirm()"><span>{{ saving() ? 'Saving...' : c.action === 'complete' ? 'Mark completed' : c.action === 'cancel' ? 'Cancel responsibility' : 'Reopen' }}</span></button></div>
+  }
+</dialog>

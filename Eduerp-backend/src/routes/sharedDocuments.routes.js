@@ -133,8 +133,8 @@ router.post('/:id/replace', admin, uploads, raw, handle(async req => {
 }, 201));
 router.patch('/:id/access', admin, handle(req => {
   const faculty = req.body?.faculty_user_id;
-  if (typeof req.body?.share_with_parent !== 'boolean' || (faculty != null && !num(faculty))) throw fail(400, 'Invalid access settings.');
-  return docs.manage(req.auth, id(req), 'access', { share_with_parent: req.body.share_with_parent, faculty_user_id: num(faculty) });
+  if ((faculty != null && !num(faculty))) throw fail(400, 'Invalid access settings.');
+  return docs.manage(req.auth, id(req), 'access', { faculty_user_id: num(faculty) });
 }));
 
 module.exports = router;

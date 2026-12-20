@@ -1,0 +1,315 @@
+<div class="na-page">
+
+  <section class="na-hero" aria-label="Notices and Announcements">
+    @if (bannerOk()) {
+      <img class="na-hero-img" src="images/faculty-images/notices-hero-banner.png" alt="" aria-hidden="true" (error)="bannerOk.set(false)" />
+    }
+    <div class="na-hero-body">
+      <span class="na-eyebrow"><span class="material-symbols-outlined" aria-hidden="true">campaign</span>COMMUNICATION</span>
+      <h1>Notices &amp; Announcements</h1>
+      <p>Create, publish and track notices for the students you teach and the faculty of your department.</p>
+      <div class="na-hero-actions">
+        <button type="button" class="na-btn light" (click)="openForm('create')" [disabled]="state() !== 'ready'">
+          <span class="material-symbols-outlined" aria-hidden="true">add</span>Create Notice
+        </button>
+        <button type="button" class="na-btn ghost-light" (click)="openForm('schedule')" [disabled]="state() !== 'ready'">
+          <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Schedule Notice
+        </button>
+      </div>
+    </div>
+  </section>
+
+  @if (state() === 'loading' && !overview()) {
+    <div class="na-skeleton" role="status" aria-label="Loading notices"><span></span><span></span><span></span><span></span></div>
+  } @else if (state() === 'error' || state() === 'forbidden') {
+    <div class="na-alert" role="alert">
+      <span class="material-symbols-outlined" aria-hidden="true">error</span>
+      <span>{{ error() }}</span>
+      @if (state() === 'error') { <button type="button" class="na-btn small" (click)="retry()">Retry</button> }
+    </div>
+  } @else {
+    @if (error()) {
+      <div class="na-alert" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ error() }}</span></div>
+    }
+    @if (notice()) {
+      <div class="na-notice" role="status"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span>{{ notice() }}</span></div>
+    }
+
+    <section class="na-cards" aria-label="Notice summary">
+      <article class="na-card"><span class="na-ico violet material-symbols-outlined" aria-hidden="true">layers</span><div><small>Total Notices</small><strong>{{ cards().total }}</strong></div></article>
+      <article class="na-card"><span class="na-ico green material-symbols-outlined" aria-hidden="true">campaign</span><div><small>Active Notices</small><strong>{{ cards().active }}</strong></div></article>
+      <article class="na-card"><span class="na-ico blue material-symbols-outlined" aria-hidden="true">calendar_month</span><div><small>Scheduled</small><strong>{{ cards().scheduled }}</strong></div></article>
+      <article class="na-card"><span class="na-ico amber material-symbols-outlined" aria-hidden="true">groups</span><div><small>Audience Reach</small><strong>{{ cards().reach | number }}</strong><em>people reached by active notices</em></div></article>
+    </section>
+
+    <section class="na-filters" aria-label="Filters">
+      <label class="na-field">
+        <span>Priority</span>
+        <select [(ngModel)]="fPriority" aria-label="Priority">
+          <option value="">All Priorities</option><option value="urgent">Urgent</option><option value="important">Important</option><option value="normal">Normal</option>
+        </select>
+      </label>
+      <label class="na-field">
+        <span>Audience</span>
+        <select [(ngModel)]="fAudience" aria-label="Audience">
+          <option value="">All Audiences</option><option value="students">Students</option><option value="faculty">Faculty</option>
+        </select>
+      </label>
+      <label class="na-field">
+        <span>Academic Session</span>
+        <select [(ngModel)]="fYear" aria-label="Academic session">
+          <option [ngValue]="null">All sessions</option>
+          @for (y of years(); track y.id) { <option [ngValue]="y.id">{{ y.name }}</option> }
+        </select>
+      </label>
+      <label class="na-field">
+        <span>Status</span>
+        <select [(ngModel)]="fStatus" aria-label="Status">
+          <option value="">All Statuses</option><option value="published">Published</option><option value="scheduled">Scheduled</option>
+          <option value="draft">Draft</option><option value="expired">Expired</option><option value="archived">Archived</option>
+        </select>
+      </label>
+      <div class="na-filter-actions">
+        <button type="button" class="na-btn" (click)="applyFilters()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt</span>Apply Filters</button>
+        <button type="button" class="na-btn ghost" (click)="exportCsv()" [disabled]="exporting() || !pagination().total"><span class="material-symbols-outlined" aria-hidden="true">download</span>{{ exporting() ? 'Exporting...' : 'Export' }}</button>
+      </div>
+    </section>
+
+    <section class="na-panel" aria-label="Notice workflow board">
+      <div class="na-panel-head"><h2><span class="material-symbols-outlined" aria-hidden="true">account_tree</span>Notice Workflow Board</h2></div>
+      <div class="na-board">
+        @for (b of board(); track b.key; let last = $last) {
+          <button type="button" class="na-step" [class.active]="status() === b.key" (click)="fromBoard(b.key)" [attr.aria-label]="'Show ' + b.label + ' notices'">
+            <span class="na-step-ico material-symbols-outlined" aria-hidden="true">{{ b.icon }}</span>
+            <span><strong>{{ b.label }}</strong><b>{{ b.count }}</b><small>{{ b.note }}</small></span>
+          </button>
+          @if (!last) { <span class="na-arrow material-symbols-outlined" aria-hidden="true">arrow_forward</span> }
+        }
+      </div>
+    </section>
+
+    <nav class="na-tabs" role="tablist" aria-label="Notice views">
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'all'" [class.active]="tab() === 'all'" (click)="setTab('all')"><span class="material-symbols-outlined" aria-hidden="true">list</span>All Notices</button>
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'received'" [class.active]="tab() === 'received'" (click)="setTab('received')"><span class="material-symbols-outlined" aria-hidden="true">inbox</span>Received</button>
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'activity'" [class.active]="tab() === 'activity'" (click)="setTab('activity')"><span class="material-symbols-outlined" aria-hidden="true">history</span>Recent Activity</button>
+    </nav>
+
+    @if (tab() === 'all') {
+      <div class="na-grid">
+        <section class="na-panel" aria-label="My notices">
+          <div class="na-panel-head"><h2><span class="material-symbols-outlined" aria-hidden="true">campaign</span>Notices &amp; Announcements</h2></div>
+          <div class="na-toolbar">
+            <div class="na-search">
+              <span class="material-symbols-outlined" aria-hidden="true">search</span>
+              <input type="search" placeholder="Search notice by title, keyword or reference ID..." [ngModel]="search()" (ngModelChange)="onSearch($event)" (keydown.enter)="applySearch()" aria-label="Search notices" maxlength="100" />
+            </div>
+            <select [ngModel]="status()" (ngModelChange)="onStatus($event)" aria-label="Status filter">
+              <option value="">All Statuses</option><option value="published">Published</option><option value="scheduled">Scheduled</option>
+              <option value="draft">Draft</option><option value="expired">Expired</option><option value="archived">Archived</option>
+            </select>
+          </div>
+
+          @if (listError()) {
+            <div class="na-alert inline" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ listError() }}</span><button type="button" class="na-btn small" (click)="loadList()">Retry</button></div>
+          } @else {
+            <div class="na-table-wrap" [class.busy]="listLoading()">
+              <table class="na-table">
+                <thead><tr><th>#</th><th>Notice Title</th><th>Audience</th><th>Publish Date</th><th>Priority</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody>
+                  @for (n of rows(); track n.id; let i = $index) {
+                    <tr [class.selected]="n.id === selectedId()" (click)="select(n.id)" (keydown.enter)="select(n.id)" tabindex="0">
+                      <td>{{ (pagination().page - 1) * pagination().limit + i + 1 }}</td>
+                      <td class="na-title-cell"><strong>{{ n.title }}</strong></td>
+                      <td>{{ audienceText(n) }}</td>
+                      <td>{{ dateText(n.publish_date) }}</td>
+                      <td><span class="na-pill" [ngClass]="'pr-' + n.priority">{{ priorityLabel[n.priority] }}</span></td>
+                      <td><span class="na-pill" [ngClass]="'st-' + n.effective_status">{{ statusLabel[n.effective_status] }}</span></td>
+                      <td class="na-actions">
+                        <button type="button" class="na-icon-btn" (click)="select(n.id); $event.stopPropagation()" [attr.aria-label]="'View ' + n.title"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+                        @if (canEdit(n)) {
+                          <button type="button" class="na-icon-btn" (click)="openForm('edit', n); $event.stopPropagation()" [attr.aria-label]="'Edit ' + n.title"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
+                        }
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr class="na-empty-row"><td colspan="7">
+                      @if (listLoading()) { Loading notices... }
+                      @else if (!cards().total) { You have not created any notice yet. Use Create Notice to send one to your students or department. }
+                      @else { No notices match these filters. }
+                    </td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div class="na-pager">
+              <span>{{ range() }}</span>
+              <div>
+                <button type="button" class="na-icon-btn" (click)="goPage(pagination().page - 1)" [disabled]="pagination().page <= 1 || listLoading()" aria-label="Previous page"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+                @for (p of pages(); track p) { <button type="button" class="na-page-btn" [class.active]="p === pagination().page" (click)="goPage(p)" [attr.aria-label]="'Page ' + p" [attr.aria-current]="p === pagination().page ? 'page' : null">{{ p }}</button> }
+                <button type="button" class="na-icon-btn" (click)="goPage(pagination().page + 1)" [disabled]="pagination().page >= pagination().totalPages || listLoading()" aria-label="Next page"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+              </div>
+            </div>
+          }
+        </section>
+
+        <aside class="na-panel na-detail" aria-label="Notice details" aria-live="polite">
+          <div class="na-panel-head"><h2><span class="material-symbols-outlined" aria-hidden="true">description</span>Notice Details</h2></div>
+          @if (detailLoading() && !detail()) {
+            <div class="na-detail-skeleton" role="status" aria-label="Loading notice"><span></span><span></span><span></span></div>
+          } @else if (detailError()) {
+            <div class="na-alert inline" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ detailError() }}</span></div>
+          } @else if (detail(); as d) {
+            <div class="na-head-box">
+              <span class="na-head-ico material-symbols-outlined" aria-hidden="true">campaign</span>
+              <div><strong>{{ d.title }}</strong><p>{{ d.description }}</p></div>
+            </div>
+            <dl class="na-meta">
+              <div><dt>Publish date</dt><dd>{{ dateText(d.publish_date) }}</dd></div>
+              <div><dt>Status</dt><dd><span class="na-pill" [ngClass]="'st-' + d.effective_status">{{ statusLabel[d.effective_status] }}</span></dd></div>
+              <div><dt>Audience</dt><dd>{{ audienceText(d) }}</dd></div>
+              <div><dt>Priority</dt><dd><span class="na-pill" [ngClass]="'pr-' + d.priority">{{ priorityLabel[d.priority] }}</span></dd></div>
+              @if (d.expires_at) { <div><dt>Expires</dt><dd>{{ stamp(d.expires_at) }}</dd></div> }
+            </dl>
+
+            <div class="na-reach">
+              <h3><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>Reach Summary</h3>
+              @if (d.effective_status === 'published' || d.effective_status === 'expired') {
+                <p>{{ d.reads | number }} of {{ d.intended | number }} intended {{ d.audience === 'students' ? 'students' : 'faculty' }} have opened this notice.@if (d.read_percent !== null) { <strong>{{ d.read_percent }}%</strong> }</p>
+                <div class="na-bar" role="img" [attr.aria-label]="(d.read_percent ?? 0) + ' percent read'"><i [style.width.%]="d.read_percent ?? 0"></i></div>
+              } @else {
+                <p class="na-muted">{{ d.intended | number }} {{ d.audience === 'students' ? 'students' : 'faculty' }} will receive this notice once it is live.</p>
+              }
+            </div>
+            <div class="na-engage">
+              <h3><span class="material-symbols-outlined" aria-hidden="true">schedule</span>Recent Engagement</h3>
+              <p>{{ d.reads | number }} read{{ d.reads === 1 ? '' : 's' }}@if (d.last_read_at) { &middot; last on {{ stamp(d.last_read_at) }} }</p>
+              <small class="na-muted">Only opens are recorded. Downloads and acknowledgements are not tracked.</small>
+            </div>
+
+            <div class="na-detail-actions">
+              @if (canEdit(d)) { <button type="button" class="na-btn ghost" (click)="openForm('edit', d)"><span class="material-symbols-outlined" aria-hidden="true">edit</span>Edit</button> }
+              @if (d.effective_status === 'draft') { <button type="button" class="na-btn" (click)="publish(d)"><span class="material-symbols-outlined" aria-hidden="true">send</span>Publish</button> }
+              @if (d.effective_status === 'archived') { <button type="button" class="na-btn" (click)="restore(d)"><span class="material-symbols-outlined" aria-hidden="true">unarchive</span>Restore to draft</button> }
+              @else if (!confirmArchive()) { <button type="button" class="na-btn ghost danger" (click)="confirmArchive.set(true)"><span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>Archive</button> }
+              @else {
+                <span class="na-confirm">Archive this notice?
+                  <button type="button" class="na-btn small danger-fill" (click)="archive(d)">Yes, archive</button>
+                  <button type="button" class="na-btn small ghost" (click)="confirmArchive.set(false)">Cancel</button></span>
+              }
+            </div>
+          } @else {
+            <p class="na-muted pad">Select a notice to see its audience, reach and actions.</p>
+          }
+        </aside>
+      </div>
+    }
+
+    @if (tab() === 'received') {
+      <section class="na-panel" aria-label="Received notices">
+        <div class="na-panel-head"><h2><span class="material-symbols-outlined" aria-hidden="true">inbox</span>Notices sent to you</h2></div>
+        <div class="na-toolbar">
+          <div class="na-search">
+            <span class="material-symbols-outlined" aria-hidden="true">search</span>
+            <input type="search" placeholder="Search received notices..." [ngModel]="iSearch()" (ngModelChange)="onISearch($event)" aria-label="Search received notices" maxlength="100" />
+          </div>
+          <label class="na-check"><input type="checkbox" [ngModel]="iUnread()" (ngModelChange)="onIUnread($event)" />Unread only</label>
+        </div>
+        @if (iError()) {
+          <div class="na-alert inline" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ iError() }}</span><button type="button" class="na-btn small" (click)="loadInbox()">Retry</button></div>
+        } @else {
+          <ul class="na-inbox" [class.busy]="iLoading()">
+            @for (r of inbox(); track r.id) {
+              <li [class.unread]="!r.read_at">
+                <div>
+                  <strong>{{ r.title }}</strong>
+                  <p>{{ r.description }}</p>
+                  <small>From {{ r.creator_name }} &middot; {{ dateText(r.publish_date) }} &middot; <span class="na-pill small" [ngClass]="'pr-' + r.priority">{{ priorityLabel[r.priority] }}</span></small>
+                </div>
+                @if (!r.read_at) { <button type="button" class="na-btn small ghost" (click)="markRead(r)">Mark as read</button> } @else { <span class="na-muted">Read</span> }
+              </li>
+            } @empty {
+              <li class="na-empty-row">{{ iLoading() ? 'Loading notices...' : 'No notices have been sent to you.' }}</li>
+            }
+          </ul>
+          <div class="na-pager">
+            <span>{{ iPagination().total }} notice{{ iPagination().total === 1 ? '' : 's' }}</span>
+            <div>
+              <button type="button" class="na-icon-btn" (click)="iGo(iPagination().page - 1)" [disabled]="iPagination().page <= 1 || iLoading()" aria-label="Previous page"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+              <span class="na-page-no">Page {{ iPagination().page }} of {{ iPagination().totalPages }}</span>
+              <button type="button" class="na-icon-btn" (click)="iGo(iPagination().page + 1)" [disabled]="iPagination().page >= iPagination().totalPages || iLoading()" aria-label="Next page"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+            </div>
+          </div>
+        }
+      </section>
+    }
+
+    @if (tab() === 'activity') {
+      <section class="na-panel" aria-label="Recent activity">
+        <div class="na-panel-head"><h2><span class="material-symbols-outlined" aria-hidden="true">history</span>Recent Activity</h2></div>
+        @if (aError()) {
+          <div class="na-alert inline" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ aError() }}</span><button type="button" class="na-btn small" (click)="loadActivity()">Retry</button></div>
+        } @else {
+          <ul class="na-events" [class.busy]="aLoading()">
+            @for (e of events(); track e.id) {
+              <li><span class="na-dot" [ngClass]="'ev-' + e.action"></span><div><strong>{{ e.description }}</strong><small>{{ stamp(e.created_at) }}</small></div></li>
+            } @empty {
+              <li class="na-empty-row">{{ aLoading() ? 'Loading activity...' : 'No notice activity yet. Creating, publishing, editing or archiving a notice appears here.' }}</li>
+            }
+          </ul>
+          <div class="na-pager">
+            <span>{{ aPagination().total }} event{{ aPagination().total === 1 ? '' : 's' }}</span>
+            <div>
+              <button type="button" class="na-icon-btn" (click)="aGo(aPagination().page - 1)" [disabled]="aPagination().page <= 1 || aLoading()" aria-label="Previous page"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+              <span class="na-page-no">Page {{ aPagination().page }} of {{ aPagination().totalPages }}</span>
+              <button type="button" class="na-icon-btn" (click)="aGo(aPagination().page + 1)" [disabled]="aPagination().page >= aPagination().totalPages || aLoading()" aria-label="Next page"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+            </div>
+          </div>
+        }
+      </section>
+    }
+  }
+
+  @if (dialog(); as mode) {
+    <div class="na-backdrop" (click)="closeForm()"></div>
+    <div class="na-dialog" role="dialog" aria-modal="true" [attr.aria-label]="mode === 'edit' ? 'Edit notice' : mode === 'schedule' ? 'Schedule notice' : 'Create notice'">
+      <header>
+        <h2>{{ mode === 'edit' ? 'Edit Notice' : mode === 'schedule' ? 'Schedule Notice' : 'Create Notice' }}</h2>
+        <button type="button" class="na-icon-btn" (click)="closeForm()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+      </header>
+      <form class="na-form" (ngSubmit)="save(mode === 'edit' ? undefined : 'publish')">
+        @if (formError()) { <div class="na-alert inline" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ formError() }}</span></div> }
+        <label>Title <input type="text" name="title" [(ngModel)]="form.title" maxlength="255" required /></label>
+        <label>Message <textarea name="description" rows="5" [(ngModel)]="form.description" maxlength="5000" required></textarea></label>
+        <fieldset>
+          <legend>Audience</legend>
+          <label class="na-radio"><input type="radio" name="audience" [checked]="form.audience === 'students'" (change)="setAudience('students')" />Students of courses I teach</label>
+          <label class="na-radio" [class.disabled]="!canNotifyDepartment()"><input type="radio" name="audience" [checked]="form.audience === 'faculty'" [disabled]="!canNotifyDepartment()" (change)="setAudience('faculty')" />Faculty of my department@if (departmentName()) { ({{ departmentName() }}) }</label>
+        </fieldset>
+        @if (form.audience === 'students') {
+          <fieldset>
+            <legend>Courses</legend>
+            @for (c of courses(); track c.id) {
+              <label class="na-radio"><input type="checkbox" [name]="'course' + c.id" [checked]="form.course_ids.includes(c.id)" (change)="toggleCourse(c.id, $any($event.target).checked)" />{{ c.name }} <small>({{ c.students }} students)</small></label>
+            } @empty { <p class="na-muted">You have no active subject allocation, so there is no course to notify.</p> }
+          </fieldset>
+        }
+        <div class="na-row">
+          <label>Priority
+            <select name="priority" [(ngModel)]="form.priority"><option value="normal">Normal</option><option value="important">Important</option><option value="urgent">Urgent</option></select>
+          </label>
+          <label>Publish date <input type="date" name="publishDate" [(ngModel)]="form.publish_date" [min]="todayStr" required /></label>
+        </div>
+        <label>Expires on (optional) <input type="date" name="expiresOn" [(ngModel)]="form.expires_on" /></label>
+        <footer>
+          <button type="button" class="na-btn ghost" (click)="closeForm()" [disabled]="saving()">Cancel</button>
+          @if (mode === 'edit') {
+            <button type="submit" class="na-btn" [disabled]="saving()">{{ saving() ? 'Saving...' : 'Save Changes' }}</button>
+          } @else {
+            <button type="button" class="na-btn ghost" (click)="save('draft')" [disabled]="saving()">Save Draft</button>
+            <button type="submit" class="na-btn" [disabled]="saving()">{{ saving() ? 'Saving...' : (mode === 'schedule' ? 'Schedule' : 'Publish') }}</button>
+          }
+        </footer>
+      </form>
+    </div>
+  }
+</div>

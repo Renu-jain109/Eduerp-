@@ -59,7 +59,7 @@ Last updated: 2025-06-08
 | `correctMark` | Admin corrects a locked mark; logs to `examination_marks_corrections` |
 | `computeEligibility` | Derives attendance-based eligibility; inserts `examination_eligibility` rows |
 | `getEligibility` / `overrideEligibility` | Admin views and overrides eligibility |
-| `getStudentResults` | Student/parent reads own published results |
+| `getStudentResults` | Student reads own published results |
 | `getResultsReport` | Admin/faculty per-student results report |
 | `createSupplementary` | Admin creates supplementary exam for failed subjects |
 | 11 routes at `/api/examinations` | Static routes before parameterized |
@@ -85,7 +85,7 @@ Last updated: 2025-06-08
 | Admin approval + locking | ✅ |
 | Corrections with mandatory reason + audit log | ✅ |
 | `getApprovedScores(subjectAllocationId, academicYearId)` — stable contract for Results & Grades | ✅ |
-| Student/parent score read (published/locked only) | ✅ |
+| Student score read (published/locked only) | ✅ |
 | 12 routes at `/api/internal-assessments` | ✅ |
 | 11 tests (exit 0; skip on unmigrated schema) | ✅ |
 
@@ -114,7 +114,7 @@ Last updated: 2025-06-08
 | Published/locked result protection | ✅ |
 | Supplementary result update + CGPA recalculation | ✅ |
 | Student transcript API (own published results, students.id resolved from users.id) | ✅ |
-| Parent transcript access (verified relationship required) | ✅ |
+| Parent transcript access (retired) | ✅ |
 | Integration: consumes `getApprovedScores()` from Internal Assessments | ✅ |
 | 15 routes at `/api/results` | ✅ |
 | 8 tests (all passing) | ✅ |
@@ -222,7 +222,7 @@ node src/models/results.test.js
 **Result: Clean — validation applied to all routes.**
 
 ### Task 8 — Angular build result
-- Build fails with **2 TypeScript errors in `parents.ts`** (pre-existing, unrelated to faculty):
+- Historical build failure before parent portal retirement:
   - `TS2305: Module '../../core/models/parent.model' has no exported member 'ParentRelationshipType'`
   - `TS2339: Property 'relationship_type' does not exist on type 'Parent'`
 - **Faculty files specifically:** `tsc --noEmit` grep for `faculty` returns zero errors.

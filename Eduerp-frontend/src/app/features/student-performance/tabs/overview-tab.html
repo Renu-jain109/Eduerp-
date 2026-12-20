@@ -1,0 +1,180 @@
+<section class="card" aria-label="Student performance filters">
+  <form class="filter-bar" (ngSubmit)="load(1)" role="search">
+    <label class="field grow">Search
+      <input type="search" name="search" [(ngModel)]="search" (ngModelChange)="onSearchInput()" maxlength="100"
+        placeholder="Student name, enrollment no. or student ID" aria-label="Search students" />
+    </label>
+    <label class="field">Program
+      <select name="course" [(ngModel)]="courseId" (ngModelChange)="onCourseChange()">
+        <option value="">All programs</option>
+        @for (c of lookups.courses(); track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }
+      </select>
+    </label>
+    <label class="field">Class / Semester
+      <select name="semester" [(ngModel)]="semesterId" (ngModelChange)="onSemesterChange()" [disabled]="courseId === ''">
+        <option value="">All classes</option>
+        @for (s of lookups.semesters(); track s.id) { <option [ngValue]="s.id">{{ s.name }}</option> }
+      </select>
+    </label>
+    <label class="field">Academic year
+      <select name="year" [(ngModel)]="academicYearId" (ngModelChange)="lookups.loadSections(courseId, academicYearId, semesterId)">
+        <option value="">All years</option>
+        @for (y of lookups.years(); track y.id) { <option [ngValue]="y.id">{{ y.name }}</option> }
+      </select>
+    </label>
+    <div class="actions">
+      <button type="submit" class="primary"><span class="material-symbols-outlined" aria-hidden="true">search</span> Search</button>
+      <button type="button" class="secondary" (click)="clear()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span> Clear Filters</button>
+    </div>
+  </form>
+
+  <div class="actions" style="justify-content: space-between; margin-top: 12px">
+    <button type="button" class="secondary" [attr.aria-expanded]="advancedOpen()" aria-controls="perf-advanced" (click)="advancedOpen.set(!advancedOpen())">
+      <span class="material-symbols-outlined" aria-hidden="true">tune</span> Advanced Filters
+    </button>
+    <div class="actions" role="group" aria-label="View mode">
+      <button type="button" class="secondary" [class.primary]="view() === 'list'" [attr.aria-pressed]="view() === 'list'" aria-label="List view" (click)="view.set('list')"><span class="material-symbols-outlined" aria-hidden="true">view_list</span></button>
+      <button type="button" class="secondary" [class.primary]="view() === 'grid'" [attr.aria-pressed]="view() === 'grid'" aria-label="Grid view" (click)="view.set('grid')"><span class="material-symbols-outlined" aria-hidden="true">grid_view</span></button>
+    </div>
+  </div>
+
+  @if (advancedOpen()) {
+    <div id="perf-advanced" class="filter-bar" style="margin-top: 12px">
+      <label class="field">Section
+        <select name="section" [(ngModel)]="sectionId" [disabled]="courseId === ''">
+          <option value="">All sections</option>
+          @for (s of lookups.sections(); track s.id) { <option [ngValue]="s.id">{{ s.name }}</option> }
+        </select>
+      </label>
+      <label class="field">Result term
+        <select name="term" [(ngModel)]="termSemesterId" [disabled]="courseId === ''">
+          <option value="">Latest published</option>
+          @for (s of lookups.semesters(); track s.id) { <option [ngValue]="s.id">{{ s.name }}</option> }
+        </select>
+      </label>
+      <label class="field">Performance status
+        <select name="status" [(ngModel)]="status">
+          <option value="">All statuses</option>
+          @for (s of statusOptions; track s) { <option [value]="s">{{ statusLabels[s] }}</option> }
+        </select>
+      </label>
+      <button type="button" class="primary" (click)="load(1)">Apply</button>
+    </div>
+    <p class="muted">Status flags: backlogs come from published results; low attendance means below {{ minimumAttendance() }}% of recorded classes.</p>
+  }
+</section>
+
+<section class="card" aria-label="Student performance records" [attr.aria-busy]="loading()">
+  @if (error()) {
+    <div class="banner error" role="alert">{{ error() }} <button type="button" class="link-btn" (click)="load(pagination().page)">Retry</button></div>
+  }
+  @if (loading()) {
+    <div class="state" role="status"><span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span>Loading student performance...</div>
+  } @else if (!error() && rows().length === 0) {
+    <div class="state"><span class="material-symbols-outlined" aria-hidden="true">manage_search</span><strong>No students found</strong>Change the filters or search text and try again.</div>
+  } @else if (rows().length) {
+    @if (view() === 'list') {
+      <div class="table-scroll">
+        <table>
+          <caption class="no-print" style="text-align:left;padding:0 0 8px;color:#71819a;font-size:12px">{{ pagination().total }} students</caption>
+          <thead>
+            <tr>
+              <th scope="col" [attr.aria-sort]="ariaSort('studentId')"><button type="button" (click)="sort('studentId')">Student ID</button></th>
+              <th scope="col" [attr.aria-sort]="ariaSort('name')"><button type="button" (click)="sort('name')">Student Name</button></th>
+              <th scope="col" [attr.aria-sort]="ariaSort('program')"><button type="button" (click)="sort('program')">Program</button></th>
+              <th scope="col" [attr.aria-sort]="ariaSort('semester')"><button type="button" (click)="sort('semester')">Semester</button></th>
+              <th scope="col">Section</th>
+              <th scope="col" class="num" [attr.aria-sort]="ariaSort('sgpa')"><button type="button" (click)="sort('sgpa')">SGPA</button></th>
+              <th scope="col" class="num" [attr.aria-sort]="ariaSort('cgpa')"><button type="button" (click)="sort('cgpa')">CGPA</button></th>
+              <th scope="col" class="num" [attr.aria-sort]="ariaSort('attendance')"><button type="button" (click)="sort('attendance')">Attendance</button></th>
+              <th scope="col">Status</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of rows(); track r.id) {
+              <tr>
+                <td>{{ r.studentCode }}</td>
+                <td><strong>{{ r.name }}</strong></td>
+                <td>{{ r.program }}</td>
+                <td>{{ r.semester }}</td>
+                <td>{{ r.section || '-' }}</td>
+                <td class="num">{{ r.sgpa === null ? '-' : (r.sgpa | number: '1.2-2') }}</td>
+                <td class="num">{{ r.cgpa === null ? '-' : (r.cgpa | number: '1.2-2') }}</td>
+                <td class="num">{{ r.attendancePct === null ? '-' : (r.attendancePct | number: '1.0-2') + '%' }}</td>
+                <td><span class="chip" [attr.data-v]="r.performanceStatus">{{ statusLabels[r.performanceStatus] }}</span></td>
+                <td>
+                  <div class="actions" style="gap: 2px; flex-wrap: nowrap">
+                    <button type="button" class="link-btn" (click)="viewPerformance(r)" [attr.aria-label]="'View performance of ' + r.name">Performance</button>
+                    <button type="button" class="link-btn" (click)="viewSubjectResults(r)" [attr.aria-label]="'View subject results of ' + r.name">Subjects</button>
+                    <button type="button" class="link-btn" (click)="viewHistory(r)" [attr.aria-label]="'View academic history of ' + r.name">History</button>
+                    <button type="button" class="link-btn" (click)="viewAttendance()" [attr.aria-label]="'View attendance of ' + r.name">Attendance</button>
+                    <button type="button" class="link-btn" (click)="generateReport(r)" [attr.aria-label]="'Generate report for ' + r.name">Report</button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="two-col">
+        @for (r of rows(); track r.id) {
+          <article class="card" style="margin: 0">
+            <h3>{{ r.name }}</h3>
+            <p class="muted">{{ r.studentCode }} · {{ r.program }} · {{ r.semester }}{{ r.section ? ' · ' + r.section : '' }}</p>
+            <div class="stats">
+              <div class="stat"><span>SGPA</span><strong>{{ r.sgpa === null ? '-' : (r.sgpa | number: '1.2-2') }}</strong></div>
+              <div class="stat"><span>CGPA</span><strong>{{ r.cgpa === null ? '-' : (r.cgpa | number: '1.2-2') }}</strong></div>
+              <div class="stat"><span>Attendance</span><strong>{{ r.attendancePct === null ? '-' : (r.attendancePct | number: '1.0-2') + '%' }}</strong></div>
+            </div>
+            <p><span class="chip" [attr.data-v]="r.performanceStatus">{{ statusLabels[r.performanceStatus] }}</span></p>
+            <div class="actions">
+              <button type="button" class="secondary" (click)="viewPerformance(r)">View Performance</button>
+              <button type="button" class="link-btn" (click)="generateReport(r)">Report</button>
+            </div>
+          </article>
+        }
+      </div>
+    }
+    <div class="pager">
+      <span>Page {{ pagination().page }} of {{ pagination().totalPages }} · {{ pagination().total }} students</span>
+      <span class="actions">
+        <button type="button" class="secondary" (click)="go(-1)" [disabled]="pagination().page <= 1">Previous</button>
+        <button type="button" class="secondary" (click)="go(1)" [disabled]="pagination().page >= pagination().totalPages">Next</button>
+      </span>
+    </div>
+  }
+</section>
+
+<dialog #detailDialog aria-labelledby="perf-detail-title">
+  <div class="dialog-head">
+    <h2 id="perf-detail-title">{{ detailRow()?.name }}<small style="font-weight:400"> · {{ detailRow()?.studentCode }}</small></h2>
+    <button type="button" (click)="closeDetail()" aria-label="Close dialog">×</button>
+  </div>
+  <div class="dialog-body">
+    @if (detailLoading()) {
+      <div class="state" role="status">Loading...</div>
+    } @else if (detailError()) {
+      <div class="banner error" role="alert">{{ detailError() }}</div>
+    } @else if (detail(); as d) {
+      <div class="stats">
+        <div class="stat"><span>Latest SGPA</span><strong>{{ d.semesters.length && d.semesters[d.semesters.length - 1].sgpa !== null ? (d.semesters[d.semesters.length - 1].sgpa | number: '1.2-2') : '-' }}</strong></div>
+        <div class="stat"><span>CGPA</span><strong>{{ d.cgpa && d.cgpa.cgpa !== null ? (d.cgpa.cgpa | number: '1.2-2') : '-' }}</strong></div>
+        <div class="stat"><span>Attendance</span><strong>{{ d.attendance.percentage === null ? '-' : (d.attendance.percentage | number: '1.0-2') + '%' }}</strong></div>
+        <div class="stat"><span>Backlogs</span><strong>{{ d.backlogs.length }}</strong></div>
+      </div>
+      <p class="muted">{{ d.profile.program }} · {{ d.profile.semester }} · {{ d.profile.academicYear }}{{ d.profile.section ? ' · Section ' + d.profile.section : '' }}</p>
+      @if (d.unpublishedResults > 0) { <p class="banner info">{{ d.unpublishedResults }} result(s) are not published yet and are not shown.</p> }
+      @if (d.semesters.length === 0) { <p class="banner info">No published results for this student.</p> }
+      @if (d.backlogs.length) {
+        <h3>Backlog subjects</h3>
+        <ul>@for (b of d.backlogs; track b.code) { <li>{{ b.code }} - {{ b.name }} ({{ b.resultStatus }})</li> }</ul>
+      }
+    }
+  </div>
+  <div class="dialog-foot">
+    <button type="button" class="secondary" (click)="closeDetail()">Close</button>
+    @if (detailRow(); as r) { <button type="button" class="primary" (click)="viewSubjectResults(r)">Open full analysis</button> }
+  </div>
+</dialog>

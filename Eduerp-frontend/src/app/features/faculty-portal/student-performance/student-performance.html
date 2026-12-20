@@ -1,0 +1,200 @@
+<div class="sp-page">
+
+  <section class="sp-hero" aria-label="Student Performance">
+    @if (bannerOk()) {
+      <img class="sp-hero-img" src="images/faculty-images/student-performance-hero-banner.png" alt="" aria-hidden="true" (error)="bannerOk.set(false)" />
+    }
+    <div class="sp-hero-body">
+      <span class="sp-eyebrow"><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>ANALYTICS</span>
+      <h1>Student Performance</h1>
+      <p>Track attendance, internal assessments and published results for the students you teach.</p>
+      <div class="sp-hero-actions">
+        <button type="button" class="sp-btn light" (click)="viewReports()" [disabled]="!hasAllocations()"><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>View Reports</button>
+        <button type="button" class="sp-btn ghost-light" (click)="exportAnalysis()" [disabled]="!data() || isEmpty() || exporting()"><span class="material-symbols-outlined" aria-hidden="true">download</span>{{ exporting() ? 'Exporting...' : 'Export Analysis' }}</button>
+      </div>
+    </div>
+  </section>
+
+  @if (error()) { <div class="sp-alert" role="alert"><span>{{ error() }}</span><button type="button" (click)="load(1)">Retry</button></div> }
+  @if (notice()) { <div class="sp-notice" role="status"><span>{{ notice() }}</span><button type="button" (click)="dismiss()" aria-label="Dismiss">&times;</button></div> }
+
+  @if (booting()) {
+    <div class="sp-skeleton" aria-label="Loading student performance"><i></i><i></i><i></i><i></i><i></i></div>
+  } @else if (!hasAllocations() && !error()) {
+    <section class="sp-card sp-empty-page">
+      <span class="material-symbols-outlined big" aria-hidden="true">event_busy</span>
+      <h2>No teaching allocations yet</h2>
+      <p>Student performance is shown for the classes the administration has allocated to you.</p>
+    </section>
+  } @else if (hasAllocations()) {
+
+  <section class="sp-kpis" aria-label="Summary" [attr.aria-busy]="loading()">
+    @if (data(); as d) {
+      <article class="sp-kpi"><span class="ico"><span class="material-symbols-outlined" aria-hidden="true">groups</span></span>
+        <div><span>Total Students</span><strong>{{ d.summary.total_students }}</strong><small>in your selected classes</small></div></article>
+      <article class="sp-kpi ok"><span class="ico"><span class="material-symbols-outlined" aria-hidden="true">event_available</span></span>
+        <div><span>Average Attendance</span><strong>{{ fmt(d.summary.average_attendance) }}</strong><small>{{ d.summary.with_attendance ? d.summary.with_attendance + ' students recorded' : 'No attendance recorded yet' }}</small></div></article>
+      <article class="sp-kpi"><span class="ico"><span class="material-symbols-outlined" aria-hidden="true">assignment</span></span>
+        <div><span>Average Assessment</span><strong>{{ fmt(d.summary.average_internal) }}</strong><small>{{ d.summary.with_internal ? 'approved internal marks' : 'No approved marks yet' }}</small></div></article>
+      <article class="sp-kpi warn"><span class="ico"><span class="material-symbols-outlined" aria-hidden="true">workspace_premium</span></span>
+        <div><span>Pass Rate</span><strong>{{ fmt(d.summary.pass_rate) }}</strong><small>{{ d.summary.with_results ? d.summary.with_results + ' published results' : 'No published results yet' }}</small></div></article>
+      <article class="sp-kpi gold"><span class="ico"><span class="material-symbols-outlined" aria-hidden="true">emoji_events</span></span>
+        <div><span>Top Performers</span><strong>{{ d.summary.top_performers }}</strong><small>&ge; {{ d.thresholds.top_performer }}% overall</small></div></article>
+    } @else {
+      @for (n of [1,2,3,4,5]; track n) { <article class="sp-kpi"><span class="ico"></span><div><i class="sk"></i></div></article> }
+    }
+  </section>
+
+  <section class="sp-card sp-filters" aria-label="Filters">
+    <label><span>Academic Year</span>
+      <select (change)="setFilter('year', $any($event.target).value)" aria-label="Academic year">
+        @for (y of years(); track y.id) { <option [value]="y.id" [selected]="y.id === draft().year">{{ y.name }}</option> }
+      </select></label>
+    <label><span>Semester</span>
+      <select (change)="setFilter('semester', $any($event.target).value)" aria-label="Semester">
+        <option value="" [selected]="!draft().semester">All semesters</option>
+        @for (s of semesters(); track s.id) { <option [value]="s.id" [selected]="s.id === draft().semester">{{ s.name }}</option> }
+      </select></label>
+    <label><span>Course</span>
+      <select (change)="setFilter('course', $any($event.target).value)" aria-label="Course">
+        <option value="" [selected]="!draft().course">All courses</option>
+        @for (c of courses(); track c.id) { <option [value]="c.id" [selected]="c.id === draft().course">{{ c.name }}</option> }
+      </select></label>
+    <label><span>Subject</span>
+      <select (change)="setFilter('subject', $any($event.target).value)" aria-label="Subject">
+        <option value="" [selected]="!draft().subject">All subjects</option>
+        @for (s of subjectOptions(); track s.id) { <option [value]="s.id" [selected]="s.id === draft().subject">{{ s.name }}</option> }
+      </select></label>
+    <label><span>Section</span>
+      <select (change)="setFilter('section', $any($event.target).value)" aria-label="Section">
+        <option value="" [selected]="!draft().section">All sections</option>
+        @for (s of sections(); track s.id) { <option [value]="s.id" [selected]="s.id === draft().section">Section {{ s.name }}</option> }
+      </select></label>
+    <div class="sp-quick">
+      <button type="button" class="sp-btn primary" (click)="apply()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt</span>Apply Filters</button>
+      <button type="button" class="sp-btn" (click)="reset()"><span class="material-symbols-outlined" aria-hidden="true">restart_alt</span>Reset</button>
+    </div>
+  </section>
+
+  <div class="sp-tabs" role="tablist" aria-label="Performance views">
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'overview'" [class.on]="tab() === 'overview'" (click)="setTab('overview')"><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>Overview</button>
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'top'" [class.on]="tab() === 'top'" (click)="setTab('top')"><span class="material-symbols-outlined" aria-hidden="true">emoji_events</span>Top Performers</button>
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'risk'" [class.on]="tab() === 'risk'" (click)="setTab('risk')"><span class="material-symbols-outlined" aria-hidden="true">warning</span>At-Risk Students@if (data(); as d) { <span class="count">{{ d.summary.at_risk }}</span> }</button>
+  </div>
+
+  @if (data(); as d) {
+  @if (d.scope.truncated) { <div class="sp-warn" role="status">This selection has more than 5,000 rows. Narrow the filters to see everything.</div> }
+
+  <div class="sp-charts">
+    <section class="sp-card" aria-label="Attendance overview">
+      <header class="sp-card-head"><h2><span class="material-symbols-outlined" aria-hidden="true">event_available</span>Attendance Overview</h2></header>
+      @if (d.attendance; as a) {
+        <div class="donut-row">
+          <div class="donut" [style.background]="donut()" role="img" [attr.aria-label]="'Present ' + a.present_pct + ' percent'"><div><strong>{{ d.summary.average_attendance }}%</strong><small>Avg. Attendance</small></div></div>
+          <ul class="legend">
+            <li><i class="dot present"></i>Present<b>{{ a.present_pct }}%</b></li>
+            <li><i class="dot absent"></i>Absent<b>{{ a.absent_pct }}%</b></li>
+            <li><i class="dot leave"></i>On Leave<b>{{ a.leave_pct }}%</b></li>
+          </ul>
+        </div>
+        <p class="note">From {{ a.records }} attendance records. Present includes late.</p>
+      } @else { <div class="sp-empty slim"><p>No attendance recorded yet.</p></div> }
+    </section>
+
+    <section class="sp-card" aria-label="Assessment performance">
+      <header class="sp-card-head"><h2><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>Assessment Performance</h2></header>
+      @if (bars().length) {
+        <ul class="bars">@for (b of bars(); track b.label) {
+          <li><span class="bar-track" role="img" [attr.aria-label]="b.label + ' ' + b.value + ' percent'"><i [style.height.%]="b.value"></i></span><b>{{ b.value }}%</b><small>{{ b.label }}</small></li> }</ul>
+        <p class="note">Average of approved internal marks by type, and published results.</p>
+      } @else { <div class="sp-empty slim"><p>No approved marks or published results yet.</p></div> }
+    </section>
+
+    <section class="sp-card" aria-label="Performance trend">
+      <header class="sp-card-head"><h2><span class="material-symbols-outlined" aria-hidden="true">show_chart</span>Performance Trend</h2></header>
+      @if (trendPoints().dots.length) {
+        <svg [attr.viewBox]="'0 0 ' + chartW + ' ' + chartH" class="trend" role="img" aria-label="Average published result by semester">
+          <line x1="28" [attr.x2]="chartW - 28" y1="122" y2="122" class="axis" />
+          <polyline [attr.points]="trendPoints().points" class="line" />
+          @for (p of trendPoints().dots; track p.label) {
+            <circle [attr.cx]="p.x" [attr.cy]="p.y" r="4" class="pt" />
+            <text [attr.x]="p.x" [attr.y]="p.y - 9" text-anchor="middle" class="val">{{ p.value }}%</text>
+            <text [attr.x]="p.x" y="142" text-anchor="middle" class="lab">{{ p.label }}</text>
+          }
+        </svg>
+        <p class="note">Average published overall % by semester, for the students in this view.</p>
+      } @else { <div class="sp-empty slim"><p>No published results yet.</p></div> }
+    </section>
+  </div>
+
+  <div class="sp-split">
+    <section class="sp-card" #tableCard aria-label="Student performance table" [attr.aria-busy]="loading()">
+      <header class="sp-card-head"><h2><span class="material-symbols-outlined" aria-hidden="true">groups</span>{{ tab() === 'top' ? 'Top Performers' : tab() === 'risk' ? 'At-Risk Students' : 'Student Performance' }}</h2></header>
+      <form class="sp-tfilters" (submit)="$event.preventDefault(); runSearch()">
+        <label class="grow"><span class="sr-only">Search</span><input type="search" placeholder="Search by enrollment ID, student name..." [value]="search()" (input)="search.set($any($event.target).value)" maxlength="100" /></label>
+        <label><span class="sr-only">Sort</span>
+          <select (change)="setSort($any($event.target).value)" aria-label="Sort by">
+            <option value="" [selected]="!sort()">Sort: default</option><option value="attendance" [selected]="sort() === 'attendance'">Attendance</option>
+            <option value="internal" [selected]="sort() === 'internal'">Internal</option><option value="overall" [selected]="sort() === 'overall'">Overall</option>
+            <option value="enrollment" [selected]="sort() === 'enrollment'">Enrollment ID</option></select></label>
+        <button type="submit" class="sp-btn primary">Search</button>
+      </form>
+
+      @if (loading() && !d.table.data.length) {
+        <div class="sp-skeleton rows"><i></i><i></i><i></i><i></i></div>
+      } @else if (isEmpty()) {
+        <div class="sp-empty"><span class="material-symbols-outlined big" aria-hidden="true">group_off</span><p>No enrolled students in the selected classes.</p><small>Change the filters, or check your allocations.</small></div>
+      } @else if (!d.table.data.length) {
+        <div class="sp-empty"><span class="material-symbols-outlined big" aria-hidden="true">{{ tab() === 'risk' ? 'verified' : 'search_off' }}</span>
+          <p>{{ tab() === 'risk' && !search() ? 'No at-risk students.' : tab() === 'top' && !search() ? 'No one has reached ' + d.thresholds.top_performer + '% overall yet.' : 'No students match.' }}</p>
+          <small>{{ tab() === 'risk' ? 'A student is at risk with attendance below ' + d.thresholds.min_attendance + '% or a failed published result.' : 'Top performers need a published result.' }}</small></div>
+      } @else {
+        <div class="sp-table-wrap">
+          <table class="sp-table">
+            <thead><tr><th scope="col">#</th><th scope="col">Enrollment ID</th><th scope="col">Student Name</th>@if (multipleSubjects()) { <th scope="col">Subject</th> }
+              <th scope="col">Attendance</th><th scope="col" title="Weighted average of approved internal marks">Internal</th><th scope="col" title="Published result for this subject">Overall</th><th scope="col">Grade</th>@if (tab() === 'risk') { <th scope="col">Why</th> }</tr></thead>
+            <tbody>
+              @for (r of d.table.data; track r.student_id + '-' + r.allocation_id; let i = $index) {
+                <tr>
+                  <td data-label="#">{{ (d.table.pagination.page - 1) * d.table.pagination.limit + i + 1 }}</td>
+                  <td data-label="Enrollment ID" class="nowrap">{{ r.enrollment_id }}</td>
+                  <td data-label="Student"><b>{{ r.student_name }}</b></td>
+                  @if (multipleSubjects()) { <td data-label="Subject">{{ r.subject_code }}<small>{{ r.class_label }}</small></td> }
+                  <td data-label="Attendance"><span class="chip att-{{ attendanceClass(r) }}" [attr.title]="r.recorded + ' sessions recorded'">{{ fmt(r.attendance_pct) }}</span></td>
+                  <td data-label="Internal">{{ fmt(r.internal_pct) }}</td>
+                  <td data-label="Overall"><b>{{ fmt(r.overall_pct) }}</b></td>
+                  <td data-label="Grade"><span class="grade g-{{ gradeClass(r.grade) }}">{{ r.grade || '-' }}</span></td>
+                  @if (tab() === 'risk') { <td data-label="Why">{{ reasons(r) }}</td> }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="sp-pager"><span>{{ rangeText() }}</span>
+          <nav aria-label="Pagination">
+            <button type="button" class="pg" (click)="goPage(d.table.pagination.page - 1)" [disabled]="d.table.pagination.page === 1" aria-label="Previous page"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+            @for (p of pageNumbers(); track $index) { <button type="button" class="pg" [class.on]="p === d.table.pagination.page" [disabled]="p === '...'" (click)="$any(p) !== '...' && goPage($any(p))">{{ p }}</button> }
+            <button type="button" class="pg" (click)="goPage(d.table.pagination.page + 1)" [disabled]="d.table.pagination.page === d.table.pagination.totalPages" aria-label="Next page"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+          </nav></div>
+      }
+    </section>
+
+    <aside class="sp-card sp-bands" aria-label="Class performance">
+      <header class="sp-card-head"><h2><span class="material-symbols-outlined" aria-hidden="true">layers</span>Class Performance <small>(Grade Bands)</small></h2></header>
+      @if (d.bands.length) {
+        <ul>@for (b of d.bands; track b.grade) {
+          <li><b>{{ b.grade }}</b><span class="track"><i [style.width.%]="b.pct"></i></span><span class="pct">{{ b.pct }}%</span><small>{{ b.count }} student{{ b.count === 1 ? '' : 's' }}</small></li> }</ul>
+      } @else { <div class="sp-empty slim"><p>No published results yet.</p></div> }
+      <div class="tiles">
+        <div class="tile"><span>Class Average (Overall)</span><strong>{{ fmt(d.class_average) }}</strong></div>
+        <div class="tile"><span>Pass Rate</span><strong>{{ fmt(d.summary.pass_rate) }}</strong></div>
+      </div>
+      <p class="note">Grades and pass rate come from published results only.</p>
+    </aside>
+  </div>
+  } @else if (loading()) {
+    <div class="sp-skeleton rows"><i></i><i></i><i></i></div>
+  }
+
+  }
+</div>

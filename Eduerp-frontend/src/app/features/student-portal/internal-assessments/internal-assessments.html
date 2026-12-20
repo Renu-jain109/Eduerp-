@@ -1,75 +1,149 @@
-﻿<main class="assessment">
-  <header class="hero">
-    <div>
+﻿<main class="ia">
+  <header class="editorial-hero ia-hero student-hero learning-hero">
+    <img class="ia-hero-art" [src]="bannerSrc()" alt="" aria-hidden="true" (error)="bannerFailed()">
+    <div class="editorial-hero-copy ia-hero-copy">
+      <span class="editorial-eyebrow">Learning &amp; Assessment</span>
       <h1>Internal Assessments</h1>
-      <p>Check your enrolled subjects and released component marks.</p>
+      <p class="learning-hero-description">Track every step of your progress.</p>
     </div>
   </header>
 
-  <section class="panel" aria-labelledby="academic-context">
-    <h2 id="academic-context">Current academic context</h2>
-    @if (loadingProgram()) {
-    <p role="status">Loading your enrollment…</p>
-    } @else if (programError()) {
-    <p class="error" role="alert">Your academic context could not be loaded.</p>
-    <button type="button" (click)="loadProgram()">Retry enrollment</button>
-    } @else if (program(); as record) {
-    <p>{{ record.program.name }} · {{ record.enrollment.academic_year_name }}
-      @if (currentSemester(); as semester) { · {{ semester.semester_name }} }
-    </p>
-    <h3>Current subjects</h3>
-    @if (currentSemester()?.subjects?.length) {
-    <ul class="subjects">
-      @for (subject of currentSemester()?.subjects; track subject.id) {
-      <li class="badge">{{ subject.code }} · {{ subject.name }}</li>
-      }
-    </ul>
-    } @else {
-    <p>No subjects are listed for a current semester.</p>
-    }
-    } @else {
-    <p>No enrollment information is available.</p>
-    }
-  </section>
+  <div class="ia-nav">
+    <div class="ia-tabs" role="tablist">
+      <button type="button" role="tab" [class.on]="tab() === 'overview'" [attr.aria-selected]="tab() === 'overview'" (click)="tab.set('overview')"><span class="material-symbols-outlined" aria-hidden="true">event_note</span>Assessment Overview</button>
+      <button type="button" role="tab" [class.on]="tab() === 'subjects'" [attr.aria-selected]="tab() === 'subjects'" (click)="tab.set('subjects')"><span class="material-symbols-outlined" aria-hidden="true">layers</span>Subject Breakdown</button>
+      <button type="button" role="tab" [class.on]="tab() === 'schedule'" [attr.aria-selected]="tab() === 'schedule'" (click)="tab.set('schedule')"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Assessment Schedule</button>
+      <button type="button" role="tab" [class.on]="tab() === 'feedback'" [attr.aria-selected]="tab() === 'feedback'" (click)="tab.set('feedback')"><span class="material-symbols-outlined" aria-hidden="true">chat</span>Feedback</button>
+    </div>
+    <label class="ia-search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input type="search" placeholder="Search assessments (e.g., subject, component)" [value]="search()" (input)="search.set($any($event.target).value)" aria-label="Search assessments"></label>
+    <label class="ia-sem" title="Your current semester. It is set by your enrollment, so it cannot be changed here.">
+      <span class="material-symbols-outlined" aria-hidden="true">school</span>
+      <span>Semester: <b>{{ currentSemester()?.semester_name || '—' }}</b></span>
+    </label>
+  </div>
 
-  <section class="panel" aria-labelledby="released-results">
-    <h2 id="released-results">Released results</h2>
-    @if (loadingScores()) {
-    <p role="status">Loading your results…</p>
-    } @else if (scoresError()) {
-    <p class="error" role="alert">{{ scoresError() }}</p>
-    <button type="button" (click)="loadScores()">Retry results</button>
-    } @else {
-    @for (score of scores(); track score.academicYearId + ':' + score.subjectAllocationId) {
-    <details open>
-      <summary>{{ score.subjectCode }} · {{ score.subjectName }} · {{ score.academicYearName }} · Released</summary>
-      <p>Weighted score {{ score.totalWeightedScore | number:'1.0-2' }} / {{ score.maxPossibleScore | number }}</p>
-      <div class="table-scroll" tabindex="0" role="region" aria-label="Released component marks">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Component</th>
-              <th scope="col">Marks obtained</th>
-              <th scope="col">Maximum</th>
-              <th scope="col">Weightage</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (item of score.componentBreakdown; track item.componentId) {
-            <tr>
-              <th scope="row">{{ item.componentName }}</th>
-              <td>{{ (item.marksObtained | number) ?? '—' }}</td>
-              <td>{{ item.maxMarks | number }}</td>
-              <td>{{ item.weightage | number }}%</td>
-            </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    </details>
-    } @empty {
-    <p>No internal assessment marks have been released to your account.</p>
+  @if (tab() === 'overview' || tab() === 'subjects') {
+  <div class="ia-grid">
+    @if (tab() === 'overview') {
+    <section class="ia-card" aria-labelledby="ia-sw">
+      <div class="ia-head"><span class="ia-ico"><span class="material-symbols-outlined" aria-hidden="true">layers</span></span>
+        <div><h2 id="ia-sw">Subject-wise assessments</h2><p>Your published and ongoing internal assessment performance, component-wise.</p></div>
+        <img class="ia-art" src="images/student-images/assignments-paper-art.svg" alt="" aria-hidden="true"></div>
+      @if (loadingScores()) {
+        <div class="ia-empty" role="status"><div class="ia-spin"></div><b>Loading your results…</b></div>
+      } @else if (scoresError()) {
+        <div class="ia-empty err" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><b>{{ scoresError() }}</b><button type="button" class="ia-btn" (click)="loadScores()">Retry results</button></div>
+      } @else {
+        @for (c of cards(); track c.key) {
+          <article class="ia-subj" [class.sel]="selected()?.key === c.key">
+            <span class="ia-thumb"><span class="material-symbols-outlined" aria-hidden="true">assignment</span></span>
+            <div class="ia-sinfo">
+              <h3>{{ c.subject }}</h3>
+              <p><span class="material-symbols-outlined" aria-hidden="true">menu_book</span>{{ c.comps.length }} components</p>
+              <p><span class="material-symbols-outlined" aria-hidden="true">event</span>{{ c.year }} · {{ c.code }}</p>
+            </div>
+            <div class="ia-comps">
+              <div class="ia-cols">
+                @for (x of c.comps; track x.id) {
+                  <div><small>{{ x.name }}</small><b>@if (x.got !== null) { {{ x.got | number:'1.0-2' }} / {{ x.max | number:'1.0-2' }} } @else { — }</b></div>
+                }
+              </div>
+              <div class="ia-seg" aria-hidden="true">
+                @for (x of c.comps; track x.id) { <span [style.flex]="x.weight || 1">{{ (x.weight / weightTotal(c.comps) * 100) | number:'1.0-1' }}%</span> }
+              </div>
+            </div>
+            <div class="ia-total"><small>Total</small><b>{{ c.total | number:'1.0-2' }} / {{ c.maxTotal | number:'1.0-2' }}</b></div>
+            <span class="ia-badge" [class.wait]="c.awaiting"><span class="material-symbols-outlined" aria-hidden="true">{{ c.awaiting ? 'hourglass_empty' : 'check_circle' }}</span>{{ c.awaiting ? 'Awaiting result' : 'Published' }}</span>
+            <button type="button" class="ia-btn" (click)="selectedKey.set(c.key)">View breakdown ›</button>
+          </article>
+        } @empty {
+          <div class="ia-empty" role="status">
+            <span class="ia-empty-ico"><span class="material-symbols-outlined" aria-hidden="true">fact_check</span></span>
+            <b>{{ scores().length ? 'No subjects match your search' : 'No internal assessment marks released yet' }}</b>
+            <p>{{ scores().length ? 'Try a different subject or component name.' : 'No internal assessment marks have been released to your account. They will appear here once your faculty publishes them.' }}</p>
+          </div>
+        }
+      }
+    </section>
     }
-    }
+
+    <section class="ia-card" [class.wide]="tab() === 'subjects'" aria-labelledby="ia-ab">
+      <div class="ia-head"><span class="ia-ico"><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span></span>
+        <div><h2 id="ia-ab">Assessment breakdown</h2><p>Detailed component performance and weightage for the selected subject.</p></div></div>
+      @if (loadingScores()) {
+        <p class="ia-hint">Loading…</p>
+      } @else if (scoresError()) {
+        <p class="ia-hint err">Unavailable right now.</p>
+      } @else if (!selected()) {
+        <p class="ia-hint">Select a subject once marks are released.</p>
+      }
+      @if (selected(); as s) {
+        <label class="ia-subjsel">Subject
+          <select (change)="selectedKey.set($any($event.target).value)" aria-label="Subject">
+            @for (c of cards(); track c.key) { <option [value]="c.key" [selected]="c.key === s.key">{{ c.subject }}</option> }
+          </select></label>
+        <div class="ia-tablewrap" tabindex="0" role="region" aria-label="Component marks">
+          <table class="ia-table">
+            <thead><tr><th scope="col">Component</th><th scope="col">Marks (Earned / Max)</th><th scope="col">Weight</th><th scope="col">Weighted Score</th></tr></thead>
+            <tbody>
+              @for (x of s.comps; track x.id) {
+                <tr>
+                  <th scope="row">{{ x.name }}</th>
+                  <td>{{ x.got === null ? '—' : (x.got | number:'1.0-2') }} / {{ x.max | number:'1.0-2' }}</td>
+                  <td>{{ x.weight | number:'1.0-2' }}%</td>
+                  <td><span class="ia-meter"><i [style.width.%]="x.pct"></i></span>{{ x.weighted === null ? '—' : (x.weighted | number:'1.0-2') }}</td>
+                </tr>
+              }
+              <tr class="tot">
+                <th scope="row">Total (Earned / Max)</th>
+                <td>{{ s.earned | number:'1.0-2' }} / {{ s.possible | number:'1.0-2' }}</td>
+                <td>{{ weightTotal(s.comps) | number:'1.0-2' }}%</td>
+                <td><span class="ia-meter"><i [style.width.%]="s.maxTotal ? (s.total / s.maxTotal * 100) : 0"></i></span>{{ s.total | number:'1.0-2' }} / {{ s.maxTotal | number:'1.0-2' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="ia-fb"><b><span class="material-symbols-outlined" aria-hidden="true">chat</span>Latest feedback</b><p><span class="ia-soon">Not available yet</span> Written feedback is not part of released assessment data.</p></div>
+      }
+    </section>
+  </div>
+
+  @if (tab() === 'overview') {
+  <div class="ia-grid two">
+    <section class="ia-card" aria-labelledby="ia-up">
+      <div class="ia-head"><span class="ia-ico"><span class="material-symbols-outlined" aria-hidden="true">event</span></span>
+        <div><h2 id="ia-up">Upcoming assessments</h2><p>Your next internal assessments and submission timelines.</p></div></div>
+      <div class="ia-empty small"><span class="ia-soon">Not available yet</span><p>Assessment dates are not published to students yet, so nothing is listed here.</p></div>
+    </section>
+    <section class="ia-card" aria-labelledby="ia-rf">
+      <div class="ia-head"><span class="ia-ico"><span class="material-symbols-outlined" aria-hidden="true">chat</span></span>
+        <div><h2 id="ia-rf">Recently published feedback</h2><p>Latest comments and guidance from your instructors.</p></div></div>
+      <div class="ia-empty small"><span class="ia-soon">Not available yet</span><p>Instructor feedback is not part of released assessment data yet.</p></div>
+    </section>
+  </div>
+  }
+  }
+
+  @if (tab() === 'schedule') {
+  <section class="ia-card" aria-labelledby="ia-sc">
+    <div class="ia-head"><span class="ia-ico"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span></span>
+      <div><h2 id="ia-sc">Assessment Schedule</h2><p>Your next internal assessments and submission timelines.</p></div></div>
+    <div class="ia-empty"><span class="ia-empty-ico"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span></span><b>No schedule to show</b><p>Assessment dates are not available in the system yet.</p></div>
+  </section>
+  }
+
+  @if (tab() === 'feedback') {
+  <section class="ia-card" aria-labelledby="ia-fbk">
+    <div class="ia-head"><span class="ia-ico"><span class="material-symbols-outlined" aria-hidden="true">chat</span></span>
+      <div><h2 id="ia-fbk">Feedback</h2><p>Latest comments and guidance from your instructors.</p></div></div>
+    <div class="ia-empty"><span class="ia-empty-ico"><span class="material-symbols-outlined" aria-hidden="true">forum</span></span><b>No feedback to show</b><p>Instructor feedback is not available in the system yet.</p></div>
+  </section>
+  }
+
+  <section class="ia-ctx" aria-label="Academic context">
+    @if (loadingProgram()) { <span role="status">Loading your enrollment…</span> }
+    @else if (programError()) { <span class="err" role="alert">Your academic context could not be loaded.</span> <button type="button" class="ia-btn" (click)="loadProgram()">Retry enrollment</button> }
+    @else if (currentSemester()?.subjects?.length) { <b>Current subjects:</b> @for (subject of currentSemester()?.subjects; track subject.id) { <span class="ia-tag">{{ subject.code }} · {{ subject.name }}</span> } }
   </section>
 </main>

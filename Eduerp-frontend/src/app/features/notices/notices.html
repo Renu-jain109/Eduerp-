@@ -25,7 +25,7 @@
     </div>
     <label class="filter"><span>Target Audience</span>
       <select #audi [value]="filterAudience()" (change)="filterAudience.set(audi.value); apply()">
-        <option value="">All audiences</option><option value="all">All</option><option value="students">Students</option><option value="faculty">Faculty</option><option value="parents">Parents</option>
+        <option value="">All audiences</option><option value="all">All</option><option value="students">Students</option><option value="faculty">Faculty</option>
       </select>
     </label>
     <label class="filter"><span>Department / Program</span><select #dept [value]="filterDepartment()" (change)="filterDepartment.set(dept.value); apply()"><option value="">All Departments</option>@for (d of departments(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }</select></label>
@@ -161,7 +161,7 @@
                 <option value="all">All Users</option>
                 <option value="students">Students</option>
                 <option value="faculty">Faculty</option>
-                <option value="parents">Parents</option>
+
               </select>
             </div>
           </div>

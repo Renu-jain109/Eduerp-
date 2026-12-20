@@ -1,1 +1,65 @@
-<p>academic-requests works!</p>
+<div class="sx-page">
+  <section class="sx-hero"><div>
+    <span class="sx-tag"><span class="material-symbols-outlined" aria-hidden="true">contact_support</span>STUDENT SERVICES</span>
+    <h1>Academic Requests</h1><p>Ask for certificates, leave, rechecks and other services, and track their status.</p>
+  </div><button type="button" class="sx-btn light" (click)="openForm()" [disabled]="!types().length">New Request</button></section>
+
+  @if (toast()) { <p class="sx-note" role="status">{{ toast() }}</p> }
+
+  @if (loading()) { <div class="sx-card sx-state">Loading your requests...</div> }
+  @else if (error()) { <div class="sx-card sx-state" role="alert"><b>{{ error() }}</b><button type="button" class="sx-btn" (click)="load()">Retry</button></div> }
+  @else {
+    <section class="sx-kpis">
+      <div class="sx-kpi"><small>Total</small><b>{{ summary()['total'] ?? 0 }}</b></div>
+      <div class="sx-kpi"><small>Open</small><b>{{ summary()['open'] ?? 0 }}</b></div>
+      <div class="sx-kpi"><small>Approved</small><b>{{ summary()['approved'] ?? 0 }}</b></div>
+      <div class="sx-kpi"><small>Rejected</small><b>{{ summary()['rejected'] ?? 0 }}</b></div>
+    </section>
+    <section class="sx-card">
+      <h2>My Requests</h2>
+      @if (!rows().length) { <div class="sx-state">You have not raised any requests yet.</div> }
+      @else {
+        <div class="sx-table-wrap"><table class="sx-table"><thead><tr><th>Request</th><th>Type</th><th>Submitted</th><th>Status</th><th></th></tr></thead><tbody>
+          @for (r of rows(); track r.id) {
+            <tr><td><b>{{ r.subject }}</b><small>{{ label(r.priority) }} priority</small></td><td>{{ r.type_name }}</td><td>{{ r.submitted_at }}</td>
+              <td><span [class]="'sx-chip ' + chip(r.status)">{{ label(r.status) }}</span></td>
+              <td><button type="button" class="sx-btn light" (click)="view(r)">View</button></td></tr>
+          }
+        </tbody></table></div>
+      }
+    </section>
+  }
+
+  @if (formOpen()) {
+    <div class="sx-backdrop" (click)="formOpen.set(false)"></div>
+    <div class="sx-modal" role="dialog" aria-modal="true" aria-label="New request">
+      <h2>New Request</h2>
+      <label>Type<select [value]="form().type_id" (change)="patch({ type_id: +$any($event.target).value })">
+        @for (t of types(); track t.id) { <option [value]="t.id" [selected]="t.id === form().type_id">{{ t.name }}{{ t.sla_days ? ' (about ' + t.sla_days + ' days)' : '' }}</option> }
+      </select></label>
+      <label>Subject<input maxlength="150" [value]="form().subject" (input)="patch({ subject: $any($event.target).value })" /></label>
+      <label>Details<textarea maxlength="2000" [value]="form().description" (input)="patch({ description: $any($event.target).value })"></textarea></label>
+      <label>Priority<select [value]="form().priority" (change)="patch({ priority: $any($event.target).value })">
+        <option value="">Default for this type</option><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option>
+      </select></label>
+      @if (formError()) { <p class="sx-error" role="alert">{{ formError() }}</p> }
+      <div class="sx-actions"><button type="button" class="sx-btn light" (click)="formOpen.set(false)">Cancel</button>
+        <button type="button" class="sx-btn" [disabled]="saving()" (click)="save()">{{ saving() ? 'Submitting...' : 'Submit' }}</button></div>
+    </div>
+  }
+
+  @if (detail(); as d) {
+    <div class="sx-backdrop" (click)="detail.set(null)"></div>
+    <div class="sx-modal" role="dialog" aria-modal="true" [attr.aria-label]="d.subject">
+      <h2>{{ d.subject }}</h2>
+      <small>{{ d.request_number || '' }} | {{ d.type_name }} | <span [class]="'sx-chip ' + chip(d.status)">{{ label(d.status) }}</span>{{ d.is_overdue ? ' | Past expected time' : '' }}</small>
+      @if (d.description) { <p>{{ d.description }}</p> }
+      @if (d.decision_note) { <p class="sx-note"><b>Decision note:</b> {{ d.decision_note }}</p> }
+      <ul class="sx-list">@for (e of d.events ?? []; track $index) { <li><b>{{ label(e.action) }}</b> <small>{{ e.at }}{{ e.by ? ' by ' + e.by : '' }}</small>@if (e.note) {<br />{{ e.note }}}</li> }</ul>
+      <div class="sx-actions">
+        @if (isOpen(d)) { <button type="button" class="sx-btn light" (click)="cancel(d)">Cancel Request</button> }
+        <button type="button" class="sx-btn" (click)="detail.set(null)">Close</button>
+      </div>
+    </div>
+  }
+</div>

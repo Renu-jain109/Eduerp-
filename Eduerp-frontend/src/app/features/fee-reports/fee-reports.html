@@ -1,1 +1,226 @@
-<p>fee-reports works!</p>
+<nav class="breadcrumb" aria-label="Breadcrumb"><span>Admin Portal</span><span aria-hidden="true">/</span><span>Analytics &amp; Reports</span><span aria-hidden="true">/</span><span class="current" aria-current="page">Fee Reports</span></nav>
+
+<header class="fr-hero">
+  <div class="fr-hero-main">
+    <span class="fr-hero-icon material-symbols-outlined" aria-hidden="true">bar_chart</span>
+    <div>
+      <span class="fr-eyebrow">ANALYTICS &amp; REPORTS</span>
+      <h1>Fee Reports</h1>
+      <p>Review collection performance, outstanding dues, refunds and payment trends across the institution.</p>
+    </div>
+  </div>
+  <button type="button" class="primary hero-btn" (click)="setTab('export')"><span class="material-symbols-outlined" aria-hidden="true">download</span>Export Fee Report</button>
+</header>
+
+@if (error()) {
+<div class="fr-alert" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span class="msg">{{ error() }}</span>
+  <button type="button" (click)="filtersReady() ? loadAll() : null">Retry</button></div>
+}
+
+<section class="stats" aria-label="Fee summary" [attr.aria-busy]="!summary()">
+  <article>
+    <span class="ico material-symbols-outlined" aria-hidden="true">savings</span>
+    <div><span>Total Fee Collected</span><strong>{{ summary() ? inr(summary()!.current.collected) : '-' }}</strong>
+      <small class="vs">@if (summary()?.deltas; as d) {@if (d.collected !== null) {<b class="chg {{ deltaClass(d.collected, true) }}">{{ d.collected > 0 ? '▲' : d.collected < 0 ? '▼' : '' }} {{ d.collected > 0 ? '+' : '' }}{{ d.collected }}%</b>} vs. previous period} @else {Billed {{ summary() ? inr(summary()!.current.billed) : '-' }}}</small></div>
+  </article>
+  <article>
+    <span class="ico warn material-symbols-outlined" aria-hidden="true">warning</span>
+    <div><span>Outstanding Dues</span><strong>{{ summary() ? inr(summary()!.current.outstanding) : '-' }}</strong>
+      <small class="vs">@if (summary()?.deltas; as d) {@if (d.outstanding !== null) {<b class="chg {{ deltaClass(d.outstanding, false) }}">{{ d.outstanding > 0 ? '▲' : d.outstanding < 0 ? '▼' : '' }} {{ d.outstanding > 0 ? '+' : '' }}{{ d.outstanding }}%</b>} vs. previous period} @else { {{ summary() ? summary()!.current.dues : 0 }} open dues}</small></div>
+  </article>
+  <article>
+    <span class="ico ok material-symbols-outlined" aria-hidden="true">published_with_changes</span>
+    <div><span>Refunds Processed</span><strong>{{ summary() ? inr(summary()!.current.refunds) : '-' }}</strong>
+      <small class="vs">@if (summary()?.deltas; as d) {@if (d.refunds !== null) {<b class="chg {{ deltaClass(d.refunds, false) }}">{{ d.refunds > 0 ? '▲' : d.refunds < 0 ? '▼' : '' }} {{ d.refunds > 0 ? '+' : '' }}{{ d.refunds }}%</b>} vs. previous period} @else { {{ summary() ? summary()!.current.refund_count : 0 }} refunds}</small></div>
+  </article>
+  <article>
+    <span class="ico material-symbols-outlined" aria-hidden="true">track_changes</span>
+    <div><span>Collection Rate</span><strong>{{ summary() ? summary()!.current.rate + '%' : '-' }}</strong>
+      <small class="vs">@if (summary()?.deltas; as d) {<b class="chg {{ deltaClass(d.rate_points, true) }}">{{ d.rate_points > 0 ? '▲ +' : d.rate_points < 0 ? '▼ ' : '' }}{{ d.rate_points }} pp</b> vs. previous period} @else { {{ summary() ? summary()!.current.students : 0 }} students billed}</small></div>
+  </article>
+</section>
+
+<section class="panel" [attr.aria-busy]="loading() || tabLoading()">
+  <div class="tabs" role="tablist" aria-label="Fee report sections">
+    @for (t of tabs; track t.id) {
+    <button type="button" role="tab" [class.selected]="tab() === t.id" [attr.aria-selected]="tab() === t.id" (click)="setTab(t.id)">
+      <span class="material-symbols-outlined" aria-hidden="true">{{ t.icon }}</span><span class="tab-label">{{ t.label }}</span></button>
+    }
+  </div>
+
+  @if (tab() !== 'export') {
+  <form class="filters" (submit)="$event.preventDefault(); applyFilters()" aria-label="Report filters">
+    <label class="fld"><span>Academic Year</span>
+      <select (change)="setDraft('academic_year_id', $any($event.target).value)"><option value="" [selected]="!draft().academic_year_id">All years</option>@for (y of options()?.academic_years ?? []; track y.id) {<option [value]="y.id" [selected]="'' + y.id === draft().academic_year_id">{{ y.name }}</option>}</select></label>
+    <label class="fld"><span>Fee Category</span>
+      <select (change)="setDraft('category_id', $any($event.target).value)"><option value="" [selected]="!draft().category_id">All Fee Categories</option>@for (c of options()?.categories ?? []; track c.id) {<option [value]="c.id" [selected]="'' + c.id === draft().category_id">{{ c.name }}</option>}</select></label>
+    <label class="fld"><span>Department</span>
+      <select (change)="setDraft('department_id', $any($event.target).value)"><option value="" [selected]="!draft().department_id">All Departments</option>@for (d of options()?.departments ?? []; track d.id) {<option [value]="d.id" [selected]="'' + d.id === draft().department_id">{{ d.name }}</option>}</select></label>
+    <label class="fld"><span>Program</span>
+      <select (change)="setDraft('course_id', $any($event.target).value)"><option value="" [selected]="!draft().course_id">All Programs</option>@for (p of draftPrograms(); track p.id) {<option [value]="p.id" [selected]="'' + p.id === draft().course_id">{{ p.name }}</option>}</select></label>
+    <label class="fld"><span>Payment Status</span>
+      <select (change)="setDraft('payment_status', $any($event.target).value)"><option value="" [selected]="!draft().payment_status">All Payment Status</option>@for (s of statuses; track s) {<option [value]="s" [selected]="s === draft().payment_status">{{ statusLabel(s) }}</option>}</select></label>
+    <div class="fld range"><span>Due Date Range</span>
+      <div class="range-pair"><input type="date" aria-label="From date" [value]="draft().date_from" (change)="setDraft('date_from', $any($event.target).value)"><b aria-hidden="true">–</b><input type="date" aria-label="To date" [value]="draft().date_to" (change)="setDraft('date_to', $any($event.target).value)"></div></div>
+    <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search</span>
+      <input type="search" placeholder="Search by department, program or student (e.g. BCA, Computer Science)..." [value]="draft().search" (input)="setDraft('search', $any($event.target).value)"></label>
+    <button type="submit" class="primary small" [disabled]="!!rangeError()"><span class="material-symbols-outlined" aria-hidden="true">search</span>Search</button>
+    <button type="button" class="reset" (click)="clearFilters()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>Clear Filters</button>
+    @if (rangeError()) {<p class="range-error" role="alert">{{ rangeError() }}</p>}
+  </form>
+  }
+
+  <!-- ===== Collection Summary ===== -->
+  @if (tab() === 'summary') {
+  <div class="summary-grid">
+    <section class="card chart-card" aria-label="Collection trend">
+      <header class="card-head"><h2>Collection Trend Analysis</h2>
+        <div class="seg" role="group" aria-label="Chart period">@for (g of granularities; track g.id) {<button type="button" [class.selected]="granularity() === g.id" [attr.aria-pressed]="granularity() === g.id" (click)="setGranularity(g.id)">{{ g.label }}</button>}</div></header>
+      @if (trendLoading() && !trend().length) {<p class="empty slim">Loading the trend...</p>}
+      @else if (!trend().length) {<div class="empty slim"><span class="material-symbols-outlined big" aria-hidden="true">query_stats</span><p>No fee dues match these filters.</p></div>}
+      @else {
+      <div class="chart-scroll"><svg class="chart" [attr.viewBox]="'0 0 ' + chart.w + ' ' + chart.h" role="img" [attr.aria-label]="'Collected and outstanding amounts with the collection rate, ' + granularity()">
+        @for (t of plot().ticks; track $index) {
+        <line [attr.x1]="chart.left" [attr.x2]="chart.w - chart.right" [attr.y1]="t.y" [attr.y2]="t.y" class="grid"/>
+        <text [attr.x]="chart.left - 8" [attr.y]="t.y + 4" class="axis" text-anchor="end">{{ compact(t.v) }}</text>
+        <text [attr.x]="chart.w - chart.right + 8" [attr.y]="t.ry + 4" class="axis" text-anchor="start">{{ t.rate }}%</text>
+        }
+        @for (b of plot().bars; track b.p.bucket) {
+        <rect [attr.x]="b.collX" [attr.y]="b.collY" [attr.width]="b.barW" [attr.height]="b.collH" rx="3" class="bar-c"><title>{{ b.p.label }}: collected {{ inr(b.p.collected) }}</title></rect>
+        <rect [attr.x]="b.outX" [attr.y]="b.outY" [attr.width]="b.barW" [attr.height]="b.outH" rx="3" class="bar-o"><title>{{ b.p.label }}: outstanding {{ inr(b.p.outstanding) }}</title></rect>
+        <text [attr.x]="b.cx" [attr.y]="chart.h - 22" class="axis" text-anchor="middle">{{ b.p.label }}</text>
+        }
+        <polyline [attr.points]="plot().line" class="rate-line"/>
+        @for (b of plot().bars; track b.p.bucket) {
+        <circle [attr.cx]="b.cx" [attr.cy]="b.rateY" r="4.5" class="rate-dot"><title>{{ b.p.label }}: collection rate {{ b.p.rate }}%</title></circle>
+        <text [attr.x]="b.cx" [attr.y]="b.rateY - 9" class="rate-lbl" text-anchor="middle">{{ b.p.rate }}%</text>
+        }
+      </svg></div>
+      <ul class="legend"><li><i class="sw c"></i>Collected Amount</li><li><i class="sw o"></i>Outstanding Dues</li><li><i class="sw r"></i>Collection Rate</li></ul>
+      }
+    </section>
+    <section class="card insights" aria-label="Financial insights">
+      <header class="card-head"><h2>Financial Insights</h2></header>
+      @if (!summary()) {<p class="muted">Loading...</p>}
+      @else {<ul>@for (i of insights(); track $index) {<li><span class="ib {{ i.tone }} material-symbols-outlined" aria-hidden="true">{{ i.icon }}</span><div><strong>{{ i.title }}</strong><small>{{ i.text }}</small></div></li>}</ul>}
+      <p class="muted foot">{{ rangeLabel() }}</p>
+    </section>
+  </div>
+  }
+
+  @if (tab() === 'summary' || tab() === 'departments') {
+  <section class="dept" id="dept-report">
+    <header class="card-head pad"><div class="title"><h2>Department-wise Fee Report</h2><p>Fee billing, collection, outstanding and refund details across all departments.</p></div>
+      @if (tab() === 'summary') {<div class="bar-actions no-print">
+        <button type="button" class="primary small" (click)="exportCsv('departments')" [disabled]="!!exporting()"><span class="material-symbols-outlined" aria-hidden="true">download</span>{{ exporting() === 'departments' ? 'Exporting...' : 'Export Report' }}</button>
+        <button type="button" class="ghost" (click)="printReport()"><span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span>Download (PDF)</button></div>}</header>
+    @if (notice()) {<p class="notice" role="status">{{ notice() }}</p>}
+    @if (tabLoading() && !depts().length) {<p class="empty">Loading the department report...</p>}
+    @else if (!depts().length) {<div class="empty"><span class="material-symbols-outlined big" aria-hidden="true">folder_off</span><p>No fee records match these filters.</p></div>}
+    @else if (tab() === 'summary') {
+    <div class="table-wrap"><table>
+      <thead><tr>
+        <th><button type="button" class="th-sort" (click)="sortDept('department')">Department<span class="material-symbols-outlined" aria-hidden="true">swap_vert</span></button></th>
+        <th><button type="button" class="th-sort" (click)="sortDept('program')">Program<span class="material-symbols-outlined" aria-hidden="true">swap_vert</span></button></th>
+        <th class="num"><button type="button" class="th-sort" (click)="sortDept('students')">Students<span class="material-symbols-outlined" aria-hidden="true">swap_vert</span></button></th>
+        <th class="num"><button type="button" class="th-sort" (click)="sortDept('billed')">Billed Amount<span class="material-symbols-outlined" aria-hidden="true">swap_vert</span></button></th>
+        <th class="num"><button type="button" class="th-sort" (click)="sortDept('collected')">Collected Amount<span class="material-symbols-outlined" aria-hidden="true">swap_vert</span></button></th>
+        <th class="num"><button type="button" class="th-sort" (click)="sortDept('outstanding')">Outstanding<span class="material-symbols-outlined" aria-hidden="true">swap_vert</span></button></th>
+        <th class="num">Refunds</th>
+        <th class="num"><button type="button" class="th-sort" (click)="sortDept('rate')">Collection %<span class="material-symbols-outlined" aria-hidden="true">swap_vert</span></button></th>
+        <th>Trend</th></tr></thead>
+      <tbody>@for (d of depts(); track d.department_id + '-' + d.course_id) {
+        <tr>
+          <td><span class="dep"><b class="code">{{ d.department_code }}</b><span>{{ d.department_name }}</span></span></td>
+          <td><span class="prog">{{ d.program_code }}</span></td>
+          <td class="num">{{ d.students.toLocaleString('en-IN') }}</td><td class="num">{{ inr(d.billed) }}</td><td class="num">{{ inr(d.collected) }}</td>
+          <td class="num"><span class="pill bad">{{ inr(d.outstanding) }}</span></td><td class="num">{{ inr(d.refunds) }}</td>
+          <td class="num"><span class="pill {{ rateTone(d.rate) }}">{{ d.rate }}%</span></td>
+          <td>@if (d.trail.length > 1) {<svg class="spark" viewBox="0 0 66 26" aria-hidden="true"><polyline [attr.points]="sparkline(d.trail)"/></svg>} @else {<span class="muted">-</span>}</td>
+        </tr>}</tbody>
+    </table></div>
+    <div class="pager no-print">
+      <span class="range">Showing {{ (deptPage().page - 1) * deptPage().limit + 1 }}–{{ (deptPage().page - 1) * deptPage().limit + depts().length }} of {{ deptPage().total }} records</span>
+      <div class="pager-right">
+        <label class="per"><span class="sr-only">Rows per page</span><select (change)="setDeptLimit($any($event.target).value)">@for (n of pageSizes; track n) {<option [value]="n" [selected]="n === deptLimit()">{{ n }} per page</option>}</select></label>
+        <nav class="pages" aria-label="Pagination">
+          <button type="button" (click)="goDept(deptPage().page - 1)" [disabled]="deptPage().page === 1">Previous</button>
+          @for (p of deptPages(); track $index) {<button type="button" [class.selected]="p === deptPage().page" [disabled]="p === '...'" (click)="goDept(p)">{{ p }}</button>}
+          <button type="button" (click)="goDept(deptPage().page + 1)" [disabled]="deptPage().page === deptPage().totalPages">Next</button></nav>
+      </div>
+    </div>
+    } @else {
+    <ul class="rank">@for (d of depts(); track d.department_id + '-' + d.course_id) {
+      <li><div class="rank-top"><span class="dep"><b class="code">{{ d.department_code }}</b><span>{{ d.department_name }} · {{ d.program_code }}</span></span><span class="pill {{ rateTone(d.rate) }}">{{ d.rate }}%</span></div>
+        <div class="meter" role="img" [attr.aria-label]="d.department_name + ' collection rate ' + d.rate + ' percent'"><i [style.width.%]="d.rate"></i></div>
+        <div class="rank-meta"><span>Billed {{ inr(d.billed) }}</span><span>Collected {{ inr(d.collected) }}</span><span>Outstanding {{ inr(d.outstanding) }}</span><span>{{ d.students }} students</span></div></li>}
+    </ul>
+    }
+  </section>
+  }
+
+  <!-- ===== Outstanding dues ===== -->
+  @if (tab() === 'dues') {
+  <header class="card-head pad"><div class="title"><h2>Outstanding Dues</h2><p>Unpaid balances, oldest and largest first.</p></div></header>
+  @if (aging(); as a) {
+  <div class="aging"><div><span>Total outstanding</span><strong>{{ inr(a.total_amount) }}</strong></div><div><span>Not yet due</span><strong>{{ inr(a.not_yet_due) }}</strong></div>
+    <div><span>1–30 days overdue</span><strong>{{ inr(a.d1_30) }}</strong></div><div><span>31–90 days</span><strong>{{ inr(a.d31_90) }}</strong></div><div class="danger"><span>Over 90 days</span><strong>{{ inr(a.over_90) }}</strong></div></div>
+  }
+  @if (tabLoading() && !dues().length) {<p class="empty">Loading dues...</p>}
+  @else if (!dues().length) {<div class="empty"><span class="material-symbols-outlined big" aria-hidden="true">task_alt</span><p>No outstanding dues for these filters.</p></div>}
+  @else {
+  <div class="table-wrap"><table>
+    <thead><tr><th>Student</th><th>Department</th><th>Fee</th><th>Due Date</th><th class="num">Amount</th><th class="num">Paid</th><th class="num">Outstanding</th><th>Status</th></tr></thead>
+    <tbody>@for (r of dues(); track r.id) {<tr>
+      <td><span class="two"><strong>{{ r.student_name }}</strong><small>{{ r.enrollment_id }}</small></span></td>
+      <td><span class="two"><strong>{{ r.department_name }}</strong><small>{{ r.program_code }}</small></span></td>
+      <td>{{ r.title }}</td><td class="nowrap">{{ fmtDate(r.due_date) }}@if (r.days_overdue > 0) {<small class="late"> · {{ r.days_overdue }}d late</small>}</td>
+      <td class="num">{{ inr(r.amount) }}</td><td class="num">{{ inr(r.amount_paid) }}</td><td class="num"><span class="pill bad">{{ inr(r.outstanding) }}</span></td>
+      <td><span class="state st-{{ r.state }}">{{ statusLabel(r.state) }}</span></td></tr>}</tbody></table></div>
+  <div class="pager no-print"><span class="range">Page {{ duePage().page }} of {{ duePage().totalPages }} · {{ duePage().total }} dues</span>
+    <nav class="pages" aria-label="Pagination"><button type="button" (click)="goDue(duePage().page - 1)" [disabled]="duePage().page === 1">Previous</button>
+      @for (p of duePages(); track $index) {<button type="button" [class.selected]="p === duePage().page" [disabled]="p === '...'" (click)="goDue(p)">{{ p }}</button>}
+      <button type="button" (click)="goDue(duePage().page + 1)" [disabled]="duePage().page === duePage().totalPages">Next</button></nav></div>
+  }
+  }
+
+  <!-- ===== Refunds ===== -->
+  @if (tab() === 'refunds') {
+  <header class="card-head pad"><div class="title"><h2>Refund &amp; Adjustments</h2><p>Payments that were refunded or reversed.</p></div>
+    <label class="fld inline"><span class="sr-only">Type</span><select (change)="setRefundKind($any($event.target).value)"><option value="" [selected]="!refundKind()">Refunds and reversals</option>
+      <option value="refunded" [selected]="refundKind() === 'refunded'">Refunds only</option><option value="reversed" [selected]="refundKind() === 'reversed'">Reversals only</option></select></label></header>
+  @if (refundTotals(); as t) {
+  <div class="aging"><div><span>Refunded</span><strong>{{ inr(t.refunded) }}</strong><small>{{ t.refunded_count }} payments</small></div><div><span>Reversed</span><strong>{{ inr(t.reversed) }}</strong><small>{{ t.reversed_count }} payments</small></div></div>
+  }
+  @if (tabLoading() && !refunds().length) {<p class="empty">Loading refunds...</p>}
+  @else if (!refunds().length) {<div class="empty"><span class="material-symbols-outlined big" aria-hidden="true">receipt_long</span><p>No refunds or reversals for these filters.</p></div>}
+  @else {
+  <div class="table-wrap"><table>
+    <thead><tr><th>Receipt</th><th>Student</th><th>Fee</th><th>Paid On</th><th>Processed</th><th>Mode</th><th class="num">Amount</th><th>Type</th><th>Reason</th></tr></thead>
+    <tbody>@for (r of refunds(); track r.id) {<tr>
+      <td class="nowrap">{{ r.receipt_no || '-' }}</td>
+      <td><span class="two"><strong>{{ r.student_name }}</strong><small>{{ r.enrollment_id }} · {{ r.program_code }}</small></span></td>
+      <td>{{ r.due_title }}</td><td class="nowrap">{{ fmtDateTime(r.paid_at) }}</td><td class="nowrap">{{ fmtDateTime(r.processed_at) }}</td><td>{{ r.mode.replace('_', ' ') }}</td>
+      <td class="num">{{ inr(r.amount) }}</td><td><span class="state {{ r.kind === 'refunded' ? 'st-partial' : 'st-unpaid' }}">{{ r.kind === 'refunded' ? 'Refunded' : 'Reversed' }}</span></td><td class="reason">{{ r.reason || '-' }}</td></tr>}</tbody></table></div>
+  <div class="pager no-print"><span class="range">Page {{ refundPage().page }} of {{ refundPage().totalPages }} · {{ refundPage().total }} records</span>
+    <nav class="pages" aria-label="Pagination"><button type="button" (click)="goRefund(refundPage().page - 1)" [disabled]="refundPage().page === 1">Previous</button>
+      @for (p of refundPages(); track $index) {<button type="button" [class.selected]="p === refundPage().page" [disabled]="p === '...'" (click)="goRefund(p)">{{ p }}</button>}
+      <button type="button" (click)="goRefund(refundPage().page + 1)" [disabled]="refundPage().page === refundPage().totalPages">Next</button></nav></div>
+  }
+  }
+
+  <!-- ===== Export ===== -->
+  @if (tab() === 'export') {
+  <header class="card-head pad"><div class="title"><h2>Export</h2><p>Download a CSV of the report for the filters last applied ({{ rangeLabel() }}).</p></div></header>
+  @if (notice()) {<p class="notice" role="status">{{ notice() }}</p>}
+  <div class="export-grid">
+    <article><span class="ib violet material-symbols-outlined" aria-hidden="true">account_tree</span><h3>Department-wise fee report</h3><p>Billed, collected, outstanding, refunds and collection rate for each department and program.</p>
+      <button type="button" class="primary small" (click)="exportCsv('departments')" [disabled]="!!exporting()">{{ exporting() === 'departments' ? 'Exporting...' : 'Download CSV' }}</button></article>
+    <article><span class="ib warn material-symbols-outlined" aria-hidden="true">layers</span><h3>Outstanding dues</h3><p>Every unpaid balance with student, due date, days overdue and status.</p>
+      <button type="button" class="primary small" (click)="exportCsv('dues')" [disabled]="!!exporting()">{{ exporting() === 'dues' ? 'Exporting...' : 'Download CSV' }}</button></article>
+    <article><span class="ib ok material-symbols-outlined" aria-hidden="true">sync_alt</span><h3>Refunds and reversals</h3><p>Every refunded or reversed payment with its receipt, amount and reason.</p>
+      <button type="button" class="primary small" (click)="exportCsv('refunds')" [disabled]="!!exporting()">{{ exporting() === 'refunds' ? 'Exporting...' : 'Download CSV' }}</button></article>
+  </div>
+  <p class="note-line"><span class="material-symbols-outlined" aria-hidden="true">info</span>For a PDF, open Collection Summary and use Download (PDF), then choose Save as PDF in the print window.</p>
+  }
+</section>

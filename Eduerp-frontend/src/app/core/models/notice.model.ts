@@ -1,5 +1,5 @@
 export type NoticeStatus = 'draft' | 'published' | 'archived';
-export type NoticeAudience = 'all' | 'students' | 'faculty' | 'parents';
+export type NoticeAudience = 'all' | 'students' | 'faculty';
 export type NoticePriority = 'normal' | 'important' | 'urgent';
 
 export interface Notice { id: number; title: string; description: string; audience: NoticeAudience; priority: NoticePriority; publish_date: string; status: NoticeStatus; created_by: number; creator_name: string; created_at: string; updated_at: string; expires_at?: string | null; read_count?: number | null; target_names?: string | null; has_targets?: boolean | number; }

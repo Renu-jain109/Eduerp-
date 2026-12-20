@@ -13,3 +13,15 @@ export interface ExaminationInput {
   exam_type: string; status: string; schedules: ExaminationSchedule[];
 }
 export interface AdmitCard { id: number; admit_card_number: string; status: string; student_id: string; full_name: string; }
+/** Row returned by GET /examinations/:id/eligibility (one per student per subject schedule). */
+export interface EligibilityRecord {
+  id: number; student_id: number; student_name: string; subject_name: string;
+  eligible: number | boolean; reason: string | null; overridden_by: number | null; overridden_at: string | null;
+}
+export interface EligibilityComputeResult { processed: number; eligible: number; ineligible: number; }
+/** Row returned by GET /examinations/:id/results (grouped per student by the API). */
+export interface ResultReportRow {
+  student_id: number; student_name: string; enrollment_no: string;
+  subjects: { subject_name: string; marks_obtained: number | string; max_marks: number | string; passing_marks: number | string; passed: boolean }[];
+  total_obtained: number; total_max: number; overall_pass: boolean;
+}

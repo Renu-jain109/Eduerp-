@@ -1,0 +1,462 @@
+<div class="ex-shell">
+  <section class="ex-hero">
+    <img class="ex-hero-img" src="images/faculty-images/examinations-hero-banner.png" alt="" aria-hidden="true" />
+    <div class="ex-hero-copy">
+      <span class="ex-tag"><span class="material-symbols-outlined" aria-hidden="true">stacks</span> Teaching &amp; Assessment</span>
+      <h1>Examinations</h1>
+      <p>Prepare question papers, manage assigned exam duties and view official examination schedules.</p>
+      <div class="ex-hero-actions">
+        <button type="button" class="ex-btn hero" (click)="setTab('papers'); openNewPaper()" [disabled]="setupPending() || !subjects().length">
+          Create Question Paper <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button>
+        <button type="button" class="ex-btn hero-ghost" (click)="setTab('bank'); openQuestion()" [disabled]="setupPending() || !subjects().length">
+          <span class="material-symbols-outlined" aria-hidden="true">add_circle</span> Add Question</button>
+      </div>
+    </div>
+  </section>
+
+  @if (toast()) { <div class="ex-toast" role="status">{{ toast() }}</div> }
+  @if (setupPending()) {
+    <div class="ex-warn" role="status"><span class="material-symbols-outlined" aria-hidden="true">construction</span>
+      The question bank and question papers are not set up yet (migration 144 pending). Exam schedule and duties work now.</div>
+  }
+
+  <section class="ex-stats" aria-label="Summary">
+    @if (summaryState() === 'error' || summaryState() === 'forbidden') {
+      <div class="ex-stat-error" role="alert">Summary unavailable. <button type="button" class="ex-link" (click)="loadSummary()">Retry</button></div>
+    } @else {
+      <div class="ex-stat"><span class="ex-ico"><span class="material-symbols-outlined" aria-hidden="true">event_upcoming</span></span>
+        <div><small>Upcoming Assigned Exams</small><b>{{ summary() ? summary()!.upcoming_exams : '—' }}</b></div></div>
+      <div class="ex-stat"><span class="ex-ico"><span class="material-symbols-outlined" aria-hidden="true">stacks</span></span>
+        <div><small>My Question Bank</small><b>{{ summary()?.questions ?? '—' }}</b>@if (setupPending()) { <em>Not set up</em> }</div></div>
+      <div class="ex-stat"><span class="ex-ico"><span class="material-symbols-outlined" aria-hidden="true">description</span></span>
+        <div><small>Question Papers Prepared</small><b>{{ summary()?.papers ?? '—' }}</b>@if (setupPending()) { <em>Not set up</em> }</div></div>
+      <div class="ex-stat"><span class="ex-ico amber"><span class="material-symbols-outlined" aria-hidden="true">pending_actions</span></span>
+        <div><small>Pending Papers / Duties</small><b>{{ summary()?.pending_papers ?? '—' }} / {{ summary() ? summary()!.upcoming_invigilation : '—' }}</b><em>papers to submit / invigilations</em></div></div>
+    }
+  </section>
+
+  <div class="ex-layout">
+    <div class="ex-main">
+      <nav class="ex-tabs" role="tablist" aria-label="Examinations sections">
+        @for (t of tabs; track t.id) {
+          <button type="button" role="tab" [id]="'ex-tab-' + t.id" [attr.aria-selected]="tab() === t.id" [class.on]="tab() === t.id" (click)="setTab(t.id)">
+            <span class="material-symbols-outlined" aria-hidden="true">{{ t.icon }}</span>{{ t.label }}</button>
+        }
+      </nav>
+
+      <!-- ===== EXAM SCHEDULE ===== -->
+      @if (tab() === 'schedule') {
+        <section class="ex-card" role="tabpanel" aria-labelledby="ex-tab-schedule">
+          <div class="ex-filters">
+            <label>Academic Year<select [(ngModel)]="sf.academic_year_id" (ngModelChange)="schedFilter()"><option value="">All years</option>
+              @for (y of years(); track y.id) { <option [ngValue]="y.id">{{ y.name }}</option> }</select></label>
+            <label>Semester<select [(ngModel)]="sf.semester_id" (ngModelChange)="schedFilter()"><option value="">All semesters</option>
+              @for (s of semesters(); track s.id) { <option [ngValue]="s.id">{{ s.name }}</option> }</select></label>
+            <label>Subject<select [(ngModel)]="sf.course_subject_id" (ngModelChange)="schedFilter()"><option value="">All subjects</option>
+              @for (s of subjects(); track s.course_subject_id) { <option [ngValue]="s.course_subject_id">{{ s.subject_name }} ({{ s.subject_code }})</option> }</select></label>
+            <label>Exam Type<select [(ngModel)]="sf.exam_type" (ngModelChange)="schedFilter()"><option value="">All types</option>
+              <option value="mid_semester">Mid Term</option><option value="end_semester">End Semester</option><option value="practical">Practical</option><option value="supplementary">Supplementary</option></select></label>
+            <label class="ex-search"><span class="sr-only">Search</span><span class="material-symbols-outlined" aria-hidden="true">search</span>
+              <input type="search" [(ngModel)]="sf.search" (keyup.enter)="schedFilter()" (search)="schedFilter()" placeholder="Search by exam name, subject or code" maxlength="100" /></label>
+          </div>
+          <header class="ex-card-head"><span class="ex-ico sm"><span class="material-symbols-outlined" aria-hidden="true">assignment</span></span>
+            <div><h2>Assigned Exams</h2><p>Official examinations for the subjects allocated to you, or where you are the invigilator.</p></div></header>
+          @switch (schedState()) {
+            @case ('loading') { <div class="ex-skel">@for (i of [1,2,3,4]; track i) { <div></div> }</div> }
+            @case ('error') { <div class="ex-state" role="alert"><b>Could not load the exam schedule.</b><button type="button" class="ex-btn" (click)="loadSchedule()">Retry</button></div> }
+            @case ('forbidden') { <div class="ex-state" role="alert"><b>Access denied.</b></div> }
+            @default {
+              @if (!sched()?.data?.length) {
+                <div class="ex-state"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span><b>No scheduled exams</b><span>Published examinations for your subjects will appear here.</span></div>
+              } @else {
+                <div class="ex-table-wrap"><table>
+                  <thead><tr><th scope="col">Exam</th><th scope="col">Subject (Code)</th><th scope="col">Year · Semester</th><th scope="col">Type</th>
+                    <th scope="col">Date &amp; Time</th><th scope="col">Venue</th><th scope="col">My Role</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+                  <tbody>
+                    @for (r of sched()!.data; track r.schedule_id) {
+                      <tr>
+                        <td><b>{{ r.exam_title }}</b><small>{{ r.exam_code }}</small></td>
+                        <td>{{ r.subject_name }}<small>{{ r.subject_code }}</small></td>
+                        <td>{{ r.academic_year_name }}<small>{{ r.course_name }} · {{ r.semester_name }}</small></td>
+                        <td><span class="ex-chip" [ngClass]="'t-' + r.exam_type">{{ examType(r.exam_type) }}</span></td>
+                        <td>{{ r.exam_date | date:'d MMM y' }}<small>{{ r.start_time }}–{{ r.end_time }}</small></td>
+                        <td>{{ r.room || '—' }}</td>
+                        <td>{{ r.roles.join(', ') }}</td>
+                        <td><span class="ex-pill" [ngClass]="'s-' + examStatus(r).toLowerCase().replace(' ', '-')">{{ examStatus(r) }}</span></td>
+                        <td><button type="button" class="ex-icon-btn" (click)="selectedExam.set(r)" [attr.aria-label]="'View ' + r.exam_title"><span class="material-symbols-outlined">visibility</span></button></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table></div>
+                <footer class="ex-pager"><span>Showing {{ sched()!.data.length }} of {{ sched()!.pagination.total }} exams</span>
+                  <div><button type="button" (click)="schedPage(sf.page - 1)" [disabled]="sf.page <= 1" aria-label="Previous page"><span class="material-symbols-outlined">chevron_left</span></button>
+                    <b>{{ sf.page }}</b><button type="button" (click)="schedPage(sf.page + 1)" [disabled]="sf.page >= sched()!.pagination.totalPages" aria-label="Next page"><span class="material-symbols-outlined">chevron_right</span></button></div></footer>
+              }
+            }
+          }
+        </section>
+      }
+
+      <!-- ===== QUESTION BANK ===== -->
+      @if (tab() === 'bank') {
+        <section class="ex-card" role="tabpanel" aria-labelledby="ex-tab-bank">
+          <header class="ex-card-head row"><div class="grow"><h2>Question Bank</h2><p>Your private questions for allocated subjects. Answer keys are visible only to you.</p></div>
+            <button type="button" class="ex-btn" (click)="openQuestion()" [disabled]="setupPending() || !subjects().length"><span class="material-symbols-outlined" aria-hidden="true">add</span>Add Question</button></header>
+          <div class="ex-filters">
+            <label>Subject<select [(ngModel)]="bf.course_subject_id" (ngModelChange)="bankSubject()"><option value="">All subjects</option>
+              @for (s of subjects(); track s.course_subject_id) { <option [ngValue]="s.course_subject_id">{{ s.subject_name }} ({{ s.subject_code }})</option> }</select></label>
+            <label>Unit<select [(ngModel)]="bf.unit_id" (ngModelChange)="bankFilter()" [disabled]="!bankUnits().length"><option value="">All units</option>
+              @for (u of bankUnits(); track u.id) { <option [ngValue]="u.id">{{ u.title }}</option> }</select></label>
+            <label>Type<select [(ngModel)]="bf.question_type" (ngModelChange)="bankFilter()"><option value="">All types</option>
+              @for (t of types; track t) { <option [value]="t">{{ typeLabel[t] }}</option> }</select></label>
+            <label>Difficulty<select [(ngModel)]="bf.difficulty" (ngModelChange)="bankFilter()"><option value="">Any</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>
+            <label>Status<select [(ngModel)]="bf.status" (ngModelChange)="bankFilter()"><option value="">Active</option><option value="draft">Draft</option><option value="ready">Ready</option><option value="locked">Locked</option><option value="archived">Archived</option></select></label>
+            <label class="ex-search"><span class="sr-only">Search questions</span><span class="material-symbols-outlined" aria-hidden="true">search</span>
+              <input type="search" [(ngModel)]="bf.search" (ngModelChange)="bankSearch()" placeholder="Search question text" maxlength="100" /></label>
+          </div>
+          @switch (bankState()) {
+            @case ('loading') { <div class="ex-skel">@for (i of [1,2,3,4]; track i) { <div></div> }</div> }
+            @case ('setup') { <div class="ex-state"><span class="material-symbols-outlined" aria-hidden="true">construction</span><b>Question bank not set up</b><span>Ask the administrator to apply migration 144.</span></div> }
+            @case ('error') { <div class="ex-state" role="alert"><b>Could not load questions.</b><button type="button" class="ex-btn" (click)="loadBank()">Retry</button></div> }
+            @case ('forbidden') { <div class="ex-state" role="alert"><b>Access denied.</b></div> }
+            @default {
+              @if (!subjects().length) {
+                <div class="ex-state"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span><b>No assigned subjects</b><span>Questions can be added once a subject is allocated to you.</span></div>
+              } @else if (!bank()?.data?.length) {
+                <div class="ex-state"><span class="material-symbols-outlined" aria-hidden="true">quiz</span><b>No questions yet</b><span>Add questions to build papers from them.</span></div>
+              } @else {
+                <div class="ex-table-wrap"><table>
+                  <thead><tr><th scope="col">Question</th><th scope="col">Subject</th><th scope="col">Unit / Topic</th><th scope="col">Type</th><th scope="col">Difficulty</th><th scope="col">Marks</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+                  <tbody>
+                    @for (q of bank()!.data; track q.id) {
+                      <tr>
+                        <td class="ex-qtext">{{ q.question_text }}</td>
+                        <td>{{ q.subject_code }}</td>
+                        <td>{{ q.unit_title || '—' }}<small>{{ q.topic_title }}</small></td>
+                        <td>{{ typeLabel[q.question_type] }}</td>
+                        <td><span class="ex-chip" [ngClass]="'d-' + q.difficulty">{{ q.difficulty }}</span></td>
+                        <td>{{ q.marks }}</td>
+                        <td><span class="ex-pill" [ngClass]="'q-' + q.status">{{ q.status }}</span></td>
+                        <td class="ex-actions">
+                          <button type="button" class="ex-icon-btn" (click)="openPreview(q)" [attr.aria-label]="'Preview question ' + q.id"><span class="material-symbols-outlined">visibility</span></button>
+                          @if (q.status === 'draft' || q.status === 'ready') { <button type="button" class="ex-icon-btn" (click)="openQuestion(q)" [attr.aria-label]="'Edit question ' + q.id"><span class="material-symbols-outlined">edit</span></button> }
+                          @if (q.status === 'draft') { <button type="button" class="ex-icon-btn danger" (click)="deleteQuestion(q)" [attr.aria-label]="'Delete question ' + q.id"><span class="material-symbols-outlined">delete</span></button> }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table></div>
+                <footer class="ex-pager"><span>Showing {{ bank()!.data.length }} of {{ bank()!.pagination.total }} questions</span>
+                  <div><button type="button" (click)="bankPage(bf.page - 1)" [disabled]="bf.page <= 1" aria-label="Previous page"><span class="material-symbols-outlined">chevron_left</span></button>
+                    <b>{{ bf.page }}</b><button type="button" (click)="bankPage(bf.page + 1)" [disabled]="bf.page >= bank()!.pagination.totalPages" aria-label="Next page"><span class="material-symbols-outlined">chevron_right</span></button></div></footer>
+              }
+            }
+          }
+        </section>
+      }
+
+      <!-- ===== QUESTION PAPERS ===== -->
+      @if (tab() === 'papers') {
+        <section class="ex-card" role="tabpanel" aria-labelledby="ex-tab-papers">
+          <header class="ex-card-head row"><div class="grow"><h2>Question Papers</h2><p>Papers you prepare for official examinations. The exam cell reviews and approves them.</p></div>
+            <button type="button" class="ex-btn" (click)="openNewPaper()" [disabled]="setupPending()"><span class="material-symbols-outlined" aria-hidden="true">note_add</span>Create Question Paper</button></header>
+          @switch (papersState()) {
+            @case ('loading') { <div class="ex-skel">@for (i of [1,2,3]; track i) { <div></div> }</div> }
+            @case ('setup') { <div class="ex-state"><span class="material-symbols-outlined" aria-hidden="true">construction</span><b>Question papers not set up</b><span>Ask the administrator to apply migration 144.</span></div> }
+            @case ('error') { <div class="ex-state" role="alert"><b>Could not load papers.</b><button type="button" class="ex-btn" (click)="loadPapers()">Retry</button></div> }
+            @case ('forbidden') { <div class="ex-state" role="alert"><b>Access denied.</b></div> }
+            @default {
+              @if (!papers().length) {
+                <div class="ex-state"><span class="material-symbols-outlined" aria-hidden="true">description</span><b>No question papers yet</b>
+                  <span>{{ openTargets().length ? openTargets().length + ' examination(s) are waiting for a paper.' : 'No scheduled examination is open for paper setting.' }}</span></div>
+              } @else {
+                <div class="ex-table-wrap"><table>
+                  <thead><tr><th scope="col">Paper</th><th scope="col">Subject</th><th scope="col">Exam Type</th><th scope="col">Year · Semester</th><th scope="col">Marks</th><th scope="col">Duration</th><th scope="col">Status</th><th scope="col">Submitted</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+                  <tbody>
+                    @for (p of papers(); track p.id) {
+                      <tr>
+                        <td><b>{{ p.title }}</b><small>{{ p.exam_title }} · v{{ p.version }}</small></td>
+                        <td>{{ p.subject_name }}<small>{{ p.subject_code }}</small></td>
+                        <td><span class="ex-chip" [ngClass]="'t-' + p.exam_type">{{ examType(p.exam_type) }}</span></td>
+                        <td>{{ p.academic_year_name }}<small>{{ p.semester_name }}</small></td>
+                        <td>{{ p.question_marks }} / {{ p.max_marks }}</td>
+                        <td>{{ p.duration_minutes }} min</td>
+                        <td><span class="ex-pill" [ngClass]="'p-' + p.status">{{ paperLabel(p.status) }}</span></td>
+                        <td>{{ p.submitted_at || '—' }}</td>
+                        <td class="ex-actions">
+                          <button type="button" class="ex-icon-btn" (click)="openBuilder(p.id)" [attr.aria-label]="(p.status === 'draft' || p.status === 'changes_requested' ? 'Edit ' : 'View ') + p.title">
+                            <span class="material-symbols-outlined">{{ p.status === 'draft' || p.status === 'changes_requested' ? 'edit' : 'visibility' }}</span></button>
+                          @if (p.status === 'draft' && !p.submitted_at && p.version === 1) { <button type="button" class="ex-icon-btn danger" (click)="deletePaper(p)" [attr.aria-label]="'Delete ' + p.title"><span class="material-symbols-outlined">delete</span></button> }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table></div>
+              }
+            }
+          }
+        </section>
+      }
+
+      <!-- ===== MY EXAM DUTIES ===== -->
+      @if (tab() === 'duties') {
+        <section class="ex-card" role="tabpanel" aria-labelledby="ex-tab-duties">
+          <header class="ex-card-head row"><div class="grow"><h2>My Exam Duties</h2><p>Duties assigned by the exam cell. To request a change, use Academic Requests.</p></div>
+            <a class="ex-btn ghost" routerLink="/faculty/academic-requests"><span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>Request a change</a></header>
+          @switch (dutiesState()) {
+            @case ('loading') { <div class="ex-skel">@for (i of [1,2,3]; track i) { <div></div> }</div> }
+            @case ('error') { <div class="ex-state" role="alert"><b>Could not load duties.</b><button type="button" class="ex-btn" (click)="loadDuties()">Retry</button></div> }
+            @case ('forbidden') { <div class="ex-state" role="alert"><b>Access denied.</b></div> }
+            @default {
+              @if (!duties().length) {
+                <div class="ex-state"><span class="material-symbols-outlined" aria-hidden="true">badge</span><b>No examination duties assigned</b></div>
+              } @else {
+                <div class="ex-duties">
+                  @for (d of duties(); track d.key) {
+                    <article class="ex-duty">
+                      <div class="ex-duty-date"><b>{{ d.exam_date | date:'d' }}</b><small>{{ d.exam_date | date:'MMM y' }}</small></div>
+                      <div class="ex-duty-body">
+                        <div class="ex-duty-top"><span class="ex-chip" [class.inv]="d.duty === 'Invigilation'">{{ d.duty }}</span>
+                          <span class="ex-pill" [ngClass]="'p-' + d.status">{{ dutyStatus(d) }}</span></div>
+                        <b>{{ d.exam_title }}</b>
+                        <small>{{ d.subject_name }} ({{ d.subject_code }}) · {{ d.course_name }} {{ d.semester_name }}</small>
+                        <small>{{ d.start_time }}–{{ d.end_time }} · {{ d.venue || 'Venue not set' }}</small>
+                        <p>{{ d.instructions }}</p>
+                      </div>
+                      @if (d.duty === 'Paper setting' && d.status !== 'unavailable' && d.status !== 'closed') {
+                        <button type="button" class="ex-btn sm" (click)="openDutyPaper(d)">{{ d.paper_id ? 'Open paper' : 'Start paper' }}</button>
+                      }
+                    </article>
+                  }
+                </div>
+              }
+            }
+          }
+        </section>
+      }
+    </div>
+
+    <aside class="ex-side">
+      <section class="ex-card ex-side-card">
+        <h3><span class="ex-ico sm"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span></span>Upcoming Exams</h3>
+        @for (u of upcoming(); track u.schedule_id) {
+          <div class="ex-tl"><i></i><div><b>{{ u.exam_title }}</b><small>{{ u.subject_name }} ({{ u.subject_code }})</small><small>{{ u.exam_date | date:'d MMM y' }}</small></div></div>
+        } @empty { <p class="ex-muted">No upcoming exams.</p> }
+        <button type="button" class="ex-btn ghost full" (click)="setTab('schedule')">View Full Exam Schedule</button>
+      </section>
+      <section class="ex-card ex-side-card">
+        <h3><span class="ex-ico sm"><span class="material-symbols-outlined" aria-hidden="true">donut_large</span></span>Question Paper Status</h3>
+        @if (paperCounts(); as c) {
+          <ul class="ex-legend">
+            <li><i class="g"></i>Approved<b>{{ c.approved }}</b></li>
+            <li><i class="b"></i>In review<b>{{ c.review }}</b></li>
+            <li><i class="o"></i>Draft / changes<b>{{ c.draft }}</b></li>
+          </ul>
+        } @else { <p class="ex-muted">{{ setupPending() ? 'Not set up yet.' : 'Unavailable.' }}</p> }
+      </section>
+      <section class="ex-card ex-side-card">
+        <h3><span class="ex-ico sm"><span class="material-symbols-outlined" aria-hidden="true">link</span></span>Related</h3>
+        <a class="ex-rel" routerLink="/faculty/results-grades">Results &amp; Grades <small>marks entry and grading</small></a>
+        <a class="ex-rel" routerLink="/faculty/internal-assessments">Internal Assessments <small>class tests and quizzes</small></a>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<!-- exam detail -->
+@if (selectedExam(); as r) {
+  <div class="ex-backdrop" (click)="selectedExam.set(null)">
+    <div class="ex-modal" role="dialog" aria-modal="true" aria-label="Examination details" (click)="$event.stopPropagation()">
+      <header><h3>{{ r.exam_title }}</h3><button type="button" class="ex-x" (click)="selectedExam.set(null)" aria-label="Close">×</button></header>
+      <dl class="ex-dl">
+        <div><dt>Code</dt><dd>{{ r.exam_code }}</dd></div><div><dt>Type</dt><dd>{{ examType(r.exam_type) }}</dd></div>
+        <div><dt>Subject</dt><dd>{{ r.subject_name }} ({{ r.subject_code }})</dd></div><div><dt>Program</dt><dd>{{ r.course_name }} · {{ r.semester_name }}</dd></div>
+        <div><dt>Date</dt><dd>{{ r.exam_date | date:'EEEE, d MMM y' }}</dd></div><div><dt>Time</dt><dd>{{ r.start_time }}–{{ r.end_time }} ({{ r.duration_minutes }} min)</dd></div>
+        <div><dt>Venue</dt><dd>{{ r.room || 'Not set' }}</dd></div><div><dt>Marks</dt><dd>{{ r.max_marks }} (pass {{ r.passing_marks }})</dd></div>
+        <div><dt>My role</dt><dd>{{ r.roles.join(', ') }}</dd></div><div><dt>Status</dt><dd>{{ examStatus(r) }}</dd></div>
+      </dl>
+      <p class="ex-muted">Dates, venues and duties are set by the exam cell and cannot be changed here.</p>
+    </div>
+  </div>
+}
+
+<!-- question preview -->
+@if (preview(); as q) {
+  <div class="ex-backdrop" (click)="preview.set(null)">
+    <div class="ex-modal" role="dialog" aria-modal="true" aria-label="Question preview" (click)="$event.stopPropagation()">
+      <header><h3>Question preview</h3><button type="button" class="ex-x" (click)="preview.set(null)" aria-label="Close">×</button></header>
+      <p class="ex-meta">{{ q.subject_code }} · {{ typeLabel[q.question_type] }} · {{ q.marks }} marks · {{ q.difficulty }}</p>
+      <p class="ex-qbig">{{ q.question_text }}</p>
+      @if (q.options) { <ol class="ex-opts">@for (o of q.options; track $index) { <li [class.correct]="q.answer_key === '' + $index">{{ optionLetter($index) }}. {{ o }}</li> }</ol> }
+      @if (q.question_type === 'true_false') { <p><b>Answer:</b> {{ q.answer_key === 'true' ? 'True' : 'False' }}</p> }
+      @if (q.answer_key && q.question_type !== 'mcq' && q.question_type !== 'true_false') { <div class="ex-key"><b>Model answer / marking guide (confidential)</b><p>{{ q.answer_key }}</p></div> }
+      @if (q.guidance) { <div class="ex-key"><b>Evaluation guidance</b><p>{{ q.guidance }}</p></div> }
+    </div>
+  </div>
+}
+
+<!-- question form -->
+@if (qOpen()) {
+  <div class="ex-backdrop" (click)="qOpen.set(false)">
+    <form class="ex-modal wide" role="dialog" aria-modal="true" [attr.aria-label]="qEditId() ? 'Edit question' : 'Add question'" (click)="$event.stopPropagation()" (ngSubmit)="saveQuestion()">
+      <header><h3>{{ qEditId() ? 'Edit question' : 'Add question' }}</h3><button type="button" class="ex-x" (click)="qOpen.set(false)" aria-label="Close">×</button></header>
+      <div class="ex-grid3">
+        <label>Assigned subject *<select name="cs" [(ngModel)]="qf.course_subject_id" (ngModelChange)="onFormSubject()" required><option value="">Choose…</option>
+          @for (s of subjects(); track s.course_subject_id) { <option [ngValue]="s.course_subject_id">{{ s.subject_name }} ({{ s.subject_code }})</option> }</select></label>
+        <label>Syllabus unit<select name="unit" [(ngModel)]="qf.unit_id" (ngModelChange)="onFormUnit()" [disabled]="!formUnits().length"><option value="">{{ formUnits().length ? 'Choose…' : 'No units synced' }}</option>
+          @for (u of formUnits(); track u.id) { <option [ngValue]="u.id">{{ u.title }}</option> }</select></label>
+        <label>Topic<select name="topic" [(ngModel)]="qf.topic_id" [disabled]="!topicsForForm().length"><option value="">—</option>
+          @for (t of topicsForForm(); track t.id) { <option [ngValue]="t.id">{{ t.title }}</option> }</select></label>
+      </div>
+      <div class="ex-grid3">
+        <label>Question type *<select name="type" [(ngModel)]="qf.question_type" (ngModelChange)="onFormType()">
+          @for (t of types; track t) { <option [value]="t">{{ typeLabel[t] }}</option> }</select></label>
+        <label>Marks *<input name="marks" type="number" min="0.01" max="100" step="0.5" [(ngModel)]="qf.marks" required /></label>
+        <label>Difficulty<select name="diff" [(ngModel)]="qf.difficulty"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>
+      </div>
+      <label>Question text *<textarea name="text" rows="4" maxlength="5000" [(ngModel)]="qf.question_text" required></textarea></label>
+      @if (qf.question_type === 'mcq') {
+        <fieldset class="ex-optset"><legend>Options * (select the correct one)</legend>
+          @for (o of qf.options; track $index; let i = $index) {
+            <div class="ex-optrow">
+              <input type="radio" name="correct" [value]="'' + i" [(ngModel)]="qf.answer_key" [attr.aria-label]="'Option ' + optionLetter(i) + ' is correct'" />
+              <span>{{ optionLetter(i) }}</span>
+              <input [name]="'opt' + i" [(ngModel)]="qf.options[i]" maxlength="500" [attr.aria-label]="'Option ' + optionLetter(i)" />
+              <button type="button" class="ex-icon-btn" (click)="removeOption(i)" [disabled]="qf.options.length <= 2" aria-label="Remove option"><span class="material-symbols-outlined">close</span></button>
+            </div>
+          }
+          <button type="button" class="ex-link" (click)="addOption()" [disabled]="qf.options.length >= 6">+ Add option</button>
+        </fieldset>
+      } @else if (qf.question_type === 'true_false') {
+        <fieldset class="ex-optset"><legend>Correct answer *</legend>
+          <label class="ex-inline"><input type="radio" name="tf" value="true" [(ngModel)]="qf.answer_key" /> True</label>
+          <label class="ex-inline"><input type="radio" name="tf" value="false" [(ngModel)]="qf.answer_key" /> False</label>
+        </fieldset>
+      } @else {
+        <label>Model answer / marking guide (confidential){{ qf.status === 'ready' ? ' *' : '' }}<textarea name="key" rows="3" maxlength="5000" [(ngModel)]="qf.answer_key"></textarea></label>
+      }
+      <label>Evaluation guidance (optional, confidential)<textarea name="guide" rows="2" maxlength="5000" [(ngModel)]="qf.guidance"></textarea></label>
+      <fieldset class="ex-optset"><legend>Save as</legend>
+        <label class="ex-inline"><input type="radio" name="st" value="draft" [(ngModel)]="qf.status" /> Draft</label>
+        <label class="ex-inline"><input type="radio" name="st" value="ready" [(ngModel)]="qf.status" /> Ready for papers</label>
+      </fieldset>
+      @if (qError()) { <div class="ex-error" role="alert">{{ qError() }}</div> }
+      <footer><button type="button" class="ex-btn ghost" (click)="qOpen.set(false)">Cancel</button>
+        <button type="submit" class="ex-btn" [disabled]="qSaving()">{{ qSaving() ? 'Saving…' : 'Save question' }}</button></footer>
+    </form>
+  </div>
+}
+
+<!-- new paper: step 1 -->
+@if (newOpen()) {
+  <div class="ex-backdrop" (click)="newOpen.set(false)">
+    <form class="ex-modal" role="dialog" aria-modal="true" aria-label="Create question paper" (click)="$event.stopPropagation()" (ngSubmit)="createPaper()">
+      <header><h3>Create question paper · Step 1: Exam details</h3><button type="button" class="ex-x" (click)="newOpen.set(false)" aria-label="Close">×</button></header>
+      <label>Official examination *<select name="sched" [(ngModel)]="nf.schedule_id" (ngModelChange)="onNewTarget()" required><option value="">Choose…</option>
+        @for (t of openTargets(); track t.schedule_id) { <option [ngValue]="t.schedule_id">{{ t.exam_title }} · {{ t.subject_code }} · {{ t.exam_date | date:'d MMM y' }}</option> }</select></label>
+      @if (!openTargets().length) { <p class="ex-muted">No scheduled examination of your subjects is waiting for a paper.</p> }
+      @if (newTarget(); as t) {
+        <dl class="ex-dl">
+          <div><dt>Exam</dt><dd>{{ t.exam_title }} ({{ examType(t.exam_type) }})</dd></div><div><dt>Subject</dt><dd>{{ t.subject_name }}</dd></div>
+          <div><dt>Year · Semester</dt><dd>{{ t.academic_year_name }} · {{ t.semester_name }}</dd></div><div><dt>Duration</dt><dd>{{ t.duration_minutes }} min</dd></div>
+          <div><dt>Maximum marks</dt><dd>{{ t.max_marks }}</dd></div><div><dt>Date</dt><dd>{{ t.exam_date | date:'d MMM y' }}</dd></div>
+        </dl>
+      }
+      <label>Paper title *<input name="title" [(ngModel)]="nf.title" maxlength="200" required /></label>
+      <label>Instructions for candidates<textarea name="ins" rows="3" maxlength="5000" [(ngModel)]="nf.instructions"></textarea></label>
+      @if (newError()) { <div class="ex-error" role="alert">{{ newError() }}</div> }
+      <footer><button type="button" class="ex-btn ghost" (click)="newOpen.set(false)">Cancel</button><button type="submit" class="ex-btn">Create draft</button></footer>
+    </form>
+  </div>
+}
+
+<!-- paper builder: steps 2-4 -->
+@if (paper(); as p) {
+  <div class="ex-backdrop">
+    <div class="ex-modal builder" role="dialog" aria-modal="true" aria-label="Question paper builder">
+      <header><div><h3>{{ p.title }}</h3><small class="ex-muted">{{ p.exam_title }} · {{ p.subject_name }} ({{ p.subject_code }}) · {{ p.max_marks }} marks · {{ p.duration_minutes }} min</small></div>
+        <span class="ex-pill" [ngClass]="'p-' + p.status">{{ paperLabel(p.status) }}</span>
+        <button type="button" class="ex-x" (click)="closeBuilder()" aria-label="Close">×</button></header>
+      @if (p.status === 'changes_requested' && p.reviewer_comment) { <div class="ex-warn"><b>Changes requested:</b> {{ p.reviewer_comment }}</div> }
+      <ol class="ex-steps">
+        <li [class.on]="step() === 2" [class.done]="step() > 2"><button type="button" (click)="goStep(2)" [disabled]="!p.editable">2 · Select questions</button></li>
+        <li [class.on]="step() === 3" [class.done]="step() > 3"><button type="button" (click)="goStep(3)" [disabled]="!p.editable">3 · Validate</button></li>
+        <li [class.on]="step() === 4"><button type="button" (click)="goStep(4)">4 · Preview &amp; submit</button></li>
+      </ol>
+
+      @if (step() === 2) {
+        <div class="ex-build">
+          <section>
+            <h4>Your questions for {{ p.subject_code }}</h4>
+            <div class="ex-filters compact">
+              <select [(ngModel)]="pf.question_type" (ngModelChange)="loadPool()" aria-label="Type"><option value="">All types</option>@for (t of types; track t) { <option [value]="t">{{ typeLabel[t] }}</option> }</select>
+              <select [(ngModel)]="pf.difficulty" (ngModelChange)="loadPool()" aria-label="Difficulty"><option value="">Any difficulty</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select>
+              <input type="search" [(ngModel)]="pf.search" (keyup.enter)="loadPool()" placeholder="Search" aria-label="Search questions" />
+              <button type="button" class="ex-link" (click)="openQuestion()">+ New question</button>
+            </div>
+            <label class="ex-inline">Add to section <input class="ex-sec" [(ngModel)]="sectionDraft" maxlength="40" aria-label="Section for new questions" /></label>
+            <ul class="ex-pool">
+              @for (q of pool(); track q.id) {
+                <li [class.used]="inPaper(q)"><div><span class="ex-qline">{{ q.question_text }}</span><small>{{ typeLabel[q.question_type] }} · {{ q.marks }} marks · {{ q.difficulty }} · {{ q.unit_title || 'No unit' }} · {{ q.status }}</small></div>
+                  <button type="button" class="ex-btn sm" (click)="addToPaper(q)" [disabled]="inPaper(q)">{{ inPaper(q) ? 'Added' : 'Add' }}</button></li>
+              } @empty { <li class="ex-muted">No questions for this subject yet.</li> }
+            </ul>
+          </section>
+          <section>
+            <h4>Paper · {{ slotMarks() }} / {{ p.max_marks }} marks</h4>
+            @for (g of sectionsOf(); track g.label) {
+              <div class="ex-section"><b>{{ g.label }}</b><small>{{ g.marks }} marks</small>
+                @for (it of g.items; track it.slot.question.id) {
+                  <div class="ex-slot"><span class="ex-qline">{{ it.index + 1 }}. {{ it.slot.question.question_text }}</span>
+                    <input class="ex-sec" [ngModel]="it.slot.section_label" (ngModelChange)="setSection(it.index, $event)" maxlength="40" [attr.aria-label]="'Section of question ' + (it.index + 1)" />
+                    <span>{{ it.slot.question.marks }}</span>
+                    <button type="button" class="ex-icon-btn" (click)="moveSlot(it.index, -1)" aria-label="Move up"><span class="material-symbols-outlined">arrow_upward</span></button>
+                    <button type="button" class="ex-icon-btn" (click)="moveSlot(it.index, 1)" aria-label="Move down"><span class="material-symbols-outlined">arrow_downward</span></button>
+                    <button type="button" class="ex-icon-btn danger" (click)="removeSlot(it.index)" aria-label="Remove"><span class="material-symbols-outlined">close</span></button></div>
+                }
+              </div>
+            } @empty { <p class="ex-muted">Add questions from the left.</p> }
+          </section>
+        </div>
+      }
+
+      @if (step() === 3) {
+        @if (localIssues().length || builderIssues().length) {
+          <ul class="ex-issues">@for (i of (builderIssues().length ? builderIssues() : localIssues()); track i) { <li>{{ i }}</li> }</ul>
+        } @else { <div class="ex-ok"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>The paper is valid: {{ slots().length }} questions, {{ slotMarks() }} marks.</div> }
+      }
+
+      @if (step() === 4) {
+        <div class="ex-print">
+          <div class="ex-print-head"><b>{{ p.exam_title }}</b><span>{{ p.subject_name }} ({{ p.subject_code }}) · {{ p.academic_year_name }} · {{ p.semester_name }}</span>
+            <span>Time: {{ p.duration_minutes }} minutes · Maximum marks: {{ p.max_marks }}</span></div>
+          @if (p.instructions) { <p class="ex-ins">{{ p.instructions }}</p> }
+          @for (g of sectionsOf(); track g.label) {
+            <h5>{{ g.label }} <small>({{ g.marks }} marks)</small></h5>
+            @for (it of g.items; track it.slot.question.id) {
+              <div class="ex-pq"><span>{{ it.index + 1 }}. {{ it.slot.question.question_text }}</span><b>[{{ it.slot.question.marks }}]</b>
+                @if (it.slot.question.options) { <ol class="ex-opts">@for (o of it.slot.question.options; track $index) { <li [class.correct]="showKeys() && it.slot.question.answer_key === '' + $index">{{ optionLetter($index) }}. {{ o }}</li> }</ol> }
+                @if (showKeys() && it.slot.question.answer_key && it.slot.question.question_type !== 'mcq') { <p class="ex-keyline">Key: {{ it.slot.question.answer_key }}</p> }
+              </div>
+            }
+          }
+        </div>
+        <label class="ex-inline no-print"><input type="checkbox" [ngModel]="showKeys()" (ngModelChange)="showKeys.set($event)" /> Show answer keys (only you can see them)</label>
+        @if (p.events.length) {
+          <details class="ex-history no-print"><summary>History</summary><ul>@for (e of p.events; track $index) { <li>{{ e.created_at }} · {{ e.action.replace('_', ' ') }}@if (e.comment) { — {{ e.comment }} }</li> }</ul></details>
+        }
+      }
+
+      @if (builderError()) { <div class="ex-error" role="alert">{{ builderError() }}</div> }
+      <footer class="no-print">
+        <button type="button" class="ex-btn ghost" (click)="closeBuilder()">Close</button>
+        <button type="button" class="ex-btn ghost" (click)="printPaper()" [disabled]="step() !== 4">Print / Save PDF</button>
+        @if (p.editable) {
+          <button type="button" class="ex-btn ghost" (click)="saveDraft()" [disabled]="builderBusy() || !dirty()">Save draft</button>
+          @if (step() < 4) { <button type="button" class="ex-btn" (click)="goStep(step() === 2 ? 3 : 4)" [disabled]="builderBusy()">Next</button> }
+          @else { <button type="button" class="ex-btn" (click)="submit()" [disabled]="builderBusy()">{{ p.status === 'changes_requested' ? 'Resubmit for review' : 'Submit for review' }}</button> }
+        }
+      </footer>
+    </div>
+  </div>
+}

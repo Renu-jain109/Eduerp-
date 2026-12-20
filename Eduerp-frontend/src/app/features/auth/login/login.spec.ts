@@ -23,8 +23,8 @@ describe('Login', () => {
   it('updates portal content for the selected role', () => {
     component.currentRole.set('student');
     expect(component.config().roleTag).toBe('Student');
-    component.currentRole.set('parent');
-    expect(component.config().roleTag).toBe('Parent');
+    component.currentRole.set('faculty');
+    expect(component.config().roleTag).toBe('Faculty');
   });
   it('submits the student identifier and code, then returns to sign in on success', () => {
     component.currentRole.set('student'); component.isSignUp.set(true);

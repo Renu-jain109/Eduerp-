@@ -25,7 +25,7 @@ export class AdminDashboardComponent {
   get chartLine() { return this.chartPoints.map(p => p.x + ',' + p.y).join(' '); }
   get chartArea() { const points = this.chartPoints; return points.length ? '6,85 ' + this.chartLine + ' 94,85' : ''; }
   get maxTrend() { return Math.max(0, ...this.trend.map(x => Number(x.total))); }
-  get roles() { const rows = this.extras().userDistribution?.value || []; return ['student','faculty','parent','admin'].map((role, i) => ({ role, label: role === 'faculty' ? 'Faculty' : role === 'admin' ? 'Admin' : role === 'student' ? 'Students' : 'Parents', total: Number(rows.find(x => x.role === role)?.total || 0), color: ['#6d28d9','#8b5cf6','#bba5fa','#dcd2fb'][i] })); }
+  get roles() { const rows = this.extras().userDistribution?.value || []; return ['student','faculty','admin'].map((role, i) => ({ role, label: role === 'faculty' ? 'Faculty' : role === 'admin' ? 'Admin' : role === 'student' ? 'Students' : 'Students', total: Number(rows.find(x => x.role === role)?.total || 0), color: ['#6d28d9','#8b5cf6','#bba5fa','#dcd2fb'][i] })); }
   get totalUsers() { return this.roles.reduce((sum, role) => sum + role.total, 0); }
   get donut() { let offset = 0; return this.roles.map(r => { const start = offset; offset += this.totalUsers ? r.total / this.totalUsers * 100 : 0; return `${this.selectedRole() && this.selectedRole() !== r.role ? "#eeeaf8" : r.color} ${start}% ${offset}%`; }).join(', '); }
   get exams() { return this.extras().upcomingExams?.value || []; }

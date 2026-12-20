@@ -6,4 +6,10 @@
 *.sql.gz
 *.dump
 !Eduerp-backend/database/migrations/[0-9][0-9][0-9]_*.sql
+!Eduerp-backend/database/proposed/[0-9][0-9][0-9]_*.sql
 
+# Node.js dependencies and test cache
+node_modules/
+
+# Local MySQL SSL certificate
+mysql-ca.pem

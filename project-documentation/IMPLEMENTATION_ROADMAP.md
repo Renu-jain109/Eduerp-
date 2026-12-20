@@ -2,7 +2,7 @@
 
 ## Scope and sequence
 
-EduERP uses Angular, Express, and MySQL to support admin, faculty, student, and parent workflows. The first release follows a student from enrollment through teaching, attendance, published results, and academic progression. Milestones 1–7 deliver that workflow. Milestones 8–10 extend the portals, and Milestone 11 prepares the selected scope for release.
+EduERP uses Angular, Express, and MySQL to support admin, faculty, and student workflows. The first release follows a student from enrollment through teaching, attendance, published results, and academic progression. Milestones 1–7 deliver that workflow. Milestones 8–10 extend the portals, and Milestone 11 prepares the selected scope for release.
 
 The task checkboxes track acceptance. Existing admin APIs and student dashboard and My Program code provide a starting point. Several student pages currently have template-only components. Implementation status should be recorded during Milestone 1 after checking the current code and running the corresponding workflows.
 
@@ -14,7 +14,7 @@ The task checkboxes track acceptance. Existing admin APIs and student dashboard 
 | M4 | Published timetables, attendance, and calendar | M3 |
 | M5 | Examinations, assessments, and published results | M3 |
 | M6 | Promotion, reassignment, and graduation | M3, M5 |
-| M7 | Role dashboards, parent portal, and communications | M4–M6 |
+| M7 | Role dashboards and communications | M4–M6 |
 | M8 | Study materials and assignments | M3; M5 for grade integration |
 | M9 | Fees and payment history | M2; institutional fee rules |
 | M10 | Requests, documents, mentoring, and support | M2; institutional service rules |
@@ -23,16 +23,16 @@ The task checkboxes track acceptance. Existing admin APIs and student dashboard 
 ## M1 — Stabilize the application
 
 - [x] **M1.1 — Verify local setup.** Run the frontend, backend, and database together. Verify migration setup on both a fresh database and a test copy of an existing schema. Record the commands, required configuration keys, and any migration ordering issues.
-- [x] **M1.2 — Build a reusable test dataset.** Provide one program, two semesters, a section, a teaching allocation, and linked accounts for all four roles. Include a second student and an unrelated parent for access checks.
-- [x] **M1.3 — Verify identity and access.** Exercise login, logout, expiry, deactivation, and direct API access by role. Confirm that students and parents can retrieve only their authorized records.
+- [x] **M1.2 — Build a reusable test dataset.** Provide one program, two semesters, a section, a teaching allocation, and accounts for the three roles. Include a second student for access checks.
+- [x] **M1.3 — Verify identity and access.** Exercise login, logout, expiry, deactivation, and direct API access by role. Confirm that students can retrieve only their authorized records.
 - [x] **M1.4 — Record the feature baseline.** Run existing checks and review routed screens and APIs. Record each feature as verified, partially wired, template-only, or blocked, with evidence and the corresponding milestone task.
 
-**Acceptance:** A developer can set up a local environment, sign in under all four roles, and reproduce the baseline workflows.
+**Acceptance:** A developer can set up a local environment, sign in under all three roles, and reproduce the baseline workflows.
 
 ## M2 — Complete academic setup and enrollment
 
 - [ ] **M2.1 — Verify academic records.** Cover departments, programs or courses, academic years, semesters, sections, batches, subjects, credits, and designations. Validate uniqueness, required relationships, and edits to records already in use.
-- [ ] **M2.2 — Complete people and account administration.** Verify student, faculty, and parent records, parent–student links, and account creation and deactivation. Exercise admin search, filtering, and activity history.
+- [ ] **M2.2 ? Complete people and account administration.** Verify student and faculty records, account creation and deactivation, admin search, filtering, and activity history.
 - [ ] **M2.3 — Complete student enrollment.** Assign a student to a program, year, semester, and section or batch. Reject inconsistent combinations and preserve enrollment history when a student changes periods or groups.
 
 **Acceptance:** An admin can create a student account and place that student in a valid academic group through the portal.
@@ -73,12 +73,12 @@ The task checkboxes track acceptance. Existing admin APIs and student dashboard 
 
 **Acceptance:** Eligible, blocked, reassigned, and graduating students each produce the expected records and portal views.
 
-## M7 — Complete dashboards, communications, and the parent portal
+## M7 — Complete dashboards and communications
 
 - [ ] **M7.1 — Connect role dashboards.** Verify admin, faculty, and student summaries against the underlying records and link them to the relevant screens.
 - [ ] **M7.2 — Complete notices.** Support drafting and publication to the intended audience. Verify admin controls and notice visibility in the relevant portals.
 - [ ] **M7.3 — Deliver in-app notifications.** Agree which events generate notifications. Implement delivery, read status, and links to records the recipient can access.
-- [ ] **M7.4 — Build the parent dashboard.** Show approved attendance, timetable, results, and notices for linked students. Support switching between linked students and verify access at the API.
+- **M7.4 - Removed from scope.** Parent portal retired; guardian records remain in admissions.
 - [ ] **M7.5 — Verify the first-release workflow.** Walk through enrollment, curriculum, a scheduled class, attendance, published results, and progression using the relevant role accounts.
 
 **Acceptance:** Each role can find its records, and the complete academic workflow passes with the reusable test dataset.
@@ -120,7 +120,7 @@ The task checkboxes track acceptance. Existing admin APIs and student dashboard 
 
 ## How to close a task
 
-The requested [M12 — Admin Students & Admissions](M12_STUDENTS_AND_ADMISSIONS.md) builds on the existing academic catalogs and identity, parent, and progression modules.
+The requested [M12 — Admin Students & Admissions](M12_STUDENTS_AND_ADMISSIONS.md) builds on the existing academic catalogs and identity and progression modules.
 
 Use the task ID in its issue or pull request. Record the role, required data, business rules, and verification evidence. Mark it complete when the workflow works through its normal portal entry point, the API enforces access and business rules, and saved changes are visible to the correct users.
 

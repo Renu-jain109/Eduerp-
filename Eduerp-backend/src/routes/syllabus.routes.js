@@ -2,6 +2,8 @@ const router = require('express').Router();
 const { body, param } = require('express-validator');
 const { authenticate, authorize } = require('../middleware/session');
 const c = require('../controllers/syllabus.controller');
+const express = require('express');
+const studyMaterial = require('../models/studyMaterial.model');
 
 router.use(authenticate, authorize('faculty'));
 
@@ -33,7 +35,7 @@ router.get('/allocations/:allocationId/materials', allocationId, c.getMaterials)
 
 router.post('/allocations/:allocationId/materials',
   allocationId,
-  body('filename').trim().notEmpty().isLength({ max: 255 }),
+  body('filename').trim().notEmpty().isLength({ max: 200 }),
   body('material_type')
     .optional()
     .isIn(['course_note', 'lecture_note', 'reference', 'assignment']),
@@ -42,5 +44,6 @@ router.post('/allocations/:allocationId/materials',
 );
 
 router.delete('/materials/:materialId', materialId, c.deleteMaterial);
+router.put('/materials/:materialId/file', materialId, express.raw({ type: studyMaterial.MIME_LIST, limit: studyMaterial.MAX_BYTES, inflate: false }), c.uploadMaterial);
 
 module.exports = router;

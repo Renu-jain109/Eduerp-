@@ -1,1 +1,123 @@
-<p>assignments works!</p>
+﻿<div class="as">
+  <section class="editorial-hero as-hero student-hero learning-hero">
+    <img class="as-hero-art" [src]="bannerSrc()" alt="" aria-hidden="true" (error)="bannerFailed()">
+    <div class="editorial-hero-copy as-hero-copy">
+      <span class="editorial-eyebrow">Learning &amp; Assessment</span>
+      <h1>My Assignments</h1>
+      <p class="learning-hero-description">Your coursework, all in one place.</p>
+    </div>
+  </section>
+
+  @if (toast()) { <p class="sx-note" role="status">{{ toast() }}</p> }
+
+  <section class="as-kpis" aria-label="Assignment summary">
+    <div class="as-kpi"><span class="as-ico"><span class="material-symbols-outlined" aria-hidden="true">layers</span></span><div><small>Total Assignments</small><b>{{ loading() || error() ? '—' : rows().length }}</b></div></div>
+    <div class="as-kpi"><span class="as-ico"><span class="material-symbols-outlined" aria-hidden="true">event_available</span></span><div><small>To Do</small><b>{{ loading() || error() ? '—' : todoCount() }}</b></div></div>
+    <div class="as-kpi"><span class="as-ico"><span class="material-symbols-outlined" aria-hidden="true">upload</span></span><div><small>Submitted</small><b>{{ loading() || error() ? '—' : count('submitted') }}</b></div></div>
+    <div class="as-kpi"><span class="as-ico"><span class="material-symbols-outlined" aria-hidden="true">workspace_premium</span></span><div><small>Graded</small><b>{{ loading() || error() ? '—' : count('graded') }}</b></div></div>
+  </section>
+
+  <div class="as-grid">
+    <section class="as-card as-main" aria-labelledby="as-h">
+      <div class="as-head"><span class="as-ico"><span class="material-symbols-outlined" aria-hidden="true">assignment</span></span><h2 id="as-h">Assignments</h2><img class="as-paper" src="images/student-images/assignments-paper-art.svg" alt="" aria-hidden="true"></div>
+      <div class="as-tabs" role="tablist">
+        <button type="button" role="tab" [class.on]="filter() === 'all'" (click)="filter.set('all')">All ({{ rows().length }})</button>
+        <button type="button" role="tab" [attr.title]="tabHints.todo" [class.on]="filter() === 'todo'" (click)="filter.set('todo')">To Do ({{ todoCount() }})</button>
+        <button type="button" role="tab" [attr.title]="tabHints.submitted" [class.on]="filter() === 'submitted'" (click)="filter.set('submitted')">Submitted ({{ count('submitted') }})</button>
+        <button type="button" role="tab" [attr.title]="tabHints.graded" [class.on]="filter() === 'graded'" (click)="filter.set('graded')">Graded ({{ count('graded') }})</button>
+      </div>
+      <div class="as-filters">
+        <label class="as-search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input type="search" placeholder="Search assignments by title, subject or faculty..." [value]="search()" (input)="search.set($any($event.target).value)" aria-label="Search assignments"></label>
+        <select class="as-sem" disabled title="Your current semester. It is set by your enrollment, so it cannot be changed here." aria-label="Semester"><option>Semester: {{ context()?.semester_name || (context()?.semester_number ? 'Sem ' + context()!.semester_number : 'Current') }}</option></select>
+        <select [disabled]="!subjects().length" (change)="subject.set($any($event.target).value)" aria-label="Subject">
+          <option value="">Subject: All Subjects</option>
+          @for (s of subjects(); track s) { <option [value]="s">{{ s }}</option> }
+        </select>
+        <button type="button" class="as-sort" (click)="sortDir.set(sortDir() === 'asc' ? 'desc' : 'asc')">Sort: Due Date {{ sortDir() === 'asc' ? '↑' : '↓' }}</button>
+      </div>
+
+      @if (loading()) {
+        <div class="as-empty" role="status"><div class="as-spin"></div><b>Loading your assignments…</b></div>
+      } @else if (error()) {
+        <div class="as-empty err" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><b>{{ error() }}</b><button type="button" class="sx-btn" (click)="load()">Retry</button></div>
+      } @else if (!rows().length) {
+        <div class="as-empty" role="status"><span class="as-empty-ico"><span class="material-symbols-outlined" aria-hidden="true">assignment</span></span><b>No assignments yet</b><p>No assignments have been published for your classes yet. They will appear here once your faculty publishes them.</p></div>
+      } @else {
+        @for (r of visible(); track r.id) {
+          <article class="as-item" [attr.data-state]="r.state">
+            <span class="as-doc"><span class="material-symbols-outlined" aria-hidden="true">{{ r.state === 'graded' ? 'task' : r.state === 'submitted' ? 'upload_file' : 'description' }}</span></span>
+            <div class="as-body">
+              <div class="as-top">
+                <h3>{{ r.title }}</h3>
+                <span class="as-pill" [attr.data-state]="r.state">{{ label(r.state) }}</span>
+              </div>
+              <p class="as-meta"><span class="material-symbols-outlined" aria-hidden="true">person</span>Faculty: {{ r.faculty_name || '—' }}<span class="as-sep"></span><span class="material-symbols-outlined" aria-hidden="true">event</span>Due: {{ date(r.due_at) }}<span class="as-sep"></span>{{ r.subject_name }} · {{ r.max_marks }} marks</p>
+              <div class="as-steps">
+                <div class="as-step on"><i></i><b>Assigned</b><small>{{ date(r.publish_at) }}</small></div>
+                <div class="as-step" [class.on]="stepDone(r, 'submit')"><i></i><b>Submit</b><small>{{ r.submission ? date(r.submission.submitted_at) : 'Due: ' + date(r.due_at) }}</small></div>
+                <div class="as-step" [class.on]="stepDone(r, 'feedback')"><i></i><b>Feedback</b><small>{{ r.submission && r.submission.marks !== null ? r.submission.marks + ' / ' + r.max_marks : '—' }}</small></div>
+              </div>
+            </div>
+            <button type="button" class="as-act" [class.solid]="r.can_submit && !r.submission" (click)="view(r)">{{ r.can_submit && !r.submission ? 'View & Submit' : r.state === 'graded' ? 'View Feedback' : 'View Submission' }} →</button>
+          </article>
+        } @empty {
+          <div class="as-empty"><b>No assignments in this list</b><button type="button" class="sx-btn light" (click)="filter.set('all'); search.set(''); subject.set('')">Clear filters</button></div>
+        }
+      }
+    </section>
+
+    <aside class="as-side">
+      <section class="as-card">
+        <div class="as-head"><span class="as-ico"><span class="material-symbols-outlined" aria-hidden="true">event</span></span><h2>Next deadline</h2></div>
+        @if (loading()) { <p class="as-hint">Loading…</p> } @else if (error()) { <p class="as-hint err">Unavailable right now.</p> } @else if (nextDeadline(); as n) {
+          <div class="as-next">
+            <span class="as-cal"><small>{{ month(n.due_at) }}</small><b>{{ day(n.due_at) }}</b><em>{{ weekday(n.due_at) }}</em></span>
+            <div><b>{{ n.title }}</b><small>Due at {{ time(n.due_at) }}@if (n.state === 'overdue') { · Overdue }</small></div>
+          </div>
+          <button type="button" class="as-act" (click)="view(n)">View details →</button>
+        } @else { <p class="as-hint">No open deadlines.</p> }
+      </section>
+
+      <section class="as-card">
+        <div class="as-head"><span class="as-ico"><span class="material-symbols-outlined" aria-hidden="true">monitoring</span></span><h2>Assignment activity</h2></div>
+        @if (loading()) { <p class="as-hint">Loading…</p> } @else if (error()) { <p class="as-hint err">Unavailable right now.</p> } @else { @for (a of activity(); track $index) {
+          <div class="as-act-row"><span class="as-ico sm"><span class="material-symbols-outlined" aria-hidden="true">{{ a.icon }}</span></span><div><b>{{ a.kind }}</b><small>{{ a.title }}</small></div><time>{{ date(a.when) }}</time></div>
+        } @empty { <p class="as-hint">No activity yet.</p> } }
+      </section>
+
+      <section class="as-card">
+        <div class="as-head"><span class="as-ico"><span class="material-symbols-outlined" aria-hidden="true">chat</span></span><h2>Recent feedback</h2></div>
+        @if (loading()) { <p class="as-hint">Loading…</p> } @else if (error()) { <p class="as-hint err">Unavailable right now.</p> } @else { @for (r of feedback(); track r.id) {
+          <div class="as-fb">
+            <div class="as-fb-top"><b>{{ r.title }}</b>@if (r.submission!.marks !== null) { <span class="as-score">{{ r.submission!.marks }} / {{ r.max_marks }}</span> }</div>
+            @if (r.submission!.feedback) { <blockquote>“{{ r.submission!.feedback }}”</blockquote> } @else { <small class="as-hint">No written feedback.</small> }
+          </div>
+        } @empty { <p class="as-hint">No feedback yet.</p> } }
+      </section>
+    </aside>
+  </div>
+  @if (open(); as a) {
+    <div class="sx-backdrop" (click)="close()"></div>
+    <div class="sx-modal" role="dialog" aria-modal="true" [attr.aria-label]="a.title">
+      <h2>{{ a.title }}</h2>
+      <small>{{ a.code }} | {{ a.subject_name }} | Due {{ a.due_at }} | {{ a.max_marks }} marks</small>
+      @if (a.description) { <p>{{ a.description }}</p> }
+      @if (a.submission; as s) {
+        <p class="sx-note">Submitted {{ s.submitted_at }}{{ s.late ? ' (late)' : '' }}.</p>
+        @if (s.remarks) { <p><b>Your answer:</b> {{ s.remarks }}</p> }
+        @if (s.marks !== null) { <p><b>Marks:</b> {{ s.marks }} / {{ a.max_marks }}</p> }
+        @if (s.feedback) { <p><b>Feedback:</b> {{ s.feedback }}</p> }
+        @if (s.marks === null) { <small>Your faculty has not graded this yet.</small> }
+      } @else if (a.can_submit) {
+        @if (a.state === 'overdue') { <p class="sx-note bad">The due date has passed. Your submission will be marked late.</p> }
+        <label>Your answer or note<textarea maxlength="2000" [value]="answer()" (input)="answer.set($any($event.target).value)"></textarea></label>
+        @if (formError()) { <p class="sx-error" role="alert">{{ formError() }}</p> }
+      } @else { <p class="sx-note">This assignment is closed for submissions.</p> }
+      <div class="sx-actions">
+        <button type="button" class="sx-btn light" (click)="close()">Close</button>
+        @if (a.can_submit && !a.submission) { <button type="button" class="sx-btn" [disabled]="saving()" (click)="submit()">{{ saving() ? 'Submitting...' : 'Submit' }}</button> }
+      </div>
+    </div>
+  }
+</div>

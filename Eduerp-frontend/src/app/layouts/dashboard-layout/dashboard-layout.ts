@@ -1,13 +1,15 @@
-﻿import { Component, computed, ElementRef, HostListener, inject, signal, viewChild, DestroyRef } from '@angular/core';
+import { Component, computed, effect, ElementRef, HostListener, inject, signal, viewChild, DestroyRef } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { DOCUMENT, DatePipe, NgTemplateOutlet, TitleCasePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Observable, Subject, catchError, distinctUntilChanged, filter, map, of, startWith, switchMap, timer } from 'rxjs';
 import { API_BASE_URL } from '../../core/api-config';
 import { AcademicYearService } from '../../core/services/academic-year.service';
 import { DashboardService, DashboardYear } from '../../core/services/dashboard.service';
 import { AuthService, Role } from '../../core/services/auth.service';
+import { PermissionService } from '../../core/services/permission.service';
+import { TimetableEntry, TimetableService } from '../../core/services/timetable.service';
 import { authGuard } from '../../core/guards/auth.guard';
 
 interface NavItem { label: string; icon: string; path?: string; available?: boolean; }
@@ -25,7 +27,7 @@ interface NotificationItem { id: string; category: string; title: string; messag
 
 const overview: NavItem = { label: 'Dashboard', icon: 'dashboard', available: true };
 
-const navigation: Record<Role, NavSection[]> = {
+export const navigation: Record<Role, NavSection[]> = {
   admin: [
     { label: 'OVERVIEW', items: [{ ...overview, icon: 'home', path: '/admin/dashboard' }, { label: 'Recent Activity', icon: 'history', path: '/admin/activity-history' }] },
     { label: 'ACADEMIC MANAGEMENT', items: [{ label: 'Academic Years', icon: 'event', path: '/admin/academic-years' }, { label: 'Departments', icon: 'account_balance', path: '/admin/departments' }, { label: 'Courses & Programs', icon: 'menu_book', path: '/admin/courses' }, { label: 'Semesters', icon: 'date_range', path: '/admin/semesters' }, { label: 'Sections & Batches', icon: 'groups', path: '/admin/sections-batches' }, { label: 'Subjects', icon: 'library_books', path: '/admin/subjects' }, { label: 'Curriculum Management', icon: 'account_tree', path: '/admin/curriculum-management' }, { label: 'Subject Allocation', icon: 'assignment_ind', path: '/admin/subject-allocation' }, { label: 'Academic Calendar', icon: 'calendar_month', path: '/admin/academic-calendar' }, { label: 'Academic Progression', icon: 'trending_up', path: '/admin/academic-progression' }] },
@@ -35,7 +37,6 @@ const navigation: Record<Role, NavSection[]> = {
         { label: 'Students & Admissions', icon: 'school', path: '/admin/students' },
         { label: 'Faculty', icon: 'badge', path: '/admin/faculty' },
         { label: 'Designations', icon: 'work', path: '/admin/designations' },
-        { label: 'Parents', icon: 'family_restroom', path: '/admin/parents' },
         { label: 'User Accounts', icon: 'manage_accounts', path: '/admin/user-accounts' },
         { label: 'Mentor Allocation', icon: 'supervisor_account', path: '/admin/mentor-allocation' },
         { label: 'Faculty Responsibilities', icon: 'assignment_ind', path: '/admin/faculty-responsibilities' },
@@ -87,13 +88,52 @@ const navigation: Record<Role, NavSection[]> = {
         { label: 'System Settings', icon: 'settings', path: '/admin/system-settings' },
         { label: 'Audit Logs', icon: 'security', path: '/admin/audit-logs' },
         { label: 'Session Management', icon: 'devices', path: '/admin/session-management' },
+        { label: 'Backup & Recovery', icon: 'cloud_sync', path: '/admin/backup-recovery' },
         { label: 'Roles & Permissions', icon: 'admin_panel_settings', path: '/admin/roles-permissions' },
       ],
     },
   ],
   faculty: [
-    { label: 'OVERVIEW', items: [overview] },
-    { label: 'ACADEMICS', items: [{ label: 'My Subjects', icon: 'library_books', path: '/faculty/my-subjects', available: true }, { label: 'My Classes', icon: 'co_present' }, { label: 'Students', icon: 'school', path: '/faculty/students', available: true }, { label: 'Attendance', icon: 'fact_check' }, { label: 'Timetable', icon: 'calendar_month', path: '/faculty/timetable', available: true }, { label: 'Examinations', icon: 'quiz' }, { label: 'Assignments', icon: 'assignment' }, { label: 'Notices', icon: 'campaign', path: '/faculty/notices', available: true }, { label: 'Notifications', icon: 'notifications', path: '/faculty/notifications', available: true }, { label: 'Shared Documents', icon: 'folder', path: '/faculty/shared-documents', available: true }] }
+    { label: 'OVERVIEW', items: [{ ...overview, icon: 'dashboard', path: '/faculty/dashboard', available: true }] },
+    {
+      label: 'MY ACADEMICS', items: [
+        { label: 'My Subjects & Syllabus', icon: 'library_books', path: '/faculty/my-subjects', available: true },
+        { label: 'Academic Calendar', icon: 'event', path: '/faculty/academic-calendar', available: true },
+        { label: 'My Classes', icon: 'co_present', path: '/faculty/my-classes', available: true },
+        { label: 'My Students', icon: 'school', path: '/faculty/my-students', available: true },
+        { label: 'My Timetable', icon: 'calendar_month', path: '/faculty/my-timetable', available: true },
+      ]
+    },
+    {
+      label: 'TEACHING & ASSESSMENT', items: [
+        { label: 'Lesson Planning', icon: 'edit_calendar', path: '/faculty/lesson-planning', available: true },
+        { label: 'Attendance', icon: 'fact_check', path: '/faculty/attendance', available: true },
+        { label: 'Examinations', icon: 'quiz', path: '/faculty/examinations', available: true },
+        { label: 'Assignments', icon: 'assignment', path: '/faculty/assignments', available: true },
+        { label: 'Study Materials', icon: 'menu_book', path: '/faculty/study-materials', available: true },
+        { label: 'Internal Assessments', icon: 'rule', path: '/faculty/internal-assessments', available: true },
+        { label: 'Results & Grades', icon: 'grading', path: '/faculty/results-grades', available: true },
+      ]
+    },
+    {
+      label: 'STUDENT SERVICES & DUTIES', items: [
+        { label: 'Student Mentoring', icon: 'diversity_3', path: '/faculty/student-mentoring', available: true },
+        { label: 'Academic Requests', icon: 'contact_support', path: '/faculty/academic-requests', available: true },
+        { label: 'My Documents', icon: 'folder', path: '/faculty/my-documents', available: true },
+        { label: 'My Responsibilities', icon: 'assignment_ind', path: '/faculty/my-responsibilities', available: true },
+      ]
+    },
+    {
+      label: 'ANALYTICS', items: [
+        { label: 'Student Performance', icon: 'monitoring', path: '/faculty/student-performance', available: true },
+      ]
+    },
+    {
+      label: 'COMMUNICATION', items: [
+        { label: 'Notices & Announcements', icon: 'campaign', path: '/faculty/notices-announcements', available: true },
+        { label: 'Messages', icon: 'forum', path: '/faculty/messages', available: true },
+      ]
+    },
   ],
   student: [
     { label: 'OVERVIEW', items: [{ ...overview, icon: 'dashboard', path: '/student/dashboard', available: true }] },
@@ -132,27 +172,29 @@ const navigation: Record<Role, NavSection[]> = {
     {
       label: 'COMMUNICATION', items: [
         { label: 'Notices & Announcements', icon: 'campaign', path: '/student/notices', available: true },
+        { label: 'Messages', icon: 'forum', path: '/student/messages', available: true },
         { label: 'Notifications', icon: 'notifications', path: '/student/notifications', available: true }
       ]
     }
   ],
-  parent: [{ label: 'OVERVIEW', items: [overview] }, { label: 'MY FAMILY', items: [{ label: 'My Children', icon: 'family_restroom', path: '/parent/children', available: true }, { label: 'Attendance', icon: 'fact_check' }, { label: 'Academic Performance', icon: 'monitoring' }, { label: 'Fees', icon: 'payments' }, { label: 'Notices', icon: 'campaign', path: '/parent/notices', available: true }, { label: 'Notifications', icon: 'notifications', path: '/parent/notifications', available: true }, { label: 'Shared Documents', icon: 'folder', path: '/parent/shared-documents', available: true }] }]
 };
 
 @Component({
   selector: 'app-dashboard-layout',
   imports: [NgTemplateOutlet, TitleCasePipe, DatePipe, RouterOutlet, RouterLink, RouterLinkActive],
   templateUrl: './dashboard-layout.html',
-  styleUrl: './dashboard-layout.css'
+  styleUrls: ['./dashboard-layout.css', './faculty-shell.css']
 })
 export class DashboardLayout {
   readonly auth = inject(AuthService);
+  private readonly permissions = inject(PermissionService);
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
   private readonly http = inject(HttpClient);
   private readonly academicYears = inject(AcademicYearService);
   private readonly dashboard = inject(DashboardService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly timetable = inject(TimetableService);
 
   readonly collapsed = signal(false);
   readonly mobileOpen = signal(false);
@@ -167,7 +209,11 @@ export class DashboardLayout {
   readonly expandedGroups = signal<Set<string>>(new Set(['OVERVIEW']));
 
   constructor() {
+    // Load the signed-in user's effective permissions, and reload them on every navigation so matrix edits show up quickly.
+    effect(() => { const user = this.auth.user(); if (user && (user.role === 'admin' || user.role === 'faculty')) this.permissions.refresh(user.id); else this.permissions.clear(); });
     this.router.events.pipe(filter(event => event instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      const user = this.auth.user();
+      if (user && (user.role === 'admin' || user.role === 'faculty')) this.permissions.refresh(user.id, true);
       this.profileOpen.set(false);
       const currentUrl = this.router.url.split('?')[0];
       let section: NavSection | undefined;
@@ -176,6 +222,8 @@ export class DashboardLayout {
         section = navigation.admin.find(group => group.items.some(item => item.path === currentUrl));
       } else if (this.role() === 'student') {
         section = navigation.student.find(group => group.items.some(item => item.path === currentUrl));
+      } else if (this.role() === 'faculty') {
+        section = navigation.faculty.find(group => group.items.some(item => item.path === currentUrl));
       }
 
       if (section) this.expandedGroups.update(current => new Set([...current, section!.label]));
@@ -197,7 +245,11 @@ export class DashboardLayout {
       'SYSTEM & SECURITY': 'shield',
       'MY ACADEMICS': 'school',
       'LEARNING & ASSESSMENT': 'menu_book',
-      'STUDENT SERVICES': 'support_agent'
+      'STUDENT SERVICES': 'support_agent',
+      'OVERVIEW': 'space_dashboard',
+      'TEACHING & ASSESSMENT': 'cast_for_education',
+      'STUDENT SERVICES & DUTIES': 'volunteer_activism',
+      'ANALYTICS': 'insights'
     } as Record<string, string>)[label] || 'grid_view';
   }
 
@@ -216,7 +268,7 @@ export class DashboardLayout {
     { icon: 'verified_user', title: 'Account & Security', description: 'Password & session management', path: null },
     { icon: 'monitoring', title: 'Audit Activity', description: 'View administrative activity history', path: '/admin/activity-history' },
     { icon: 'settings', title: 'System Settings', description: 'Manage institutional preferences', path: null },
-    { icon: 'database', title: 'Data & Backups', description: 'Database backup & recovery', path: null },
+    { icon: 'database', title: 'Data & Backups', description: 'Database backup & recovery', path: '/admin/backup-recovery' },
   ];
 
   readonly notificationsOpen = signal(false);
@@ -268,7 +320,7 @@ export class DashboardLayout {
   }
 
   navbarNotificationPath(path: string | null): string | null {
-    return path && /^\/(admin|faculty|student|parent)\/[a-z0-9/-]+$/.test(path) ? path : null;
+    return path && /^\/(admin|faculty|student)\/[a-z0-9/-]+$/.test(path) ? path : null;
   }
 
   openRecordPath(path: string): void {
@@ -281,6 +333,13 @@ export class DashboardLayout {
   readonly yearsLoading = signal(false);
   readonly yearsError = signal('');
   readonly selectedYear = computed(() => this.years().find(year => year.id === this.academicYears.viewingYearId()));
+  readonly ownYearName = computed(() => this.academicYears.ownYearName());
+  /** Admins pick a viewing year. Students see their own enrollment year, never a "Select year" prompt they cannot use. */
+  readonly yearLabel = computed(() => {
+    if (this.selectedYear()) return this.selectedYear()!.name;
+    if (this.role() === 'student') return this.academicYears.ownYearName() || 'My enrollment';
+    return 'Select year';
+  });
 
   readonly fullscreen = signal(!!this.document.fullscreenElement);
   readonly fullscreenAvailable = !!this.document.fullscreenEnabled;
@@ -326,13 +385,21 @@ export class DashboardLayout {
   readonly roleLabel = computed(() => {
     const role = this.role();
     if (!role) return '';
-    return { admin: 'Administrator', faculty: 'Faculty', student: 'Student', parent: 'Parent' }[role];
+    return { admin: 'Administrator', faculty: 'Faculty', student: 'Student' }[role];
   });
 
-  readonly sections = computed(() => { const role = this.role(); return role ? navigation[role] : []; });
+  readonly sections = computed(() => {
+    const role = this.role();
+    if (!role) return [];
+    const sections = navigation[role];
+    // Admin and faculty menus follow the Roles & Permissions matrix. The server still enforces it on every request.
+    if (role !== 'admin' && role !== 'faculty') return sections;
+    this.permissions.permissions();
+    return sections.map(section => ({ ...section, items: section.items.filter(item => this.permissions.canOpenPath(item.path)) })).filter(section => section.items.length);
+  });
 
   readonly moduleQuery = signal('');
-  readonly searchTerm = computed(() => this.role() === 'admin' ? this.moduleQuery().trim().toLowerCase() : '');
+  readonly searchTerm = computed(() => this.role() === 'admin' || this.role() === 'faculty' ? this.moduleQuery().trim().toLowerCase() : '');
 
   readonly visibleSections = computed(() => {
     const term = this.searchTerm();
@@ -349,11 +416,53 @@ export class DashboardLayout {
 
   @HostListener('document:keydown', ['$event'])
   focusModuleSearch(event: KeyboardEvent): void {
-    if (this.role() !== 'admin' || event.defaultPrevented || !event.ctrlKey || event.key.toLowerCase() !== 'k') return;
+    if ((this.role() !== 'admin' && this.role() !== 'faculty') || event.defaultPrevented || !event.ctrlKey || event.key.toLowerCase() !== 'k') return;
     event.preventDefault();
     if (this.mobile()) this.mobileOpen.set(true);
     else this.collapsed.set(false);
     requestAnimationFrame(() => this.moduleSearch()?.nativeElement.focus());
+  }
+
+  /* Faculty navbar: the faculty member's next timetabled class today (the server scopes /timetable to the signed-in faculty). */
+  private readonly facultyNextClassState = toSignal(
+    toObservable(this.role).pipe(
+      switchMap(role => role !== 'faculty' ? of(null) : timer(0, 300_000).pipe(
+        switchMap(() => this.timetable.list().pipe(
+          map(r => ({ state: 'ready' as const, entries: Array.isArray(r.data) ? r.data : [] })),
+          catchError(() => of({ state: 'error' as const, entries: [] as TimetableEntry[] })),
+          startWith({ state: 'loading' as const, entries: [] as TimetableEntry[] }),
+        )),
+      )),
+    ),
+    { initialValue: null },
+  );
+
+  readonly facultyNextClass = computed<{ title: string; value: string; live: boolean } | null>(() => {
+    const s = this.facultyNextClassState();
+    if (!s) return null;
+    if (s.state === 'loading') return { title: 'Next Class', value: 'Loading…', live: false };
+    if (s.state === 'error') return { title: 'Next Class', value: 'Unavailable', live: false };
+    const now = new Date();
+    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const next = s.entries
+      .filter(e => Number(e.weekday) === now.getDay() && e.status !== 'inactive'
+        && (!e.publication_status || e.publication_status === 'published')
+        && (!e.effective_from || e.effective_from <= day) && (!e.effective_to || e.effective_to >= day)
+        && e.end_time.slice(0, 5) > hm)
+      .sort((a, b) => a.start_time.localeCompare(b.start_time))[0];
+    if (!next) return { title: 'Next Class', value: 'No more classes today', live: false };
+    const [h, m] = next.start_time.split(':').map(Number);
+    const time = `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''} ${h >= 12 ? 'PM' : 'AM'}`;
+    const named = next as TimetableEntry & { subject_code?: string; subject_name?: string };
+    const live = next.start_time.slice(0, 5) <= hm;
+    return { title: live ? 'Class in Progress' : 'Next Class', value: `${named.subject_code || named.subject_name || 'Class'} · ${live ? 'Now' : time}`, live };
+  });
+
+  /* Faculty navbar search filters the sidebar modules; Enter opens the first available match. */
+  facultySearchEnter(): void {
+    const first = this.visibleSections().flatMap(s => s.items).find(i => this.isAvailable(i) && !!i.path);
+    if (first?.path) { void this.router.navigateByUrl(first.path); this.moduleQuery.set(''); }
   }
 
   isAvailable(item: NavItem): boolean {

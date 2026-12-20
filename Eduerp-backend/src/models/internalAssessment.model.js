@@ -16,6 +16,29 @@ async function assertFacultyOwnsAllocation(conn, subjectAllocationId, userId) {
   if (!row) throw fail(403, 'You are not authorised to manage this subject allocation.');
 }
 
+let scheduleCache = { at: 0, value: null };
+/** Is assessment_components.scheduled_date present (migration 144)? Cached for 30 seconds. */
+async function hasScheduleColumn(conn = db) {
+  if (scheduleCache.value !== null && Date.now() - scheduleCache.at < 30000) return scheduleCache.value;
+  const [[row]] = await conn.execute(
+    "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'assessment_components' AND column_name = 'scheduled_date'");
+  scheduleCache = { at: Date.now(), value: Number(row.n) === 1 };
+  return scheduleCache.value;
+}
+const resetScheduleCache = () => { scheduleCache = { at: 0, value: null }; };
+
+/** A scheduled date must fit the academic year and must not be an institutional holiday for the class. */
+async function checkScheduledDate(conn, configId, date) {
+  if (!(await hasScheduleColumn(conn))) throw fail(409, 'Assessment dates need migration 144_assessment_component_schedule.sql, which has not been applied yet.');
+  const [[cfg]] = await conn.execute(
+    `SELECT iac.subject_allocation_id, DATE_FORMAT(ay.start_date, '%Y-%m-%d') AS start_date, DATE_FORMAT(ay.end_date, '%Y-%m-%d') AS end_date
+     FROM internal_assessment_configs iac JOIN academic_years ay ON ay.id = iac.academic_year_id WHERE iac.id = ?`, [configId]);
+  if (!cfg) throw fail(404, 'Assessment config not found.');
+  if (date < cfg.start_date || date > cfg.end_date) throw fail(400, `The date must fall inside the academic year (${cfg.start_date} to ${cfg.end_date}).`);
+  const holiday = await require('./facultyTeaching.model').holidayOn(conn, cfg.subject_allocation_id, date);
+  if (holiday) throw fail(409, `${date} is an institutional holiday (${holiday}). Choose another date.`);
+}
+
 /** Verify that the config was created by this user, or requester is admin. */
 async function assertConfigOwner(conn, configId, auth) {
   const [[cfg]] = await conn.execute(
@@ -99,10 +122,12 @@ async function addComponent(configId, data, auth) {
       throw fail(400, `Adding this component would push total weightage to ${Number(totalWeight) + Number(data.weightage)}%, exceeding 100%.`);
     }
 
+    if (data.scheduled_date) await checkScheduledDate(c, configId, data.scheduled_date);
+    const withDate = !!data.scheduled_date;
     const [result] = await c.execute(
       `INSERT INTO assessment_components
-         (config_id, name, component_type, max_marks, weightage, passing_marks, is_optional, sequence)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+         (config_id, name, component_type, max_marks, weightage, passing_marks, is_optional, sequence${withDate ? ', scheduled_date' : ''})
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?${withDate ? ', ?' : ''})`,
       [
         configId,
         data.name,
@@ -112,6 +137,7 @@ async function addComponent(configId, data, auth) {
         data.passing_marks != null ? data.passing_marks : 0,
         data.is_optional ? 1 : 0,
         data.sequence != null ? data.sequence : 1,
+        ...(withDate ? [data.scheduled_date] : []),
       ]
     );
     await c.commit();
@@ -161,11 +187,14 @@ async function updateComponent(componentId, data, auth) {
     const [[total]] = await c.execute('SELECT COALESCE(SUM(weightage), 0) AS weight FROM assessment_components WHERE config_id = ? AND id <> ?', [row.config_id, componentId]);
     if (Number(total.weight) + Number(data.weightage) > 100) throw fail(400, 'Component weightage exceeds 100%.');
     if (Number(data.passing_marks || 0) > Number(data.max_marks)) throw fail(400, 'Passing marks exceed maximum marks.');
+    const dateGiven = data.scheduled_date !== undefined;
+    if (data.scheduled_date) await checkScheduledDate(c, row.config_id, data.scheduled_date);
+    else if (dateGiven && !(await hasScheduleColumn(c))) throw fail(409, 'Assessment dates need migration 144_assessment_component_schedule.sql, which has not been applied yet.');
     await c.execute(
       `UPDATE assessment_components SET name = ?, component_type = ?, max_marks = ?, weightage = ?,
-       passing_marks = ?, is_optional = ?, sequence = ? WHERE id = ?`,
+       passing_marks = ?, is_optional = ?, sequence = ?${dateGiven ? ', scheduled_date = ?' : ''} WHERE id = ?`,
       [data.name, data.component_type, data.max_marks, data.weightage, data.passing_marks || 0,
-        data.is_optional ? 1 : 0, data.sequence || 1, componentId]);
+        data.is_optional ? 1 : 0, data.sequence || 1, ...(dateGiven ? [data.scheduled_date || null] : []), componentId]);
     await c.commit();
   } catch (e) {
     await c.rollback();
@@ -203,7 +232,7 @@ async function publishConfig(configId, auth) {
 async function getConfig(configId, auth) {
   let statusFilter = '';
   const params = [configId];
-  if (auth.role === 'student' || auth.role === 'parent') {
+  if (auth.role === 'student') {
     statusFilter = "AND iac.status IN ('published','locked')";
   } else if (auth.role === 'faculty') {
     // Faculty sees own configs
@@ -239,7 +268,7 @@ async function listConfigs(query, auth) {
   if (auth.role === 'faculty') {
     where.push('iac.created_by = ?');
     params.push(auth.id);
-  } else if (auth.role === 'student' || auth.role === 'parent') {
+  } else if (auth.role === 'student') {
     where.push("iac.status IN ('published','locked')");
   }
   // admin sees all
@@ -699,8 +728,7 @@ async function getApprovedScores(subjectAllocationId, academicYearId) {
 }
 
 /**
- * Returns scores for a single student. Student sees own published/locked scores;
- * parent sees child's scores after verifying the parent-child link.
+ * Returns scores for a single student. Students see their own published/locked scores.
  */
 async function getStudentScores(studentId, auth) {
   // Authorisation check
@@ -711,19 +739,6 @@ async function getStudentScores(studentId, auth) {
       [studentId, auth.id]
     );
     if (!link) throw fail(403, 'You can only view your own scores.');
-  } else if (auth.role === 'parent') {
-    const [[link]] = await db.execute(
-      `SELECT 1 FROM students st
-       WHERE st.id = ?
-         AND EXISTS (
-           SELECT 1 FROM parent_student_relationships psr
-           WHERE psr.student_identity_id = st.identity_id
-             AND psr.parent_identity_id = (SELECT identity_id FROM users WHERE id = ?)
-             AND psr.verified_at IS NOT NULL
-         )`,
-      [studentId, auth.id]
-    );
-    if (!link) throw fail(403, 'No verified parent-child relationship found.');
   } else if (!['admin', 'faculty'].includes(auth.role)) {
     throw fail(403, 'Forbidden.');
   }
@@ -814,3 +829,5 @@ module.exports = {
 module.exports.getApprovedScores = getApprovedScores;
 // signature: getApprovedScores(subjectAllocationId, academicYearId)
 // returns: Promise<[{studentId, totalWeightedScore, maxPossibleScore, componentBreakdown}]>
+module.exports.hasScheduleColumn = hasScheduleColumn;
+module.exports.resetScheduleCache = resetScheduleCache;

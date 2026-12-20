@@ -22,6 +22,7 @@ test('My Program requires a student session and scopes enrollment by session ide
   }));
   t.mock.method(db, 'execute', async (sql, parameters) => {
     if (sql.includes('FROM auth_sessions')) return [[{ id: Number(parameters[1]), full_name: 'Fixture', role: parameters[2] }]];
+    if (sql.includes('FROM system_settings')) return [[]];
     if (sql.includes('JOIN students st ON st.identity_id=u.identity_id')) {
       requested.push(parameters);
       return [parameters[0] === 31 ? [{ id: 7, course_id: 9, semester_id: 3, title: 'Fixture Program',
@@ -53,7 +54,7 @@ test('My Program requires a student session and scopes enrollment by session ide
   assert.equal(response.headers.get('cache-control'), 'private, no-store');
   const { data } = await response.json();
   assert.equal(data.program.title, 'Fixture Program');
-  assert.deepEqual(data.credits, { total: 8, earned: null, remaining: null, cgpa: null });
+  assert.deepEqual(data.credits, { total: 8, earned: null, remaining: null, cgpa: null, source: 'program' });
   assert.deepEqual(data.documents, []);
   assert.equal((await (await request('student', 32)).json()).data, null);
   assert.deepEqual(requested, [[31], [32]]);
@@ -62,6 +63,8 @@ test('My Program requires a student session and scopes enrollment by session ide
   const populated = (await (await request('student')).json()).data;
   assert.equal(populated.progress.percentage, 25);
   assert.equal(populated.documents[0].id, 'curriculum');
+  assert.equal(populated.credits.source, 'curriculum');
+  assert.equal(populated.documents[0].scope, 'Whole program, all semesters');
   assert.equal((await request('student', 32, '/curriculum')).status, 404);
   const download = await request('student', 31, '/curriculum');
   assert.equal(download.status, 200);

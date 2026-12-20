@@ -185,7 +185,7 @@ export class Notifications {
   }
 
   safePath(path: string | null): string | null {
-    return path && /^\/(admin|faculty|student|parent)\/[a-z0-9/-]+$/.test(path) ? path : null;
+    return path && /^\/(admin|faculty|student)\/[a-z0-9/-]+$/.test(path) ? path : null;
   }
 
   categoryLabel(category: string): string {

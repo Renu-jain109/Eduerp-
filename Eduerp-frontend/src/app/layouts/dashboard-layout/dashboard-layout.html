@@ -1,7 +1,21 @@
-<div class="shell" [class.admin-shell]="role() === 'admin'" [class.student-shell]="role() === 'student'" [class.collapsed]="collapsed()"
+<div class="shell" [class.admin-shell]="role() === 'admin' || role() === 'faculty'" [class.student-shell]="role() === 'student'" [class.faculty-shell]="role() === 'faculty'" [class.collapsed]="collapsed()"
   [class.mobile-open]="mobileOpen()"
   (keydown.escape)="mobileOpen.set(false); closeNavbarPanels(); notificationsOpen.set(false)">
   <header class="navbar">
+    @if (role() === 'faculty') {
+      <div class="faculty-aurora" aria-hidden="true">
+        <span class="fa-orb fa-orb-1"></span><span class="fa-orb fa-orb-2"></span><span class="fa-orb fa-orb-3"></span>
+        <svg class="fa-ribbons" viewBox="0 0 1200 80" preserveAspectRatio="none" focusable="false">
+          <path d="M0 58C180 18 330 78 520 46S860 4 1040 34 1200 40 1200 40" />
+          <path d="M0 70C210 40 380 86 600 60S900 18 1200 52" />
+        </svg>
+        <span class="fa-particles"></span>
+        <span class="fa-icon fa-icon-1 material-symbols-outlined">menu_book</span>
+        <span class="fa-icon fa-icon-2 material-symbols-outlined">school</span>
+        <span class="fa-icon fa-icon-3 material-symbols-outlined">change_history</span>
+        <span class="fa-icon fa-icon-4 material-symbols-outlined">auto_stories</span>
+      </div>
+    }
     <svg class="nav-waves" viewBox="0 0 1740 135" preserveAspectRatio="none" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id="nav-upper-wave" x1="0" y1="1" x2="1" y2="0" gradientUnits="objectBoundingBox">
@@ -28,14 +42,29 @@
       <button class="toggle icon-button" type="button" (click)="toggleSidebar()" aria-label="Toggle navigation"
         aria-controls="dashboard-navigation" [attr.aria-expanded]="isMobile() ? mobileOpen() : !collapsed()"><span
           class="material-symbols-outlined" aria-hidden="true">menu</span></button>
+@if (role() === 'student') {
+<nav class="student-crumbs" aria-label="Breadcrumb">
+<a routerLink="/student/dashboard">Student Portal</a>
+<span class="crumb-sep" aria-hidden="true">/</span>
+<span class="crumb-current" aria-current="page">{{ pageTitle() === 'Dashboard' ? 'Overview' : pageTitle() }}</span>
+</nav>
+}
       <span class="brand-icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M12 3 1.5 8.7 12 14.4l8.2-4.45V16h2.1V8.7L12 3Zm-5.4 8.85v2.7c0 .55.85 2.35 5.4 2.35s5.4-1.8 5.4-2.35v-2.7L12 14.9l-5.4-3.05Z" />
         </svg></span>
       <div class="brand-copy">
         <span class="brand-name">Edu<span>ERP</span></span>
-        <span class="brand-subtitle">Academic Management Suite</span>
+        <span class="brand-subtitle">{{ role() === 'faculty' ? 'Faculty Workspace' : 'Academic Management Suite' }}</span>
       </div>
     </div>
+    @if (role() === 'faculty') {
+      <label class="faculty-search">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input #facultySearch type="search" placeholder="Search academic workspace..." aria-label="Search academic workspace"
+          autocomplete="off" maxlength="80" [value]="moduleQuery()" (input)="moduleQuery.set(facultySearch.value)"
+          (keydown.enter)="facultySearchEnter()" />
+      </label>
+    }
     <div class="global-search" [class.search-open]="globalSearchOpen()" [style.display]="role() === 'admin' ? 'flex' : 'none'"
       (focusout)="leaveRecordSearch($event)">
       <button class="icon-button search-trigger" id="navbar-search-button" type="button" title="Search records"
@@ -83,17 +112,24 @@
       }
     </div>
     <div class="nav-actions">
+      @if (facultyNextClass(); as nc) {
+        <a class="faculty-next-class" routerLink="/faculty/my-timetable" [class.is-live]="nc.live" [attr.aria-label]="nc.title + ': ' + nc.value">
+          <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+          <span class="next-copy"><small>{{ nc.title }}</small><strong>{{ nc.value }}</strong></span>
+        </a>
+      }
       <div class="popup-anchor">
         <button class="year-button" id="navbar-year-button" type="button" title="Academic year"
-          [attr.aria-label]="'Academic year: ' + (selectedYear()?.name || 'not selected')"
+          [attr.aria-label]="'Academic year: ' + yearLabel()"
           [attr.aria-expanded]="yearsOpen()" (click)="toggleNavbarPanel('years'); loadYearsIfNeeded()">
           <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>
-          <span class="year-copy"><small>Academic year</small><strong>{{ selectedYear()?.name || 'Select year' }}</strong></span>
+          <span class="year-copy"><small>Academic year</small><strong>{{ yearLabel() }}</strong></span>
           <span class="material-symbols-outlined chevron" aria-hidden="true">expand_more</span>
         </button>
         @if (yearsOpen()) {
           <div class="popover year-popover" role="group" aria-label="Academic year options">
-            @if (role() !== 'admin') { <p>Academic year selection is available in the Admin Portal.</p> }
+            @if (role() === 'student') { <p>Your academic year follows your enrollment{{ ownYearName() ? ' (' + ownYearName() + ')' : '' }}. The year selector is an administrator tool.</p> }
+            @else if (role() !== 'admin') { <p>Academic year selection is available in the Admin Portal.</p> }
             @else if (yearsLoading()) { <p role="status">Loading academic years…</p> }
             @else if (yearsError()) {
               <p role="status">{{ yearsError() }}</p>
@@ -229,15 +265,21 @@
     (click)="mobileOpen.set(false)"></button> }
   <aside class="sidebar" id="dashboard-navigation" aria-label="Main navigation"
     [attr.inert]="mobile() && !mobileOpen() ? '' : null">
-    <div class="workspace"><span class="workspace-icon"><span class="material-symbols-outlined"
-          aria-hidden="true">{{ role() === 'admin' ? 'account_balance' : 'badge' }}</span></span>
-      <div class="workspace-copy"><strong>{{ role() }} portal</strong><span>Institutional Workspace</span></div><button
+    @if (role() === 'student') {
+<div class="student-brand">
+<span class="student-brand-mark"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 1.5 8.7 12 14.4l8.2-4.45V16h2.1V8.7L12 3Zm-5.4 8.85v2.7c0 .55.85 2.35 5.4 2.35s5.4-1.8 5.4-2.35v-2.7L12 14.9l-5.4-3.05Z" /></svg></span>
+<span class="student-brand-name">EduERP</span>
+</div>
+}
+<div class="workspace"><span class="workspace-icon"><span class="material-symbols-outlined"
+          aria-hidden="true">{{ role() === 'admin' ? 'account_balance' : role() === 'faculty' ? 'school' : 'badge' }}</span></span>
+      <div class="workspace-copy">@if (role() === 'faculty') {<strong class="ws-brand">Edu<span>ERP</span></strong><span>Faculty Portal</span>} @else {<strong>{{ role() }} portal</strong><span>Institutional Workspace</span>}</div><button
         class="sidebar-collapse" type="button" (click)="collapsed.set(true)" aria-label="Collapse navigation"><span
-          class="material-symbols-outlined" aria-hidden="true">{{ role() === 'admin' ? 'expand_less' : 'chevron_left' }}</span></button><button
+          class="material-symbols-outlined" aria-hidden="true">{{ role() === 'admin' || role() === 'faculty' ? 'expand_less' : 'chevron_left' }}</span></button><button
         class="mobile-close icon-button" type="button" aria-label="Close navigation"
         (click)="mobileOpen.set(false)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
     </div>
-    @if (role() === 'admin') {
+    @if (role() === 'admin' || role() === 'faculty') {
       <label class="module-search">
         <span class="material-symbols-outlined" aria-hidden="true">search</span>
         <input #moduleSearch type="search" placeholder="Search modules..." aria-label="Search modules"
@@ -247,8 +289,8 @@
     }
     <nav class="nav-list" aria-label="Workspace navigation">
       @for (section of visibleSections(); track section.label) {
-      <div class="nav-section" [class.nav-tree-section]="role() === 'admin' || role() === 'student'">
-        @if (role() === 'admin' || role() === 'student') {
+      <div class="nav-section" [class.nav-tree-section]="role() === 'admin' || role() === 'student' || role() === 'faculty'">
+        @if (role() === 'admin' || role() === 'student' || role() === 'faculty') {
           <button type="button"
           class="section-toggle" [attr.aria-label]="section.label" [attr.aria-expanded]="!!searchTerm() || isGroupOpen(section)"
           [attr.aria-disabled]="searchTerm() ? true : null" (click)="!searchTerm() && toggleGroup(section)"><span
@@ -256,7 +298,7 @@
               aria-hidden="true">{{sectionIcon(section.label)}}</span><span>{{section.label.toLowerCase()}}</span></span><span
             class="material-symbols-outlined group-chevron" aria-hidden="true">{{ searchTerm() || isGroupOpen(section) ? 'expand_less' :
             'expand_more' }}</span></button> } @else { <p class="section-label">{{ section.label }}</p> }
-        @if (role() !== 'admin' && role() !== 'student' || searchTerm() || isGroupOpen(section)) {
+        @if (role() !== 'admin' && role() !== 'student' && role() !== 'faculty' || searchTerm() || isGroupOpen(section)) {
         <div class="section-items">
         @for (item of section.items; track item.label) {
         @if (item.path === '/admin/notifications' && !isAvailable(item)) {
@@ -284,6 +326,24 @@
         <p class="nav-status" role="status">No matching modules.</p>
       }
     </nav>
+    @if (role() === 'faculty') {
+    <div class="faculty-footer">
+      <div class="ff-copy">
+        <span class="ff-badge material-symbols-outlined" aria-hidden="true">school</span>
+        <span class="ff-text"><strong>Teach &middot; Guide &middot; Inspire</strong><small>Your Education, Brighter Future</small></span>
+      </div>
+      <div class="ff-actions">
+        <button class="ff-btn" type="button" aria-label="Account settings" title="Account settings"
+          [attr.aria-expanded]="profileOpen()" (click)="$event.stopPropagation(); toggleNavbarPanel('profile')">
+          <span class="material-symbols-outlined" aria-hidden="true">settings</span>
+        </button>
+        <button class="ff-btn" type="button" [attr.aria-label]="loggingOut() ? 'Signing out' : 'Sign out'"
+          [title]="loggingOut() ? 'Signing out…' : 'Sign out'" [disabled]="loggingOut()" (click)="logout()">
+          <span class="material-symbols-outlined" aria-hidden="true">power_settings_new</span>
+        </button>
+      </div>
+    </div>
+    } @else {
     <div class="sidebar-footer"><span class="material-symbols-outlined" aria-hidden="true">{{role() === 'admin' ?
         'account_balance' : 'shield'}}</span><span class="footer-copy">@if(role() === 'admin'){<span
           class="footer-brand"><strong>EduERP</strong><small>Institutional Management System</small></span>}@else{Secure
@@ -295,6 +355,7 @@
         </button>
       }
     </div>
+    }
   </aside>
   <div class="main-area">
     <main class="content"><router-outlet /></main>

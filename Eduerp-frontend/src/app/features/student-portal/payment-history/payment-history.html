@@ -1,1 +1,27 @@
-<p>payment-history works!</p>
+<div class="sx-page">
+  <section class="sx-hero"><div>
+    <span class="sx-tag"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>FINANCE</span>
+    <h1>Payment History</h1><p>Receipts for fee payments recorded by the accounts office.</p>
+  </div></section>
+
+  <section class="sx-card">
+    @if (loading()) { <div class="sx-state">Loading payments...</div> }
+    @else if (error()) { <div class="sx-state" role="alert"><b>{{ error() }}</b><button type="button" class="sx-btn" (click)="load(page())">Retry</button></div> }
+    @else if (!rows().length) { <div class="sx-state">No payments have been recorded for you yet.</div> }
+    @else {
+      <h2>{{ total() }} payment(s)</h2>
+      <div class="sx-table-wrap"><table class="sx-table"><thead><tr><th>Receipt</th><th>Date</th><th>Amount</th><th>Mode</th><th>Reference</th><th>Status</th></tr></thead><tbody>
+        @for (p of rows(); track p.id) {
+          <tr><td><b>{{ p.receiptNo || '-' }}</b><small>{{ p.academicYear }}</small></td><td>{{ when(p.paidAt) }}</td><td>{{ inr(p.amount) }}</td><td>{{ label(p.paymentMode) }}</td><td>{{ p.referenceNo || '-' }}</td>
+            <td><span [class]="'sx-chip ' + (p.status === 'successful' ? 'ok' : p.status === 'refunded' ? 'warn' : 'bad')">{{ label(p.status) }}</span>
+              @if (p.refundedAt) { <small>Refunded {{ when(p.refundedAt) }}</small> }</td></tr>
+        }
+      </tbody></table></div>
+      <div class="sx-actions">
+        <button type="button" class="sx-btn light" [disabled]="page() <= 1" (click)="load(page() - 1)">Previous</button>
+        <span>Page {{ page() }} of {{ totalPages() }}</span>
+        <button type="button" class="sx-btn light" [disabled]="page() >= totalPages()" (click)="load(page() + 1)">Next</button>
+      </div>
+    }
+  </section>
+</div>

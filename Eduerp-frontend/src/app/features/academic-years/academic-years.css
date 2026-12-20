@@ -1,4 +1,4 @@
-﻿:host {
+:host {
   display: block;
   color: #0f172a;
 }
@@ -1566,7 +1566,7 @@ dialog p,
   padding: 15px 20px;
   overflow: hidden;
   border-radius: 16px;
-  background: #f3ebfc url('/images/academic-year-banner.png') center center / 100% auto no-repeat;
+  background: #f3ebfc url('/images/admin-images/academic-year-banner.png') center center / 100% auto no-repeat;
 }
 
 .page-header:after {
@@ -2185,3 +2185,42 @@ dialog p,
 .timeline-view .year-card .semester-unavailable strong{color:#6d28d9;font-size:11px;font-weight:700;line-height:1.35}.timeline-view .year-card .semester-unavailable span{color:#1e293b;font-size:12px;font-weight:600;line-height:1.45}
 /* Align the search button with the directory filters. */
 .table-panel .search-group{align-items:flex-end}.table-panel .search-group .search{min-width:0}.table-panel .toolbar .search-button{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:76px;height:40px;min-height:40px;padding:0 15px;border:1px solid #6d28d9;border-radius:9px;background:#6d28d9;color:#fff;font:inherit;font-size:12px;font-weight:600;line-height:1;cursor:pointer;transition:background-color .2s,border-color .2s}.table-panel .toolbar .search-button:hover:not(:disabled){background:#5b21b6;border-color:#5b21b6}.table-panel .toolbar .search-button:focus-visible{outline:3px solid #c4b5fd;outline-offset:2px}.table-panel .toolbar .search-button:disabled{opacity:.55;cursor:not-allowed}@media(prefers-reduced-motion:reduce){.table-panel .toolbar .search-button{transition:none}}
+
+/* Purple theme: grid cards + timeline */
+.grid-view .year-card{position:relative;overflow:hidden;background:linear-gradient(160deg,#faf7ff 0%,#f1ebff 100%);border:1px solid #ddd0fb;border-radius:16px}
+.grid-view .year-card:before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,#6d28d9,#a78bfa)}
+.grid-view .year-card:hover{border-color:#a78bfa;box-shadow:0 10px 24px rgba(109,40,217,.14)}
+.grid-view .year-card.is-current{border-color:#7c3aed;box-shadow:0 0 0 2px #e9ddff}
+.grid-view .year-card-title strong{color:#2e1065}
+.grid-view .year-dates{color:#4c1d95}
+.grid-view .grid-duration{color:#8b7fb0}
+.grid-view .semester-unavailable{background:#fff;border:1px solid #e4d9fb;border-radius:9px}
+.grid-view .semester-pair .semester-unavailable:first-child{border-left:3px solid #7c3aed}
+.grid-view .semester-pair .semester-unavailable:last-child{border-left:3px solid #4f46e5}
+.grid-view .semester-pair .semester-unavailable:last-child strong{color:#4f46e5}
+.grid-view .row-actions{border-top:1px solid #e4d9fb}
+.grid-view .row-actions .details-button{background:linear-gradient(135deg,#6d28d9,#4f46e5);box-shadow:0 4px 10px rgba(109,40,217,.25)}
+.grid-view .row-actions .set-current,.grid-view .row-actions .action.edit{background:#fff;border-color:#ddd0fb;color:#5b21b6}
+.grid-view .row-actions .set-current:hover:not(:disabled),.grid-view .row-actions .action.edit:hover:not(:disabled){background:#ede9fe;border-color:#a78bfa}
+.grid-view .bulk-check input{accent-color:#6d28d9}
+
+.year-views.timeline-view{background:linear-gradient(180deg,#faf7ff,#f5f0ff);border:1px solid #e4d9fb;padding-left:60px}
+.year-views.timeline-view:before{left:29px;width:3px;border-radius:3px;background:linear-gradient(180deg,#a78bfa,#6d28d9 50%,#c4b5fd)}
+.timeline-view .year-card{position:relative;border:1px solid #e4d9fb;border-left:4px solid #8b5cf6;border-radius:16px;background:#fff;box-shadow:0 2px 8px rgba(109,40,217,.06);transition:box-shadow .2s,transform .2s}
+.timeline-view .year-card:hover{box-shadow:0 10px 24px rgba(109,40,217,.15);transform:translateX(2px)}
+.timeline-view .year-card.is-current{border-left-color:#4f46e5;box-shadow:0 0 0 2px #e9ddff}
+.timeline-view .year-card:before{left:-45px;top:20px;width:18px;height:18px;border:4px solid #fff;background:#7c3aed;box-shadow:0 0 0 2px #c4b5fd}
+.timeline-view .year-card.is-current:before{background:#4f46e5;box-shadow:0 0 0 4px #ddd6fe}
+.timeline-view .year-card-title strong{color:#2e1065}
+.timeline-view .year-dates{padding:5px 12px;border-radius:999px;background:#f3edff;color:#5b21b6;font-weight:700}
+.timeline-view .year-card .semester-unavailable{background:#faf7ff;border:1px solid #e9e0fc;border-radius:12px}
+.timeline-view .semester-pair .semester-unavailable:first-child{border-left:3px solid #7c3aed}
+.timeline-view .semester-pair .semester-unavailable:last-child{border-left:3px solid #4f46e5}
+.timeline-view .semester-pair .semester-unavailable:last-child strong{color:#4f46e5}
+.timeline-view .row-actions .details-button{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;background:#6d28d9;color:#fff;font-size:12px}
+.timeline-view .row-actions .details-button:after{content:"\2192";font-size:14px;transition:transform .2s}
+.timeline-view .row-actions .details-button:hover:not(:disabled){background:#5b21b6;text-decoration:none}
+.timeline-view .row-actions .details-button:hover:not(:disabled):after{transform:translateX(3px)}
+.timeline-view .row-actions .details-button:disabled{opacity:.5}
+@media(max-width:700px){.year-views.timeline-view{padding-left:38px}.year-views.timeline-view:before{left:17px}.timeline-view .year-card:before{left:-28px}}
+@media(prefers-reduced-motion:reduce){.timeline-view .year-card,.timeline-view .details-button:after{transition:none}.timeline-view .year-card:hover{transform:none}}
