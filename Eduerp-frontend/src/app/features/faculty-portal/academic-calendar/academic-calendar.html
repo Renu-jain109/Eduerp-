@@ -1,0 +1,220 @@
+<div class="ac-page">
+
+  <!-- HERO -->
+  <section class="ac-hero" aria-label="Academic Calendar">
+    @if (bannerOk()) {
+      <img class="ac-hero-img" src="images/faculty-images/academic-calendar-hero-banner.png" alt="" aria-hidden="true" (error)="bannerOk.set(false)" />
+    }
+    <div class="ac-hero-body">
+      <span class="ac-hero-ico" aria-hidden="true"><span class="material-symbols-outlined">calendar_month</span></span>
+      <div class="ac-hero-copy">
+        <h1>Academic Calendar</h1>
+        <p>View official academic events, important dates, holidays and deadlines published by the administration.</p>
+        <div class="ac-hero-pills" role="group" aria-label="Quick filters">
+          @for (f of heroFilters; track f.id) {
+            <button type="button" [class.on]="filter() === f.id" [attr.aria-pressed]="filter() === f.id" (click)="toggleHeroFilter(f.id)">
+              <span class="material-symbols-outlined" aria-hidden="true">{{ f.icon }}</span>{{ f.label }}
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+
+  @if (error()) { <div class="ac-alert" role="alert">{{ error() }} <button type="button" (click)="error.set(null)" aria-label="Dismiss">×</button></div> }
+  @if (notice()) { <div class="ac-notice" role="status">{{ notice() }} <button type="button" (click)="notice.set(null)" aria-label="Dismiss">×</button></div> }
+  @if (data()?.unavailable_sources?.length) {
+    <div class="ac-warn">Some sources are not set up yet and are not shown: {{ data()!.unavailable_sources.join(', ') }}.</div>
+  }
+
+  <!-- KPI CARDS -->
+  <section class="ac-kpis" aria-label="This month">
+    @for (k of kpis(); track k.label) {
+      <button type="button" class="ac-kpi" [ngClass]="'t-' + k.tone" [class.on]="filter() === k.id && k.id !== 'all'" (click)="pickFilter(k.id)" [attr.aria-label]="k.label + ': ' + k.value + '. Show these on the calendar.'">
+        <span class="ac-kpi-ico" aria-hidden="true"><span class="material-symbols-outlined">{{ k.icon }}</span></span>
+        <span class="ac-kpi-txt"><small>{{ k.label }}</small><b>{{ k.value }}</b></span>
+        <svg class="ac-spark" viewBox="0 0 100 36" preserveAspectRatio="none" aria-hidden="true">
+          <path class="area" [attr.d]="k.spark.area" />
+          <path class="line" [attr.d]="k.spark.line" />
+        </svg>
+      </button>
+    }
+  </section>
+
+  <div class="ac-main">
+    <!-- CALENDAR -->
+    <div class="ac-left">
+      <section class="ac-card ac-cal" [class.loading]="loading()">
+        <header class="ac-cal-head">
+          <button type="button" class="ac-nav" (click)="move(-1)" aria-label="Previous"><span class="material-symbols-outlined">chevron_left</span></button>
+          <h2><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>{{ title() }}</h2>
+          <button type="button" class="ac-nav" (click)="move(1)" aria-label="Next"><span class="material-symbols-outlined">chevron_right</span></button>
+          <button type="button" class="ac-today" (click)="goToday()">Today</button>
+          <span class="ac-spacer"></span>
+          <div class="ac-views" role="group" aria-label="View">
+            @for (v of views; track v.id) { <button type="button" [class.on]="view() === v.id" [attr.aria-pressed]="view() === v.id" (click)="setView(v.id)">{{ v.label }}</button> }
+          </div>
+          <button type="button" class="ac-nav" (click)="export()" aria-label="Export calendar (.ics)" title="Export calendar (.ics)"><span class="material-symbols-outlined">download</span></button>
+        </header>
+
+        @if (view() !== 'agenda') {
+          <div class="ac-grid ac-grid-head" role="row">
+            @for (w of weekdays; track w; let i = $index) { <div role="columnheader" [class.wk]="i === 0 || i === 6">{{ w }}</div> }
+          </div>
+          <div class="ac-grid ac-grid-body" [class.week]="view() === 'week'" role="grid">
+            @for (c of cells(); track c.date; let i = $index) {
+              <div class="ac-cell" role="gridcell" [class.out]="!c.inMonth && view() === 'month'" [class.sel]="c.date === selected()" [class.wk]="i % 7 === 0 || i % 7 === 6">
+                <button type="button" class="ac-day" (click)="openDay(c.date)" [attr.aria-label]="dayLabel(c.date) + ', ' + c.count + ' items'">
+                  <span class="ac-num" [class.today]="c.isToday">{{ c.day }}</span>
+                </button>
+                @for (e of dayEvents(c.date).slice(0, view() === 'week' ? 8 : 2); track e.key) {
+                  <button type="button" class="ac-pill" [ngClass]="'g-' + e.group" [class.cancelled]="e.status === 'cancelled' || e.status === 'holiday'" (click)="openDay(c.date)" [title]="e.title">
+                    <i aria-hidden="true"></i><span>{{ e.title }}</span>
+                  </button>
+                }
+                @if (dayEvents(c.date).length > (view() === 'week' ? 8 : 2)) {
+                  <button type="button" class="ac-more" (click)="openDay(c.date)">+{{ dayEvents(c.date).length - (view() === 'week' ? 8 : 2) }} more</button>
+                }
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="ac-list">
+            @for (day of agendaDays(); track day[0]) {
+              <h4>{{ dayLabel(day[0]) }}</h4>
+              @for (e of day[1]; track e.key) { <ng-container *ngTemplateOutlet="row; context: { $implicit: e }" /> }
+            } @empty {
+              <div class="ac-empty"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span>{{ loading() ? 'Loading…' : 'Nothing scheduled in this period.' }}</div>
+            }
+          </div>
+        }
+      </section>
+
+      <section class="ac-card ac-legend" aria-label="Event categories">
+        <b>Event Categories:</b>
+        @for (l of legend; track l.id) { <span [ngClass]="'g-' + l.id"><i aria-hidden="true"></i>{{ l.label }}</span> }
+      </section>
+    </div>
+
+    <!-- RIGHT -->
+    <aside class="ac-right">
+      <div class="ac-tools">
+        <div class="ac-filter">
+          <button type="button" class="ac-filter-btn" aria-haspopup="listbox" [attr.aria-expanded]="menuOpen()" (click)="menuOpen.set(!menuOpen())">
+            <span class="material-symbols-outlined" aria-hidden="true">filter_alt</span><span>{{ filterLabel() }}</span>
+            <span class="material-symbols-outlined" aria-hidden="true">{{ menuOpen() ? 'expand_less' : 'expand_more' }}</span>
+          </button>
+          @if (menuOpen()) {
+            <ul class="ac-menu" role="listbox" aria-label="Event category">
+              @for (f of filters; track f.id) {
+                <li role="option" [attr.aria-selected]="filter() === f.id">
+                  <button type="button" [class.on]="filter() === f.id" (click)="pickFilter(f.id)"><span class="material-symbols-outlined" aria-hidden="true">{{ f.icon }}</span>{{ f.id === 'all' ? 'All Events' : f.label }}</button>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+        <label class="ac-search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" placeholder="Search events..." aria-label="Search events" />
+        </label>
+      </div>
+
+      <section class="ac-card ac-up">
+        <header>
+          <h3><span class="material-symbols-outlined" aria-hidden="true">event_upcoming</span>Upcoming Events</h3>
+          <button type="button" class="ac-link" (click)="setView('agenda')">View All <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button>
+        </header>
+        @for (e of upcoming().slice(0, 5); track e.key) {
+          <button type="button" class="ac-up-row" (click)="openDay(e.date)">
+            <span class="ac-date"><small>{{ monthTag(e.date) }}</small><b>{{ dayNum(e.date) }}</b></span>
+            <span class="ac-up-body"><b>{{ e.title }}</b><small><span class="material-symbols-outlined" aria-hidden="true">schedule</span>{{ time(e) }}</small></span>
+            <span class="ac-badge" [ngClass]="'g-' + e.group">{{ badge(e.group) }}</span>
+          </button>
+        } @empty {
+          <div class="ac-empty"><span class="material-symbols-outlined" aria-hidden="true">event_available</span>No upcoming events.</div>
+        }
+      </section>
+
+      <section class="ac-card ac-access">
+        <span class="ac-access-ico" aria-hidden="true"><span class="material-symbols-outlined">shield</span></span>
+        <div>
+          <h3>Access &amp; Restriction</h3>
+          <p>Academic events, holidays and deadlines are created and published by the Administration only. Faculty can view applicable dates and use them in their lesson plans. Personal reminders are private to you.</p>
+          <button type="button" class="ac-btn" (click)="openReminder()"><span class="material-symbols-outlined" aria-hidden="true">add_alert</span>Add personal reminder</button>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<ng-template #row let-e>
+  <button type="button" class="ac-row" [class.cancelled]="e.status === 'cancelled' || e.status === 'holiday'" (click)="openDay(e.date)">
+    <span class="ac-row-ico" [ngClass]="'g-' + e.group"><span class="material-symbols-outlined" aria-hidden="true">{{ icon(e.group) }}</span></span>
+    <span class="ac-row-body"><b>{{ e.title }}</b><small>{{ e.subtitle }}</small></span>
+    <span class="ac-time">{{ time(e) }}</span>
+  </button>
+</ng-template>
+
+<ng-template #detail let-e>
+  <article class="ac-detail" [ngClass]="'g-' + e.group" [class.cancelled]="e.status === 'cancelled' || e.status === 'holiday'">
+    <div class="ac-detail-top">
+      <b>{{ e.title }}</b>
+      <span class="ac-badge" [ngClass]="'g-' + e.group">{{ badge(e.group) }}</span>
+      @if (statusLabel(e); as s) { <span class="ac-status">{{ s }}</span> }
+    </div>
+    <dl>
+      <div><dt>Date</dt><dd>{{ dateLabel(e) }}</dd></div>
+      <div><dt>Time</dt><dd>{{ time(e) }}</dd></div>
+      <div><dt>Category</dt><dd>{{ e.category }}</dd></div>
+      <div><dt>Source</dt><dd>{{ e.source_label }}</dd></div>
+      @if (e.subtitle) { <div><dt>Class / details</dt><dd>{{ e.subtitle }}</dd></div> }
+      @if (e.location) { <div><dt>Location</dt><dd>{{ e.location }}</dd></div> }
+      @if (e.lesson_plan) { <div><dt>Lesson plan</dt><dd>{{ e.lesson_plan.title }}</dd></div> }
+    </dl>
+    @if (e.description) { <p>{{ e.description }}</p> }
+    <div class="ac-detail-actions">
+      @if (e.link) { <button type="button" (click)="openSource(e)">Open {{ e.source_label }}</button> }
+      @if (e.editable) {
+        <button type="button" (click)="toggleReminder(e)">{{ e.status === 'completed' ? 'Mark pending' : 'Mark done' }}</button>
+        <button type="button" (click)="dayOpen.set(false); openReminder(e)">Edit</button>
+        <button type="button" class="danger" (click)="deleteReminder(e)">Delete</button>
+      }
+    </div>
+  </article>
+</ng-template>
+
+@if (dayOpen()) {
+  <div class="ac-backdrop" (click)="dayOpen.set(false)">
+    <section class="ac-modal ac-day-modal" role="dialog" aria-modal="true" [attr.aria-label]="dayLabel(selected())" (click)="$event.stopPropagation()">
+      <header>
+        <h3><span class="material-symbols-outlined" aria-hidden="true">event_note</span>{{ dayLabel(selected()) }}</h3>
+        <button type="button" class="ac-x" (click)="dayOpen.set(false)" aria-label="Close"><span class="material-symbols-outlined">close</span></button>
+      </header>
+      <div class="ac-day-list">
+        @for (e of selectedEvents(); track e.key) { <ng-container *ngTemplateOutlet="detail; context: { $implicit: e }" /> }
+        @empty { <div class="ac-empty"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span>No events on this date.</div> }
+      </div>
+      <footer><button type="button" class="ac-btn" (click)="dayOpen.set(false); openReminder()"><span class="material-symbols-outlined" aria-hidden="true">add_alert</span>Add reminder for this day</button></footer>
+    </section>
+  </div>
+}
+
+@if (showReminder()) {
+  <div class="ac-backdrop" (click)="closeReminder()">
+    <form class="ac-modal" role="dialog" aria-modal="true" aria-label="Reminder" (click)="$event.stopPropagation()" (ngSubmit)="saveReminder()">
+      <h3>{{ editingId() ? 'Edit reminder' : 'Add reminder' }}</h3>
+      <p class="ac-private">Private to you. It does not change the institutional calendar or timetable.</p>
+      <label>Title<input name="title" [(ngModel)]="form.title" maxlength="150" required /></label>
+      <div class="ac-two">
+        <label>Date<input type="date" name="date" [(ngModel)]="form.remind_date" required /></label>
+        <label>Time<input type="time" name="time" [(ngModel)]="form.remind_time" /></label>
+      </div>
+      <label>Description<textarea name="description" rows="3" maxlength="500" [(ngModel)]="form.description"></textarea></label>
+      @if (formError()) { <div class="ac-alert">{{ formError() }}</div> }
+      <div class="ac-modal-actions">
+        <button type="button" (click)="closeReminder()">Cancel</button>
+        <button type="submit" class="primary" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save' }}</button>
+      </div>
+    </form>
+  </div>
+}

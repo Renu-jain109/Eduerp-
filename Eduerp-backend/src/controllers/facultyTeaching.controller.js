@@ -35,6 +35,8 @@ exports.downloadMaterial = async (req, res) => {
   } catch (e) { res.status(e.status || 500).json({ success: false, message: e.status ? e.message : 'Internal server error.' }); }
 };
 
+exports.listResources = handle(req => model.listResources(aid(req), uid(req)));
+
 exports.listPlans = handle(req => model.listPlans(aid(req), uid(req)));
 exports.createPlan = handle(created(async req => ({ id: await model.createPlan(aid(req), uid(req), req.body) })));
 exports.updatePlan = handle(async req => { await model.updatePlan(req.params.planId, uid(req), req.body); return {}; });

@@ -18,7 +18,7 @@ const ROLE_SELECT = `SELECT r.id, r.name, r.description, r.scope, r.status, r.au
   LEFT JOIN institutional_identities ii2 ON ii2.id = u2.identity_id`;
 
 function filters(o) {
-  const where = [], params = [];
+  const where = ["(r.auth_role_id IS NULL OR r.auth_role_id IN (SELECT id FROM roles WHERE name IN ('admin','faculty','student')))"], params = [];
   if (o.search) { where.push('(r.name LIKE ? OR r.description LIKE ?)'); params.push(`%${o.search}%`, `%${o.search}%`); }
   if (o.status) { where.push('r.status = ?'); params.push(o.status); }
   if (o.scope) { where.push('r.scope = ?'); params.push(o.scope); }
@@ -29,10 +29,10 @@ const num = (v) => Number(v) || 0;
 const shape = (row) => ({ ...row, is_system: !!row.is_system, users_assigned: num(row.users_assigned), permission_count: num(row.permission_count) });
 
 async function summary() {
-  const [[roles]] = await db.execute(`SELECT COUNT(*) AS total, COALESCE(SUM(status = 'active'), 0) AS active FROM access_roles`);
-  const [[groups]] = await db.execute('SELECT COUNT(*) AS total FROM access_permission_groups');
+  const [[roles]] = await db.execute(`SELECT COUNT(*) AS total, COALESCE(SUM(status = 'active'), 0) AS active FROM access_roles WHERE auth_role_id IS NULL OR auth_role_id IN (SELECT id FROM roles WHERE name IN ('admin','faculty','student'))`);
+  const [[groups]] = await db.execute("SELECT COUNT(*) AS total FROM access_permission_groups WHERE code <> 'parents'");
   const [[users]] = await db.execute(`SELECT COUNT(*) AS total FROM institutional_identities ii
-    WHERE ii.status = 'active' AND ii.role_id IN (SELECT auth_role_id FROM access_roles WHERE auth_role_id IS NOT NULL)`);
+    WHERE ii.status = 'active' AND ii.role_id IN (SELECT id FROM roles WHERE name IN ('admin','faculty','student'))`);
   return { total_roles: num(roles.total), active_roles: num(roles.active), permission_groups: num(groups.total), assigned_users: num(users.total) };
 }
 
@@ -47,24 +47,24 @@ async function list(o = {}) {
 }
 
 async function groups() {
-  const [rows] = await db.execute('SELECT id, code, name, category, sort_order FROM access_permission_groups ORDER BY sort_order, id');
+  const [rows] = await db.execute("SELECT id, code, name, category, sort_order FROM access_permission_groups WHERE code <> 'parents' ORDER BY sort_order, id");
   return rows;
 }
 
 async function get(id) {
-  const [rows] = await db.execute(`${ROLE_SELECT} WHERE r.id = ?`, [id]);
+  const [rows] = await db.execute(`${ROLE_SELECT} WHERE r.id = ? AND (r.auth_role_id IS NULL OR r.auth_role_id IN (SELECT id FROM roles WHERE name IN ('admin','faculty','student')))`, [id]);
   if (!rows.length) throw fail(404, 'Role not found.');
   const [perms] = await db.execute(`SELECT g.id AS group_id, g.code, g.name, g.category,
     COALESCE(p.can_view, 0) AS can_view, COALESCE(p.can_create, 0) AS can_create,
     COALESCE(p.can_edit, 0) AS can_edit, COALESCE(p.can_delete, 0) AS can_delete
     FROM access_permission_groups g LEFT JOIN access_role_permissions p ON p.group_id = g.id AND p.role_id = ?
-    ORDER BY g.sort_order, g.id`, [id]);
+    WHERE g.code <> 'parents' ORDER BY g.sort_order, g.id`, [id]);
   return { ...shape(rows[0]), permissions: perms.map((p) => ({ ...p, can_view: !!p.can_view, can_create: !!p.can_create, can_edit: !!p.can_edit, can_delete: !!p.can_delete })) };
 }
 
 async function matrix() {
-  const [roles] = await db.execute(`SELECT id, name FROM access_roles WHERE status = 'active' ORDER BY (auth_role_id IS NULL), id LIMIT 5`);
-  const [gs] = await db.execute('SELECT id, name, category FROM access_permission_groups ORDER BY sort_order, id');
+  const [roles] = await db.execute(`SELECT id, name FROM access_roles WHERE status = 'active' AND (auth_role_id IS NULL OR auth_role_id IN (SELECT id FROM roles WHERE name IN ('admin','faculty','student'))) ORDER BY (auth_role_id IS NULL), id LIMIT 5`);
+  const [gs] = await db.execute("SELECT id, name, category FROM access_permission_groups WHERE code <> 'parents' ORDER BY sort_order, id");
   const [grants] = roles.length
     ? await db.execute(`SELECT role_id, group_id FROM access_role_permissions WHERE can_view = 1 AND role_id IN (${roles.map(() => '?').join(',')})`, roles.map((r) => r.id))
     : [[]];
@@ -97,7 +97,7 @@ function normalize(perms) {
 
 async function writePermissions(c, roleId, perms, actor) {
   const rows = normalize(perms);
-  const [all] = await c.execute('SELECT id, code FROM access_permission_groups');
+  const [all] = await c.execute("SELECT id, code FROM access_permission_groups WHERE code <> 'parents'");
   const codeById = new Map(all.map((g) => [Number(g.id), g.code]));
   if (rows.some((r) => !codeById.has(r.group_id))) throw fail(400, 'One or more permission groups do not exist.');
   const [[target]] = await c.execute('SELECT ro.name AS login_role FROM access_roles ar LEFT JOIN roles ro ON ro.id = ar.auth_role_id WHERE ar.id = ?', [roleId]);
@@ -159,7 +159,7 @@ async function create(data, actor) {
 
 async function update(id, data, actor) {
   return withTransaction(async (c) => {
-    const [rows] = await c.execute('SELECT * FROM access_roles WHERE id = ? FOR UPDATE', [id]);
+    const [rows] = await c.execute("SELECT * FROM access_roles WHERE id = ? AND (auth_role_id IS NULL OR auth_role_id IN (SELECT id FROM roles WHERE name IN ('admin','faculty','student'))) FOR UPDATE", [id]);
     if (!rows.length) throw fail(404, 'Role not found.');
     const role = rows[0];
     if (role.auth_role_id !== null) {
@@ -185,7 +185,7 @@ async function update(id, data, actor) {
 
 async function setPermissions(id, perms, actor) {
   return withTransaction(async (c) => {
-    const [rows] = await c.execute('SELECT id, name FROM access_roles WHERE id = ? FOR UPDATE', [id]);
+    const [rows] = await c.execute("SELECT id, name FROM access_roles WHERE id = ? AND (auth_role_id IS NULL OR auth_role_id IN (SELECT id FROM roles WHERE name IN ('admin','faculty','student'))) FOR UPDATE", [id]);
     if (!rows.length) throw fail(404, 'Role not found.');
     const count = await writePermissions(c, id, perms, actor);
     await c.execute('UPDATE access_roles SET updated_by = ? WHERE id = ?', [actor?.id || null, id]);
@@ -196,7 +196,7 @@ async function setPermissions(id, perms, actor) {
 
 async function duplicate(id, name, actor) {
   return withTransaction(async (c) => {
-    const [rows] = await c.execute('SELECT * FROM access_roles WHERE id = ?', [id]);
+    const [rows] = await c.execute("SELECT * FROM access_roles WHERE id = ? AND (auth_role_id IS NULL OR auth_role_id IN (SELECT id FROM roles WHERE name IN ('admin','faculty','student')))", [id]);
     if (!rows.length) throw fail(404, 'Role not found.');
     const source = rows[0];
     const copyName = (name || `${source.name} Copy`).slice(0, 80);
@@ -207,8 +207,8 @@ async function duplicate(id, name, actor) {
        AND column_name IN ('can_approve','can_publish','can_export')`);
     const extended = Number(colRows && colRows[0] && colRows[0].n) === 3;
     await c.execute(extended
-      ? 'INSERT INTO access_role_permissions (role_id, group_id, can_view, can_create, can_edit, can_delete, can_approve, can_publish, can_export) SELECT ?, group_id, can_view, can_create, can_edit, can_delete, can_approve, can_publish, can_export FROM access_role_permissions WHERE role_id = ?'
-      : 'INSERT INTO access_role_permissions (role_id, group_id, can_view, can_create, can_edit, can_delete) SELECT ?, group_id, can_view, can_create, can_edit, can_delete FROM access_role_permissions WHERE role_id = ?', [res.insertId, id]);
+      ? "INSERT INTO access_role_permissions (role_id, group_id, can_view, can_create, can_edit, can_delete, can_approve, can_publish, can_export) SELECT ?, group_id, can_view, can_create, can_edit, can_delete, can_approve, can_publish, can_export FROM access_role_permissions WHERE role_id = ? AND group_id IN (SELECT id FROM access_permission_groups WHERE code <> 'parents')"
+      : "INSERT INTO access_role_permissions (role_id, group_id, can_view, can_create, can_edit, can_delete) SELECT ?, group_id, can_view, can_create, can_edit, can_delete FROM access_role_permissions WHERE role_id = ? AND group_id IN (SELECT id FROM access_permission_groups WHERE code <> 'parents')", [res.insertId, id]);
     await record(c, { id: res.insertId, name: copyName }, 'created', `Duplicated from "${source.name}".`, actor);
     return res.insertId;
   });

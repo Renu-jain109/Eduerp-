@@ -1,2 +1,132 @@
-<section class="materials"><header><h1>Study Materials</h1><p>Published resources for your current subjects.</p></header>
-@if(loading()){<p role="status">Loading study materials…</p>}@else if(error()){<p role="alert">{{error()}} <button type="button" (click)="load()">Retry</button></p>}@else if(!rows().length){<p>No published study materials are available for your current subjects.</p>}@else{<div class="materials-grid">@for(row of rows();track row.id){<article><span>{{row.subject_name}}</span><h2>{{row.title}}</h2>@if(row.description){<p>{{row.description}}</p>}<button type="button" [disabled]="downloading()!==null" (click)="download(row.id,row.original_filename)">{{downloading()===row.id?'Downloading…':'Download'}}</button></article>}</div>}</section>
+﻿<div class="sm">
+  <section class="editorial-hero sm-hero student-hero learning-hero">
+    @if (bannerOk()) { <img class="sm-hero-art" src="images/student-images/study-materials-hero-banner.png" alt="" aria-hidden="true" (error)="bannerOk.set(false)"> }
+    <div class="editorial-hero-copy sm-hero-copy">
+      <span class="editorial-eyebrow">Learning &amp; Assessment</span>
+      <h1>Study Materials</h1>
+      <p class="learning-hero-description">Your learning, within reach.</p>
+    </div>
+  </section>
+
+  <div class="sm-bar">
+    <div class="sm-tabs" role="tablist" aria-label="Resource categories">
+      <button type="button" role="tab" [class.on]="!typeFilter()" [attr.aria-selected]="!typeFilter()" (click)="typeFilter.set('')">All Materials</button>
+      @for (t of tabTypes; track t) {
+        <button type="button" role="tab" [class.on]="typeFilter() === t" [attr.aria-selected]="typeFilter() === t" (click)="typeFilter.set(t)">{{ typeLabel(t) }}</button>
+      }
+    </div>
+    <label class="sm-search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input type="search" placeholder="Search topics, subjects, files..." [value]="search()" (input)="search.set($any($event.target).value)" aria-label="Search materials">
+    </label>
+  </div>
+
+  <div class="sm-grid">
+    <aside class="sm-card sm-filters" aria-label="Filters">
+      <h3>Semester</h3>
+      <select class="sm-select" [disabled]="!semesters().length" (change)="semesterFilter.set($any($event.target).value)" aria-label="Semester">
+        <option value="">{{ semesters().length ? 'All Semesters' : 'No semester data yet' }}</option>
+        @for (n of semesters(); track n) { <option [value]="n">Semester {{ n }}</option> }
+      </select>
+
+      <h3>Subject</h3>
+      @if (subjects().length) {
+        <div class="sm-chips">
+          <button type="button" [class.on]="!subjectFilter()" (click)="subjectFilter.set('')">All Subjects</button>
+          @for (s of subjects(); track s) { <button type="button" [class.on]="subjectFilter() === s" (click)="subjectFilter.set(s)">{{ s }}</button> }
+        </div>
+      } @else {
+        <p class="sm-hint">Subjects appear here once materials are published.</p>
+      }
+
+      <h3>File Format</h3>
+      @if (formats().length) {
+        <ul class="sm-formats">
+          @for (f of formats(); track f.name) {
+            <li><label><input type="checkbox" [checked]="formatFilter() === f.name" (change)="toggleFormat(f.name)"> {{ f.name }} ({{ f.count }})</label></li>
+          }
+        </ul>
+      } @else {
+        <p class="sm-hint">File formats appear here once materials are published.</p>
+      }
+    </aside>
+
+    <section class="sm-card sm-main" aria-labelledby="sm-pub">
+      <div class="sm-head">
+        <div>
+          <h2 id="sm-pub">Published Resources</h2>
+          <small>{{ loading() ? 'Loading…' : 'Total ' + filtered().length + (filtered().length !== rows().length ? ' of ' + rows().length : '') + ' resources' }}</small>
+        </div>
+        <div class="sm-tools">
+          <label class="sm-sort">Sort by:
+            <select [disabled]="!rows().length" (change)="setSort($any($event.target).value)"><option value="latest">Latest</option><option value="title">Title</option></select>
+          </label>
+          <div class="sm-view" role="group" aria-label="View">
+            <button type="button" [class.on]="view() === 'list'" aria-label="List view" (click)="view.set('list')"><span class="material-symbols-outlined" aria-hidden="true">view_list</span></button>
+            <button type="button" [class.on]="view() === 'grid'" aria-label="Grid view" (click)="view.set('grid')"><span class="material-symbols-outlined" aria-hidden="true">grid_view</span></button>
+          </div>
+          <button type="button" class="sm-btn" disabled title="Not available yet"><span class="material-symbols-outlined" aria-hidden="true">download</span>Download All</button>
+        </div>
+      </div>
+
+      @if (loading()) {
+        <div class="sm-empty" role="status"><div class="sm-spin"></div><b>Loading study materials…</b></div>
+      } @else if (loadFailed()) {
+        <div class="sm-empty err" role="alert">
+          <span class="material-symbols-outlined" aria-hidden="true">error</span>
+          <b>We could not load your study materials</b>
+          <p>{{ error() }}</p>
+          <button type="button" class="sm-btn" (click)="load()">Try again</button>
+        </div>
+      } @else if (!rows().length) {
+        <div class="sm-empty" role="status">
+          <span class="sm-empty-ico"><span class="material-symbols-outlined" aria-hidden="true">auto_stories</span></span>
+          <b>No published resources yet</b>
+          <p>Your faculty has not published any materials for your current semester subjects. New files will show up here as soon as they are published.</p>
+          <button type="button" class="sm-btn" (click)="load()"><span class="material-symbols-outlined" aria-hidden="true">refresh</span>Refresh</button>
+        </div>
+      } @else {
+        @if (error()) { <p class="sm-note err" role="alert">{{ error() }}</p> }
+        <div [class.sm-list]="view() === 'list'" [class.sm-cards]="view() === 'grid'">
+          @for (r of filtered(); track r.id) {
+            <article class="sm-row">
+              <span class="sm-file">{{ ext(r) }}</span>
+              <div class="sm-info">
+                <b>{{ r.title }}</b>
+                <small>{{ r.subject_name }}@if (sizeText(r)) { · {{ sizeText(r) }} }@if (r.published_at) { · {{ r.published_at | date:'d MMM y' }} }</small>
+                @if (r.description) { <small class="sm-desc">{{ r.description }}</small> }
+              </div>
+              <span class="sm-pill">{{ typeLabel(r.material_type) }}</span>
+              <button type="button" class="sm-btn" [disabled]="downloading() !== null" (click)="download(r.id, r.original_filename)">
+                <span class="material-symbols-outlined" aria-hidden="true">download</span>{{ downloading() === r.id ? 'Downloading…' : 'Download' }}
+              </button>
+            </article>
+          } @empty {
+            <div class="sm-empty">
+              <b>No materials match your filters</b>
+              <button type="button" class="sm-btn" (click)="clearFilters()">Clear filters</button>
+            </div>
+          }
+        </div>
+      }
+    </section>
+
+    <aside class="sm-side">
+      <section class="sm-card">
+        <h3>Continue Learning</h3>
+        <p class="sm-hint"><span class="sm-soon">Not available yet</span> Reading progress is not tracked, so nothing is shown here.</p>
+      </section>
+      <section class="sm-card">
+        <h3>Quick Bookmarks</h3>
+        <p class="sm-hint"><span class="sm-soon">Not available yet</span> Bookmarking is not supported yet.</p>
+      </section>
+      <section class="sm-card">
+        <h3>Resource Summary</h3>
+        <ul class="sm-sum">
+          <li><span>Total resources</span><b>{{ loading() ? '—' : rows().length }}</b></li>
+          <li><span>Subjects</span><b>{{ loading() ? '—' : subjects().length }}</b></li>
+          @for (t of types(); track t) { <li><span>{{ typeLabel(t) }}</span><b>{{ countByType(t) }}</b></li> }
+        </ul>
+      </section>
+    </aside>
+  </div>
+</div>

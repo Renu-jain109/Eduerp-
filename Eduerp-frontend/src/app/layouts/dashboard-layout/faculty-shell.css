@@ -255,7 +255,7 @@
 
 /* ===== Faculty sidebar footer: campus artwork anchored to the bottom ===== */
 /* Swap --ff-campus for a clean campus-only asset; the text and buttons are real HTML, never baked into the image. */
-.admin-shell.faculty-shell { --ff-campus: url('/images/faculty-images/faculty-dashboard-hero-banner.png'); --ff-speed: .3s; }
+.admin-shell.faculty-shell { --ff-speed: .3s; }
 .admin-shell.faculty-shell .sidebar { transition: width var(--ff-speed) var(--fp-ease); }
 .admin-shell.faculty-shell .navbar { transition: margin-left var(--ff-speed) var(--fp-ease); }
 .admin-shell.faculty-shell .main-area { transition: margin-left var(--ff-speed) var(--fp-ease); }
@@ -324,7 +324,7 @@
 
 /* ===== Faculty footer: user's card artwork (faculty-navbar-image.png, 222x263) ===== */
 /* The artwork already carries the motto, so the HTML motto is hidden; the real buttons sit over the drawn icons. */
-.admin-shell.faculty-shell { --ff-campus: url('/images/faculty-images/faculty-navbar-image.png'); }
+
 .admin-shell.faculty-shell:not(.collapsed) .faculty-footer,
 .admin-shell.faculty-shell.mobile-open .faculty-footer { position: relative; min-height: 0; margin: 8px 12px 12px; padding: 0; aspect-ratio: 222 / 263; border-radius: 14px; }
 .admin-shell.faculty-shell .ff-art { inset: 0; background: var(--ff-campus) center / 100% 100% no-repeat; border-radius: 14px; -webkit-mask-image: none; mask-image: none; opacity: 1; }
@@ -574,3 +574,24 @@
 @media (prefers-reduced-motion: reduce) {
   .admin-shell.faculty-shell .nav-text, .admin-shell.faculty-shell .sidebar { transition: none; }
 }
+
+/* ===== Faculty footer (final): compact motto + settings/sign-out, no campus artwork ===== */
+.admin-shell.faculty-shell .faculty-footer,
+.admin-shell.faculty-shell:not(.collapsed) .faculty-footer,
+.admin-shell.faculty-shell.mobile-open .faculty-footer {
+  position: relative !important; display: flex; flex-direction: column; justify-content: flex-start; gap: 10px;
+  aspect-ratio: auto !important; min-height: 0 !important; margin: 0 !important; padding: 12px 14px 14px !important;
+  border-radius: 0 !important; background: transparent !important; border-top: 1px solid rgba(196, 181, 253, .14); overflow: visible;
+}
+.admin-shell.faculty-shell:not(.collapsed) .ff-copy,
+.admin-shell.faculty-shell.mobile-open .ff-copy {
+  display: flex !important; position: static !important; width: auto !important; height: auto !important; margin: 0 !important; padding: 0 !important;
+  opacity: 1 !important; visibility: visible !important; transform: none !important; animation: none !important;
+}
+.admin-shell.faculty-shell:not(.collapsed) .ff-actions,
+.admin-shell.faculty-shell.mobile-open .ff-actions { position: static !important; width: auto !important; flex-direction: row; gap: 8px; }
+.admin-shell.faculty-shell:not(.collapsed) .ff-btn,
+.admin-shell.faculty-shell.mobile-open .ff-btn { width: 36px !important; height: 36px !important; aspect-ratio: auto !important; }
+.admin-shell.faculty-shell.collapsed .faculty-footer { align-items: center; padding: 10px 0 14px !important; border-top: 0; }
+.admin-shell.faculty-shell.collapsed .ff-copy { display: none !important; }
+.admin-shell.faculty-shell.collapsed .ff-actions { flex-direction: column; }

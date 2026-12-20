@@ -1,0 +1,229 @@
+<div class="ar-page">
+
+  <section class="ar-hero" aria-label="Academic Requests">
+    @if (bannerOk()) {
+      <img class="ar-hero-img" src="images/faculty-images/academic-requests-hero-banner.png" alt="" aria-hidden="true" (error)="bannerOk.set(false)" />
+    }
+    <div class="ar-hero-body">
+      <span class="ar-eyebrow"><span class="material-symbols-outlined" aria-hidden="true">contact_support</span>STUDENT SERVICES &amp; DUTIES</span>
+      <h1>Academic Requests</h1>
+      <p>Raise and follow academic requests for the students in your classes, and track each one through the administration&rsquo;s review.</p>
+      <div class="ar-hero-actions">
+        <button type="button" class="ar-btn light" (click)="openCreate()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Create Request</button>
+        <button type="button" class="ar-btn ghost-light" (click)="setTab('tracker')"><span class="material-symbols-outlined" aria-hidden="true">monitoring</span>Track Status</button>
+      </div>
+    </div>
+  </section>
+
+  @if (error()) { <div class="ar-alert" role="alert"><span>{{ error() }}</span></div> }
+  @if (notice()) { <div class="ar-notice" role="status"><span>{{ notice() }}</span><button type="button" (click)="dismiss()" aria-label="Dismiss">&times;</button></div> }
+
+  <section class="ar-kpis" aria-label="Summary" [attr.aria-busy]="!summary()">
+    <article class="ar-kpi"><span class="ar-kpi-ico"><span class="material-symbols-outlined" aria-hidden="true">inbox</span></span>
+      <div><span>Open Requests</span>@if (summary(); as s) { <strong>{{ s.open }}</strong> } @else { <i class="sk"></i> }</div></article>
+    <article class="ar-kpi ok"><span class="ar-kpi-ico"><span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span></span>
+      <div><span>Awaiting Review</span>@if (summary(); as s) { <strong>{{ s.pending }}</strong><small>not yet picked up</small> } @else { <i class="sk"></i> }</div></article>
+    <article class="ar-kpi warn"><span class="ar-kpi-ico"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span></span>
+      <div><span>Decided This Month</span>@if (summary(); as s) { <strong>{{ s.decided_this_month }}</strong><small>approved or rejected</small> } @else { <i class="sk"></i> }</div></article>
+    <article class="ar-kpi bad"><span class="ar-kpi-ico"><span class="material-symbols-outlined" aria-hidden="true">warning</span></span>
+      <div><span>Overdue</span>@if (summary(); as s) { <strong>{{ s.overdue }}</strong><small>past the target days</small> } @else { <i class="sk"></i> }</div></article>
+  </section>
+
+  <section class="ar-card ar-filters" aria-label="Filters">
+    <label><span>Request Type</span>
+      <select (change)="onType($any($event.target).value)" aria-label="Request type">
+        <option value="" [selected]="!typeId()">All Request Types</option>
+        @for (t of options().types; track t.id) { <option [value]="t.id" [selected]="t.id === typeId()">{{ t.name }}</option> }
+      </select></label>
+    <label><span>Priority</span>
+      <select (change)="onPriority($any($event.target).value)" aria-label="Priority">
+        <option value="" [selected]="!priority()">All Priorities</option>
+        @for (p of options().priorities; track p) { <option [value]="p" [selected]="priority() === p">{{ priorityLabel[p] }}</option> }
+      </select></label>
+    <label><span>Academic Session</span>
+      <select (change)="onYear($any($event.target).value)" aria-label="Academic session">
+        <option value="" [selected]="!yearId()">All sessions</option>
+        @for (y of options().academic_years; track y.id) { <option [value]="y.id" [selected]="y.id === yearId()">{{ y.name }}</option> }
+      </select></label>
+    <div class="ar-quick">
+      <button type="button" class="ar-btn primary" (click)="openCreate()"><span class="material-symbols-outlined" aria-hidden="true">add</span>New Request</button>
+      <button type="button" class="ar-btn" (click)="exportLog()" [disabled]="exporting() || !rows().length"><span class="material-symbols-outlined" aria-hidden="true">download</span>{{ exporting() ? 'Exporting...' : 'Export Log' }}</button>
+    </div>
+  </section>
+
+  <section class="ar-card" aria-label="Request workflow board">
+    <header class="ar-card-head"><h2><span class="material-symbols-outlined" aria-hidden="true">account_tree</span>Request Workflow Board</h2></header>
+    <div class="ar-board">
+      <button type="button" class="stage" [class.on]="status() === 'pending'" (click)="stage('pending')"><span class="material-symbols-outlined" aria-hidden="true">description</span>
+        <span><b>Submitted</b><strong>{{ summary()?.pending ?? '-' }}</strong><small>Waiting for review</small></span></button>
+      <span class="arrow material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+      <button type="button" class="stage" [class.on]="status() === 'under_review'" (click)="stage('under_review')"><span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span>
+        <span><b>Under Review</b><strong>{{ summary()?.under_review ?? '-' }}</strong><small>With the administration</small></span></button>
+      <span class="arrow material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+      <button type="button" class="stage" [class.on]="status() === 'approved'" (click)="stage('approved')"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+        <span><b>Approved</b><strong>{{ summary()?.approved ?? '-' }}</strong><small>Cleared for action</small></span></button>
+      <span class="arrow material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+      <button type="button" class="stage" [class.on]="status() === 'rejected'" (click)="stage('rejected')"><span class="material-symbols-outlined" aria-hidden="true">block</span>
+        <span><b>Rejected</b><strong>{{ summary()?.rejected ?? '-' }}</strong><small>{{ summary()?.cancelled ?? 0 }} cancelled</small></span></button>
+    </div>
+  </section>
+
+  <div class="ar-tabs" role="tablist" aria-label="Academic request sections">
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'all'" [class.on]="tab() === 'all'" (click)="setTab('all')"><span class="material-symbols-outlined" aria-hidden="true">list</span>All Requests</button>
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'tracker'" [class.on]="tab() === 'tracker'" (click)="setTab('tracker')"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span>Approval Tracker</button>
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'activity'" [class.on]="tab() === 'activity'" (click)="setTab('activity')"><span class="material-symbols-outlined" aria-hidden="true">history</span>Recent Activity</button>
+  </div>
+
+  <div class="ar-split">
+    <section class="ar-card" aria-label="Requests" [attr.aria-busy]="loading()">
+      <header class="ar-card-head"><h2>{{ tab() === 'activity' ? 'Recent Activity' : tab() === 'tracker' ? 'Approval Tracker' : 'Academic Requests' }}</h2>
+        @if (tab() === 'tracker') { <p class="sub">Open requests, high priority and oldest first.</p> }</header>
+
+      @if (tab() !== 'activity') {
+        <form class="ar-tfilters" (submit)="$event.preventDefault(); loadTab(1)">
+          <label class="grow"><span class="sr-only">Search</span><input type="search" placeholder="Search by request ID, student, or type..." [value]="search()" (input)="search.set($any($event.target).value)" maxlength="100" /></label>
+          @if (tab() === 'all') {
+            <label><span class="sr-only">Status</span>
+              <select (change)="onStatus($any($event.target).value)" aria-label="Status">
+                <option value="" [selected]="!status()">All statuses</option>
+                @for (s of statuses; track s) { <option [value]="s" [selected]="status() === s">{{ statusLabel[s] }}</option> }
+              </select></label>
+          }
+          <button type="submit" class="ar-btn primary">Search</button>
+        </form>
+      }
+
+      @if (listError()) {
+        <div class="ar-empty"><p>{{ listError() }}</p><button type="button" class="ar-btn primary" (click)="loadTab(1)">Try again</button></div>
+      } @else if (loading() && !rows().length && !activity().length) {
+        <div class="ar-skeleton"><i></i><i></i><i></i><i></i></div>
+      } @else if (tab() === 'activity') {
+        @if (!activity().length) {
+          <div class="ar-empty"><span class="material-symbols-outlined big" aria-hidden="true">history</span><p>No activity yet.</p><small>Each step of a request appears here.</small></div>
+        } @else {
+          <ul class="ar-activity">
+            @for (a of activity(); track a.id) {
+              <li><span class="dot st-{{ a.action }}"></span><div><b>{{ actionText(a.action) }}</b> &middot; {{ a.request_number }}
+                <small>{{ a.type_name }} for {{ a.student_name }} &middot; {{ a.performer_name }} &middot; {{ fmtDateTime(a.created_at) }}</small>
+                @if (a.note) { <em>&ldquo;{{ a.note }}&rdquo;</em> }</div></li>
+            }
+          </ul>
+        }
+      } @else if (!rows().length) {
+        <div class="ar-empty"><span class="material-symbols-outlined big" aria-hidden="true">inbox</span>
+          <p>{{ search() || status() || priority() || typeId() ? 'No requests match these filters.' : tab() === 'tracker' ? 'No open requests.' : 'No academic requests yet.' }}</p>
+          <small>Requests for students in your classes appear here. Use Create Request to raise one.</small></div>
+      } @else {
+        <div class="ar-table-wrap">
+          <table class="ar-table">
+            <thead><tr><th scope="col">Request ID</th><th scope="col">Type</th><th scope="col">Submitted For</th><th scope="col">{{ tab() === 'tracker' ? 'Due' : 'Date' }}</th><th scope="col">Priority</th><th scope="col">Status</th><th scope="col" class="act">Actions</th></tr></thead>
+            <tbody>
+              @for (r of rows(); track r.id) {
+                <tr [class.on]="selected()?.id === r.id" (click)="select(r)">
+                  <td data-label="Request ID" class="nowrap"><b>{{ r.request_number }}</b></td>
+                  <td data-label="Type"><span class="type"><span class="material-symbols-outlined" aria-hidden="true">{{ r.type_icon }}</span>{{ r.type_name }}</span></td>
+                  <td data-label="Student">{{ r.student_name }}<small>{{ r.enrollment_id }}</small></td>
+                  <td data-label="Date" class="nowrap">{{ tab() === 'tracker' ? (r.due_date ? fmtDate(r.due_date) : 'No target') : fmtDate(r.submitted_at) }}@if (tab() === 'tracker' && r.is_overdue) { <small class="late">Overdue</small> }</td>
+                  <td data-label="Priority"><span class="pill pr-{{ r.priority }}">{{ priorityLabel[r.priority] }}</span></td>
+                  <td data-label="Status"><span class="pill st-{{ r.status }}">{{ statusLabel[r.status] }}</span></td>
+                  <td class="act" data-label="Actions" (click)="$event.stopPropagation()">
+                    <button type="button" class="icon" (click)="select(r)" aria-label="View request details" title="View"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+                    @if (canCancel(r)) { <button type="button" class="icon" (click)="askCancel(r)" aria-label="Cancel request" title="Cancel"><span class="material-symbols-outlined" aria-hidden="true">close</span></button> }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @if (!listError() && activePage().total) {
+        <div class="ar-pager"><span>{{ rangeText() }}</span>
+          <nav aria-label="Pagination"><button type="button" (click)="goPage(activePage().page - 1)" [disabled]="activePage().page === 1">Previous</button>
+            <span>Page {{ activePage().page }} of {{ activePage().totalPages }}</span>
+            <button type="button" (click)="goPage(activePage().page + 1)" [disabled]="activePage().page === activePage().totalPages">Next</button></nav></div>
+      }
+    </section>
+
+    <aside class="ar-card ar-details" aria-label="Request details" [attr.aria-busy]="detailLoading()">
+      <header class="ar-card-head"><h2><span class="material-symbols-outlined" aria-hidden="true">description</span>Request Details</h2></header>
+      @if (detailLoading()) { <div class="ar-skeleton rows"><i></i><i></i><i></i></div> }
+      @else if (selected(); as d) {
+        <div class="who"><span class="avatar">{{ initials(d.student_name) }}</span>
+          <div><b>{{ d.student_name }}</b><small>{{ d.request_number }} &bull; {{ d.type_name }}</small><small>{{ d.enrollment_id }}@if (className(d)) { &middot; {{ className(d) }} }</small></div>
+          <span class="pill st-{{ d.status }}">{{ statusLabel[d.status] }}</span></div>
+        <dl>
+          <div><dt>Request Summary</dt><dd><b>{{ d.subject }}</b>@if (d.description) { <span class="pre">{{ d.description }}</span> }
+            @if (d.created_by_me) { <small class="tag">Raised by you</small> }</dd></div>
+          @if (d.decision_note) { <div><dt>{{ d.status === 'rejected' ? 'Reason' : 'Note' }}</dt><dd class="pre">{{ d.decision_note }}</dd></div> }
+        </dl>
+        <div class="chain" aria-label="Approval chain">
+          <h3>Approval Chain</h3>
+          <ol>@for (s of chain(d); track s.label) { <li class="s-{{ s.state }}"><span class="node"></span><b>{{ s.label }}</b><small>{{ s.sub }}</small></li> }</ol>
+        </div>
+        <dl>
+          <div><dt>Due Date</dt><dd>{{ d.due_date ? fmtDate(d.due_date) : 'No target set' }}@if (d.is_overdue) { <small class="late">Overdue</small> }</dd></div>
+          <div><dt>Next Action</dt><dd><span class="next">{{ nextAction(d) }}</span></dd></div>
+        </dl>
+        @if (d.events.length) {
+          <details class="trail"><summary>History ({{ d.events.length }})</summary>
+            <ul>@for (e of d.events; track e.id) { <li><b>{{ actionText(e.action) }}</b> <small>{{ e.performer_name }} &middot; {{ fmtDateTime(e.created_at) }}</small>@if (e.note) { <em>&ldquo;{{ e.note }}&rdquo;</em> }</li> }</ul></details>
+        }
+        @if (canCancel(d)) { <div class="d-actions"><button type="button" class="ar-btn danger" (click)="askCancel(d)">Cancel request</button></div> }
+        <p class="muted">The administration reviews, approves or rejects requests. Faculty can raise a request and cancel their own open request.</p>
+      } @else {
+        <div class="ar-empty slim"><p>Select a request</p><small>Choose a request to see its progress.</small></div>
+      }
+    </aside>
+  </div>
+</div>
+
+@if (dialogOpen()) {
+<div class="ar-overlay" (click)="closeDialog()"></div>
+<div class="ar-modal" role="dialog" aria-modal="true" aria-labelledby="ar-dlg-title" (keydown.escape)="closeDialog()">
+  <header><h2 id="ar-dlg-title">Create Request</h2><button type="button" class="icon" (click)="closeDialog()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <div class="body">
+      @if (formError()) { <div class="ar-alert" role="alert">{{ formError() }}</div> }
+      <p class="hint">Requests are raised for a student in one of your classes. The administration reviews and decides them.</p>
+      <div class="f"><span>Student *</span>
+        @if (chosen(); as c) {
+          <div class="picked"><b>{{ c.full_name }}</b><small>{{ c.enrollment_id }}@if (c.course_name) { &middot; {{ c.course_name }} }@if (c.section_name) { &middot; Sec {{ c.section_name }} }</small>
+            <button type="button" class="link" (click)="chosen.set(null)">Change</button></div>
+        } @else {
+          <input type="search" placeholder="Search your students by name or enrollment ID" (input)="onStudentSearch($any($event.target).value)" aria-label="Search students" />
+          <ul class="results" role="listbox" aria-label="Students in your classes">
+            @if (searching()) { <li class="muted">Searching...</li> }
+            @else if (!found().length) { <li class="muted">No matching students in your classes.</li> }
+            @else { @for (s of found(); track s.id) { <li><button type="button" role="option" (click)="chooseStudent(s)"><b>{{ s.full_name }}</b><small>{{ s.enrollment_id }}@if (s.section_name) { &middot; Sec {{ s.section_name }} }</small></button></li> } }
+          </ul>
+        }
+      </div>
+      <div class="two">
+        <label class="f"><span>Request type *</span>
+          <select formControlName="type_id" (change)="onTypePicked()" [class.bad]="form.controls.type_id.touched && form.controls.type_id.invalid">
+            <option [ngValue]="0">Choose a type</option>
+            @for (t of options().types; track t.id) { <option [ngValue]="t.id">{{ t.name }}</option> }
+          </select></label>
+        <label class="f"><span>Priority</span>
+          <select formControlName="priority"><option value="">Use the type&rsquo;s default</option>@for (p of options().priorities; track p) { <option [value]="p">{{ priorityLabel[p] }}</option> }</select></label>
+      </div>
+      <label class="f"><span>Subject *</span><input type="text" formControlName="subject" maxlength="150" [class.bad]="form.controls.subject.touched && form.controls.subject.invalid" /></label>
+      <label class="f"><span>Details</span><textarea formControlName="description" rows="4" maxlength="2000"></textarea></label>
+    </div>
+    <footer><button type="button" class="ar-btn" (click)="closeDialog()">Cancel</button><button type="submit" class="ar-btn primary" [disabled]="saving()">{{ saving() ? 'Submitting...' : 'Submit request' }}</button></footer>
+  </form>
+</div>
+}
+
+@if (cancelTarget(); as c) {
+<div class="ar-overlay" (click)="cancelTarget.set(null)"></div>
+<div class="ar-modal small" role="alertdialog" aria-modal="true" aria-labelledby="ar-cancel-title" (keydown.escape)="cancelTarget.set(null)">
+  <header><h2 id="ar-cancel-title">Cancel this request?</h2></header>
+  <div class="body">
+    <p><b>{{ c.request_number }}</b> &middot; {{ c.type_name }} for {{ c.student_name }}. The administration will see that it was cancelled. This cannot be undone.</p>
+    @if (cancelError()) { <div class="ar-alert" role="alert">{{ cancelError() }}</div> }
+    <label class="f"><span>Reason (optional)</span><textarea rows="3" maxlength="500" [value]="cancelNote()" (input)="cancelNote.set($any($event.target).value)"></textarea></label>
+  </div>
+  <footer><button type="button" class="ar-btn" (click)="cancelTarget.set(null)">Keep it</button><button type="button" class="ar-btn danger" (click)="runCancel()" [disabled]="cancelBusy()">{{ cancelBusy() ? 'Cancelling...' : 'Cancel request' }}</button></footer>
+</div>
+}

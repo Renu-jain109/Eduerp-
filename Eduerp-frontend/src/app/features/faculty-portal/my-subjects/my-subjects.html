@@ -1,255 +1,276 @@
-<div class="fp-shell">
+<div class="ms-page">
 
-  <!-- HERO -->
-  <section class="fp-hero">
-    <div class="fp-hero-text">
-      <span class="fp-tag">Faculty Module</span>
+  <!-- HERO (banner image is supplied separately in public/images/faculty-images) -->
+  <section class="ms-hero" aria-label="My Subjects and Syllabus">
+    <img *ngIf="bannerOk()" class="ms-hero-img" src="images/faculty-images/my-subjects-hero-banner.png" alt="" aria-hidden="true" (error)="bannerOk.set(false)">
+    <div class="ms-hero-copy">
+      <span class="ms-hero-tag"><span class="material-symbols-outlined" aria-hidden="true">auto_stories</span>MY ACADEMICS</span>
       <h1>My Subjects &amp; Syllabus</h1>
-      <p>Plan • Teach • Track • All in One Place.</p>
+      <p>View your assigned subjects and explore the official syllabus.</p>
+      <div class="ms-hero-chips">
+        <span *ngIf="facultyName()"><span class="material-symbols-outlined" aria-hidden="true">person</span>Faculty: {{ facultyName() }}</span>
+        <span *ngIf="selected()?.department_name"><span class="material-symbols-outlined" aria-hidden="true">apartment</span>Dept: {{ selected()!.department_name }}</span>
+        <span *ngIf="selected()"><span class="material-symbols-outlined" aria-hidden="true">layers</span>Program: {{ selected()!.course_name }}</span>
+      </div>
     </div>
-    <div class="fp-hero-filters">
-      <label>Academic Year
-        <select [ngModel]="yearId()" (ngModelChange)="onYear($event)">
-          <option *ngFor="let y of years()" [value]="y.id">{{ y.name }}</option>
-        </select>
-      </label>
-      <label>Semester
-        <select [ngModel]="semesterId()" (ngModelChange)="onSemester($event)">
-          <option value="">All Semesters</option>
-          <option *ngFor="let s of semesters()" [value]="s.id">{{ s.name }}</option>
-        </select>
-      </label>
-    </div>
-  </section>
+    <div class="ms-select-card" *ngIf="subjects().length">
+      <span class="ms-select-label" id="ms-select-label">Select Subject</span>
+      <button type="button" class="ms-select-btn" aria-haspopup="listbox" [attr.aria-expanded]="menuOpen()" aria-labelledby="ms-select-label" (click)="menuOpen.set(!menuOpen())">
+        <span class="material-symbols-outlined ms-select-icon" aria-hidden="true">auto_stories</span>
+        <span class="ms-select-text" *ngIf="selected() as s">
+          <strong>{{ s.subject_name }}</strong>
+          <small>{{ s.subject_code }} &middot; {{ semesterLabel(s) }} &middot; {{ placement(s) }}</small>
+        </span>
+        <span class="material-symbols-outlined" aria-hidden="true">{{ menuOpen() ? 'expand_less' : 'expand_more' }}</span>
+      </button>
+      <ul class="ms-select-menu" role="listbox" aria-labelledby="ms-select-label" *ngIf="menuOpen()">
+        <li *ngFor="let s of subjects()" role="option" [attr.aria-selected]="s.allocation_id === selId()">
+          <button type="button" [class.active]="s.allocation_id === selId()" (click)="pick(s.allocation_id)">
+            <strong>{{ s.subject_name }}</strong>
+            <small>{{ s.subject_code }} &middot; {{ semesterLabel(s) }} &middot; {{ placement(s) }}</small>
+          </button>
+        </li>
+      </ul>
+    </div>  </section>
 
-  <div class="fp-alert" *ngIf="error()">{{ error() }} <button (click)="loadSubjects()">Retry</button></div>
-
-  <!-- ASSIGNED SUBJECTS -->
-  <div class="fp-row-head">
-    <h2>My Assigned Subjects</h2>
-    <span class="fp-pill">Total Subjects: {{ visibleSubjects().length }}</span>
-  </div>
-
-  <div class="fp-empty" *ngIf="!loading() && !error() && !visibleSubjects().length">
-    No subjects are assigned to you for this academic year. Subject allocation is managed by the administrator.
-  </div>
-
-  <section class="fp-subjects" *ngIf="visibleSubjects().length">
-    <button class="fp-subject" *ngFor="let s of visibleSubjects()" [class.active]="s.allocation_id === selectedId()" (click)="selectSubject(s)">
-      <span class="fp-subject-icon">{{ s.subject_code.slice(0, 2) }}</span>
-      <span class="fp-subject-name">{{ s.subject_name }}</span>
-      <span class="fp-subject-meta">{{ s.subject_code }} • {{ typeLabel(s) }} ({{ s.credits }} Cr)</span>
-      <span class="fp-subject-sub">{{ s.course_name }} • {{ s.section_name }}<ng-container *ngIf="s.batch_name"> • {{ s.batch_name }}</ng-container></span>
-      <span class="fp-mini-bar"><i [style.width.%]="s.completion_pct"></i></span>
+  <!-- TOP TABS -->
+  <nav class="ms-tabs" role="tablist" aria-label="My Subjects and Syllabus" (keydown)="onTabKey($event)">
+    <button type="button" role="tab" id="ms-tab-subjects" class="ms-tab" [class.active]="tab() === 'subjects'" [attr.aria-selected]="tab() === 'subjects'" [attr.tabindex]="tab() === 'subjects' ? 0 : -1" (click)="setTab('subjects')">
+      <span class="material-symbols-outlined" aria-hidden="true">auto_stories</span>My Subjects
     </button>
-  </section>
+    <button type="button" role="tab" id="ms-tab-syllabus" class="ms-tab" [class.active]="tab() === 'syllabus'" [attr.aria-selected]="tab() === 'syllabus'" [attr.tabindex]="tab() === 'syllabus' ? 0 : -1" (click)="setTab('syllabus')">
+      <span class="material-symbols-outlined" aria-hidden="true">layers</span>Syllabus
+    </button>
+  </nav>
 
-  <!-- MAIN GRID -->
-  <div class="fp-grid" *ngIf="selected()">
-    <nav class="fp-side">
-      <button *ngFor="let s of sections" [class.active]="section() === s.id" (click)="setSection(s.id)">{{ s.label }}</button>
-    </nav>
+  <!-- SYLLABUS KPIs (selected subject) -->
+  <div class="ms-kpis" role="list" *ngIf="tab() === 'syllabus' && selected()">
+    <div class="ms-kpi" role="listitem">
+      <span class="ms-kpi-ico"><span class="material-symbols-outlined" aria-hidden="true">auto_stories</span></span>
+      <div><span class="ms-kpi-label">Total Units</span><strong>{{ overview()?.summary?.total_units ?? selected()!.total_units }}</strong></div>
+    </div>
+    <div class="ms-kpi" role="listitem">
+      <span class="ms-kpi-ico"><span class="material-symbols-outlined" aria-hidden="true">layers</span></span>
+      <div><span class="ms-kpi-label">Total Topics</span><strong>{{ overview() ? topicsTotal() : '—' }}</strong></div>
+    </div>
+    <div class="ms-kpi green" role="listitem">
+      <span class="ms-kpi-ico"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span></span>
+      <div><span class="ms-kpi-label">Completed Topics</span><strong>{{ overview() ? topicsDone() : '—' }}</strong></div>
+    </div>
+    <div class="ms-kpi" role="listitem">
+      <span class="ms-ring" [style.background]="subjectRing()"><b>{{ overview()?.summary?.completion_pct ?? selected()!.completion_pct }}%</b></span>
+      <div><strong class="ms-kpi-title">Syllabus Coverage</strong></div>
+    </div>
+  </div>
 
-    <main class="fp-main">
-      <header class="fp-main-head">
-        <div>
-          <h2>{{ selected()!.subject_name }}</h2>
-          <span>{{ selected()!.subject_code }} • {{ typeLabel(selected()!) }} ({{ selected()!.credits }} Credits) • {{ selected()!.semester_name }}</span>
+  <div class="ms-alert" role="alert" *ngIf="error()">{{ error() }} <button type="button" (click)="loadSubjects()">Retry</button></div>
+  <div class="ms-empty" *ngIf="loading() && !error()" role="status"><span class="material-symbols-outlined ms-spin ms-empty-ico" aria-hidden="true">sync</span>Loading your subjects…</div>
+  <div class="ms-empty" *ngIf="!loading() && !error() && !subjects().length">
+    <span class="material-symbols-outlined ms-empty-ico" aria-hidden="true">assignment_ind</span>
+    <strong>No subjects assigned</strong>
+    Subjects appear here after the administrator allocates them to you.
+  </div>
+
+  <!-- ===================== TAB 1: MY SUBJECTS ===================== -->
+  <ng-container *ngIf="tab() === 'subjects' && subjects().length" role="tabpanel">
+    <div class="ms-kpis" role="list">
+      <div class="ms-kpi" role="listitem">
+        <span class="ms-kpi-ico"><span class="material-symbols-outlined" aria-hidden="true">auto_stories</span></span>
+        <div><span class="ms-kpi-label">Assigned Subjects</span><strong>{{ subjects().length }}</strong></div>
+      </div>
+      <div class="ms-kpi" role="listitem">
+        <span class="ms-kpi-ico"><span class="material-symbols-outlined" aria-hidden="true">layers</span></span>
+        <div><span class="ms-kpi-label">Total Units</span><strong>{{ totalUnits() }}</strong></div>
+      </div>
+      <div class="ms-kpi green" role="listitem">
+        <span class="ms-kpi-ico"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span></span>
+        <div><span class="ms-kpi-label">Units Completed</span><strong>{{ completedUnits() }}</strong></div>
+      </div>
+      <div class="ms-kpi" role="listitem">
+        <span class="ms-ring" [style.background]="ring()"><b>{{ coverage() }}%</b></span>
+        <div><strong class="ms-kpi-title">Syllabus Coverage</strong></div>
+      </div>
+    </div>
+
+    <div class="ms-list-head">
+      <h2><i aria-hidden="true"></i>My Assigned Subjects ({{ filtered().length }})</h2>
+    </div>
+
+    <div class="ms-toolbar">
+      <label class="ms-search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input type="search" [ngModel]="search" (ngModelChange)="onSearch($event)" placeholder="Search subject by name or code..." aria-label="Search subjects">
+      </label>
+      <div class="ms-filter" *ngFor="let f of filterDefs()">
+        <button type="button" class="ms-filter-btn" aria-haspopup="listbox" [attr.aria-expanded]="openFilter() === f.key" (click)="toggleFilter(f.key, $event)">
+          <span>{{ f.label }}:</span><b>{{ f.value || 'All' }}</b>
+          <span class="material-symbols-outlined" aria-hidden="true">{{ openFilter() === f.key ? 'expand_less' : 'expand_more' }}</span>
+        </button>
+        <ul class="ms-filter-menu" role="listbox" [attr.aria-label]="f.label" *ngIf="openFilter() === f.key">
+          <li role="option" [attr.aria-selected]="!f.value"><button type="button" [class.active]="!f.value" (click)="setFilter(f.key, '')">All</button></li>
+          <li *ngFor="let o of f.options" role="option" [attr.aria-selected]="f.value === o"><button type="button" [class.active]="f.value === o" (click)="setFilter(f.key, o)">{{ o }}</button></li>
+        </ul>
+      </div>      <div class="ms-view" role="group" aria-label="Layout">
+        <button type="button" [class.active]="view() === 'grid'" (click)="view.set('grid')" aria-label="Grid view" [attr.aria-pressed]="view() === 'grid'"><span class="material-symbols-outlined">grid_view</span></button>
+        <button type="button" [class.active]="view() === 'list'" (click)="view.set('list')" aria-label="List view" [attr.aria-pressed]="view() === 'list'"><span class="material-symbols-outlined">view_list</span></button>
+      </div>
+    </div>
+    <div class="ms-empty" *ngIf="!filtered().length"><span class="material-symbols-outlined ms-empty-ico" aria-hidden="true">search_off</span><strong>No matching subjects</strong>Try a different name or code.</div>
+
+    <div class="ms-rows" *ngIf="view() === 'list'">
+      <article class="ms-row" *ngFor="let s of filtered()" [class.active]="s.allocation_id === selId()" [ngClass]="'lv-' + level(s.completion_pct)">
+        <div class="ms-row-side">
+          <span class="ms-row-ico"><span class="material-symbols-outlined" aria-hidden="true">auto_stories</span></span>
+          <strong>{{ s.subject_code }}</strong>
+          <span class="ms-row-role"><span class="material-symbols-outlined" aria-hidden="true">{{ s.subject_type === 'practical' ? 'science' : 'hourglass_empty' }}</span>{{ facultyRole(s) }}</span>
         </div>
-        <div class="fp-head-actions">
-          <div class="fp-seg" *ngIf="section() === 'syllabus'">
-            <span>View:</span>
-            <button [class.active]="view() === 'units'" (click)="setView('units')">Units</button>
-            <button [class.active]="view() === 'topics'" (click)="setView('topics')">Topics</button>
-            <button [class.active]="view() === 'resources'" (click)="setView('resources')">Resources</button>
+        <div class="ms-row-main">
+          <h3>{{ s.subject_name }}</h3>
+          <p>{{ s.course_name }}<ng-container *ngIf="s.department_name"> &middot; {{ s.department_name }}</ng-container></p>
+          <div class="ms-tiles">
+            <div><span class="material-symbols-outlined" aria-hidden="true">calendar_today</span><small>Semester</small><b>{{ semesterLabel(s) }}</b></div>
+            <div><span class="material-symbols-outlined" aria-hidden="true">groups</span><small>{{ s.subject_type === 'practical' && s.batch_name ? 'Batch' : 'Section' }}</small><b>{{ strip(placement(s), 'Section') }}</b></div>
+            <div><span class="material-symbols-outlined" aria-hidden="true">menu_book</span><small>Units</small><b>{{ s.total_units }}</b></div>
+            <div><span class="material-symbols-outlined" aria-hidden="true">task_alt</span><small>Completed</small><b>{{ s.completed_units }}</b></div>
           </div>
-          <button class="fp-icon-btn" title="Download" (click)="download()" [disabled]="section() === 'report' && !report()">Download</button>
         </div>
+        <div class="ms-row-prog">
+          <span class="ms-big-ring" [style.background]="ringFor(s.completion_pct)"><b>{{ s.completion_pct }}<small>%</small></b></span>
+          <span class="ms-row-state">{{ s.completion_pct >= 100 ? 'Syllabus complete' : s.completion_pct > 0 ? 'In progress' : 'Not started' }}</span>
+        </div>
+        <div class="ms-row-actions">
+          <button type="button" class="ms-btn primary" (click)="viewSyllabus(s)">View Syllabus <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button>
+          <button type="button" class="ms-btn" (click)="viewOutcomes(s)"><span class="material-symbols-outlined" aria-hidden="true">auto_stories</span>View Outcomes</button>
+        </div>
+      </article>
+    </div>
+    <div class="ms-cards" *ngIf="view() === 'grid'">
+      <article class="ms-card" *ngFor="let s of filtered()" [class.active]="s.allocation_id === selId()" [ngClass]="'lv-' + level(s.completion_pct)">
+        <div class="ms-card-top">
+          <span class="ms-card-ico"><span class="material-symbols-outlined" aria-hidden="true">auto_stories</span></span>
+          <div class="ms-card-id">
+            <div class="ms-card-row">
+              <span class="ms-code">{{ s.subject_code }}</span>
+              <span class="ms-role"><span class="material-symbols-outlined" aria-hidden="true">{{ s.subject_type === 'practical' ? 'science' : 'hourglass_empty' }}</span>{{ facultyRole(s) }}</span>
+            </div>
+            <h3>{{ s.subject_name }}</h3>
+            <div class="ms-card-meta">
+              <span><span class="material-symbols-outlined" aria-hidden="true">calendar_today</span>{{ semesterLabel(s) }}</span>
+              <span><span class="material-symbols-outlined" aria-hidden="true">layers</span>{{ placement(s) }}</span>
+              <span><span class="material-symbols-outlined" aria-hidden="true">menu_book</span>{{ s.total_units }} {{ s.total_units === 1 ? 'Unit' : 'Units' }}</span>
+            </div>
+          </div>
+        </div>
+        <div class="ms-cov">
+          <span class="ms-ring sm" [style.background]="ringFor(s.completion_pct)" aria-hidden="true"><b>{{ s.completion_pct }}%</b></span><span class="ms-cov-label">Syllabus Coverage</span>
+          <span class="ms-bar" [class.done]="s.completion_pct >= 100"><i [style.width.%]="s.completion_pct"></i></span>
+          <b>{{ s.completion_pct }}%</b>
+        </div>
+        <div class="ms-card-actions">
+          <button type="button" class="ms-btn primary" (click)="viewSyllabus(s)">View Syllabus <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button>
+          <button type="button" class="ms-btn" (click)="viewOutcomes(s)"><span class="material-symbols-outlined" aria-hidden="true">auto_stories</span>View Outcomes</button>
+        </div>
+      </article>
+    </div>
+  </ng-container>
+
+  <!-- ===================== TAB 2: SYLLABUS ===================== -->
+  <div class="ms-syllabus" *ngIf="tab() === 'syllabus' && selected()" role="tabpanel" aria-labelledby="ms-tab-syllabus">
+    <section class="ms-panel" aria-label="Syllabus overview">
+      <header class="ms-panel-head">
+        <span class="ms-card-ico"><span class="material-symbols-outlined" aria-hidden="true">auto_stories</span></span>
+        <div class="ms-panel-title">
+          <h2>Syllabus Overview</h2>
+          <p>Unit-wise syllabus with topics and completion status.</p>
+        </div>
+        <button type="button" class="ms-btn" (click)="print()"><span class="material-symbols-outlined" aria-hidden="true">download</span>Download Syllabus (PDF)</button>
+        <button type="button" class="ms-btn" (click)="print()"><span class="material-symbols-outlined" aria-hidden="true">print</span>Print</button>
       </header>
 
-      <div class="fp-loading" *ngIf="panelLoading()">Loading…</div>
+      <div class="ms-alert" role="alert" *ngIf="panelError()">{{ panelError() }} <button type="button" (click)="loadDetail()">Retry</button></div>
+      <div class="ms-empty flat" *ngIf="panelLoad()" role="status"><span class="material-symbols-outlined ms-spin ms-empty-ico" aria-hidden="true">sync</span>Loading syllabus…</div>
 
-      <!-- SYLLABUS OVERVIEW -->
-      <ng-container *ngIf="section() === 'syllabus' && overview() as o">
-        <div class="fp-completion">
-          <div class="fp-ring" [style.background]="completionRing()"><span>{{ o.summary.completion_pct }}%</span></div>
-          <div class="fp-completion-main">
-            <strong>Syllabus Completion</strong>
-            <div class="fp-bar"><i [style.width.%]="o.summary.completion_pct"></i></div>
-          </div>
-          <div class="fp-stat"><b>{{ o.summary.completed_units }} / {{ o.summary.total_units }}</b><small>Units Completed</small></div>
-          <div class="fp-stat"><b>{{ o.summary.weeks_left === null ? '—' : o.summary.weeks_left + ' Weeks' }}</b>
-            <small>{{ o.summary.weeks_left === null ? 'No timetable yet' : 'Estimated Left' }}</small></div>
+      <ng-container *ngIf="overview() as o">
+        <div class="ms-note warn" *ngIf="o.master.published && o.master.unsynced_units > 0">
+          <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+          {{ o.master.unsynced_units }} official unit(s) are not in your tracker yet.
+          <button type="button" class="ms-link" (click)="syncMaster()">Load curriculum</button>
         </div>
 
-        <div class="fp-note" *ngIf="o.master.published && o.master.unsynced_units > 0">
-          The approved syllabus has {{ o.master.unsynced_units }} unit(s) not yet in your tracker.
-          <button (click)="syncMaster()">Load approved syllabus</button>
+        <div class="ms-empty flat" *ngIf="!o.units.length">
+          <span class="material-symbols-outlined ms-empty-ico" aria-hidden="true">menu_book</span>
+          <strong>No syllabus published yet</strong>
+          The administrator has not published a syllabus for this subject.
         </div>
-        <div class="fp-note" *ngIf="!o.master.published && !o.units.length">No approved syllabus has been published for this subject yet.</div>
 
-        <div *ngIf="view() !== 'resources'">
-          <div class="fp-unit" *ngFor="let u of o.units">
-            <div class="fp-unit-row" (click)="toggleExpand(u)">
-              <button class="fp-check" [class.done]="u.status === 'completed'" [class.prog]="u.status === 'in_progress'"
-                      [title]="u.status === 'completed' ? 'Mark as not completed' : 'Mark unit completed'" (click)="$event.stopPropagation(); toggleUnit(u)"></button>
-              <span class="fp-unit-title">Unit {{ u.master_unit_no ?? '+' }}: {{ u.title }}</span>
-              <span class="fp-badge" [ngClass]="u.status">{{ statusLabel(u.status) }}</span>
-              <span class="fp-chev">{{ expanded().has(u.id) || view() === 'topics' ? '▴' : '▾' }}</span>
+        <div class="ms-units" role="list">
+          <article class="ms-unit" *ngFor="let u of o.units; let i = index" role="listitem" [class.open]="expanded().has(u.id)">
+            <button type="button" class="ms-unit-row" (click)="toggleExpand(u)" [attr.aria-expanded]="expanded().has(u.id)">
+              <span class="ms-unit-no">U{{ u.master_unit_no ?? (i + 1) }}</span>
+              <span class="ms-unit-main">
+                <strong>{{ u.title }}</strong>
+                <small><span class="material-symbols-outlined" aria-hidden="true">layers</span>{{ u.topics_total }} {{ u.topics_total === 1 ? 'Topic' : 'Topics' }}</small>
+              </span>
+              <span class="ms-bar wide" [class.done]="u.status === 'completed'"><i [style.width.%]="unitPct(u)"></i></span>
+              <b class="ms-unit-pct">{{ unitPct(u) }}%</b>
+              <span class="ms-status" [class.completed]="u.status === 'completed'" [class.progress]="u.status === 'in_progress'" [class.pending]="u.status === 'pending'">
+                <span class="material-symbols-outlined" aria-hidden="true">{{ u.status === 'completed' ? 'check_circle' : u.status === 'in_progress' ? 'hourglass_top' : 'schedule' }}</span>{{ statusLabel(u.status) }}
+              </span>
+              <span class="material-symbols-outlined ms-chev" aria-hidden="true">{{ expanded().has(u.id) ? 'expand_less' : 'expand_more' }}</span>
+            </button>
+            <div class="ms-unit-body" *ngIf="expanded().has(u.id)">
+              <ul class="ms-topics" *ngIf="u.topics.length">
+                <li *ngFor="let t of u.topics">
+                  <button type="button" (click)="toggleTopic(t.id)" [class.done]="t.is_completed" [attr.aria-pressed]="!!t.is_completed" [attr.aria-label]="'Mark ' + t.title + (t.is_completed ? ' as not taught' : ' as taught')">
+                    <span class="material-symbols-outlined" aria-hidden="true">{{ t.is_completed ? 'check_circle' : 'fiber_manual_record' }}</span>{{ t.title }}
+                  </button>
+                </li>
+              </ul>
+              <p class="ms-muted" *ngIf="!u.topics.length">No topics are listed for this unit.</p>
+              <p class="ms-hint" *ngIf="u.topics.length">Tick a topic once you have taught it. The syllabus content itself is read-only.</p>
             </div>
-            <div class="fp-unit-body" *ngIf="expanded().has(u.id) || view() === 'topics'">
-              <div class="fp-unit-facts">{{ u.lecture_hours }} h • {{ u.lectures }} lecture(s) • {{ u.materials }} material(s)<ng-container *ngIf="u.outcome_code"> • {{ u.outcome_code }}</ng-container>
-                <ng-container *ngIf="u.is_master"> • Approved syllabus (read-only)</ng-container></div>
-              <label class="fp-topic" *ngFor="let t of u.topics">
-                <input type="checkbox" [checked]="!!t.is_completed" (change)="toggleTopic(t.id)"> <span [class.struck]="t.is_completed">{{ t.title }}</span>
-                <button type="button" class="fp-x" (click)="deleteTopic(t.id)" title="Remove topic">×</button>
-              </label>
-              <div class="fp-add-topic">
-                <input placeholder="Add a topic" [(ngModel)]="newTopic[u.id]" (keyup.enter)="addTopic(u)">
-                <button (click)="addTopic(u)">Add</button>
-              </div>
-            </div>
+          </article>
+        </div>
+      </ng-container>
+    </section>
+
+    <aside class="ms-side">
+      <section class="ms-panel" #outcomesCard aria-label="Course outcomes">
+        <header class="ms-panel-head">
+          <span class="ms-card-ico round"><span class="material-symbols-outlined" aria-hidden="true">track_changes</span></span>
+          <div class="ms-panel-title">
+            <h2>Course Outcomes</h2>
+            <p>Expected learning outcomes for this subject.</p>
           </div>
-          <div class="fp-empty" *ngIf="!o.units.length">No units yet. Load the approved syllabus above to start tracking.</div>
+        </header>
+        <div class="ms-empty flat" *ngIf="!outcomes().length && !panelLoad()">
+          <span class="material-symbols-outlined ms-empty-ico" aria-hidden="true">track_changes</span>
+          <strong>No course outcomes yet</strong>
+          Outcomes appear once the administrator adds them to the curriculum.
         </div>
-
-        <div *ngIf="view() === 'resources'">
-          <div class="fp-empty" *ngIf="!materials().length">No study resources for this subject yet.</div>
-          <div class="fp-list-row" *ngFor="let m of materials()">
-            <span>{{ m.filename }}<small>{{ m.unit_title || 'Whole subject' }} • {{ m.status }}</small></span>
-            <button (click)="downloadMaterial(m)">Download</button>
-          </div>
-        </div>
-      </ng-container>
-
-      <!-- LESSON PLANNER -->
-      <ng-container *ngIf="section() === 'planner'">
-        <div class="fp-section-bar"><strong>Lesson plans and timeline</strong><button class="fp-primary" (click)="openModal('plan')">Add Lesson Plan</button></div>
-        <div class="fp-empty" *ngIf="!timeline().length">No lesson plans or lectures yet.</div>
-        <div class="fp-list-row" *ngFor="let p of plans()">
-          <span><b>{{ p.planned_date }}</b> — {{ p.title }}<small>{{ p.unit_title || 'No unit' }}<ng-container *ngIf="p.topic_title"> • {{ p.topic_title }}</ng-container> • {{ p.planned_minutes }} min</small></span>
-          <span class="fp-badge" [ngClass]="p.status">{{ p.status }}</span>
-          <span class="fp-row-actions" *ngIf="p.status === 'planned'">
-            <button (click)="openModal('lecture', p)">Log as taught</button>
-            <button (click)="cancelPlan(p)">Cancel</button>
-            <button (click)="deletePlan(p)">Delete</button>
-          </span>
-        </div>
-        <h3 class="fp-sub" *ngIf="timeline().length">Timeline</h3>
-        <ol class="fp-timeline">
-          <li *ngFor="let t of timeline()" [ngClass]="t.kind"><b>{{ t.date }}</b> {{ t.title }} <small>{{ t.kind === 'lecture' ? 'delivered' : t.status }}</small></li>
-        </ol>
-      </ng-container>
-
-      <!-- CO-PO -->
-      <ng-container *ngIf="section() === 'copo'">
-        <div class="fp-empty" *ngIf="!outcomes().length">The administrator has not defined course outcomes for this subject yet.</div>
-        <div class="fp-co" *ngFor="let c of outcomes()">
-          <div class="fp-co-head"><b>{{ c.code }}</b><span>{{ c.description }}</span><span class="fp-badge" [ngClass]="c.covered_pct === 100 ? 'completed' : c.units.length ? 'in_progress' : 'pending'">{{ c.units.length ? c.covered_pct + '% covered' : 'No unit mapped' }}</span></div>
-          <div class="fp-co-units"><span *ngFor="let u of c.units" [class.done]="u.is_completed">{{ u.title }}</span></div>
-        </div>
-      </ng-container>
-
-      <!-- STUDY RESOURCES -->
-      <ng-container *ngIf="section() === 'resources'">
-        <div class="fp-section-bar"><strong>Study resources</strong><button class="fp-primary" (click)="openModal('material')">Upload Material</button></div>
-        <div class="fp-empty" *ngIf="!materials().length">No study resources for this subject yet.</div>
-        <div class="fp-list-row" *ngFor="let m of materials()">
-          <span>{{ m.filename }}<small>{{ m.unit_title || 'Whole subject' }} • {{ m.material_type }} • {{ m.status }}</small></span>
-          <span class="fp-row-actions"><button (click)="downloadMaterial(m)">Download</button><button (click)="removeMaterial(m)">Remove</button></span>
-        </div>
-      </ng-container>
-
-      <!-- LECTURE HISTORY -->
-      <ng-container *ngIf="section() === 'history'">
-        <div class="fp-section-bar"><strong>Lecture history</strong><button class="fp-primary" (click)="openModal('lecture')">Log Lecture</button></div>
-        <div class="fp-empty" *ngIf="!lectures().length">No lectures logged yet.</div>
-        <div class="fp-list-row" *ngFor="let l of lectures()">
-          <span><b>{{ l.lecture_date }}</b> — {{ l.topic_title || l.unit_title || 'General lecture' }}<small>{{ l.duration_minutes }} min<ng-container *ngIf="l.summary"> • {{ l.summary }}</ng-container></small></span>
-          <span class="fp-badge" [ngClass]="l.attendance_taken ? 'completed' : 'pending'">{{ l.attendance_taken ? 'Attendance taken' : 'No attendance' }}</span>
-        </div>
-      </ng-container>
-
-      <!-- PROGRESS REPORT -->
-      <ng-container *ngIf="section() === 'report' && report() as r">
-        <div class="fp-kpis">
-          <div><b>{{ r.summary.completion_pct }}%</b><small>Syllabus complete</small></div>
-          <div><b>{{ r.delivery.lectures_logged }}</b><small>Lectures logged</small></div>
-          <div><b>{{ r.delivery.hours_delivered }}</b><small>Hours delivered</small></div>
-          <div><b>{{ r.delivery.plans_overdue }}</b><small>Overdue plans</small></div>
-          <div><b>{{ r.delivery.attendance_sessions }}</b><small>Attendance sessions</small></div>
-          <div><b>{{ r.delivery.students }}</b><small>Students</small></div>
-          <div><b>{{ r.delivery.materials }}</b><small>Materials</small></div>
-        </div>
-        <table class="fp-table">
-          <thead><tr><th>Unit</th><th>Status</th><th>Hours</th><th>Topics</th><th>Lectures</th></tr></thead>
-          <tbody><tr *ngFor="let u of r.units"><td>{{ u.title }}</td><td>{{ statusLabel(u.status) }}</td><td>{{ u.lecture_hours }}</td><td>{{ u.topics_done }}/{{ u.topics_total }}</td><td>{{ u.lectures }}</td></tr></tbody>
-        </table>
-      </ng-container>
-    </main>
-
-    <aside class="fp-right">
-      <section class="fp-card">
-        <h3>Your Teaching Progress</h3>
-        <ng-container *ngIf="progress() as p">
-          <div class="fp-donut-wrap">
-            <div class="fp-donut" [style.background]="ring()"><span>{{ p.completion_pct }}%</span></div>
-            <ul class="fp-legend">
-              <li><i class="g"></i>Completed ({{ p.completed }})</li>
-              <li><i class="p"></i>In Progress ({{ p.in_progress }})</li>
-              <li><i class="a"></i>Pending ({{ p.pending }})</li>
-            </ul>
-          </div>
-        </ng-container>
+        <ul class="ms-co" *ngIf="outcomes().length">
+          <li *ngFor="let c of outcomes()"><b>{{ c.code }}</b><span>{{ c.description }}</span></li>
+        </ul>
       </section>
-      <section class="fp-card">
-        <h3>Quick Actions</h3>
-        <div class="fp-quick">
-          <button (click)="openModal('plan')">Add Lesson Plan</button>
-          <button (click)="openModal('material')">Upload Material</button>
-          <button (click)="viewTimeline()">View Timeline</button>
-          <button (click)="getReports()">Get Reports</button>
+
+      <section class="ms-panel" aria-label="Resources and references">
+        <header class="ms-panel-head">
+          <span class="ms-card-ico round"><span class="material-symbols-outlined" aria-hidden="true">layers</span></span>
+          <div class="ms-panel-title">
+            <h2>Resources &amp; References</h2>
+            <p>Additional learning resources for this subject.</p>
+          </div>
+          <span class="ms-count">{{ resources().length }} {{ resources().length === 1 ? 'Resource' : 'Resources' }}</span>
+        </header>
+        <div class="ms-res">
+          <button type="button" (click)="print()"><span class="material-symbols-outlined" aria-hidden="true">description</span>Syllabus PDF</button>
+          <div><span class="material-symbols-outlined" aria-hidden="true">link</span>Reference Links<small>{{ referenceCount() }}</small></div>
+          <div><span class="material-symbols-outlined" aria-hidden="true">auto_stories</span>Course Notes<small>{{ notesCount() }}</small></div>
         </div>
       </section>
     </aside>
   </div>
 
-  <!-- MODALS -->
-  <div class="fp-backdrop" *ngIf="modal()" (click)="closeModal()">
-    <div class="fp-modal" (click)="$event.stopPropagation()">
-      <ng-container *ngIf="modal() === 'plan'">
-        <h3>Add Lesson Plan</h3>
-        <label>Title<input [(ngModel)]="planForm.title" maxlength="300"></label>
-        <label>Date<input type="date" [(ngModel)]="planForm.planned_date"></label>
-        <label>Unit<select [(ngModel)]="planForm.unit_id" (ngModelChange)="planForm.topic_id = null">
-          <option [ngValue]="null">None</option><option *ngFor="let u of overview()?.units" [ngValue]="u.id">{{ u.title }}</option></select></label>
-        <label>Topic<select [(ngModel)]="planForm.topic_id"><option [ngValue]="null">None</option><option *ngFor="let t of selectedUnitTopics()" [ngValue]="t.id">{{ t.title }}</option></select></label>
-        <label>Duration (min)<input type="number" min="5" max="600" [(ngModel)]="planForm.planned_minutes"></label>
-        <label>Objectives<textarea rows="3" [(ngModel)]="planForm.objectives"></textarea></label>
-      </ng-container>
-      <ng-container *ngIf="modal() === 'lecture'">
-        <h3>Log Lecture</h3>
-        <label>Planned lesson<select [(ngModel)]="lectureForm.lesson_plan_id"><option [ngValue]="null">Unplanned lecture</option><option *ngFor="let p of pendingPlans()" [ngValue]="p.id">{{ p.planned_date }} — {{ p.title }}</option></select></label>
-        <label>Date<input type="date" [(ngModel)]="lectureForm.lecture_date"></label>
-        <label>Unit<select [(ngModel)]="lectureForm.unit_id"><option [ngValue]="null">None</option><option *ngFor="let u of overview()?.units" [ngValue]="u.id">{{ u.title }}</option></select></label>
-        <label>Duration (min)<input type="number" min="5" max="600" [(ngModel)]="lectureForm.duration_minutes"></label>
-        <label>Summary<textarea rows="3" [(ngModel)]="lectureForm.summary"></textarea></label>
-        <label class="fp-inline"><input type="checkbox" [(ngModel)]="lectureForm.complete_topic"> Mark the topic completed</label>
-      </ng-container>
-      <ng-container *ngIf="modal() === 'material'">
-        <h3>Upload Material</h3>
-        <label>Name<input [(ngModel)]="materialForm.name" maxlength="200"></label>
-        <label>Type<select [(ngModel)]="materialForm.type"><option value="course_note">Course note</option><option value="lecture_note">Lecture note</option><option value="reference">Reference</option><option value="assignment">Assignment</option></select></label>
-        <label>Unit<select [(ngModel)]="materialForm.unit_id"><option [ngValue]="null">Whole subject</option><option *ngFor="let u of overview()?.units" [ngValue]="u.id">{{ u.title }}</option></select></label>
-        <label>File<input type="file" (change)="pickFile($event)"></label>
-      </ng-container>
-      <p class="fp-error" *ngIf="formError()">{{ formError() }}</p>
-      <div class="fp-modal-actions">
-        <button (click)="closeModal()">Cancel</button>
-        <button class="fp-primary" [disabled]="saving()" (click)="modal() === 'plan' ? savePlan() : modal() === 'lecture' ? saveLecture() : saveMaterial()">{{ saving() ? 'Saving…' : 'Save' }}</button>
-      </div>
-    </div>
-  </div>
+  <div class="ms-empty" *ngIf="tab() === 'syllabus' && !selected() && !loading() && subjects().length"><strong>Select a subject</strong>Choose a subject above to see its syllabus.</div>
 
-  <div class="fp-toast" *ngIf="toast()">{{ toast() }}</div>
+  <div class="ms-toast" role="status" aria-live="polite" *ngIf="toast()">{{ toast() }}</div>
 </div>

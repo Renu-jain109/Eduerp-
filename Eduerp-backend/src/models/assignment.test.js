@@ -85,6 +85,16 @@ test('list uses placeholders, derived status filter and caps the limit', async (
   assert.ok(q.params.includes('overdue') && q.params.includes('pending'));
   assert.ok(/ORDER BY a\.created_at DESC/.test(q.sql));
 });
+test('list scopes department and faculty filters in both data and count queries', async () => {
+  reset((sql) => (sql.includes('COUNT(*) AS total') ? [[{ total: 0 }]] : [[]]));
+  await Model.list({ department_id: 3, faculty_id: 7 });
+  assert.equal(calls.length, 2);
+  for (const call of calls) {
+    assert.match(call.sql, /s\.department_id = \?/);
+    assert.match(call.sql, /a\.faculty_id = \?/);
+    assert.deepEqual(call.params.slice(0, 2), [3, 7]);
+  }
+});
 
 (async () => {
   let failed = 0;

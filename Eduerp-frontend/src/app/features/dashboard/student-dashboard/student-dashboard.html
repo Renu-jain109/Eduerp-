@@ -1,22 +1,38 @@
-﻿<main class="dashboard" aria-label="Student dashboard">
+<main class="dashboard" aria-label="Student dashboard">
   <section class="welcome" aria-labelledby="welcome-title">
+    @if (bannerOk()) {
+      <img class="welcome-art" src="images/student-images/student-dashboard-hero-banner.png" alt="" aria-hidden="true" (error)="bannerOk.set(false)">
+    }
     <div class="welcome-copy">
       @if (profile().loading) {
         <div class="welcome-loading skeleton" role="status" aria-label="Loading student profile"></div>
       } @else if (profile().data; as student) {
-        <div class="welcome-tags">
-          @if (student.institution) { <span>{{ student.institution }}</span> }
-          <span>{{ student.academic_year }}</span>
-          <span>{{ student.semester }}</span>
-          <span>Roll no. {{ student.enrollment }}</span>
-          @if (student.section) { <span>{{ student.section }}</span> }
-        </div>
+        <span class="welcome-eyebrow">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 10 5-10 5L2 9z"/><path d="M6 11.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5"/><path d="M22 9v6"/></svg>
+          Student Overview
+        </span>
         <h1 id="welcome-title">Welcome back, {{ student.name }}</h1>
-        <p>{{ student.program }} · {{ student.duration_years }}-year program</p>
-        <p class="welcome-detail">Faculty mentor unavailable <span aria-hidden="true">·</span>
-          @if (student.required_credits !== null) { {{ student.required_credits }} required credits }
-          @else { Credit requirements unavailable }
-        </p>
+        <p class="welcome-program">{{ student.program }}</p>
+        <ul class="welcome-chips" aria-label="Academic details">
+          <li title="Semester">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>
+            <span class="sr-only">Semester: </span>{{ student.semester }}
+          </li>
+          <li title="Enrollment ID">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.5-1.7 1.7-2.5 3-2.5s2.5.8 3 2.5M14 10h4M14 14h3"/></svg>
+            <span class="sr-only">Enrollment ID: </span>{{ student.enrollment }}
+          </li>
+          @if (student.section) {
+            <li title="Section">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17" cy="9" r="2.4"/><path d="M17 14.5c2.4 0 4 1.6 4 4"/></svg>
+              <span class="sr-only">Section: </span>{{ student.section }}
+            </li>
+          }
+          <li title="Academic Year">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16M8.5 14.5h3"/></svg>
+            <span class="sr-only">Academic year: </span>{{ student.academic_year }}
+          </li>
+        </ul>
       } @else {
         <h1 id="welcome-title">Student Dashboard</h1>
         @if (profile().error) {
@@ -27,90 +43,62 @@
         }
       }
     </div>
-    <img class="welcome-art" src="images/student-dashboard-welcome.png" alt="">
-    <aside class="quick-actions" aria-label="Quick actions">
-      <h2><span class="material-symbols-outlined" aria-hidden="true">bolt</span>Quick Actions</h2>
-      <div class="quick-grid">
-        <button type="button" (click)="openAdmitCards(admitCardDialog)">
-          <span class="material-symbols-outlined" aria-hidden="true">badge</span>Admit Card
-        </button>
-        <a routerLink="/student/examinations">
-          <span class="material-symbols-outlined" aria-hidden="true">description</span>Examinations
-        </a>
-        <a routerLink="/student/academic-requests" aria-describedby="requests-state">
-          <span class="material-symbols-outlined" aria-hidden="true">chat</span>Raise Request
-          <small id="requests-state">Unavailable</small>
-        </a>
-        <a routerLink="/student/my-documents" aria-describedby="documents-state">
-          <span class="material-symbols-outlined" aria-hidden="true">folder_open</span>My Documents
-          <small id="documents-state">Unavailable</small>
-        </a>
-      </div>
-    </aside>
   </section>
 
   <section class="metrics" aria-label="Academic summary">
     <a class="surface metric" routerLink="/student/my-attendance">
-      <span class="metric-icon material-symbols-outlined" aria-hidden="true">event_available</span>
+      <span class="metric-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16M9 15l2 2 4-4"/></svg>
+      </span>
       <div>
         <h2>Attendance</h2>
         @if (attendance().loading) { <span class="skeleton metric-skeleton" role="status" aria-label="Loading attendance"></span> }
         @else if (overallAttendance() !== null) {
-          <strong>{{ overallAttendance() | percent:'1.1-1' }}</strong><small>Across recorded classes</small>
+          <strong>{{ overallAttendance() | percent:'1.1-1' }}</strong>
+          <progress class="metric-progress" [value]="overallAttendance()" max="1" aria-label="Overall attendance"></progress>
         } @else { <strong class="metric-empty">Unavailable</strong><small>No attendance percentage</small> }
       </div>
+      <img class="metric-art" src="images/student-images/kpi/attendance-card-bg.svg" alt="" aria-hidden="true">
     </a>
     <a class="surface metric" routerLink="/student/results-grades">
-      <span class="metric-icon material-symbols-outlined" aria-hidden="true">workspace_premium</span>
-      <div><h2>Results &amp; Grades</h2><strong class="metric-empty">Unavailable</strong><small>CGPA and SGPA</small></div>
+      <span class="metric-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="M8.3 13.6 7 21l5-2.8 5 2.8-1.3-7.4"/><path class="fill" d="m12 6.2.9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2L9.1 8.4l2-.3z"/></svg>
+      </span>
+      <div><h2>Results &amp; Grades</h2><strong class="metric-empty">—</strong><small>(Not yet available)</small></div>
+      <img class="metric-art" src="images/student-images/kpi/results-grades-card-bg.svg" alt="" aria-hidden="true">
     </a>
     <a class="surface metric" routerLink="/student/assignments">
-      <span class="metric-icon material-symbols-outlined" aria-hidden="true">assignment</span>
-      <div><h2>Assignments</h2><strong class="metric-empty">Unavailable</strong><small>Submissions and due dates</small></div>
+      <span class="metric-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2.5"/><rect x="9" y="2.5" width="6" height="3.5" rx="1.2"/><path d="m8.5 11 1 1 1.8-2M13 11h3M8.5 16l1 1 1.8-2M13 16h3"/></svg>
+      </span>
+      <div><h2>Assignments</h2><strong class="metric-empty">—</strong></div>
+      <img class="metric-art" src="images/student-images/kpi/assignments-card-bg.svg" alt="" aria-hidden="true">
     </a>
     <a class="surface metric" routerLink="/student/my-fees">
-      <span class="metric-icon material-symbols-outlined" aria-hidden="true">account_balance_wallet</span>
-      <div><h2>My Fees</h2><strong class="metric-empty">Unavailable</strong><small>Outstanding and paid fees</small></div>
+      <span class="metric-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M4 8.5V8a3 3 0 0 1 3-3h10"/><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M15 12h6v4h-6a2 2 0 0 1 0-4z"/><circle class="fill" cx="16.5" cy="14" r=".9"/></svg>
+      </span>
+      <div><h2>My Fees</h2><strong class="metric-empty">—</strong></div>
+      <img class="metric-art" src="images/student-images/kpi/fees-card-bg.svg" alt="" aria-hidden="true">
     </a>
     <a class="surface metric" routerLink="/student/my-program">
-      <span class="metric-icon material-symbols-outlined" aria-hidden="true">layers</span>
-      <div><h2>Credits Progress</h2>
+      <span class="metric-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 16.8 9 5 9-5"/></svg>
+      </span>
+      <div><h2>Credits Required</h2>
         @if (profile().loading) { <span class="skeleton metric-skeleton" role="status" aria-label="Loading credits"></span> }
         @else if (profile().data?.required_credits !== null && profile().data?.required_credits !== undefined) {
-          <strong>{{ profile().data?.required_credits | number }}</strong><small>Required · Earned unavailable</small>
-        } @else { <strong class="metric-empty">Unavailable</strong><small>Earned and required credits</small> }
+          <strong>{{ profile().data?.required_credits | number }}</strong>
+        } @else { <strong class="metric-empty">Unavailable</strong> }
       </div>
+      <img class="metric-art" src="images/student-images/kpi/credits-card-bg.svg" alt="" aria-hidden="true">
     </a>
   </section>
 
-  <div class="card-row teaching-row">
-    <section class="surface panel">
+  <div class="main-grid">
+    <section class="surface panel area-attendance">
       <header class="panel-heading">
-        <div class="panel-title"><span class="material-symbols-outlined" aria-hidden="true">calendar_today</span>
-          <div><h2>Today's Timetable</h2><small>{{ campus().date | date:'EEEE, d MMMM' }}</small></div>
-        </div>
-        <a class="panel-link" routerLink="/student/my-timetable">Full Timetable <span aria-hidden="true">→</span></a>
-      </header>
-      @if (timetable().loading) { <div class="skeleton list-skeleton" role="status" aria-label="Loading timetable"></div> }
-      @else if (timetable().error) {
-        <div class="panel-state" role="status">Timetable could not be loaded. <button (click)="loadTimetable()">Retry</button></div>
-      } @else if (classes().length) {
-        <ul class="data-list timeline">
-          @for (slot of classes(); track slot.id) {
-            <li [class.ongoing]="slot.phase === 'Ongoing'">
-              <time>{{ slot.start_time }}–{{ slot.end_time }}</time>
-              <div class="item-copy"><strong>{{ slot.subject_name }}</strong>
-                <small>{{ slot.subject_code }} · {{ slot.faculty_name }} · {{ slot.room }}</small></div>
-              <span class="tag" [class.complete]="slot.phase === 'Completed'" [class.live]="slot.phase === 'Ongoing'">{{ slot.phase }}</span>
-            </li>
-          }
-        </ul>
-      } @else { <p class="panel-state">No classes scheduled for today.</p> }
-    </section>
-
-    <section class="surface panel">
-      <header class="panel-heading">
-        <h2>Attendance Overview</h2>
+        <div class="panel-title"><span class="material-symbols-outlined" aria-hidden="true">groups</span><h2>Attendance Overview</h2></div>
         <select aria-label="Attendance semester" #semester [value]="attendanceSemester()"
           [disabled]="attendance().loading || attendance().error"
           (change)="attendanceSemester.set(semester.value)">
@@ -125,7 +113,7 @@
         @if (counts.present || counts.absent || counts.late || counts.excused) {
           <div class="attendance-overview">
             <div class="donut" [style.background]="donut()">
-              <div><strong>{{ (attendancePercentage() | percent:'1.1-1') ?? '—' }}</strong><small>Attendance</small></div>
+              <div><strong>{{ (attendancePercentage() | percent:'1.1-1') ?? '-' }}</strong><small>Attendance</small></div>
             </div>
             <dl class="legend">
               @for (status of statuses; track status.key) {
@@ -133,52 +121,133 @@
               }
             </dl>
           </div>
-          <p class="panel-footnote">Attendance eligibility policy is unavailable.</p>
         } @else { <p class="panel-state">No attendance has been recorded for this selection.</p> }
+      }
+
+      <header class="panel-heading sub-heading">
+        <div class="panel-title"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span><h2>Subject Attendance</h2></div>
+        <a class="panel-link" routerLink="/student/my-attendance">View Details →</a>
+      </header>
+      @if (attendance().loading) { <div class="skeleton list-skeleton" role="status" aria-label="Loading subject attendance"></div> }
+      @else if (attendance().error) {
+        <p class="panel-state">Subject attendance is unavailable.</p>
+      } @else if (subjectAttendance().length) {
+        <ul class="subject-list">
+          @for (subject of subjectAttendance(); track subject.subject_id) {
+            <li [class.low]="subject.percentage !== null && subject.percentage < .75">
+              <div class="subject-line"><strong>{{ subject.subject_name }}</strong>
+                <progress [value]="subject.percentage ?? 0" max="1" [attr.aria-label]="subject.subject_name + ' attendance'"></progress>
+                <span>{{ (subject.percentage | percent:'1.1-1') ?? 'No records' }}</span></div>
+            </li>
+          }
+        </ul>
+      } @else { <p class="panel-state">No subjects are allocated to your current section.</p> }
+    </section>
+
+  <div class="dash-col">
+    <section class="surface panel area-timetable">
+      <img class="wave-art wave-br" src="images/student-images/dashboard/wave-bottom-right.svg" alt="" aria-hidden="true">
+      <header class="panel-heading">
+        <div class="panel-title"><span class="material-symbols-outlined" aria-hidden="true">calendar_today</span>
+          <h2>Today's Timetable</h2>
+        </div>
+        <a class="panel-link" routerLink="/student/my-timetable">Full Timetable →</a>
+      </header>
+      <div class="week-strip" role="list" aria-label="This week">
+        @for (day of weekDays(); track day.iso) {
+          <span role="listitem" [class.today]="day.today" [attr.aria-current]="day.today ? 'date' : null">
+            <small>{{ day.letter }}</small>{{ day.day }}
+          </span>
+        }
+      </div>
+      @if (timetable().loading) { <div class="skeleton list-skeleton" role="status" aria-label="Loading timetable"></div> }
+      @else if (timetable().error) {
+        <div class="panel-state" role="status">Timetable could not be loaded. <button (click)="loadTimetable()">Retry</button></div>
+      } @else if (classes().length) {
+        <ul class="data-list timeline">
+          @for (slot of classes(); track slot.id) {
+            <li [class.ongoing]="slot.phase === 'Ongoing'">
+              <time>{{ slot.start_time }}-{{ slot.end_time }}</time>
+              <div class="item-copy"><strong>{{ slot.subject_name }}</strong>
+                <small>{{ slot.subject_code }} · {{ slot.faculty_name }} · {{ slot.room }}</small></div>
+              <span class="tag" [class.complete]="slot.phase === 'Completed'" [class.live]="slot.phase === 'Ongoing'">{{ slot.phase }}</span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <div class="panel-state empty-art tt-empty">
+          <img src="images/student-images/dashboard/calendar-illustration.svg" alt="" aria-hidden="true">
+          <p>No classes scheduled for today.</p>
+        </div>
       }
     </section>
 
-    <section class="surface panel">
+    <section class="surface panel area-performance">
       <header class="panel-heading">
         <div class="panel-title"><span class="material-symbols-outlined" aria-hidden="true">monitoring</span><h2>Academic Performance</h2></div>
-        <a class="panel-link" routerLink="/student/results-grades">Results <span aria-hidden="true">→</span></a>
+        <a class="panel-link" routerLink="/student/results-grades">Results →</a>
       </header>
-      <div class="panel-state performance-state">
-        <span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>
-        Published semester GPA data is unavailable.
+      <div class="performance-state">
+        <svg class="cap-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 9 45 20 24 31 3 20z"/><path d="M12 25.5V34c0 3 5.4 6 12 6s12-3 12-6v-8.5"/><path d="M43 21.5v11"/></svg>
+        <span class="vsep" aria-hidden="true"></span>
+        <p>No published semester GPA yet.</p>
       </div>
     </section>
+  </div>
+
+  <div class="dash-col">
+
+    <section class="surface panel area-actions">
+      <img class="wave-art wave-tr" src="images/student-images/dashboard/wave-top-right.svg" alt="" aria-hidden="true">
+      <header class="panel-heading">
+        <div class="panel-title"><span class="material-symbols-outlined" aria-hidden="true">bolt</span><h2>Quick Actions</h2></div>
+      </header>
+      <div class="quick-grid">
+        <button type="button" (click)="openAdmitCards(admitCardDialog)">
+          <span class="material-symbols-outlined" aria-hidden="true">badge</span>Admit Card<b aria-hidden="true">›</b>
+        </button>
+        <a routerLink="/student/examinations">
+          <span class="material-symbols-outlined" aria-hidden="true">description</span>Examinations<b aria-hidden="true">›</b>
+        </a>
+        <a routerLink="/student/academic-requests">
+          <span class="material-symbols-outlined" aria-hidden="true">edit_square</span>Raise Request<b aria-hidden="true">›</b>
+        </a>
+        <a routerLink="/student/my-documents">
+          <span class="material-symbols-outlined" aria-hidden="true">folder_open</span>My Documents<b aria-hidden="true">›</b>
+        </a>
+      </div>
+    </section>
+
+    <section class="surface panel area-upcoming">
+      <header class="panel-heading">
+        <div class="panel-title"><span class="material-symbols-outlined" aria-hidden="true">event</span><h2>Upcoming</h2></div>
+        <a class="panel-link" routerLink="/student/academic-calendar">View Calendar →</a>
+      </header>
+      @if (!upcoming().length && (calendar().loading || exams().loading)) {
+        <div class="skeleton list-skeleton" role="status" aria-label="Loading upcoming dates"></div>
+      } @else {
+        @if (upcoming().length) {
+          <ul class="data-list upcoming-list timeline-dots">
+            @for (item of upcoming(); track $index) {
+              <li><time class="date-tile" [attr.datetime]="item.date"><small>{{ item.date | date:'MMM' }}</small>{{ item.date | date:'dd' }}</time>
+                <div class="item-copy"><strong>{{ item.title }}</strong><small>{{ item.sub }}</small></div></li>
+            }
+          </ul>
+        } @else if (!calendar().error && !exams().error) {
+          <p class="panel-state">No upcoming dates in the available schedules.</p>
+        }
+        @if (exams().error) { <p class="panel-footnote" role="status">Exam dates could not be loaded. <button (click)="loadExams()">Retry</button></p> }
+        @if (calendar().error) { <p class="panel-footnote" role="status">Academic dates could not be loaded. <button (click)="loadCalendar()">Retry</button></p> }
+      }
+    </section>
+  </div>
   </div>
 
   <div class="card-row">
     <section class="surface panel">
       <header class="panel-heading">
-        <div class="panel-title"><span class="material-symbols-outlined" aria-hidden="true">person</span><h2>Mentoring &amp; Guidance</h2></div>
-        <a class="panel-link" routerLink="/student/mentoring-guidance">Open Logbook <span aria-hidden="true">→</span></a>
-      </header>
-      <p class="panel-state">Mentor assignment and session details are unavailable.</p>
-    </section>
-    <section class="surface panel">
-      <header class="panel-heading">
-        <div class="panel-title"><span class="material-symbols-outlined" aria-hidden="true">event</span><h2>Academic Calendar</h2></div>
-        <a class="panel-link" routerLink="/student/academic-calendar">Full Calendar <span aria-hidden="true">→</span></a>
-      </header>
-      @if (calendar().loading) { <div class="skeleton list-skeleton" role="status" aria-label="Loading calendar"></div> }
-      @else if (calendar().error) {
-        <div class="panel-state" role="status">Calendar could not be loaded. <button (click)="loadCalendar()">Retry</button></div>
-      } @else if (upcomingEvents().length) {
-        <ul class="data-list">
-          @for (event of upcomingEvents(); track event.date + event.title) {
-            <li><time class="date-tile" [attr.datetime]="event.date"><small>{{ event.date | date:'MMM' }}</small>{{ event.date | date:'dd' }}</time>
-              <strong class="item-copy">{{ event.title }}</strong><span class="tag">{{ event.category }}</span></li>
-          }
-        </ul>
-      } @else { <p class="panel-state">No upcoming academic dates.</p> }
-    </section>
-    <section class="surface panel">
-      <header class="panel-heading">
-        <div class="panel-title"><span class="material-symbols-outlined" aria-hidden="true">notifications</span><h2>Latest Notices</h2></div>
-        <a class="panel-link" routerLink="/student/notices">All Notices <span aria-hidden="true">→</span></a>
+        <div class="panel-title"><span class="material-symbols-outlined" aria-hidden="true">campaign</span><h2>Latest Notices</h2></div>
+        <a class="panel-link" routerLink="/student/notices">All Notices →</a>
       </header>
       @if (notices().loading) { <div class="skeleton list-skeleton" role="status" aria-label="Loading notices"></div> }
       @else if (notices().error) {
@@ -188,68 +257,35 @@
           <ul class="data-list">
             @for (notice of published; track notice.id) {
               <li><span class="row-icon material-symbols-outlined" aria-hidden="true">campaign</span>
-                <div class="item-copy"><strong>{{ notice.title }}</strong><small>{{ notice.publish_date | date:'d MMM yyyy' }}</small></div>
+                <strong class="item-copy">{{ notice.title }}</strong>
                 @if (notice.priority !== 'normal') { <span class="tag priority">{{ notice.priority }}</span> }
+                <small class="notice-date">{{ notice.publish_date | date:'d MMM yyyy' }}</small>
               </li>
             }
           </ul>
         } @else { <p class="panel-state">No notices have been published for students.</p> }
       } @else { <p class="panel-state">The notices feed is unavailable.</p> }
     </section>
-  </div>
 
-  <div class="card-row">
     <section class="surface panel">
       <header class="panel-heading">
-        <div class="panel-title"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span><h2>Subject Attendance</h2></div>
-        <a class="panel-link" routerLink="/student/my-attendance">View Details <span aria-hidden="true">→</span></a>
+        <div class="panel-title"><span class="material-symbols-outlined" aria-hidden="true">diversity_3</span><h2>Mentoring &amp; Guidance</h2></div>
+        <a class="panel-link" routerLink="/student/mentoring-guidance">Open Logbook →</a>
       </header>
-      @if (attendance().loading) { <div class="skeleton list-skeleton" role="status" aria-label="Loading subject attendance"></div> }
-      @else if (attendance().error) {
-        <div class="panel-state" role="status">Subject attendance could not be loaded. <button (click)="loadAttendance()">Retry</button></div>
-      } @else if (subjectAttendance().length) {
-        <ul class="subject-list">
-          @for (subject of subjectAttendance(); track subject.subject_id) {
-            <li><div class="subject-line"><span class="tag">{{ subject.subject_code }}</span><strong>{{ subject.subject_name }}</strong>
-              <span>{{ (subject.percentage | percent:'1.1-1') ?? 'No records' }}</span></div>
-              @if (subject.percentage !== null) {
-                <progress [value]="subject.percentage" max="1" [attr.aria-label]="subject.subject_name + ' attendance'"></progress>
-              }
-            </li>
-          }
-        </ul>
-      } @else { <p class="panel-state">No subjects are allocated to your current section.</p> }
+      <div class="panel-state mentor-empty">
+        <img src="images/student-images/dashboard/mentoring-guidance-illustration.svg" alt="" aria-hidden="true">
+        <p>Mentor details unavailable.</p>
+      </div>
     </section>
-    <section class="surface panel">
-      <header class="panel-heading">
-        <div class="panel-title"><span class="material-symbols-outlined" aria-hidden="true">schedule</span><h2>Upcoming Deadlines</h2></div>
-        <a class="panel-link" routerLink="/student/academic-calendar">Calendar <span aria-hidden="true">→</span></a>
-      </header>
-      @if (!deadlines().length && (calendar().loading || exams().loading)) {
-        <div class="skeleton list-skeleton" role="status" aria-label="Loading upcoming deadlines"></div>
-      } @else {
-        @if (deadlines().length) {
-          <ul class="data-list">
-            @for (deadline of deadlines(); track $index) {
-              <li><time class="date-tile" [attr.datetime]="deadline.date"><small>{{ deadline.date | date:'MMM' }}</small>{{ deadline.date | date:'dd' }}</time>
-                <div class="item-copy"><strong>{{ deadline.title }}</strong>@if (deadline.time) { <small>{{ deadline.time }}</small> }</div>
-                <span class="tag">{{ deadline.category }}</span></li>
-            }
-          </ul>
-        } @else if (!calendar().loading && !exams().loading && !(calendar().error && exams().error)) {
-          <p class="panel-state">No upcoming dates in the available schedules.</p>
-        }
-        @if (exams().error) { <p class="panel-footnote" role="status">Exam dates could not be loaded. <button (click)="loadExams()">Retry</button></p> }
-        @if (calendar().error) { <p class="panel-footnote" role="status">Academic dates could not be loaded. <button (click)="loadCalendar()">Retry</button></p> }
-      }
-    </section>
+
     <aside class="study-banner" aria-labelledby="study-title">
       <div>
-        <h2 id="study-title">Continue Your Learning</h2>
+        <h2 id="study-title">Continue your learning</h2>
         <p>Find study materials and resources for your subjects.</p>
-        <a routerLink="/student/study-materials">Go to Study Materials <span aria-hidden="true">→</span></a>
+        <a routerLink="/student/study-materials">Study Materials →</a>
       </div>
-      <img src="images/student-dashboard-study.png" alt="" loading="lazy">
+      <img class="study-wave" src="images/student-images/dashboard/wave-bottom-right.svg" alt="" aria-hidden="true">
+      <img class="study-books" src="images/student-images/dashboard/study-materials-books-illustration.svg" alt="" aria-hidden="true">
     </aside>
   </div>
 </main>
@@ -259,7 +295,7 @@
     <h2 id="admit-title">Admit Cards</h2>
     <button type="button" aria-label="Close" (click)="admitCardDialog.close()">&times;</button>
   </header>
-  @if (admitCards().loading) { <p role="status">Loading issued admit cards…</p> }
+  @if (admitCards().loading) { <p role="status">Loading issued admit cards.</p> }
   @else if (admitCards().error) {
     <p role="status">Admit cards could not be loaded. <button (click)="loadAdmitCards()">Retry</button></p>
   } @else if (admitCards().data?.length) {
@@ -269,5 +305,5 @@
       }
     </ul>
   } @else { <p>No admit cards have been issued to your account.</p> }
-  <a class="panel-link" routerLink="/student/examinations" (click)="admitCardDialog.close()">Go to Examinations <span aria-hidden="true">→</span></a>
+  <a class="panel-link" routerLink="/student/examinations" (click)="admitCardDialog.close()">Go to Examinations →</a>
 </dialog>

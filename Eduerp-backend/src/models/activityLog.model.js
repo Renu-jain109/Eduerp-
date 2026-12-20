@@ -6,7 +6,7 @@ const ACTION_VALUES = ['created','updated','archived','restored','linked','unlin
 const EVENT_ACTIONS = ['signed_in','signed_out','activation_attempt','access_denied','activation_code_issued'];
 const EVENT_TYPES = ['data_change', 'security', 'authentication'];
 const OUTCOMES = ['success', 'failed'];
-const ROLES = ['admin', 'faculty', 'student', 'parent'];
+const ROLES = ['admin', 'faculty', 'student'];
 const performerJoin = 'FROM activity_log al LEFT JOIN users u ON u.id=al.performed_by LEFT JOIN institutional_identities i ON i.id=u.identity_id LEFT JOIN roles r ON r.id=i.role_id';
 const authenticationModules = "al.module IN ('authentication','session-management')";
 const securityModules = "al.module IN ('security','user-accounts','roles-permissions')";

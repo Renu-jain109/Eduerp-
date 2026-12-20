@@ -1,0 +1,180 @@
+<div class="tt-page">
+
+  <section class="tt-hero" aria-label="My Timetable">
+    @if (bannerOk()) {
+      <img class="tt-hero-img" src="images/faculty-images/my-timetable-hero-banner.png" alt="" aria-hidden="true" (error)="bannerOk.set(false)" />
+    }
+    <div class="tt-hero-body">
+      <span class="tt-hero-ico" aria-hidden="true"><span class="material-symbols-outlined">calendar_month</span></span>
+      <div class="tt-hero-copy">
+        <span class="tt-eyebrow">MY ACADEMICS</span>
+        <h1>My Timetable</h1>
+        <p>Your published teaching schedule, organized by day, section, subject and classroom.</p>
+      </div>
+    </div>
+  </section>
+
+  @if (error()) {
+    <div class="tt-alert" role="alert"><span>{{ error() }}</span><button type="button" (click)="load()">Retry</button></div>
+  }
+  @if (notice()) { <div class="tt-warn" role="status">{{ notice() }}</div> }
+
+  <section class="tt-kpis" aria-label="Weekly summary" [attr.aria-busy]="loading()">
+    <article class="tt-kpi"><span class="tt-kpi-ico"><span class="material-symbols-outlined" aria-hidden="true">event_note</span></span>
+      <div><span>Sessions This Week</span>@if (loading()) {<i class="sk"></i>} @else {<strong>{{ kpis().sessions }}</strong>}</div></article>
+    <article class="tt-kpi"><span class="tt-kpi-ico"><span class="material-symbols-outlined" aria-hidden="true">schedule</span></span>
+      <div><span>Scheduled Hours</span>@if (loading()) {<i class="sk"></i>} @else {<strong>{{ kpis().hours }} hrs</strong>}</div></article>
+    <article class="tt-kpi"><span class="tt-kpi-ico"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span></span>
+      <div><span>Assigned Subjects</span>@if (loading()) {<i class="sk"></i>} @else {<strong>{{ kpis().subjects }}</strong>}</div></article>
+    <article class="tt-kpi"><span class="tt-kpi-ico"><span class="material-symbols-outlined" aria-hidden="true">groups</span></span>
+      <div><span>Sections / Lab Batches</span>@if (loading()) {<i class="sk"></i>} @else {<strong>{{ kpis().classes }}</strong>}</div></article>
+  </section>
+
+  <div class="tt-toolbar">
+    <div class="tt-left">
+      <div class="tt-seg" role="group" aria-label="Timetable view">
+        <button type="button" [class.on]="view() === 'week'" [attr.aria-pressed]="view() === 'week'" (click)="setView('week')">Week View</button>
+        <button type="button" [class.on]="view() === 'day'" [attr.aria-pressed]="view() === 'day'" (click)="setView('day')">Day View</button>
+        <button type="button" [class.on]="view() === 'list'" [attr.aria-pressed]="view() === 'list'" (click)="setView('list')">List View</button>
+      </div>
+      <label class="tt-select"><span class="sr-only">Section</span>
+        <select (change)="setSection($any($event.target).value)" aria-label="Section filter">
+          <option value="all" [selected]="section() === 'all'">Section: All</option>
+          @for (s of sectionOptions(); track s) { <option [value]="s" [selected]="section() === s">{{ s }}</option> }
+        </select></label>
+      @if (years().length > 1) {
+        <label class="tt-select"><span class="sr-only">Academic year</span>
+          <select (change)="setYear($any($event.target).value)" aria-label="Academic year">
+            @for (y of years(); track y.id) { <option [value]="y.id" [selected]="y.id === yearId()">{{ y.name }}</option> }
+          </select></label>
+      }
+    </div>
+    <div class="tt-right">
+      <div class="tt-nav" role="group" aria-label="Change period">
+        <button type="button" class="icon" (click)="move(-1)" aria-label="Previous"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+        <span class="tt-range" aria-live="polite">{{ rangeLabel() }}</span>
+        <button type="button" class="icon" (click)="move(1)" aria-label="Next"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+      </div>
+      <button type="button" class="tt-btn" (click)="goToday()">Today</button>
+      <button type="button" class="tt-btn" (click)="exportCsv()" [disabled]="loading() || !visible().length"><span class="material-symbols-outlined" aria-hidden="true">download</span>Export</button>
+      <button type="button" class="tt-btn" (click)="print()" [disabled]="loading()"><span class="material-symbols-outlined" aria-hidden="true">print</span>Print</button>
+    </div>
+  </div>
+
+  <div class="tt-main">
+    <section class="tt-card tt-schedule" aria-label="Teaching schedule" [attr.aria-busy]="loading()">
+      <header class="tt-card-head">
+        <div><h2>{{ view() === 'list' ? 'Sessions This Week' : view() === 'day' ? 'Daily Teaching Schedule' : 'Weekly Teaching Schedule' }}</h2>
+          <p>Published timetable entries for your teaching allocations.</p></div>
+        <span class="tt-chip">{{ weekChip() }}</span>
+      </header>
+
+      @if (loading()) {
+        <div class="tt-skeleton" aria-label="Loading timetable"><i></i><i></i><i></i><i></i><i></i></div>
+      } @else if (error()) {
+        <div class="tt-empty"><span class="material-symbols-outlined big" aria-hidden="true">error</span><p>The timetable could not be loaded.</p>
+          <button type="button" class="tt-btn primary" (click)="load()">Try again</button></div>
+      } @else if (!hasAllocations()) {
+        <div class="tt-empty"><span class="material-symbols-outlined big" aria-hidden="true">event_busy</span>
+          <p>No teaching allocations yet.</p><small>The administration allocates subjects to you and publishes the timetable.</small></div>
+      } @else if (!visible().length) {
+        <div class="tt-empty"><span class="material-symbols-outlined big" aria-hidden="true">event_available</span>
+          <p>{{ section() === 'all' ? 'No published sessions in this period.' : 'No sessions for this section in this period.' }}</p>
+          <small>Use the arrows to look at another week.</small></div>
+      } @else if (view() === 'week') {
+        <div class="tt-grid-wrap">
+          <table class="tt-grid">
+            <thead><tr><th scope="col">Time</th>
+              @for (d of days(); track d.index) {
+                <th scope="col" [class.today]="d.today"><button type="button" class="day-btn" (click)="pickDay(d.index)" [attr.aria-label]="'Open ' + d.name + ' ' + d.num + ' in day view'">{{ d.name }} {{ d.num }}</button>
+                  @if (d.holiday) { <small class="hol" [attr.title]="d.holiday">Holiday</small> }</th>
+              }</tr></thead>
+            <tbody>
+              @for (r of rows(); track r.key) {
+                <tr><th scope="row" class="time">{{ r.start }}&ndash;{{ r.end }}</th>
+                  @for (d of days(); track d.index) {
+                    <td [class.today]="d.today">
+                      @for (s of cell(d.index, r.key); track s.key) {
+                        <div class="slot tone-{{ s.tone }}" [class.off]="s.holiday" tabindex="0" [attr.aria-label]="describe(s)" [attr.title]="describe(s)">
+                          <b>{{ s.title }}</b>
+                          <span>{{ s.code ? s.code + ' \u00b7 ' : '' }}{{ s.klass }}</span>
+                          @if (s.room) { <em>Room {{ s.room }}</em> }
+                          @if (s.holiday) { <em class="no">No class: {{ s.holiday }}</em> }
+                        </div>
+                      }
+                    </td>
+                  }</tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <ul class="tt-legend" aria-label="Legend">@for (l of legend; track l.tone) { <li><i class="dot tone-{{ l.tone }}"></i>{{ l.label }}</li> }</ul>
+      } @else if (view() === 'day') {
+        <div class="tt-days" role="group" aria-label="Pick a day">
+          @for (d of days(); track d.index) { <button type="button" [class.on]="d.date === anchor()" [class.today]="d.today" (click)="pickDay(d.index)">{{ d.name }} {{ d.num }}</button> }
+        </div>
+        @if (!daySlots().length) {
+          <div class="tt-empty slim"><p>Nothing scheduled on {{ dayName(anchor()) }}.</p></div>
+        } @else {
+          <ul class="tt-timeline">
+            @for (s of daySlots(); track s.key) {
+              <li class="tone-{{ s.tone }}" [class.off]="s.holiday">
+                <span class="when">{{ fmt12(s.start) }}<small>to {{ fmt12(s.end) }}</small></span>
+                <div><b>{{ s.title }}</b><span>{{ s.code ? s.code + ' \u00b7 ' : '' }}{{ s.klass }}</span>
+                  <small>{{ s.kindLabel }}@if (s.room) { &middot; Room {{ s.room }} }@if (s.holiday) { &middot; No class: {{ s.holiday }} }</small></div>
+              </li>
+            }
+          </ul>
+        }
+      } @else {
+        <div class="tt-table-wrap">
+          <table class="tt-table">
+            <thead><tr><th scope="col">Day</th><th scope="col">Time</th><th scope="col">Subject</th><th scope="col">Class</th><th scope="col">Room</th><th scope="col">Type</th></tr></thead>
+            <tbody>
+              @for (s of visible(); track s.key) {
+                <tr [class.off]="s.holiday">
+                  <td data-label="Day">{{ dayName(s.date) }}</td>
+                  <td data-label="Time" class="nowrap">{{ s.start }}&ndash;{{ s.end }}</td>
+                  <td data-label="Subject"><b>{{ s.title }}</b>@if (s.code) { <small>{{ s.code }}</small> }</td>
+                  <td data-label="Class">{{ s.klass || '-' }}</td>
+                  <td data-label="Room">{{ s.room || '-' }}</td>
+                  <td data-label="Type"><span class="pill tone-{{ s.tone }}">{{ s.holiday ? 'Holiday' : s.kindLabel }}</span></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <aside class="tt-side">
+      <section class="tt-card tt-today" aria-label="Today's schedule">
+        <h2>Today&rsquo;s Schedule</h2>
+        @if (todayLabel()) { <p class="date">{{ todayLabel() }}</p> }
+        @if (loading()) { <div class="tt-skeleton small"><i></i><i></i></div> }
+        @else if (!data()) { <p class="muted">Today&rsquo;s agenda is not available right now.</p> }
+        @else if (!todayAgenda().length) { <p class="muted">Nothing is scheduled for today.</p> }
+        @else {
+          <ul class="agenda">
+            @for (e of todayAgenda(); track e.key) {
+              <li><span class="t">{{ agendaRange(e) }}</span><b>{{ e.title }}</b>
+                <small>{{ e.subtitle }}{{ e.location ? (e.subtitle ? ' \u00b7 ' : '') + 'Room ' + e.location : '' }}{{ e.status === 'holiday' ? ' \u00b7 Holiday' : '' }}</small></li>
+            }
+          </ul>
+        }
+      </section>
+
+      <section class="tt-card tt-actions" aria-label="Schedule actions">
+        <h2>Schedule Actions</h2>
+        <div class="two">
+          <button type="button" class="tt-tile" (click)="goClasses()"><span class="material-symbols-outlined" aria-hidden="true">co_present</span>My Classes</button>
+          <button type="button" class="tt-tile" (click)="exportCsv()" [disabled]="loading() || !visible().length"><span class="material-symbols-outlined" aria-hidden="true">download</span>Export Schedule</button>
+        </div>
+        <p class="tt-note">Need a change? Faculty cannot edit the official timetable. Ask the administration to change it.</p>
+        <button type="button" class="tt-btn primary wide" disabled title="Schedule-change requests are not open to Faculty yet. Academic Requests currently accepts requests from administrators only.">
+          Request Schedule Change <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button>
+        <small class="muted">Schedule-change requests are not open to Faculty yet.</small>
+      </section>
+    </aside>
+  </div>
+</div>

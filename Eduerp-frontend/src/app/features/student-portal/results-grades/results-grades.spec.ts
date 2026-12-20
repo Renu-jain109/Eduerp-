@@ -100,6 +100,22 @@ describe('ResultsGrades (student portal)', () => {
     expect(semesters[0].sgpa).toBeNull();
   });
 
+  it('explains unavailable grade cards and missing publication dates', () => {
+    flushOverview(overview([portalSemester(1, 1, 'Semester I')]));
+    flushTranscript({
+      success: true,
+      data: { studentId: 1, cgpa: null, semesters: [{
+        ...transcriptSemester('published'), published_at: null,
+        subjects: [{ subject_code: 'CS1', subject_name: 'Computing', credits: 3, total_marks: 80,
+          max_total_marks: 100, grade_letter: 'A', grade_points: 9, result_status: 'pass' }],
+      }] },
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Date not recorded');
+    expect(fixture.nativeElement.textContent).toContain('Grade card download is not available yet');
+    expect(fixture.nativeElement.querySelector('[aria-describedby="grade-card-unavailable"]').disabled).toBe(true);
+  });
+
   it('shows error message on API failure', () => {
     flushOverview(overview());
     http.expectOne(req => req.url.endsWith('/results/transcript/me')).flush(

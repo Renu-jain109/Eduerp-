@@ -46,6 +46,8 @@ function filters(o = {}) {
     params.push(like, like, like, like);
   }
   if (o.subject_id) { where.push('a.subject_id = ?'); params.push(Number(o.subject_id)); }
+  if (o.department_id) { where.push('s.department_id = ?'); params.push(Number(o.department_id)); }
+  if (o.faculty_id) { where.push('a.faculty_id = ?'); params.push(Number(o.faculty_id)); }
   if (o.course_id) { where.push('a.course_id = ?'); params.push(Number(o.course_id)); }
   if (o.semester_number) { where.push('a.semester_number = ?'); params.push(Number(o.semester_number)); }
   if (o.status) { where.push(`(${EFFECTIVE}) = ?`); params.push(o.status); }

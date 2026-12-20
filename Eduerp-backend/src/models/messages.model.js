@@ -36,7 +36,7 @@ function audit(auth, action, id, description) {
 }
 
 async function recipients(search) {
-  const [rows] = await db.execute(`SELECT u.id, i.full_name name, r.name role FROM users u JOIN institutional_identities i ON i.id=u.identity_id JOIN roles r ON r.id=i.role_id WHERE u.status='active' AND i.status='active' AND i.full_name LIKE ? ORDER BY i.full_name,u.id LIMIT 30`, [`%${search}%`]);
+  const [rows] = await db.execute(`SELECT u.id, i.full_name name, r.name role FROM users u JOIN institutional_identities i ON i.id=u.identity_id JOIN roles r ON r.id=i.role_id WHERE u.status='active' AND i.status='active' AND r.name IN ('admin','faculty','student') AND i.full_name LIKE ? ORDER BY i.full_name,u.id LIMIT 30`, [`%${search}%`]);
   return rows;
 }
 
@@ -133,7 +133,7 @@ async function thread(auth, id) {
 
 async function checkRecipients(conn, ids) {
   const placeholders = ids.map(() => '?').join(',');
-  const [users] = await conn.execute(`SELECT u.id FROM users u JOIN institutional_identities i ON i.id=u.identity_id WHERE u.status='active' AND i.status='active' AND u.id IN (${placeholders})`, ids);
+  const [users] = await conn.execute(`SELECT u.id FROM users u JOIN institutional_identities i ON i.id=u.identity_id JOIN roles r ON r.id=i.role_id WHERE u.status='active' AND i.status='active' AND r.name IN ('admin','faculty','student') AND u.id IN (${placeholders})`, ids);
   if (users.length !== ids.length) throw fail(400, 'One or more recipients are unavailable.');
 }
 
@@ -286,7 +286,7 @@ async function replyTargets(auth, id, mode) {
   ids = [...new Set(ids)].filter((x) => x !== auth.id);
   if (!ids.length) throw fail(400, 'There is nobody to reply to.');
   const placeholders = ids.map(() => '?').join(',');
-  const [rows] = await db.execute(`SELECT u.id,i.full_name name,r.name role FROM users u JOIN institutional_identities i ON i.id=u.identity_id JOIN roles r ON r.id=i.role_id WHERE u.status='active' AND i.status='active' AND u.id IN (${placeholders}) ORDER BY i.full_name`, ids);
+  const [rows] = await db.execute(`SELECT u.id,i.full_name name,r.name role FROM users u JOIN institutional_identities i ON i.id=u.identity_id JOIN roles r ON r.id=i.role_id WHERE u.status='active' AND i.status='active' AND r.name IN ('admin','faculty','student') AND u.id IN (${placeholders}) ORDER BY i.full_name`, ids);
   if (!rows.length) throw fail(409, 'The people in this conversation are no longer active.');
   const subject = /^re:\s/i.test(m.subject) ? m.subject : `Re: ${m.subject}`.slice(0, 160);
   return { message: m, recipients: rows, subject, skipped: ids.length - rows.length };

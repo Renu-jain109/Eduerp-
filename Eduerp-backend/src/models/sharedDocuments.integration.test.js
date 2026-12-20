@@ -138,24 +138,6 @@ test('shared documents enforce admission, role scopes, verification and atomic a
   await call('/documents/' + replacement + '/preview', 200, { binary: true, cookie: admittedCookie });
   await call('/documents/' + fileIds[0], 404, { cookie: admittedCookie });
 
-  const [[anotherChild]] = await pool.execute('SELECT identity_id FROM students WHERE id=1');
-  const parentEmail = run + '-parent@example.test';
-  const parent = (await post('/parents', 201, {
-    full_name: 'Fixture parent', email: parentEmail, student_identity_ids: [anotherChild.identity_id],
-  })).data;
-  const parentCode = randomBytes(32).toString('hex');
-  await call('/auth/activation-codes', 201, { method: 'POST', headers: authHeaders, body: {
-    role: 'parent', identifier: parentEmail, activationCode: parentCode } });
-  await call('/auth/activate', 201, { method: 'POST', headers: authHeaders, cookie: '', body: {
-    role: 'parent', identifier: parentEmail, activationCode: parentCode, password: 'Temporary-parent-password!' } });
-  const [[parentUser]] = await pool.execute(`SELECT u.id FROM parents p JOIN users u ON u.identity_id=p.identity_id WHERE p.id=?`, [parent.id]);
-  const parentCookie = await loginAs(parentUser.id, 'parent');
-  await call('/documents/' + replacement, 404, { cookie: parentCookie });
-  await post('/parents/' + parent.id + '/link-student', 200, { student_identity_id: admitted.identity_id, verify_existing: true });
-  await call('/documents/' + replacement, 404, { cookie: parentCookie });
-  await call('/documents/' + replacement + '/access', 200, { method: 'PATCH', body: { share_with_parent: true, faculty_user_id: null } });
-  await call('/documents/' + replacement, 200, { cookie: parentCookie });
-
   const [[faculty]] = await pool.execute(`SELECT u.id FROM users u JOIN institutional_identities i ON i.id=u.identity_id JOIN roles r ON r.id=i.role_id
     JOIN faculty f ON f.identity_id=i.id
     WHERE r.name='faculty' AND u.activated_at IS NOT NULL AND u.status='active' AND i.status='active'
@@ -163,7 +145,7 @@ test('shared documents enforce admission, role scopes, verification and atomic a
   assert.ok(faculty, 'Isolated fixture needs an activated faculty account.');
   const facultyCookie = await loginAs(faculty.id, 'faculty');
   await call('/documents/' + replacement, 404, { cookie: facultyCookie });
-  await call('/documents/' + replacement + '/access', 200, { method: 'PATCH', body: { share_with_parent: true, faculty_user_id: faculty.id } });
+  await call('/documents/' + replacement + '/access', 200, { method: 'PATCH', body: { faculty_user_id: faculty.id } });
   await call('/documents/' + replacement, 200, { cookie: facultyCookie });
 
   const draft = (await post('/documents/public/drafts', 201, {}, '')).data;

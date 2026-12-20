@@ -1,0 +1,282 @@
+<div class="fm-page" (click)="menuOpen.set(false)">
+
+  <section class="fm-hero" aria-label="Messages">
+    @if (bannerOk()) {
+      <img class="fm-hero-img" src="images/faculty-images/messages-hero-banner.png" alt="" aria-hidden="true" (error)="bannerOk.set(false)" />
+    }
+    <div class="fm-hero-body">
+      <span class="fm-eyebrow"><span class="material-symbols-outlined" aria-hidden="true">campaign</span>COMMUNICATION</span>
+      <h1>Messages</h1>
+      <p>Communicate seamlessly with students, classes, and colleagues for teaching, academic coordination, and support.</p>
+      <div class="fm-hero-actions">
+        <button type="button" class="fm-btn light" (click)="openCompose()" [disabled]="state() !== 'ready'"><span class="material-symbols-outlined" aria-hidden="true">add</span>New Message</button>
+        <button type="button" class="fm-btn ghost-light" (click)="browse()"><span class="material-symbols-outlined" aria-hidden="true">chat</span>View Conversations</button>
+      </div>
+    </div>
+  </section>
+
+  @if (notice()) {
+    <div class="fm-notice" role="status"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span>{{ notice() }}</span><button type="button" class="fm-x" (click)="dismiss()" aria-label="Dismiss">&times;</button></div>
+  }
+  @if (actionError()) {
+    <div class="fm-alert" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ actionError() }}</span><button type="button" class="fm-x" (click)="dismiss()" aria-label="Dismiss">&times;</button></div>
+  }
+
+  @if (state() === 'loading' && !options()) {
+    <div class="fm-skeleton" role="status" aria-label="Loading messages"><span></span><span></span><span></span><span></span></div>
+  } @else if (state() === 'error' || state() === 'forbidden') {
+    <div class="fm-alert" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ error() }}</span>
+      @if (state() === 'error') { <button type="button" class="fm-btn small" (click)="retry()">Retry</button> }</div>
+  } @else {
+    <section class="fm-cards" aria-label="Message summary">
+      <article class="fm-card"><span class="fm-ico violet material-symbols-outlined" aria-hidden="true">mail</span>
+        <div><small>Unread Messages</small><strong>{{ cards()?.unread?.value ?? 0 }}</strong><em [ngClass]="changeClass(cards()?.unread?.change)">{{ changeText(cards()?.unread?.change) }}</em></div></article>
+      <article class="fm-card"><span class="fm-ico green material-symbols-outlined" aria-hidden="true">forum</span>
+        <div><small>Active Conversations</small><strong>{{ cards()?.active?.value ?? 0 }}</strong><em [ngClass]="changeClass(cards()?.active?.change)">{{ changeText(cards()?.active?.change) }}</em></div></article>
+      <article class="fm-card"><span class="fm-ico indigo material-symbols-outlined" aria-hidden="true">hourglass_top</span>
+        <div><small>Pending Replies</small><strong>{{ cards()?.pending?.value ?? 0 }}</strong><em [ngClass]="changeClass(cards()?.pending?.change)">{{ changeText(cards()?.pending?.change) }}</em></div></article>
+      <article class="fm-card"><span class="fm-ico rose material-symbols-outlined" aria-hidden="true">timer</span>
+        <div><small>Average Response Time</small><strong>{{ duration(cards()?.response?.seconds) }}</strong><em [ngClass]="changeClass(cards()?.response?.change)">{{ changeText(cards()?.response?.change) }}</em></div></article>
+    </section>
+
+    <section class="fm-filters" aria-label="Filters">
+      <label class="fm-field"><span>Inbox Type</span>
+        <select [ngModel]="draft().box" (ngModelChange)="patchDraft({ box: $event })" aria-label="Inbox type">
+          <option value="all">All Inboxes</option><option value="inbox">Received</option><option value="sent">Sent</option></select></label>
+      <label class="fm-field"><span>Audience</span>
+        <select [ngModel]="draft().audience" (ngModelChange)="patchDraft({ audience: $event })" aria-label="Audience">
+          <option value="">All Audiences</option><option value="students">Students</option><option value="classes">Classes</option><option value="faculty">Faculty</option></select></label>
+      <label class="fm-field"><span>Subject / Class</span>
+        <select [ngModel]="draft().allocationId" (ngModelChange)="patchDraft({ allocationId: $event })" aria-label="Subject or class">
+          <option [ngValue]="null">All Subjects &amp; Classes</option>
+          @for (c of classes(); track c.id) { <option [ngValue]="c.id">{{ c.label }}</option> }</select></label>
+      <label class="fm-field"><span>From</span><input type="date" [ngModel]="draft().from" (ngModelChange)="patchDraft({ from: $event })" aria-label="From date" /></label>
+      <label class="fm-field"><span>To</span><input type="date" [ngModel]="draft().to" (ngModelChange)="patchDraft({ to: $event })" aria-label="To date" /></label>
+      <div class="fm-filter-actions">
+        @if (hasFilters()) { <button type="button" class="fm-btn ghost" (click)="clearFilters()">Clear</button> }
+        <button type="button" class="fm-btn" (click)="applyFilters()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt</span>Apply Filters</button>
+        <button type="button" class="fm-btn ghost" (click)="exportCsv()" [disabled]="exporting()"><span class="material-symbols-outlined" aria-hidden="true">download</span>{{ exporting() ? 'Preparing...' : 'Export' }}</button>
+      </div>
+    </section>
+
+    <section class="fm-panel" aria-label="Message workflow summary">
+      <h2 class="fm-title"><span class="material-symbols-outlined" aria-hidden="true">account_tree</span>Message Workflow Summary</h2>
+      <div class="fm-flow">
+        @for (w of [{ k: 'new', t: 'Recently received messages', i: 'mail' }, { k: 'in_progress', t: 'Actively being addressed', i: 'autorenew' }, { k: 'resolved', t: 'Replied and closed', i: 'task_alt' }, { k: 'archived', t: 'Stored for future reference', i: 'inventory_2' }]; track w.k; let last = $last) {
+          <button type="button" class="fm-step" [class.active]="status() === w.k" (click)="setStatus($any(w.k)); $event.stopPropagation()" [attr.aria-pressed]="status() === w.k">
+            <span class="fm-step-ico material-symbols-outlined" aria-hidden="true">{{ w.i }}</span>
+            <span><small>{{ statusLabel($any(w.k)) }}</small><strong>{{ count(w.k) }}</strong><em>{{ w.t }}</em></span>
+          </button>
+          @if (!last) { <span class="fm-arrow material-symbols-outlined" aria-hidden="true">arrow_forward</span> }
+        }
+      </div>
+    </section>
+
+    <nav class="fm-tabs" role="tablist" aria-label="Message views">
+      <button type="button" role="tab" [class.active]="tab() === 'all'" [attr.aria-selected]="tab() === 'all'" (click)="setTab('all')"><span class="material-symbols-outlined" aria-hidden="true">list</span>All Messages</button>
+      <button type="button" role="tab" [class.active]="tab() === 'starred'" [attr.aria-selected]="tab() === 'starred'" (click)="setTab('starred')"><span class="material-symbols-outlined" aria-hidden="true">star</span>Starred</button>
+      <button type="button" role="tab" [class.active]="tab() === 'activity'" [attr.aria-selected]="tab() === 'activity'" (click)="setTab('activity')"><span class="material-symbols-outlined" aria-hidden="true">history</span>Recent Activity</button>
+    </nav>
+
+    <div class="fm-workspace" id="fm-workspace">
+      <!-- conversations -->
+      <section class="fm-panel fm-list" aria-label="Conversations">
+        <header class="fm-list-head">
+          <h2>{{ tab() === 'activity' ? 'Recent Activity' : 'Conversations (' + total() + ')' }}</h2>
+          <button type="button" class="fm-icon" (click)="openCompose()" aria-label="New message"><span class="material-symbols-outlined" aria-hidden="true">edit_square</span></button>
+        </header>
+        @if (tab() !== 'activity') {
+          <div class="fm-search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+            <input type="search" placeholder="Search conversations, people, or classes..." [ngModel]="search()" (ngModelChange)="onSearch($event)" aria-label="Search conversations" /></div>
+          <div class="fm-kinds" role="group" aria-label="Conversation type">
+            <button type="button" [class.active]="audience() === ''" (click)="setAudience('')">All</button>
+            <button type="button" [class.active]="audience() === 'students'" (click)="setAudience('students')">Students</button>
+            <button type="button" [class.active]="audience() === 'classes'" (click)="setAudience('classes')">Classes</button>
+            <button type="button" [class.active]="audience() === 'faculty'" (click)="setAudience('faculty')">Faculty</button>
+          </div>
+        }
+
+        @if (listLoading() && !rows().length && !activity().length) {
+          <div class="fm-skeleton small" role="status" aria-label="Loading"><span></span><span></span><span></span></div>
+        } @else if (tab() === 'activity') {
+          @if (!activity().length) {
+            <div class="fm-empty small"><span class="material-symbols-outlined" aria-hidden="true">history</span><h3>No activity yet</h3></div>
+          } @else {
+            <ul class="fm-items">
+              @for (a of activity(); track a.id) {
+                <li><button type="button" class="fm-item" (click)="openActivity(a); $event.stopPropagation()">
+                  <span class="fm-avatar" aria-hidden="true">{{ a.mine ? 'Me' : a.sender_name.slice(0, 2).toUpperCase() }}</span>
+                  <span class="fm-item-main"><strong>{{ a.mine ? 'You sent' : a.sender_name + ' sent you' }}</strong><span class="fm-subj">{{ a.subject }}</span>
+                    <small>{{ a.at | date:'MMM d, y, h:mm a' }}@if (a.mine && a.recipient_total > 1) { <span> &middot; to {{ a.recipient_total }} people</span> }</small></span>
+                  @if (a.unread) { <span class="fm-badge" aria-label="Unread">1</span> }
+                </button></li>
+              }
+            </ul>
+          }
+        } @else if (!rows().length) {
+          <div class="fm-empty small">
+            <span class="material-symbols-outlined" aria-hidden="true">forum</span>
+            <h3>{{ hasFilters() || tab() === 'starred' ? 'No conversations match' : 'No conversations yet' }}</h3>
+            @if (hasFilters()) { <button type="button" class="fm-btn small" (click)="clearFilters()">Clear filters</button> }
+            @else if (tab() !== 'starred') { <button type="button" class="fm-btn small" (click)="openCompose()">New Message</button> }
+          </div>
+        } @else {
+          <ul class="fm-items" [class.busy]="listLoading()">
+            @for (c of rows(); track c.thread_id) {
+              <li><button type="button" class="fm-item" [class.selected]="c.thread_id === selectedId()" [class.unread]="c.unread > 0" (click)="open(c); $event.stopPropagation()">
+                <span class="fm-avatar" [ngClass]="c.kind" aria-hidden="true">{{ c.initials }}</span>
+                <span class="fm-item-main">
+                  <strong>{{ c.name }}</strong><span class="fm-subj">{{ c.subject }}</span><small>{{ c.last_from_me ? 'You: ' : '' }}{{ c.snippet }}</small>
+                </span>
+                <span class="fm-item-meta">
+                  <time>{{ c.last_at | date:'MMM d' }}</time>
+                  @if (c.starred) { <span class="material-symbols-outlined fm-star" aria-label="Starred">star</span> }
+                  @if (c.unread > 0) { <span class="fm-badge" [attr.aria-label]="c.unread + ' unread'">{{ c.unread }}</span> }
+                </span>
+              </button></li>
+            }
+          </ul>
+        }
+        @if (pagination().total > limit) {
+          <footer class="fm-pager">
+            <button type="button" class="fm-btn small ghost" (click)="goTo(pagination().page - 1)" [disabled]="pagination().page <= 1">Previous</button>
+            <span>Page {{ pagination().page }} of {{ pagination().totalPages || 1 }}</span>
+            <button type="button" class="fm-btn small ghost" (click)="goTo(pagination().page + 1)" [disabled]="pagination().page >= pagination().totalPages">Next</button>
+          </footer>
+        }
+      </section>
+
+      <!-- thread -->
+      <section class="fm-panel fm-thread" aria-label="Conversation" aria-live="polite">
+        @if (detailLoading()) {
+          <div class="fm-skeleton small" role="status" aria-label="Loading conversation"><span></span><span></span><span></span></div>
+        } @else if (detailError()) {
+          <div class="fm-alert" role="alert"><span>{{ detailError() }}</span></div>
+        } @else if (detail(); as d) {
+          <header class="fm-thread-head">
+            <span class="fm-avatar big" aria-hidden="true">{{ d.name_hint ? d.name_hint.slice(0, 2).toUpperCase() : 'ME' }}</span>
+            <div><h2>{{ d.name_hint || 'Conversation' }}</h2><p>{{ d.participants.length }} {{ d.participants.length === 1 ? 'person' : 'people' }}</p></div>
+            <div class="fm-thread-tools">
+              <button type="button" class="fm-icon" [class.on]="d.starred" (click)="toggleStar(); $event.stopPropagation()" [attr.aria-label]="d.starred ? 'Remove star' : 'Star conversation'" [attr.aria-pressed]="d.starred"><span class="material-symbols-outlined" aria-hidden="true">star</span></button>
+              <span class="fm-menu-wrap">
+                <button type="button" class="fm-icon" (click)="menuOpen.set(!menuOpen()); $event.stopPropagation()" aria-label="Conversation actions" aria-haspopup="menu" [attr.aria-expanded]="menuOpen()"><span class="material-symbols-outlined" aria-hidden="true">more_vert</span></button>
+                @if (menuOpen()) {
+                  <div class="fm-menu" role="menu" (click)="$event.stopPropagation()">
+                    @if (d.status !== 'in_progress') { <button type="button" role="menuitem" (click)="setWorkflow('in_progress')">Mark In Progress</button> }
+                    @if (d.status !== 'resolved') { <button type="button" role="menuitem" (click)="setWorkflow('resolved')">Mark Resolved</button> }
+                    @if (d.status !== 'archived') { <button type="button" role="menuitem" (click)="setWorkflow('archived')">Archive</button> }
+                    @if (d.status === 'resolved' || d.status === 'archived') { <button type="button" role="menuitem" (click)="setWorkflow('new')">Reopen as New</button> }
+                  </div>
+                }
+              </span>
+            </div>
+          </header>
+          <div class="fm-subject"><strong>{{ d.subject }}</strong>
+            <span class="fm-chip">{{ d.category_label }}</span><span class="fm-chip" [ngClass]="'p-' + d.priority">{{ d.priority }}</span></div>
+          <ol class="fm-bubbles" aria-label="Messages">
+            @for (m of d.messages; track m.id) {
+              <li [class.mine]="m.mine">
+                <span class="fm-avatar" aria-hidden="true">{{ m.initials }}</span>
+                <div class="fm-bubble">
+                  <header><strong>{{ m.mine ? 'You' : m.sender_name }}</strong><time>{{ m.at | date:'MMM d, y, h:mm a' }}</time></header>
+                  <p>{{ m.body }}</p>
+                  @for (a of m.attachments; track a.id) {
+                    <button type="button" class="fm-file" (click)="download(a)"><span class="material-symbols-outlined" aria-hidden="true">attach_file</span>{{ a.filename }} <small>{{ fileSize(a.byte_size) }}</small></button>
+                  }
+                  @if (m.mine && m.delivered_to) { <small class="fm-read" [class.read]="m.read_by === m.delivered_to">{{ readLabel(m) }}</small> }
+                </div>
+              </li>
+            }
+          </ol>
+          <form class="fm-composer" (ngSubmit)="sendReply()">
+            <label class="fm-attach" [class.has]="replyFile()" title="Attach a file"><span class="material-symbols-outlined" aria-hidden="true">attach_file</span>
+              <input type="file" (change)="onReplyFile($event)" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.ppt,.pptx,.xls,.xlsx" aria-label="Attach a file" /></label>
+            <input class="fm-reply" name="reply" [ngModel]="replyText()" (ngModelChange)="replyText.set($event)" placeholder="Type a message..." maxlength="10000" autocomplete="off" aria-label="Type a message" />
+            <button type="submit" class="fm-send" [disabled]="!canSend()" aria-label="Send message"><span class="material-symbols-outlined" aria-hidden="true">send</span></button>
+          </form>
+          @if (replyFile(); as rf) { <p class="fm-picked">{{ rf.name }} <button type="button" class="fm-x" (click)="replyFile.set(null)" aria-label="Remove file">&times;</button></p> }
+        } @else {
+          <div class="fm-empty"><span class="material-symbols-outlined" aria-hidden="true">chat</span><h3>Select a conversation</h3><p>Choose one from the list, or start a new message.</p></div>
+        }
+      </section>
+
+      <!-- details -->
+      <aside class="fm-panel fm-details" aria-label="Message details">
+        @if (detail(); as d) {
+          <h2 class="fm-title"><span class="material-symbols-outlined" aria-hidden="true">description</span>Message Details</h2>
+          <div class="fm-box"><strong>{{ d.subject }}</strong></div>
+          <dl class="fm-facts">
+            <div><dt>Started</dt><dd>{{ d.received_at | date:'MMM d, y, h:mm a' }}</dd></div>
+            <div><dt>Status</dt><dd><span class="fm-pill" [ngClass]="d.status">{{ statusLabel(d.status) }}</span></dd></div>
+            <div><dt>Category</dt><dd>{{ d.category_label }}</dd></div>
+            <div><dt>Priority</dt><dd class="cap">{{ d.priority }}</dd></div>
+          </dl>
+          <h3 class="fm-sub"><span class="material-symbols-outlined" aria-hidden="true">groups</span>Participants ({{ d.participants.length }})</h3>
+          <ul class="fm-people">
+            @for (p of d.participants; track p.id) {
+              <li><span class="fm-avatar" aria-hidden="true">{{ p.full_name.slice(0, 2).toUpperCase() }}</span>
+                <span><strong>{{ p.full_name }}@if (p.is_me) { (You) }</strong><small class="cap">{{ p.role }}</small></span>
+                @if (p.is_owner) { <span class="fm-tag">Owner</span> }</li>
+            }
+          </ul>
+          <h3 class="fm-sub"><span class="material-symbols-outlined" aria-hidden="true">attach_file</span>Attachments ({{ d.attachments.length }})</h3>
+          @for (a of d.attachments; track a.id) {
+            <div class="fm-att"><span class="fm-ext" [class.pdf]="isPdf(a)">{{ isPdf(a) ? 'PDF' : 'FILE' }}</span>
+              <span><strong>{{ a.filename }}</strong><small>{{ fileSize(a.byte_size) }} &middot; {{ a.created_at | date:'MMM d, y' }}</small></span>
+              <button type="button" class="fm-icon" (click)="download(a)" [attr.aria-label]="'Download ' + a.filename"><span class="material-symbols-outlined" aria-hidden="true">download</span></button></div>
+          } @empty { <p class="fm-muted">No attachments.</p> }
+          <h3 class="fm-sub"><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>Response Stats</h3>
+          <div class="fm-stats">
+            <div><small>First Response</small><strong>{{ duration(d.stats.first_response_seconds) }}</strong></div>
+            <div><small>Total Replies</small><strong>{{ d.stats.total_replies }}</strong></div>
+            <div><small>Resolution Time</small><strong>{{ duration(d.stats.resolution_seconds) }}</strong></div>
+          </div>
+        } @else {
+          <h2 class="fm-title"><span class="material-symbols-outlined" aria-hidden="true">description</span>Message Details</h2>
+          <p class="fm-muted">Select a conversation to see its details.</p>
+        }
+      </aside>
+    </div>
+  }
+
+  @if (dialog() === 'compose') {
+    <div class="fm-backdrop" (click)="closeDialog()"></div>
+    <div class="fm-dialog" role="dialog" aria-modal="true" aria-label="New message" (keydown.escape)="closeDialog()">
+      <h2>New Message</h2>
+      <form class="fm-form" (ngSubmit)="submitCompose()">
+        <label>Send to
+          <select name="kind" [ngModel]="form().kind" (ngModelChange)="patchForm({ kind: $event })">
+            <option value="student">Students (one by one)</option><option value="class">A whole class</option><option value="faculty">Faculty colleagues</option><option value="admin">Administration</option></select></label>
+        @if (form().kind === 'class') {
+          <label>Class
+            <select name="alloc" [ngModel]="form().allocationId" (ngModelChange)="patchForm({ allocationId: $event })">
+              <option [ngValue]="null">Choose a class</option>
+              @for (c of classes(); track c.id) { <option [ngValue]="c.id">{{ c.label }}</option> }</select></label>
+          <p class="fm-hint">Sent to every enrolled student of this class (up to 100).</p>
+        } @else {
+          <label>Find people<input type="search" name="people" [ngModel]="peopleQuery()" (ngModelChange)="onPeopleSearch($event)" placeholder="Search by name" /></label>
+          @if (chosen().size) { <p class="fm-hint">Selected: {{ chosenNames() }}</p> }
+          <ul class="fm-pick">
+            @for (p of people(); track p.id) {
+              <li><label><input type="checkbox" [checked]="chosen().has(p.id)" (change)="togglePerson(p)" /><span>{{ p.full_name }}<small>{{ p.detail }}</small></span></label></li>
+            } @empty { <li class="fm-muted">No matching people.</li> }
+          </ul>
+        }
+        <label>Subject<input name="subject" [ngModel]="form().subject" (ngModelChange)="patchForm({ subject: $event })" maxlength="160" /></label>
+        <div class="fm-row">
+          <label>Category<select name="category" [ngModel]="form().category" (ngModelChange)="patchForm({ category: $event })">
+            @for (c of categories(); track c.key) { <option [value]="c.key">{{ c.label }}</option> }</select></label>
+          <label>Priority<select name="priority" [ngModel]="form().priority" (ngModelChange)="patchForm({ priority: $event })">
+            <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+        </div>
+        <label>Message<textarea name="body" rows="5" maxlength="10000" [ngModel]="form().body" (ngModelChange)="patchForm({ body: $event })"></textarea></label>
+        <label>Attachment (optional)<input type="file" (change)="onComposeFile($event)" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.ppt,.pptx,.xls,.xlsx" /></label>
+        @if (dialogError()) { <p class="fm-form-error" role="alert">{{ dialogError() }}</p> }
+        <div class="fm-dialog-actions">
+          <button type="button" class="fm-btn ghost" (click)="closeDialog()">Cancel</button>
+          <button type="submit" class="fm-btn" [disabled]="busy()">{{ busy() ? 'Sending...' : 'Send' }}</button>
+        </div>
+      </form>
+    </div>
+  }
+</div>

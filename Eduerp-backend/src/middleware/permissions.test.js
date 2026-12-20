@@ -125,11 +125,11 @@ test('saving an empty matrix (permissions_updated event) denies everything, it d
   assert.equal(d.allowed, false);
 });
 
-test('student and parent /me self-service is never matrix controlled; other paths are', async () => {
+test('student /me self-service is never matrix controlled; other paths are', async () => {
   reset();
   state.roles = { student: { perms: [only('results', 'view')] }, parent: { perms: [] } };
   state.events.add(ROLE_ID.parent);
-  assert.equal((await permissions.check(req('parent', 'GET', '/api/results/transcript/me', 'results'))).allowed, true);
+  assert.equal((await permissions.check(req('parent', 'GET', '/api/results/transcript/me', 'results'))).allowed, false);
   assert.equal((await permissions.check(req('student', 'GET', '/api/results/transcript/me', 'results'))).allowed, true);
   assert.equal((await permissions.check(req('parent', 'GET', '/api/results/report', 'results'))).allowed, false);
   assert.equal((await permissions.check(req('student', 'POST', '/api/results/generate/bulk', 'results'))).allowed, false);
@@ -374,7 +374,7 @@ test('groups missing from the catalogue (migration 139 not applied) keep role-on
   assert.equal((await permissions.check(req('admin', 'GET', '/api/payments', 'payment_history'))).allowed, true);
 });
 
-test('self-service: student study materials and the personal messages group are never matrix controlled for student/parent', async () => {
+test('self-service: student study materials and the personal messages group are never matrix controlled for student', async () => {
   reset();
   state.codes = [...ALL_CODES, 'study_materials', 'messages'];
   state.roles = { student: { perms: [] }, parent: { perms: [] }, faculty: { perms: [] } };
@@ -383,7 +383,7 @@ test('self-service: student study materials and the personal messages group are 
   assert.equal((await permissions.check(req('student', 'GET', '/api/study-materials/student', 'study_materials'))).allowed, true);
   assert.equal((await permissions.check(req('student', 'GET', '/api/study-materials/student/4/download', 'study_materials'))).allowed, true);
   assert.equal((await permissions.check(req('student', 'GET', '/api/study-materials', 'study_materials'))).allowed, false, 'staff listing is controlled');
-  assert.equal((await permissions.check(req('parent', 'GET', '/api/messages', 'messages'))).allowed, true);
+  assert.equal((await permissions.check(req('parent', 'GET', '/api/messages', 'messages'))).allowed, false);
   assert.equal((await permissions.check(req('student', 'POST', '/api/messages/3/read', 'messages'))).allowed, true);
   assert.equal((await permissions.check(req('faculty', 'GET', '/api/messages', 'messages'))).allowed, false, 'faculty has no self-service shortcut');
 });

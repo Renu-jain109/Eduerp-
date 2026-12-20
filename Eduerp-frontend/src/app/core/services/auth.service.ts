@@ -2,7 +2,7 @@ import { API_BASE_URL } from '../api-config';
 ﻿import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { catchError, map, of, tap } from 'rxjs';
-export type Role = 'student' | 'faculty' | 'parent' | 'admin';
+export type Role = 'student' | 'faculty' | 'admin';
 export interface AuthUser { id: number; name: string; role: Role; }
 interface Result { success: boolean; user: AuthUser; message?: string; }
 @Injectable({ providedIn: 'root' })

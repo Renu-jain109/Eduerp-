@@ -54,7 +54,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .ghost.ok{color:#15803d;border-color:#bbf7d0;background:#f0fdf4}
 .ghost.danger{color:#b91c1c;border-color:#fecaca;background:#fef2f2}
 
-.filters{display:grid;grid-template-columns:minmax(220px,1.8fr) repeat(4,minmax(110px,.7fr)) auto auto;align-items:end;gap:12px;padding:6px 22px 16px}
+.filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;gap:12px;padding:6px 22px 16px}
+.filters:not(.review-filters) .search{grid-column:1/-1}
 .filters.review-filters{grid-template-columns:minmax(220px,1.8fr) minmax(140px,.5fr) auto}
 .search{position:relative;display:flex;align-items:center;height:42px;border:1px solid #ddd0fb;border-radius:10px;background:#fff;min-width:0}
 .search .material-symbols-outlined{position:absolute;left:12px;font-size:19px;color:#6d28d9;pointer-events:none}

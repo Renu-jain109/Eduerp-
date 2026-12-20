@@ -1,0 +1,343 @@
+<div class="fa-page">
+
+  <!-- HERO -->
+  <section class="fa-hero" aria-label="Attendance">
+    @if (bannerOk()) {
+      <img class="fa-hero-img" src="images/faculty-images/attendance-hero-banner.png" alt="" aria-hidden="true" (error)="bannerOk.set(false)" />
+    }
+    <div class="fa-hero-copy">
+      <span class="fa-tag"><span class="material-symbols-outlined" aria-hidden="true">event_available</span>TEACHING &amp; ASSESSMENT</span>
+      <h1>Attendance</h1>
+      <p>Mark and track attendance for your assigned classes.</p>
+      <div class="fa-hero-actions">
+        <button type="button" class="fa-btn hero-primary" (click)="markNext()" [disabled]="weekLoading() || forbidden()">Mark Attendance <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button>
+        <button type="button" class="fa-btn hero-ghost" (click)="viewSessions()"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>View Sessions</button>
+      </div>
+    </div>
+  </section>
+
+  @if (forbidden()) {
+    <div class="fa-state card" role="alert"><span class="material-symbols-outlined" aria-hidden="true">lock</span><strong>You do not have access to Attendance</strong>Your session may have expired, or this account is not a faculty account. Sign in again as faculty.</div>
+  } @else {
+
+  <!-- KPI -->
+  <section class="fa-kpis" aria-label="This week" [attr.aria-busy]="weekLoading()">
+    @for (k of [
+      { label: 'Total Sessions', icon: 'calendar_month', tone: 'violet', value: kpi()?.total, unit: '' },
+      { label: 'Marked Sessions', icon: 'task_alt', tone: 'green', value: kpi()?.marked, unit: '' },
+      { label: 'Pending Sessions', icon: 'pending_actions', tone: 'amber', value: kpi()?.pending, unit: '' },
+      { label: 'Average Attendance', icon: 'bar_chart', tone: 'blue', value: kpi()?.average, unit: '%' }
+    ]; track k.label) {
+      <div class="fa-kpi" [ngClass]="'t-' + k.tone">
+        <span class="fa-kpi-ico" aria-hidden="true"><span class="material-symbols-outlined">{{ k.icon }}</span></span>
+        <div>
+          <small>{{ k.label }}</small>
+          @if (weekLoading()) { <span class="fa-skel kpi"></span> }
+          @else if (weekError()) { <b class="na" title="Could not load">—</b> }
+          @else { <b>{{ k.value === null || k.value === undefined ? '—' : k.value + k.unit }}</b> }
+          <em>{{ k.label === 'Average Attendance' ? (kpi()?.average === null ? 'No marked sessions yet' : 'Present + late, marked sessions') : 'This week · ' + weekLabel() }}</em>
+        </div>
+      </div>
+    }
+  </section>
+
+  <!-- FILTERS + QUICK ACTIONS -->
+  <section class="fa-card fa-toolbar" aria-label="Filters">
+    <div class="fa-filters">
+      @if (years().length > 1) {
+        <div class="fa-filter">
+          <button type="button" class="fa-filter-btn" aria-haspopup="listbox" [attr.aria-expanded]="openFilter() === 'year'" (click)="toggleFilter('year', $event)">
+            <span>Year:</span><b>{{ yearName() }}</b><span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+          </button>
+          @if (openFilter() === 'year') {
+            <ul class="fa-menu" role="listbox" aria-label="Academic year">
+              @for (y of years(); track y.id) { <li role="option" [attr.aria-selected]="y.id === yearId()"><button type="button" [class.on]="y.id === yearId()" (click)="setFilter('year', '' + y.id)">{{ y.name }}</button></li> }
+            </ul>
+          }
+        </div>
+      } @else if (yearName()) {
+        <span class="fa-year"><span class="material-symbols-outlined" aria-hidden="true">event</span>{{ yearName() }}</span>
+      }
+      @for (f of filterDefs(); track f.key) {
+        <div class="fa-filter">
+          <button type="button" class="fa-filter-btn" aria-haspopup="listbox" [attr.aria-expanded]="openFilter() === f.key" (click)="toggleFilter(f.key, $event)" [disabled]="classesLoading()">
+            <span>{{ f.label }}:</span><b>{{ f.value || 'All' }}</b><span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+          </button>
+          @if (openFilter() === f.key) {
+            <ul class="fa-menu" role="listbox" [attr.aria-label]="f.label">
+              <li role="option" [attr.aria-selected]="!f.value"><button type="button" [class.on]="!f.value" (click)="setFilter(f.key, '')">All</button></li>
+              @for (o of f.options; track o) { <li role="option" [attr.aria-selected]="f.value === o"><button type="button" [class.on]="f.value === o" (click)="setFilter(f.key, o)">{{ o }}</button></li> }
+            </ul>
+          }
+        </div>
+      }
+      @if (subject() || section() || stateFilter()) { <button type="button" class="fa-link" (click)="clearFilters()">Clear</button> }
+    </div>
+    <div class="fa-quick">
+      <span class="fa-quick-label"><span class="material-symbols-outlined" aria-hidden="true">bolt</span>Quick Actions</span>
+      <button type="button" class="fa-btn primary" (click)="openCreate()" [disabled]="classesLoading() || !classes().length"><span class="material-symbols-outlined" aria-hidden="true">add</span>Create Session</button>
+      <button type="button" class="fa-btn" (click)="markNext()" [disabled]="weekLoading()"><span class="material-symbols-outlined" aria-hidden="true">how_to_reg</span>Mark Attendance</button>
+      <button type="button" class="fa-btn" (click)="exportHistory()" [disabled]="exporting() || !history().length"><span class="material-symbols-outlined" aria-hidden="true">download</span>{{ exporting() ? 'Exporting…' : 'Download Report' }}</button>
+    </div>
+  </section>
+
+  @if (classesError()) { <div class="fa-alert" role="alert">{{ classesError() }} <button type="button" (click)="loadClasses()">Retry</button></div> }
+
+  @if (!classesLoading() && !classesError() && !classes().length) {
+    <div class="fa-state card"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span><strong>No assigned classes</strong>You have no teaching allocations{{ yearName() ? ' in ' + yearName() : '' }}. Subject allocation is managed by the administration.</div>
+  } @else {
+
+  <!-- SESSIONS WEEK -->
+  <section class="fa-card fa-week" #sessionsCard aria-label="Attendance sessions">
+    <header class="fa-week-head">
+      <h2><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Attendance Sessions <small>{{ isThisWeek() ? '(This Week)' : '' }}</small></h2>
+      <div class="fa-week-nav">
+        <button type="button" class="fa-icon" (click)="moveWeek(-1)" aria-label="Previous week"><span class="material-symbols-outlined">chevron_left</span></button>
+        <span class="fa-week-label">{{ weekLabel() }}</span>
+        <button type="button" class="fa-icon" (click)="moveWeek(1)" aria-label="Next week"><span class="material-symbols-outlined">chevron_right</span></button>
+        <button type="button" class="fa-btn sm" (click)="thisWeek()" [disabled]="isThisWeek()">Today</button>
+      </div>
+    </header>
+    @if (weekError()) {
+      <div class="fa-alert" role="alert">{{ weekError() }} <button type="button" (click)="loadWeek()">Retry</button></div>
+    } @else {
+      <div class="fa-days" [class.loading]="weekLoading()">
+        @for (d of days(); track d) {
+          <div class="fa-day" [class.today]="d === today()" [class.hol]="holidayOf(d)">
+            <div class="fa-day-head"><b>{{ dayName(d) }}, {{ fmt(d, false) }}</b>@if (d === today()) { <span class="fa-now">Today</span> }</div>
+            @if (weekLoading()) { <span class="fa-skel"></span> }
+            @else {
+              @for (s of slotsByDay().get(d); track s.key) {
+                <button type="button" class="fa-slot" [ngClass]="s.state" [class.sel]="target()?.allocation_id === s.allocation_id && target()?.date === s.date && target()?.timetable_entry_id === s.timetable_entry_id"
+                        (click)="openSlot(s)" [attr.aria-label]="s.subject_code + ' ' + slotTime(s) + ', ' + stateLabel(s.state)">
+                  <span class="fa-pill" [ngClass]="s.state"><span class="material-symbols-outlined" aria-hidden="true">{{ s.state === 'marked' ? 'check_circle' : s.state === 'pending' ? 'schedule' : s.state === 'holiday' ? 'beach_access' : 'remove' }}</span>{{ stateLabel(s.state) }}</span>
+                  <strong>{{ s.subject_code }}</strong>
+                  <small>{{ placementOf(s.section_name, s.batch_name) }} · {{ s.start_time ? time12(s.start_time) : 'Extra session' }}</small>
+                  @if (s.state === 'marked' && slotPct(s) !== null) { <small class="pct">{{ slotPct(s) }}% present</small> }
+                  @if (s.state === 'holiday') { <small>{{ s.holiday }}</small> }
+                </button>
+              } @empty {
+                @if (holidayOf(d)) { <span class="fa-pill holiday"><span class="material-symbols-outlined" aria-hidden="true">beach_access</span>Holiday</span><small class="fa-muted">{{ holidayOf(d) }}</small> }
+                @else { <small class="fa-muted">No classes</small> }
+              }
+            }
+          </div>
+        }
+      </div>
+      @if (!weekLoading() && !visibleSlots().length) {
+        <p class="fa-note"><span class="material-symbols-outlined" aria-hidden="true">info</span>No published timetable sessions match this week and these filters.
+          <button type="button" class="fa-link" (click)="openCreate()" [disabled]="!classes().length">Create a session</button> to mark an unscheduled class.</p>
+      }
+    }
+  </section>
+
+  <div class="fa-main">
+    <!-- ROSTER -->
+    <section class="fa-card fa-roster" #rosterCard aria-label="Student attendance roster">
+      <header class="fa-roster-head">
+        <div>
+          <h2><span class="material-symbols-outlined" aria-hidden="true">person</span>Student Attendance Roster</h2>
+          @if (target(); as t) { <p>{{ t.subject_code }} – {{ t.subject_name }} · Session: {{ longDate(t.date) }}{{ t.start_time ? ' · ' + slotTime(t) : '' }}</p> }
+        </div>
+        @if (target() && roster().length) {
+          <div class="fa-chips" role="group" aria-label="Show">
+            <button type="button" [class.on]="chip() === 'all'" (click)="setChip('all')">All ({{ roster().length }})</button>
+            <button type="button" class="c-present" [class.on]="chip() === 'present'" (click)="setChip('present')"><i></i>Present ({{ counts().present }})</button>
+            <button type="button" class="c-absent" [class.on]="chip() === 'absent'" (click)="setChip('absent')"><i></i>Absent ({{ counts().absent }})</button>
+            <button type="button" class="c-late" [class.on]="chip() === 'late'" (click)="setChip('late')"><i></i>Late ({{ counts().late }})</button>
+            @if (counts().unmarked) { <button type="button" class="c-unmarked" [class.on]="chip() === 'unmarked'" (click)="setChip('unmarked')"><i></i>Unmarked ({{ counts().unmarked }})</button> }
+            @if (minAttendance() !== null) { <button type="button" class="c-risk" [class.on]="chip() === 'risk'" (click)="setChip('risk')"><span class="material-symbols-outlined" aria-hidden="true">warning</span>At Risk ({{ counts().risk }})</button> }
+          </div>
+        }
+      </header>
+
+      @if (!target()) {
+        <div class="fa-state"><span class="material-symbols-outlined" aria-hidden="true">touch_app</span><strong>Select a session</strong>Choose a session above, or open one from the history, to see its roster.</div>
+      } @else if (rosterLoading()) {
+        <div class="fa-skel-rows" role="status" aria-label="Loading roster">@for (i of [1, 2, 3, 4, 5]; track i) { <div class="fa-skel-row"><span class="fa-skel w20"></span><span class="fa-skel w40"></span><span class="fa-skel w20"></span></div> }</div>
+      } @else if (rosterError()) {
+        <div class="fa-alert" role="alert">{{ rosterError() }} <button type="button" (click)="loadRoster()">Retry</button></div>
+      } @else if (!roster().length) {
+        <div class="fa-state"><span class="material-symbols-outlined" aria-hidden="true">person_off</span><strong>No enrolled students</strong>No active, enrolled students belong to this section{{ target()?.batch_name ? ' / batch' : '' }}.</div>
+      } @else {
+        @if (locked()) {
+          <div class="fa-banner warn"><span class="material-symbols-outlined" aria-hidden="true">{{ target()!.state === 'holiday' ? 'beach_access' : 'lock_clock' }}</span>
+            {{ target()!.state === 'holiday' ? 'This date is a holiday. No class is held, so attendance cannot be marked.' : 'This session is in the future. Attendance opens on the class date.' }}</div>
+        } @else if (isCorrection()) {
+          <div class="fa-banner info"><span class="material-symbols-outlined" aria-hidden="true">history_edu</span>Attendance was submitted for this session. Changes are saved as corrections and need a reason.</div>
+        }
+        <div class="fa-roster-tools">
+          <label class="fa-search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+            <input type="search" [ngModel]="rosterSearch()" (ngModelChange)="rosterSearch.set($event); page.set(1)" placeholder="Search name or enrollment ID..." aria-label="Search students" />
+          </label>
+          @if (!locked()) {
+            <button type="button" class="fa-btn" (click)="markAllPresent()" [disabled]="!counts().unmarked"><span class="material-symbols-outlined" aria-hidden="true">done_all</span>Mark unmarked as Present</button>
+          }
+        </div>
+        <div class="fa-table-wrap">
+          <table class="fa-table">
+            <thead><tr><th scope="col">Enrollment ID</th><th scope="col">Student Name</th><th scope="col">Attendance Status</th><th scope="col" class="num">Attendance %</th></tr></thead>
+            <tbody>
+              @for (r of pageRows(); track r.id) {
+                <tr [class.changed]="marks().get(r.id) !== original().get(r.id) && original().size">
+                  <td class="mono">{{ r.enrollment_no }}</td>
+                  <td><span class="fa-avatar" aria-hidden="true">{{ initials(r.full_name) }}</span>{{ r.full_name }}</td>
+                  <td>
+                    <div class="fa-seg" role="radiogroup" [attr.aria-label]="'Status for ' + r.full_name">
+                      @for (s of statuses; track s) {
+                        <button type="button" role="radio" [ngClass]="s" [class.on]="marks().get(r.id) === s" [attr.aria-checked]="marks().get(r.id) === s" [disabled]="locked()" (click)="mark(r.id, s)">{{ statusLabel(s) }}</button>
+                      }
+                    </div>
+                  </td>
+                  <td class="num" [class.risk]="isRisk(r)">{{ r.attendance === null ? '—' : r.attendance + '%' }}@if (isRisk(r)) { <span class="material-symbols-outlined" aria-label="Below threshold">warning</span> }</td>
+                </tr>
+              } @empty { <tr><td colspan="4" class="fa-muted center">No students match.</td></tr> }
+            </tbody>
+          </table>
+        </div>
+        <footer class="fa-roster-foot">
+          <span>Showing {{ filteredRoster().length ? (page() - 1) * pageSize() + 1 : 0 }}–{{ (page() - 1) * pageSize() + pageRows().length }} of {{ filteredRoster().length }} students</span>
+          <div class="fa-pager">
+            <select [ngModel]="pageSize()" (ngModelChange)="setPageSize($event)" aria-label="Rows per page"><option [ngValue]="10">10 per page</option><option [ngValue]="25">25 per page</option><option [ngValue]="50">50 per page</option></select>
+            <button type="button" class="fa-icon" (click)="page.set(page() - 1)" [disabled]="page() <= 1" aria-label="Previous page"><span class="material-symbols-outlined">chevron_left</span></button>
+            @for (n of pageNumbers(); track n) { @if (n <= 5 || n === pages()) { <button type="button" class="fa-pg" [class.on]="n === page()" (click)="page.set(n)" [attr.aria-current]="n === page() ? 'page' : null">{{ n }}</button> } }
+            <button type="button" class="fa-icon" (click)="page.set(page() + 1)" [disabled]="page() >= pages()" aria-label="Next page"><span class="material-symbols-outlined">chevron_right</span></button>
+          </div>
+        </footer>
+        @if (!locked()) {
+          <div class="fa-submit">
+            @if (saveError()) { <p class="fa-err" role="alert">{{ saveError() }}</p> }
+            @if (dirty() && original().size) { <button type="button" class="fa-btn" (click)="resetMarks()">Undo changes</button> }
+            <button type="button" class="fa-btn primary lg" (click)="openConfirm()" [disabled]="saving() || (isCorrection() && !dirty())">
+              <span class="material-symbols-outlined" aria-hidden="true">{{ isCorrection() ? 'edit_note' : 'send' }}</span>{{ isCorrection() ? 'Save Correction' : 'Submit Attendance' }}
+            </button>
+          </div>
+        }
+        <p class="fa-note small">Attendance % is this subject only: (present + late) ÷ (present + late + absent). Excused is not counted.
+          @if (minAttendance() !== null) { At risk means below {{ minAttendance() }}%. }</p>
+      }
+    </section>
+
+    <!-- RIGHT COLUMN -->
+    <aside class="fa-side">
+      <section class="fa-card fa-detail" aria-label="Session details and summary">
+        <header><h3><span class="material-symbols-outlined" aria-hidden="true">event_note</span>Session Details &amp; Summary</h3>
+          @if (target(); as t) { <span class="fa-pill" [ngClass]="t.session_id ? 'marked' : t.state">{{ t.session_id ? 'Marked' : stateLabel(t.state) }}</span> }</header>
+        @if (target(); as t) {
+          <div class="fa-detail-body">
+            <dl>
+              <div><dt>Subject</dt><dd>{{ t.subject_code }} – {{ t.subject_name }}</dd></div>
+              <div><dt>Program</dt><dd>{{ t.course_name }}</dd></div>
+              <div><dt>Semester</dt><dd>{{ t.semester_name }}</dd></div>
+              <div><dt>Section</dt><dd>{{ placementOf(t.section_name, t.batch_name) }}</dd></div>
+              <div><dt>Date</dt><dd>{{ longDate(t.date) }}</dd></div>
+              <div><dt>Time</dt><dd>{{ slotTime(t) }}{{ t.room ? ' · ' + t.room : '' }}</dd></div>
+            </dl>
+            @if (roster().length) {
+              <div class="fa-sum">
+                <div class="fa-donut" [style.background]="donut()"><b>{{ sessionPct() === null ? '—' : sessionPct() + '%' }}</b><small>Present</small></div>
+                <ul>
+                  <li><i class="d-present"></i>Present<b>{{ counts().present }}</b></li>
+                  <li><i class="d-absent"></i>Absent<b>{{ counts().absent }}</b></li>
+                  <li><i class="d-late"></i>Late<b>{{ counts().late }}</b></li>
+                  @if (counts().excused) { <li><i class="d-excused"></i>Excused<b>{{ counts().excused }}</b></li> }
+                  @if (counts().unmarked) { <li><i class="d-unmarked"></i>Unmarked<b>{{ counts().unmarked }}</b></li> }
+                  <li class="total">Eligible<b>{{ roster().length }}</b></li>
+                </ul>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="fa-state flat"><span class="material-symbols-outlined" aria-hidden="true">event</span>No session selected.</div>
+        }
+      </section>
+
+      <section class="fa-card fa-alerts" aria-label="Low attendance alerts">
+        <header><h3><span class="material-symbols-outlined" aria-hidden="true">warning</span>Low Attendance Alerts @if (alertsTotal() !== null) { ({{ alertsTotal() }}) }</h3>
+          <button type="button" class="fa-link" (click)="go('/faculty/my-students')">View All <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button></header>
+        <p class="fa-sub">{{ minAttendance() !== null ? 'Students below ' + minAttendance() + '%' : 'Students below the attendance threshold' }}{{ target() ? ' in ' + target()!.subject_code : ' in your classes' }}.</p>
+        @if (alertsError()) { <p class="fa-muted">Alerts could not be loaded.</p> }
+        @else {
+          <div class="fa-alert-grid">
+            @for (s of alerts(); track s.id) {
+              <button type="button" class="fa-alert-card" (click)="go('/faculty/my-students')" [attr.aria-label]="'View ' + s.full_name">
+                <b>{{ s.full_name }}</b><small>{{ s.enrollment_no }} · {{ s.classes[0]?.subject_code }}</small><span>{{ s.attendance }}%</span>
+              </button>
+            } @empty { <p class="fa-muted">No students are below the threshold.</p> }
+          </div>
+        }
+      </section>
+
+      <section class="fa-card fa-history" aria-label="Attendance history">
+        <header><h3><span class="material-symbols-outlined" aria-hidden="true">history</span>Recent Attendance History</h3>
+          <button type="button" class="fa-link" (click)="exportHistory()" [disabled]="exporting() || !history().length"><span class="material-symbols-outlined" aria-hidden="true">download</span>Export</button></header>
+        <div class="fa-range">
+          <label>From<input type="date" [ngModel]="historyFrom()" (ngModelChange)="historyFrom.set($event); loadHistory()" [max]="historyTo() || today()" /></label>
+          <label>To<input type="date" [ngModel]="historyTo()" (ngModelChange)="historyTo.set($event); loadHistory()" [min]="historyFrom()" [max]="today()" /></label>
+        </div>
+        @if (historyLoading()) { <div class="fa-skel-rows">@for (i of [1, 2, 3]; track i) { <span class="fa-skel"></span> }</div> }
+        @else if (historyError()) { <div class="fa-alert" role="alert">{{ historyError() }} <button type="button" (click)="loadHistory()">Retry</button></div> }
+        @else {
+          @for (h of history(); track h.id) {
+            <button type="button" class="fa-hist-row" (click)="openHistory(h)" [attr.aria-label]="'View ' + h.subject_name + ' on ' + h.session_date">
+              <span class="material-symbols-outlined ok" aria-hidden="true">check_circle</span>
+              <span class="fa-hist-main"><b>{{ longDate(h.session_date) }}</b><small>{{ h.subject_code }} · {{ placementOf(h.section_name, h.batch_name) }} · {{ h.recorded }} students</small></span>
+              <span class="fa-hist-pct" [class.low]="minAttendance() !== null && histPct(h) !== null && histPct(h)! < minAttendance()!">{{ histPct(h) === null ? '—' : histPct(h) + '%' }}</span>
+            </button>
+          } @empty { <div class="fa-state flat"><span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>No attendance has been submitted{{ historyFrom() || historyTo() ? ' in this date range' : '' }}.</div> }
+        }
+      </section>
+    </aside>
+  </div>
+  }
+  }
+</div>
+
+@if (confirmOpen() && target(); as t) {
+  <div class="fa-backdrop" (click)="saving() || confirmOpen.set(false)">
+    <section class="fa-modal" role="dialog" aria-modal="true" aria-labelledby="fa-confirm-title" (click)="$event.stopPropagation()">
+      <h3 id="fa-confirm-title">{{ isCorrection() ? 'Save attendance correction?' : 'Submit attendance?' }}</h3>
+      <p>{{ t.subject_code }} – {{ t.subject_name }} · {{ placementOf(t.section_name, t.batch_name) }} · {{ longDate(t.date) }}</p>
+      <ul class="fa-confirm-counts">
+        <li class="p">Present <b>{{ counts().present }}</b></li><li class="l">Late <b>{{ counts().late }}</b></li>
+        <li class="a">Absent <b>{{ counts().absent }}</b></li><li class="e">Excused <b>{{ counts().excused }}</b></li>
+      </ul>
+      @if (isCorrection()) {
+        <label class="fa-reason">Reason for correction (required)
+          <textarea rows="3" maxlength="500" [ngModel]="reason()" (ngModelChange)="reason.set($event)" placeholder="e.g. Student arrived late; marked absent by mistake"></textarea>
+        </label>
+      }
+      @if (saveError()) { <p class="fa-err" role="alert">{{ saveError() }}</p> }
+      <div class="fa-modal-actions">
+        <button type="button" class="fa-btn" (click)="confirmOpen.set(false)" [disabled]="saving()">Cancel</button>
+        <button type="button" class="fa-btn primary" (click)="submit()" [disabled]="saving() || (isCorrection() && !reason().trim())">{{ saving() ? 'Saving…' : (isCorrection() ? 'Save Correction' : 'Submit') }}</button>
+      </div>
+    </section>
+  </div>
+}
+
+@if (createOpen()) {
+  <div class="fa-backdrop" (click)="createOpen.set(false)">
+    <section class="fa-modal" role="dialog" aria-modal="true" aria-labelledby="fa-create-title" (click)="$event.stopPropagation()">
+      <h3 id="fa-create-title">Create attendance session</h3>
+      <p>For a class held outside the published timetable. Holidays and future dates are refused.</p>
+      <label class="fa-reason">Class
+        <select [ngModel]="createAlloc()" (ngModelChange)="createAlloc.set($event)">
+          @for (c of scopeAllocs().length ? scopeAllocs() : classes(); track c.allocation_id) { <option [ngValue]="c.allocation_id">{{ classOption(c) }}</option> }
+        </select>
+      </label>
+      <label class="fa-reason">Date
+        <input type="date" [ngModel]="createDate()" (ngModelChange)="createDate.set($event)" [max]="today()" />
+      </label>
+      @if (createError()) { <p class="fa-err" role="alert">{{ createError() }}</p> }
+      <div class="fa-modal-actions">
+        <button type="button" class="fa-btn" (click)="createOpen.set(false)">Cancel</button>
+        <button type="button" class="fa-btn primary" (click)="confirmCreate()">Open roster</button>
+      </div>
+    </section>
+  </div>
+}
+
+@if (toast()) {
+  <div class="fa-toast" role="status" aria-live="polite">{{ toast() }} <button type="button" (click)="dismissToast()" aria-label="Dismiss">×</button></div>
+}

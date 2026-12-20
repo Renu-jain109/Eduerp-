@@ -42,6 +42,13 @@
       <button class="toggle icon-button" type="button" (click)="toggleSidebar()" aria-label="Toggle navigation"
         aria-controls="dashboard-navigation" [attr.aria-expanded]="isMobile() ? mobileOpen() : !collapsed()"><span
           class="material-symbols-outlined" aria-hidden="true">menu</span></button>
+@if (role() === 'student') {
+<nav class="student-crumbs" aria-label="Breadcrumb">
+<a routerLink="/student/dashboard">Student Portal</a>
+<span class="crumb-sep" aria-hidden="true">/</span>
+<span class="crumb-current" aria-current="page">{{ pageTitle() === 'Dashboard' ? 'Overview' : pageTitle() }}</span>
+</nav>
+}
       <span class="brand-icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M12 3 1.5 8.7 12 14.4l8.2-4.45V16h2.1V8.7L12 3Zm-5.4 8.85v2.7c0 .55.85 2.35 5.4 2.35s5.4-1.8 5.4-2.35v-2.7L12 14.9l-5.4-3.05Z" />
         </svg></span>
@@ -106,7 +113,7 @@
     </div>
     <div class="nav-actions">
       @if (facultyNextClass(); as nc) {
-        <a class="faculty-next-class" routerLink="/faculty/timetable" [class.is-live]="nc.live" [attr.aria-label]="nc.title + ': ' + nc.value">
+        <a class="faculty-next-class" routerLink="/faculty/my-timetable" [class.is-live]="nc.live" [attr.aria-label]="nc.title + ': ' + nc.value">
           <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
           <span class="next-copy"><small>{{ nc.title }}</small><strong>{{ nc.value }}</strong></span>
         </a>
@@ -257,7 +264,13 @@
     (click)="mobileOpen.set(false)"></button> }
   <aside class="sidebar" id="dashboard-navigation" aria-label="Main navigation"
     [attr.inert]="mobile() && !mobileOpen() ? '' : null">
-    <div class="workspace"><span class="workspace-icon"><span class="material-symbols-outlined"
+    @if (role() === 'student') {
+<div class="student-brand">
+<span class="student-brand-mark"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 1.5 8.7 12 14.4l8.2-4.45V16h2.1V8.7L12 3Zm-5.4 8.85v2.7c0 .55.85 2.35 5.4 2.35s5.4-1.8 5.4-2.35v-2.7L12 14.9l-5.4-3.05Z" /></svg></span>
+<span class="student-brand-name">EduERP</span>
+</div>
+}
+<div class="workspace"><span class="workspace-icon"><span class="material-symbols-outlined"
           aria-hidden="true">{{ role() === 'admin' ? 'account_balance' : role() === 'faculty' ? 'school' : 'badge' }}</span></span>
       <div class="workspace-copy">@if (role() === 'faculty') {<strong class="ws-brand">Edu<span>ERP</span></strong><span>Faculty Portal</span>} @else {<strong>{{ role() }} portal</strong><span>Institutional Workspace</span>}</div><button
         class="sidebar-collapse" type="button" (click)="collapsed.set(true)" aria-label="Collapse navigation"><span
@@ -314,7 +327,6 @@
     </nav>
     @if (role() === 'faculty') {
     <div class="faculty-footer">
-      <div class="ff-art" aria-hidden="true"></div>
       <div class="ff-copy">
         <span class="ff-badge material-symbols-outlined" aria-hidden="true">school</span>
         <span class="ff-text"><strong>Teach &middot; Guide &middot; Inspire</strong><small>Your Education, Brighter Future</small></span>

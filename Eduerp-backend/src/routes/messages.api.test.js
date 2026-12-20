@@ -56,7 +56,7 @@ test('every write and admin endpoint refuses anonymous callers and non-administr
     ['GET', '/templates'], ['POST', '/templates', {}], ['PUT', '/templates/3', {}], ['DELETE', '/templates/3'], ['GET', '/export'], ['GET', '/recipients?search=ab']];
   for (const [method, p, body] of writes) {
     assert.equal((await call(p, { method, body })).status, 401, `${method} ${p} anonymous`);
-    for (const role of ['faculty', 'student', 'parent']) assert.equal((await call(p, { role, method, body })).status, 403, `${method} ${p} as ${role}`);
+    for (const role of ['faculty', 'student']) assert.equal((await call(p, { role, method, body })).status, 403, `${method} ${p} as ${role}`);
   }
   assert.equal(wrote(queries, /INSERT|UPDATE messages|DELETE/).length, 0);
 });
@@ -130,9 +130,9 @@ test('model: with migration 138 present, a duplicate-key error returns the store
   assert.deepEqual(r, { id: 71, status: 'sent', duplicate: true });
 });
 
-test('a student, parent or faculty member who is not in the conversation gets 404 on reply and reply options', async (t) => {
+test('a student or faculty member who is not in the conversation gets 404 on reply and reply options', async (t) => {
   const { call, queries } = await boot(t, () => [[msgRow({ is_recipient: 0 })]]);
-  for (const role of ['student', 'parent', 'faculty']) {
+  for (const role of ['student', 'faculty']) {
     assert.equal((await call('/11/reply-options?mode=reply', { role })).status, 404, role);
     assert.equal((await call('/11/reply', { role, method: 'POST', body: { mode: 'reply', body: 'x' } })).status, 404, role);
   }
@@ -142,7 +142,7 @@ test('a student, parent or faculty member who is not in the conversation gets 40
 test('only administrators may reply to everyone; a student gets 403 and nothing is written', async (t) => {
   const { call, queries } = await boot(t, () => [[msgRow()]]);
   assert.equal((await call('/11/reply-options?mode=all', { role: 'student' })).status, 403);
-  assert.equal((await call('/11/reply', { role: 'parent', method: 'POST', body: { mode: 'all', body: 'x' } })).status, 403);
+  assert.equal((await call('/11/reply', { role: 'parent', method: 'POST', body: { mode: 'all', body: 'x' } })).status, 401);
   assert.equal(queries.length, 0);
 });
 
@@ -384,8 +384,8 @@ test('a reply to a message the caller cannot see is a 404', async (t) => {
 
 // ---- templates ----
 
-test('a student, parent or faculty reply goes only to the sender, is always sent at once, and cannot be scheduled or redirected', async (t) => {
-  for (const role of ['student', 'parent', 'faculty']) {
+test('a student or faculty reply goes only to the sender, is always sent at once, and cannot be scheduled or redirected', async (t) => {
+  for (const role of ['student', 'faculty']) {
     t.mock.restoreAll();
     const { call, queries } = await boot(t, replyHandler());
     const res = await call('/11/reply', { role, method: 'POST', body: { mode: 'reply', body: 'Thanks', status: 'draft', scheduledAt: future(), subject: 'Hacked', recipientIds: [1, 2, 3] } });

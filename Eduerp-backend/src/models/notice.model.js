@@ -128,7 +128,7 @@ async function targetingAvailable(executor = db) {
 }
 
 function visibilityQuery(auth, advanced, id) {
-  const role = { student: 'students', faculty: 'faculty', parent: 'parents', admin: 'all' }[auth.role];
+  const role = { student: 'students', faculty: 'faculty', admin: 'all' }[auth.role];
   if (!role) throw Object.assign(new Error('Invalid role.'), { status: 403 });
   const target = advanced ? `AND (n.expires_at IS NULL OR n.expires_at > UTC_TIMESTAMP())
     AND (NOT EXISTS (SELECT 1 FROM notice_targets t WHERE t.notice_id=n.id)
@@ -140,8 +140,7 @@ function visibilityQuery(auth, advanced, id) {
             WHERE a.faculty_id=f.id AND a.status='active' AND cs.course_id=t.course_id)
           OR EXISTS (SELECT 1 FROM students s
             WHERE s.status='active' AND s.enrollment_status='enrolled'
-              AND (s.identity_id=u.identity_id OR EXISTS (SELECT 1 FROM parent_student_relationships ps
-                WHERE ps.parent_identity_id=u.identity_id AND ps.student_identity_id=s.identity_id AND ps.verified_at IS NOT NULL))
+              AND s.identity_id=u.identity_id
               AND (t.department_id=s.department_id OR t.course_id=s.course_id)))))` : '';
   return { sql:`SELECT n.id,n.title,n.description,n.audience,n.priority,
       DATE_FORMAT(n.publish_date,'%Y-%m-%d') AS publish_date

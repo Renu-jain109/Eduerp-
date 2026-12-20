@@ -28,37 +28,35 @@
                 </div>
             </div>
         </section>
+        <div class="fd-error" role="alert" *ngIf="allocationsError()">{{ allocationsError() }} <button type="button" (click)="retry()">Retry</button></div>
         <section class="fd-kpi-grid" aria-label="Faculty indicators">
             <article class="fd-kpi-card"><span class="fd-icon"><svg viewBox="0 0 24 24">
                         <path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5" />
                     </svg></span>
-                <div><span>Teaching Allocations</span><strong>{{ allocationsLoading() ? '…' : allocationsAvailable() ?
-                        assignedCount() : '—' }}</strong><small>{{ allocationsAvailable() ? 'Active assignments' :
-                        'Awaiting data' }}</small></div>
+                <div><span>Teaching Allocations</span><strong>{{ allocationsAvailable() ? assignedCount() : '-' }}</strong><small>{{ allocationsAvailable() ? 'Active assignments' : allocationsError() ? 'Could not load' : 'Loading' }}</small></div>
             </article>
             <article class="fd-kpi-card"><span class="fd-icon"><svg viewBox="0 0 24 24">
                         <path d="M12 5v16M12 5C8 2 4 3 2 4v15c4-2 7-1 10 2 3-3 6-4 10-2V4c-2-1-6-2-10 1" />
                     </svg></span>
-                <div><span>My Subjects</span><strong>{{ allocationsLoading() ? '…' : allocationsAvailable() ?
-                        uniqueSubjectCodes().length : '—' }}</strong><small>Distinct subject codes</small></div>
+                <div><span>My Subjects</span><strong>{{ allocationsAvailable() ? uniqueSubjectCodes().length : '-' }}</strong><small>Distinct subject codes</small></div>
             </article>
             <article class="fd-kpi-card"><span class="fd-icon"><svg viewBox="0 0 24 24">
                         <circle cx="9" cy="7" r="3" />
                         <path d="M2 21v-3a7 7 0 0 1 14 0v3M17 4a3 3 0 0 1 0 6m2 4a5 5 0 0 1 3 5v2" />
                     </svg></span>
-                <div><span>Total Students</span><strong>—</strong><small>Roster data unavailable</small></div>
+                <div><span>Total Students</span><strong>{{ totalStudents() !== null ? totalStudents() : '-' }}</strong><small>{{ allocationsError() ? 'Could not load' : totalStudents() === 0 ? 'No enrolled students' : 'Unique enrolled students' }}</small></div>
             </article>
             <article class="fd-kpi-card"><span class="fd-icon"><svg viewBox="0 0 24 24">
                         <rect x="5" y="5" width="14" height="16" rx="2" />
                         <path d="M9 3h6v4H9zM9 13l2 2 4-4" />
                     </svg></span>
-                <div><span>Pending Evaluations</span><strong>—</strong><small>Integration pending</small></div>
+                <div><span>Pending Evaluations</span><strong>{{ pendingEvaluations() !== null ? pendingEvaluations() : '-' }}</strong><small>{{ pendingError() ? 'Could not load' : 'Submissions awaiting review' }}</small></div>
             </article>
             <article class="fd-kpi-card"><span class="fd-icon"><svg viewBox="0 0 24 24">
                         <circle cx="12" cy="12" r="9" />
                         <path d="M12 6v6l4 2" />
                     </svg></span>
-                <div><span>Teaching Load</span><strong>—</strong><small>Weekly hours unavailable</small></div>
+                <div><span>Teaching Load</span><strong>{{ weeklyHours() !== null ? weeklyHours() + ' h' : '-' }}</strong><small>{{ allocationsError() ? 'Could not load' : sessionsPerWeek() === 0 ? 'No published timetable entries' : sessionsPerWeek() + ' sessions per week' }}</small></div>
             </article>
         </section>
         <div class="fd-main-grid">
@@ -75,7 +73,7 @@
                         }}</button></div>
                 <div *ngIf="timetableLoading(); else scheduleReady" class="fd-empty">Loading schedule…</div>
                 <ng-template #scheduleReady>
-                    <div *ngIf="!timetableAvailable(); else scheduleList" class="fd-empty">Schedule unavailable.</div>
+                    <div *ngIf="!timetableAvailable(); else scheduleList" class="fd-empty">{{ timetableError() || allocationsError() || 'Schedule unavailable.' }}</div>
                     <ng-template #scheduleList>
                         <div class="fd-timeline" *ngIf="todayEntries().length; else noClasses">
                             <div class="fd-timeline-row" *ngFor="let card of todayEntries()">
@@ -99,16 +97,16 @@
                             </svg></span>Teaching Overview</h2>
                 </div>
                 <div class="fd-overview">
-                    <div class="fd-ring" aria-label="Completion data unavailable">
-                        <strong>—</strong><small>Completion</small></div>
+                    <div class="fd-ring" [attr.aria-label]="completionPct() !== null ? 'Syllabus completion ' + completionPct() + ' percent' : 'Syllabus completion unavailable'">
+                        <strong>{{ completionPct() !== null ? completionPct() + '%' : '-' }}</strong><small>Completion</small></div>
                     <div class="fd-metrics">
-                        <div><span>Classes conducted</span><b>—</b></div>
-                        <div><span>Attendance average</span><b>—</b></div>
-                        <div><span>Evaluations completed</span><b>—</b></div>
-                        <div><span>Syllabus progress</span><b>—</b></div>
+                        <div><span>Classes conducted</span><b>{{ classesConducted() !== null ? classesConducted() : (conductedError() ? 'Unavailable' : '-') }}</b></div>
+                        <div><span>Attendance average</span><b>{{ avgAttendancePct() !== null ? avgAttendancePct() + '%' : (attendanceError() ? 'Unavailable' : (allocationsAvailable() ? 'No records' : '-')) }}</b></div>
+                        <div><span>Evaluations completed</span><b>{{ evaluationsReviewed() !== null ? evaluationsReviewed() + ' / ' + evaluationsSubmitted() : (pendingError() ? 'Unavailable' : '-') }}</b></div>
+                        <div><span>Syllabus progress</span><b>{{ syllabusError() ? 'Unavailable' : syllabus() === null ? '-' : syllabus()!.total ? syllabus()!.covered + ' / ' + syllabus()!.total + ' topics' : 'No topics defined' }}</b></div>
                     </div>
                 </div>
-                <p class="fd-muted">Teaching analytics integration pending.</p>
+                <p class="fd-muted">Classes conducted = attendance sessions recorded. Completion = official syllabus topics covered. Filtered by the selected academic year.</p>
             </section>
             <section class="fd-panel" #classesPanel>
                 <div class="fd-panel-heading">
@@ -118,15 +116,13 @@
                 </div>
                 <div *ngIf="allocationsLoading(); else allocationsReady" class="fd-empty">Loading allocations…</div>
                 <ng-template #allocationsReady>
-                    <div *ngIf="!allocationsAvailable(); else allocationList" class="fd-empty">Faculty allocations
-                        unavailable.</div><ng-template #allocationList>
-                        <div class="fd-class-list" *ngIf="allocations().length; else noAllocations">
-                            <div class="fd-class-row" *ngFor="let item of allocations()"><span class="fd-mini-icon"><svg
+                    <div *ngIf="!allocationsAvailable(); else allocationList" class="fd-empty">{{ allocationsError() || 'Faculty allocations unavailable.' }}</div><ng-template #allocationList>
+                        <div class="fd-class-list" *ngIf="classes().length; else noAllocations">
+                            <div class="fd-class-row" *ngFor="let item of classes()"><span class="fd-mini-icon"><svg
                                         viewBox="0 0 24 24">
                                         <path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5" />
                                     </svg></span>
-                                <div class="fd-row-copy"><strong>{{ item.subject_code }}</strong><small>Teaching
-                                        allocation</small></div>
+                                <div class="fd-row-copy"><strong>{{ item.subject_code }} - {{ item.subject_name }}</strong><small>{{ item.course_name }} | {{ item.semester_name }} | Sec {{ item.section_name }}{{ item.batch_name ? ' | ' + item.batch_name : '' }} | {{ item.student_count }} students</small></div>
                             </div>
                         </div><ng-template #noAllocations>
                             <div class="fd-empty">No active teaching allocations.</div>
@@ -145,12 +141,12 @@
             <div class="fd-action-grid">
                 <button type="button" (click)="schedulePanel.scrollIntoView({behavior: 'smooth', block: 'start'})">View
                     Schedule</button>
-                <button type="button" disabled title="Route integration pending">Mark Attendance</button><button
-                    type="button" disabled title="Route integration pending">Create Assignment</button><button
-                    type="button" disabled title="Route integration pending">Upload Material</button><button
-                    type="button" disabled title="Route integration pending">Evaluate Submissions</button><button
-                    type="button" disabled title="Route integration pending">Record Marks</button><button type="button"
-                    disabled title="Route and permission integration pending">Create Announcement</button>
+                <button type="button" routerLink="/faculty/attendance">Mark Attendance</button><button
+                    type="button" routerLink="/faculty/assignments">Create Assignment</button><button
+                    type="button" routerLink="/faculty/study-materials">Upload Material</button><button
+                    type="button" routerLink="/faculty/assignments">Evaluate Submissions</button><button
+                    type="button" routerLink="/faculty/internal-assessments">Record Marks</button><button type="button"
+                    routerLink="/faculty/notices-announcements" title="Notices for your own courses or department">Create Announcement</button>
             </div>
         </section>
         <div class="fd-bottom-grid">
@@ -160,7 +156,18 @@
                                 <path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6" />
                             </svg></span>Recent Submissions</h2>
                 </div>
-                <div class="fd-empty">Submission feed not connected.</div>
+                <div *ngIf="submissionsError(); else submissionsReady" class="fd-empty">Could not load submissions.</div>
+                <ng-template #submissionsReady>
+                    <div *ngIf="recentSubmissions() === null" class="fd-empty">{{ allocationsLoading() ? 'Loading submissions...' : '-' }}</div>
+                    <div *ngIf="recentSubmissions()?.length === 0" class="fd-empty">No submissions yet for this academic year.</div>
+                    <div class="fd-timeline" *ngIf="recentSubmissions()?.length">
+                        <div class="fd-timeline-row" *ngFor="let s of recentSubmissions()">
+                            <span class="fd-time">{{ s.submitted_at | slice: 5:16 }}</span>
+                            <div class="fd-row-copy"><strong>{{ s.student_name }} ({{ s.student_code }})</strong><small>{{ s.subject_code }} | {{ s.assignment_title }}{{ s.is_late ? ' | Late' : '' }}</small></div>
+                            <span class="fd-live">{{ s.status === 'reviewed' ? (s.marks !== null ? s.marks + '/' + s.max_marks : 'Reviewed') : 'Pending' }}</span>
+                        </div>
+                    </div>
+                </ng-template>
             </section>
             <section class="fd-panel">
                 <div class="fd-panel-heading">
@@ -170,10 +177,10 @@
                             </svg></span>Student Mentoring</h2>
                 </div>
                 <div class="fd-mentor-metrics">
-                    <div><strong>—</strong><small>Assigned students</small></div>
-                    <div><strong>—</strong><small>Pending meetings</small></div>
+                    <div><strong>{{ mentees() !== null ? mentees() : '-' }}</strong><small>{{ mentoringError() ? 'Could not load' : 'Assigned students' }}</small></div>
+                    <div><strong>{{ pendingMeetings() !== null ? pendingMeetings() : '-' }}</strong><small>{{ meetingsError() ? 'Could not load' : 'Pending meetings this week' }}</small></div>
                 </div>
-                <div class="fd-muted">Mentoring feed not connected.</div>
+                <div class="fd-muted">{{ followUpsDue() !== null ? followUpsDue() + ' follow-ups due within 7 days' : (mentoringError() ? 'Mentoring data unavailable.' : '') }}</div>
             </section>
             <section class="fd-panel">
                 <div class="fd-panel-heading">
@@ -181,7 +188,18 @@
                                 <path d="M3 9h5l12-5v16L8 15H3zM7 15l2 6h4l-2-6" />
                             </svg></span>Notices &amp; Announcements</h2>
                 </div>
-                <div class="fd-empty">Notices feed not connected.</div>
+                <div *ngIf="noticesError(); else noticesReady" class="fd-empty">Could not load notices.</div>
+                <ng-template #noticesReady>
+                    <div *ngIf="notices() === null" class="fd-empty">Loading notices...</div>
+                    <div *ngIf="notices()?.length === 0" class="fd-empty">No notices for you right now.</div>
+                    <div class="fd-timeline" *ngIf="notices()?.length">
+                        <div class="fd-timeline-row" *ngFor="let n of notices()">
+                            <span class="fd-time">{{ n.publish_date | date: 'dd MMM' }}</span>
+                            <div class="fd-row-copy"><strong>{{ n.title }}</strong><small>{{ n.priority | titlecase }}{{ n.read_at ? ' | Read' : '' }}</small></div>
+                        </div>
+                    </div>
+                    <a *ngIf="notices()?.length" class="fd-muted" routerLink="/faculty/notices-announcements">View all notices</a>
+                </ng-template>
             </section>
         </div>
     </div>

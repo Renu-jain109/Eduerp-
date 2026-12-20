@@ -1,27 +1,17 @@
-
 import { CommonModule } from '@angular/common';
-import {
-  Component,
-  DestroyRef,
-  inject,
-  signal,
-  computed,
-  OnInit
-} from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
-
 import { AuthService } from '../../../core/services/auth.service';
-import { DashboardService } from '../../../core/services/dashboard.service';
 import { TimetableService } from '../../../core/services/timetable.service';
-import {
-  SubjectAllocationService,
-  Allocation
-} from '../../../core/services/subject-allocation.service';
-import { FacultyService } from '../../../core/services/faculty.service';
-import { Faculty } from '../../../core/models/faculty.model';
+import { FacultyClass, FacultyClassesService } from '../../../core/services/faculty-classes.service';
+import { FacultyAssignmentsService, RecentSubmission } from '../../../core/services/faculty-assignments.service';
+import { FacultyTeachingService } from '../../../core/services/faculty-teaching.service';
+import { AttendanceService } from '../../../core/services/attendance.service';
+import { FacultyMentoringService } from '../../../core/services/faculty-mentoring.service';
+import { NoticeService } from '../../../core/services/notice.service';
+import { Notice } from '../../../core/models/notice.model';
 
 export interface ClassCard {
   id: number;
@@ -39,541 +29,291 @@ export interface ClassCard {
   status: 'completed' | 'live' | 'upcoming';
 }
 
-export interface EvalItem {
-  studentName: string;
-  rollNo: string;
-  assignment: string;
-  subjectCode: string;
-  score: string;
-  status: 'pending' | 'submitted' | 'published';
-}
-
-export interface AtRiskStudent {
-  name: string;
-  rollNo: string;
-  attendancePct: number;
-  subjectName: string;
-  batchSection: string;
-  statusLabel: string;
-}
-
-export interface ExamDuty {
-  examName: string;
-  date: string;
-  time: string;
-  venue: string;
-  role: string;
-  subjectCode: string;
-}
-
+/**
+ * Faculty dashboard. Every number comes from faculty-scoped APIs that derive the faculty from the session:
+ * GET /api/faculty-classes (years, classes, students, weekly hours), GET /api/faculty-classes/students (attendance average),
+ * GET /api/faculty-assignments/summary (awaiting review) and GET /api/timetable (faculty-visible entries).
+ * A failed source shows its own error and never falls back to made-up values.
+ */
 @Component({
   selector: 'app-faculty-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './faculty-dashboard.html',
   styleUrl: './faculty-dashboard.css',
 })
 export class FacultyDashboard implements OnInit {
-
-  /* =========================
-     SERVICES
-  ========================= */
-
   private readonly auth = inject(AuthService);
-  private readonly dashboard = inject(DashboardService);
   private readonly timetable = inject(TimetableService);
-  private readonly allocationSvc = inject(SubjectAllocationService);
-  private readonly facultySvc = inject(FacultyService);
+  private readonly classesApi = inject(FacultyClassesService);
+  private readonly assignmentsApi = inject(FacultyAssignmentsService);
+  private readonly teachingApi = inject(FacultyTeachingService);
+  private readonly attendanceApi = inject(AttendanceService);
+  private readonly mentoringApi = inject(FacultyMentoringService);
+  private readonly noticesApi = inject(NoticeService);
   private readonly destroyRef = inject(DestroyRef);
 
-  private allocationRequestId = 0;
+  private classesRequestId = 0;
   private timetableRequestId = 0;
-
-  /* =========================
-     FACULTY PROFILE
-  ========================= */
+  private extrasRequestId = 0;
 
   readonly authUser = this.auth.user;
+  get facultyName(): string { return this.auth.user()?.name || 'Faculty'; }
 
-  readonly facultyProfile = signal<Faculty | null>(null);
-
-  readonly profileLoading = signal(true);
-
-  get facultyName(): string {
-    return this.auth.user()?.name || 'Faculty';
-  }
-
-  /* =========================
-     ACADEMIC YEAR
-  ========================= */
-
+  /* Academic year (only years in which this faculty member holds active allocations). */
   academicYears: { id: number; label: string }[] = [];
-
   readonly selectedYearId = signal('');
   readonly yearsLoading = signal(true);
-  readonly currentYearLabel = signal('—');
+  readonly currentYearLabel = signal('-');
 
-  /* =========================
-     TIMETABLE
-  ========================= */
+  /* Classes and KPIs. */
+  readonly classes = signal<FacultyClass[]>([]);
+  readonly allocationsLoading = signal(true);
+  readonly allocationsAvailable = signal(false);
+  readonly allocationsError = signal('');
+  readonly totalStudents = signal<number | null>(null);
+  readonly weeklyHours = signal<number | null>(null);
+  readonly avgAttendancePct = signal<number | null>(null);
+  readonly attendanceError = signal(false);
+  readonly pendingEvaluations = signal<number | null>(null);
+  readonly pendingError = signal(false);
+  /** Timetable sessions per week across all classes; 0 means no published timetable entries (not missing data). */
+  readonly sessionsPerWeek = signal<number | null>(null);
 
+  /* Teaching overview. null = not loaded or unavailable; the matching *Error flag tells which. */
+  readonly classesConducted = signal<number | null>(null);
+  readonly conductedError = signal(false);
+  readonly evaluationsReviewed = signal<number | null>(null);
+  readonly evaluationsSubmitted = signal<number | null>(null);
+  readonly syllabus = signal<{ covered: number; total: number; pct: number | null } | null>(null);
+  readonly syllabusError = signal(false);
+
+  /* Recent submissions. */
+  readonly recentSubmissions = signal<RecentSubmission[] | null>(null);
+  readonly submissionsError = signal(false);
+
+  /* Mentoring. */
+  readonly mentees = signal<number | null>(null);
+  readonly pendingMeetings = signal<number | null>(null);
+  readonly followUpsDue = signal<number | null>(null);
+  readonly mentoringError = signal(false);
+  readonly meetingsError = signal(false);
+
+  /* Notices (not tied to an academic year). */
+  readonly notices = signal<(Notice & { read_at: string | null })[] | null>(null);
+  readonly noticesError = signal(false);
+
+  /* Timetable. */
   readonly todayEntries = signal<ClassCard[]>([]);
-
   readonly timetableLoading = signal(true);
   readonly timetableAvailable = signal(false);
-
+  readonly timetableError = signal('');
   readonly selectedDateTab = signal(0);
   readonly dateTabs = this.buildDateTabs();
 
-  /* =========================
-     ALLOCATIONS AND KPI
-  ========================= */
+  readonly assignedCount = computed(() => this.classes().length);
+  readonly uniqueSubjectCodes = computed(() => [...new Set(this.classes().map(c => c.subject_code).filter(Boolean))]);
 
-  readonly allocations = signal<Allocation[]>([]);
+  readonly currentDateLabel = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }).format(new Date());
 
-  readonly allocationsLoading = signal(true);
-  readonly allocationsAvailable = signal(false);
+  /** Overall completion = official syllabus topics covered across all classes in the selected year. */
+  readonly completionPct = computed(() => this.syllabus()?.pct ?? null);
 
-  readonly totalStudents = signal<number | null>(null);
-  readonly avgAttendancePct = signal<number | null>(null);
+  ngOnInit(): void { this.loadClasses(); this.loadNotices(); this.loadMentoringSchedule(); }
 
-  /* =========================
-     COMPUTED VALUES
-  ========================= */
-
-  readonly assignedCount = computed(
-    () => this.allocations().length
-  );
-
-  readonly uniqueSubjectCodes = computed(() => {
-    return [
-      ...new Set(
-        this.allocations()
-          .map(item => item.subject_code)
-          .filter(Boolean)
-      )
-    ];
-  });
-
-  /* =========================
-     CURRENT DATE
-  ========================= */
-
-  readonly currentDateLabel = new Intl.DateTimeFormat(
-    'en-IN',
-    {
-      weekday: 'short',
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric'
-    }
-  ).format(new Date());
-
-  /* =========================
-     INITIALIZATION
-  ========================= */
-
-  ngOnInit(): void {
-    this.loadFacultyProfile();
-  }
-
-  /* =========================
-     FACULTY PROFILE API
-  ========================= */
-
-  private loadFacultyProfile(): void {
-    this.profileLoading.set(true);
-
-    const userId = this.auth.user()?.id;
-
-    if (!userId) {
-      this.profileLoading.set(false);
-      this.allocationsLoading.set(false);
-      this.timetableLoading.set(false);
-      this.yearsLoading.set(false);
-      return;
-    }
-
-    this.facultySvc.list({
-      identity_id: userId
-    }).pipe(
-      takeUntilDestroyed(this.destroyRef),
-      catchError(() => of(null))
-    ).subscribe(res => {
-
-      this.profileLoading.set(false);
-
-      const profile = res?.data?.[0];
-
-      if (profile) {
-        this.facultyProfile.set(profile);
-      }
-
-      this.loadYears();
+  private loadNotices(): void {
+    this.noticesError.set(false);
+    this.noticesApi.feed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: r => this.notices.set((r?.data ?? []).slice(0, 3)),
+      error: () => { this.notices.set(null); this.noticesError.set(true); },
     });
   }
 
-  /* =========================
-     ACADEMIC YEARS API
-  ========================= */
-
-  loadYears(): void {
-    this.yearsLoading.set(true);
-
-    this.dashboard.getAcademicYears().pipe(
-      takeUntilDestroyed(this.destroyRef)
-    ).subscribe({
-
-      next: years => {
-
-        this.academicYears = years.map(year => ({
-          id: year.id,
-          label: year.name
-        }));
-
-        const currentYear = years.find(
-          year =>
-            year.is_current === true ||
-            Number(year.is_current) === 1
-        ) ?? years[0];
-
-        this.selectedYearId.set(
-          currentYear ? String(currentYear.id) : ''
-        );
-
-        this.currentYearLabel.set(
-          currentYear?.name ?? '—'
-        );
-
-        this.yearsLoading.set(false);
-
-        this.loadDashboardData();
-      },
-
-      error: () => {
-        this.academicYears = [];
-        this.selectedYearId.set('');
-        this.currentYearLabel.set('—');
-        this.yearsLoading.set(false);
-        this.loadDashboardData();
-      }
+  /** Upcoming scheduled mentoring sessions this week (date-based, so not year-filtered). */
+  private loadMentoringSchedule(): void {
+    const today = this.isoDate(new Date());
+    this.mentoringApi.schedule().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: s => this.pendingMeetings.set((s?.days ?? []).filter(d => d.date >= today)
+        .reduce((n, d) => n + d.sessions.filter(x => x.status === 'scheduled').length, 0)),
+      error: () => { this.pendingMeetings.set(null); this.meetingsError.set(true); },
     });
   }
 
-  /* =========================
-     ACADEMIC YEAR CHANGE
-  ========================= */
+  private isoDate(d: Date): string {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
 
   onYearChange(id: string | number): void {
-
-    const yearId = String(id);
-
-    this.selectedYearId.set(yearId);
-
-    const year = this.academicYears.find(
-      item => String(item.id) === yearId
-    );
-
-    this.currentYearLabel.set(year?.label ?? '—');
-
+    this.selectedYearId.set(String(id));
     this.selectedDateTab.set(0);
-
-    this.loadDashboardData();
+    this.loadClasses(Number(id));
   }
 
-  /* =========================
-     DASHBOARD DATA
-  ========================= */
+  retry(): void { this.loadClasses(this.selectedYearId() ? Number(this.selectedYearId()) : undefined); }
 
-  private loadDashboardData(): void {
-
-    this.allocations.set([]);
-    this.todayEntries.set([]);
-
-    this.totalStudents.set(null);
-    this.avgAttendancePct.set(null);
-
-    this.allocationsAvailable.set(false);
-    this.timetableAvailable.set(false);
-
-    this.loadAllocations();
-  }
-
-  /* =========================
-     TEACHING ALLOCATIONS API
-  ========================= */
-
-  private loadAllocations(): void {
-
-    const requestId = ++this.allocationRequestId;
-
-    // Invalidate any timetable request for the previous year.
+  private loadClasses(yearId?: number): void {
+    const requestId = ++this.classesRequestId;
     ++this.timetableRequestId;
-
     this.allocationsLoading.set(true);
+    this.yearsLoading.set(true);
+    this.allocationsError.set('');
     this.allocationsAvailable.set(false);
-    this.allocations.set([]);
-
     this.timetableLoading.set(true);
     this.timetableAvailable.set(false);
+    this.timetableError.set('');
     this.todayEntries.set([]);
 
-    const facultyId = this.facultyProfile()?.id;
-
-    if (!facultyId || !this.selectedYearId()) {
-      this.allocationsLoading.set(false);
-      this.timetableLoading.set(false);
-      return;
-    }
-
-    const query: Record<string, string | number> = {
-      status: 'active',
-      faculty_id: facultyId,
-      academic_year_id: this.selectedYearId()
-    };
-
-    this.allocationSvc.list(query).pipe(
-      takeUntilDestroyed(this.destroyRef),
-      catchError(() => of(null))
-    ).subscribe(res => {
-
-      if (requestId !== this.allocationRequestId) {
-        return;
-      }
-
-      this.allocationsLoading.set(false);
-
-      if (!res?.data) {
+    this.classesApi.list(yearId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: data => {
+        if (requestId !== this.classesRequestId) return;
+        this.academicYears = data.academic_years.map(y => ({ id: y.id, label: y.name }));
+        this.selectedYearId.set(data.academic_year_id ? String(data.academic_year_id) : '');
+        this.currentYearLabel.set(this.academicYears.find(y => y.id === data.academic_year_id)?.label ?? '-');
+        this.classes.set(data.classes);
+        this.totalStudents.set(data.summary.students);
+        this.weeklyHours.set(Math.round(data.classes.reduce((n, c) => n + c.weekly_hours, 0) * 10) / 10);
+        this.sessionsPerWeek.set(data.summary.sessions_week);
+        this.yearsLoading.set(false);
+        this.allocationsLoading.set(false);
+        this.allocationsAvailable.set(true);
+        this.loadExtras(data.academic_year_id);
+        this.loadTodayTimetable();
+      },
+      error: () => {
+        if (requestId !== this.classesRequestId) return;
+        this.classes.set([]);
+        this.totalStudents.set(null);
+        this.weeklyHours.set(null);
+        this.sessionsPerWeek.set(null);
+        this.avgAttendancePct.set(null);
+        this.pendingEvaluations.set(null);
+        this.yearsLoading.set(false);
+        this.allocationsLoading.set(false);
         this.timetableLoading.set(false);
-        return;
-      }
-
-      const facultyAllocations = res.data.filter(
-        item => String(item.faculty_id) === String(facultyId)
-      );
-
-      this.allocations.set(facultyAllocations);
-
-      this.allocationsAvailable.set(true);
-
-      this.loadTodayTimetable();
+        this.allocationsError.set('Could not load your classes. Check your connection and try again.');
+      },
     });
   }
 
-  /* =========================
-     SELECT SCHEDULE DAY
-  ========================= */
+  /** Attendance average and awaiting-review count. Each can fail on its own without hiding the rest. */
+  private loadExtras(yearId: number | null): void {
+    const requestId = ++this.extrasRequestId;
+    for (const s of [this.avgAttendancePct, this.pendingEvaluations, this.classesConducted, this.evaluationsReviewed, this.evaluationsSubmitted, this.mentees, this.followUpsDue]) s.set(null);
+    this.syllabus.set(null);
+    this.recentSubmissions.set(null);
+    for (const e of [this.attendanceError, this.pendingError, this.conductedError, this.syllabusError, this.submissionsError]) e.set(false);
+    if (!yearId) return;
+    const mine = <T>(fn: (v: T) => void) => (v: T) => { if (requestId === this.extrasRequestId) fn(v); };
+
+    this.attendanceApi.summary({ academic_year_id: yearId }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: mine(r => this.classesConducted.set(r?.data?.sessions ?? null)),
+      error: mine(() => this.conductedError.set(true)),
+    });
+    this.teachingApi.planningCoverage({ academic_year_id: yearId }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: mine(rows => {
+        const total = (rows ?? []).reduce((n, r) => n + Number(r.official_topics || 0), 0);
+        const covered = (rows ?? []).reduce((n, r) => n + Number(r.official_topics_covered || 0), 0);
+        this.syllabus.set({ covered, total, pct: total ? Math.round((covered / total) * 1000) / 10 : null });
+      }),
+      error: mine(() => this.syllabusError.set(true)),
+    });
+    this.assignmentsApi.recentSubmissions(yearId, 5).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: mine(rows => this.recentSubmissions.set(rows ?? [])),
+      error: mine(() => this.submissionsError.set(true)),
+    });
+    this.mentoringError.set(false);
+    this.mentoringApi.overview(yearId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: mine(o => { this.mentees.set(o?.summary?.mentees ?? null); this.followUpsDue.set(o?.summary?.pending_follow_ups ?? null); }),
+      error: mine(() => this.mentoringError.set(true)),
+    });
+
+    this.classesApi.students({ academic_year_id: yearId, limit: 1 }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: d => { if (requestId === this.extrasRequestId) this.avgAttendancePct.set(d?.summary?.average_attendance ?? null); },
+      error: () => { if (requestId === this.extrasRequestId) this.attendanceError.set(true); },
+    });
+    this.assignmentsApi.summary(yearId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: s => {
+        if (requestId !== this.extrasRequestId) return;
+        this.pendingEvaluations.set(s?.awaiting_review ?? null);
+        this.evaluationsReviewed.set(s?.reviewed ?? null);
+        this.evaluationsSubmitted.set(s?.submitted ?? null);
+      },
+      error: () => { if (requestId === this.extrasRequestId) this.pendingError.set(true); },
+    });
+  }
 
   selectScheduleDay(index: number): void {
-
-    if (index < 0 || index >= this.dateTabs.length) {
-      return;
-    }
-
+    if (index < 0 || index >= this.dateTabs.length) return;
     this.selectedDateTab.set(index);
-
-    if (!this.allocationsLoading()) {
-      this.loadTodayTimetable();
-    }
+    if (this.allocationsAvailable()) this.loadTodayTimetable();
   }
 
-  /* =========================
-     TIMETABLE API
-  ========================= */
-
   private loadTodayTimetable(): void {
-
     const requestId = ++this.timetableRequestId;
-
     this.timetableLoading.set(true);
     this.timetableAvailable.set(false);
+    this.timetableError.set('');
     this.todayEntries.set([]);
 
-    if (
-      !this.facultyProfile()?.id ||
-      !this.allocationsAvailable() ||
-      !this.selectedYearId()
-    ) {
-      this.timetableLoading.set(false);
-      return;
-    }
-
-    const allowedAllocationIds = new Set(
-      this.allocations().map(item => String(item.id))
-    );
-
-    if (!allowedAllocationIds.size) {
+    const allowed = new Set(this.classes().map(c => String(c.allocation_id)));
+    if (!allowed.size || !this.selectedYearId()) {
       this.timetableLoading.set(false);
       this.timetableAvailable.set(true);
       return;
     }
 
-    const selectedDate =
-      this.dateTabs[this.selectedDateTab()]?.date ??
-      new Date();
+    const selectedDate = this.dateTabs[this.selectedDateTab()]?.date ?? new Date();
+    this.timetable.list({ weekday: String(selectedDate.getDay()), academic_year_id: this.selectedYearId() })
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: res => {
+          if (requestId !== this.timetableRequestId) return;
+          const now = new Date();
+          const nowMinutes = now.getHours() * 60 + now.getMinutes();
+          const isToday = selectedDate.toDateString() === now.toDateString();
+          const cards: ClassCard[] = res.data
+            .filter(e => allowed.has(String(e.allocation_id)))
+            .sort((a, b) => this.timeToMins(a.start_time) - this.timeToMins(b.start_time))
+            .map(e => {
+              const start = this.timeToMins(e.start_time), end = this.timeToMins(e.end_time);
+              let status: ClassCard['status'] = 'upcoming';
+              if (isToday) status = nowMinutes >= end ? 'completed' : nowMinutes >= start ? 'live' : 'upcoming';
+              return {
+                id: e.id, subjectCode: e.subject_code, subjectName: e.subject_name, courseName: e.course_name,
+                semesterName: e.semester_name, sectionName: e.section_name, batchName: e.batch_name ?? null,
+                startTime: this.formatTime(e.start_time), endTime: this.formatTime(e.end_time), room: e.room ?? '',
+                sessionType: e.session_type, allocationId: e.allocation_id, status,
+              };
+            });
+          this.todayEntries.set(cards);
+          this.timetableAvailable.set(true);
+          this.timetableLoading.set(false);
+        },
+        error: () => {
+          if (requestId !== this.timetableRequestId) return;
+          this.timetableLoading.set(false);
+          this.timetableError.set('Could not load the timetable.');
+        },
+      });
+  }
 
-    const weekday = selectedDate.getDay();
-
-    const query: Record<string, string> = {
-      weekday: String(weekday),
-      academic_year_id: this.selectedYearId()
-    };
-
-    this.timetable.list(query).pipe(
-      takeUntilDestroyed(this.destroyRef),
-      catchError(() => of(null))
-    ).subscribe(res => {
-
-      if (requestId !== this.timetableRequestId) {
-        return;
-      }
-
-      this.timetableLoading.set(false);
-
-      if (!res?.data) {
-        return;
-      }
-
-      const now = new Date();
-
-      const currentMinutes =
-        now.getHours() * 60 + now.getMinutes();
-
-      const isToday =
-        selectedDate.toDateString() === now.toDateString();
-
-      const cards: ClassCard[] = res.data
-
-        .filter(entry =>
-          allowedAllocationIds.has(
-            String(entry.allocation_id)
-          )
-        )
-
-        .sort((a, b) =>
-          this.timeToMins(a.start_time) -
-          this.timeToMins(b.start_time)
-        )
-
-        .map(entry => {
-
-          const startMinutes =
-            this.timeToMins(entry.start_time);
-
-          const endMinutes =
-            this.timeToMins(entry.end_time);
-
-          let status: ClassCard['status'] = 'upcoming';
-
-          if (isToday) {
-
-            if (currentMinutes >= endMinutes) {
-              status = 'completed';
-            } else if (currentMinutes >= startMinutes) {
-              status = 'live';
-            }
-
-          }
-
-          return {
-            id: entry.id,
-            subjectCode: entry.subject_code,
-            subjectName: entry.subject_name,
-            courseName: entry.course_name,
-            semesterName: entry.semester_name,
-            sectionName: entry.section_name,
-            batchName: entry.batch_name ?? null,
-            startTime: this.formatTime(entry.start_time),
-            endTime: this.formatTime(entry.end_time),
-            room: entry.room ?? '',
-            sessionType: entry.session_type,
-            allocationId: entry.allocation_id,
-            status
-          };
-        });
-
-      this.todayEntries.set(cards);
-
-      this.timetableAvailable.set(true);
+  private buildDateTabs(): { label: string; short: string; date: Date }[] {
+    const formatter = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: '2-digit', month: 'short' });
+    return [0, 1, 2, 3].map(index => {
+      const date = new Date();
+      date.setDate(date.getDate() + index);
+      return { label: formatter.format(date), short: index === 0 ? 'Today' : formatter.format(date), date };
     });
   }
 
-  /* =========================
-     DATE TABS
-  ========================= */
-
-  private buildDateTabs(): {
-    label: string;
-    short: string;
-    date: Date;
-  }[] {
-
-    const tabs: {
-      label: string;
-      short: string;
-      date: Date;
-    }[] = [];
-
-    const formatter = new Intl.DateTimeFormat(
-      'en-IN',
-      {
-        weekday: 'short',
-        day: '2-digit',
-        month: 'short'
-      }
-    );
-
-    for (let index = 0; index < 4; index++) {
-
-      const date = new Date();
-
-      date.setDate(date.getDate() + index);
-
-      tabs.push({
-        label: formatter.format(date),
-        short: index === 0
-          ? 'Today'
-          : formatter.format(date),
-        date
-      });
-    }
-
-    return tabs;
-  }
-
-  /* =========================
-     TIME HELPERS
-  ========================= */
-
   private timeToMins(time: string): number {
-
-    if (!time) {
-      return 0;
-    }
-
-    const [hours, minutes] =
-      time.split(':').map(Number);
-
+    if (!time) return 0;
+    const [hours, minutes] = time.split(':').map(Number);
     return (hours || 0) * 60 + (minutes || 0);
   }
 
   private formatTime(time: string): string {
-
-    if (!time) {
-      return '—';
-    }
-
-    const [hours, minutes] =
-      time.split(':').map(Number);
-
-    const period = hours >= 12 ? 'PM' : 'AM';
-
-    const formattedHours = hours % 12 || 12;
-
-    const formattedMinutes = String(
-      minutes || 0
-    ).padStart(2, '0');
-
-    return `${formattedHours}:${formattedMinutes} ${period}`;
+    if (!time) return '-';
+    const [hours, minutes] = time.split(':').map(Number);
+    return `${hours % 12 || 12}:${String(minutes || 0).padStart(2, '0')} ${hours >= 12 ? 'PM' : 'AM'}`;
   }
 }

@@ -7,7 +7,7 @@ export interface UserAccount {
   email?: string | null;
   mobile?: string | null;
   identity_status: 'active' | 'inactive';
-  role: 'admin' | 'student' | 'faculty' | 'parent';
+  role: 'admin' | 'student' | 'faculty';
   user_id?: number | null;
   user_status?: 'active' | 'suspended' | null;
   activated_at?: string | null;

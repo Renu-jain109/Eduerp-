@@ -11,7 +11,7 @@ const Documents = require('./sharedDocuments.model');
 
 const requestStatuses = ['pending_review', 'under_verification', 'documents_verified', 'approved', 'rejected'];
 const requiredFields = ['full_name', 'department_id', 'course_id', 'academic_year_id', 'semester_id', 'admission_date'];
-const optionalFields = ['email', 'mobile', 'section_id', 'batch_id', 'curriculum_id', 'parent_id', 'parent_relationship_verified',
+const optionalFields = ['email', 'mobile', 'section_id', 'batch_id', 'curriculum_id',
   'date_of_birth', 'gender', 'guardian_name', 'guardian_relationship', 'guardian_email', 'guardian_mobile',
   'emergency_contact_name', 'emergency_contact_mobile', 'current_address', 'permanent_address', 'entry_type', 'document_draft_id'];
 
@@ -120,11 +120,6 @@ async function validateAdmission(executor, input) {
   if (duplicate) return { data, issue: 'A student identity already uses this email or mobile number.' };
   if (data.curriculum_id && !(await Progression.applicableCurricula(executor, data)).some(version => Number(version.id) === data.curriculum_id)) {
     return { data, issue: 'Select an applicable published curriculum.' };
-  }
-  if (data.parent_id) {
-    const [[parent]] = await executor.execute(`SELECT p.id FROM parents p JOIN institutional_identities i ON i.id=p.identity_id
-      WHERE p.id=? AND p.status='active' AND i.status='active'`, [data.parent_id]);
-    if (!parent) return { data, issue: 'Select an active parent account.' };
   }
   return { data, issue: null };
 }

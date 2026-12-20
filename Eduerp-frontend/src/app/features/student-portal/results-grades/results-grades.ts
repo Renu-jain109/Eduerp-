@@ -67,6 +67,35 @@ export class ResultsGrades implements OnInit {
     return [...list].reverse().find(semester => semester.published) ?? list[0];
   });
 
+  readonly bannerSrc = signal('images/student-images/results-grades-hero-banner.png');
+  readonly publishedList = computed(() => this.semestersList().filter(s => s.published));
+  readonly latest = computed(() => {
+    const list = this.publishedList();
+    return [...list].sort((a, b) => (Date.parse(b.published_date ?? '') || 0) - (Date.parse(a.published_date ?? '') || 0) || b.semester_number - a.semester_number)[0] ?? null;
+  });
+
+  /** SGPA line chart geometry (viewBox 560x220), from published semesters only. */
+  readonly chart = computed(() => {
+    const pts = this.sgpaTrend();
+    if (!pts.length) return null;
+    const vals = pts.map(p => Number(p.sgpa));
+    const yMax = Math.max(10, Math.ceil(Math.max(...vals)));
+    const yMin = Math.max(0, Math.floor(Math.min(...vals)) - 2);
+    const L = 48, R = 520, T = 16, B = 180;
+    const x = (i: number) => pts.length === 1 ? (L + R) / 2 : L + (i * (R - L)) / (pts.length - 1);
+    const y = (v: number) => B - ((v - yMin) / (yMax - yMin || 1)) * (B - T);
+    const points = pts.map((p, i) => ({ x: x(i), y: y(Number(p.sgpa)), label: p.semester_label, value: Number(p.sgpa) }));
+    const ticks = Array.from({ length: 5 }, (_, i) => { const v = yMin + ((yMax - yMin) * i) / 4; return { v, y: y(v) }; });
+    const line = points.map(p => `${p.x},${p.y}`).join(' ');
+    return { points, ticks, line, area: `${points[0].x},${B} ${line} ${points[points.length - 1].x},${B}`, base: B };
+  });
+
+  scorePct(s: { obtained_marks: number | null; max_marks: number | null }): string {
+    return s.obtained_marks === null || !s.max_marks ? '—' : `${Math.round((Number(s.obtained_marks) / Number(s.max_marks)) * 100)}`;
+  }
+  bannerFailed(): void { const fb = 'images/student-images/results-grades-hero-art.svg'; if (this.bannerSrc() !== fb) this.bannerSrc.set(fb); }
+  pick(id: number): void { this.selectedSemesterId.set(id); }
+
   ngOnInit(): void {
     this.loadResults();
   }
@@ -87,7 +116,10 @@ export class ResultsGrades implements OnInit {
           const data = this.combineResults(overview.data, transcript.data);
           this.state.set({ loading: false, error: null, data });
 
-          const published = [...data.semesters].reverse().find(sem => sem.published);
+          const published = [...data.semesters].filter(sem => sem.published).sort((a, b) =>
+            (Date.parse(b.published_date ?? '') || 0) - (Date.parse(a.published_date ?? '') || 0) ||
+            b.semester_number - a.semester_number || b.id - a.id
+          )[0];
           const currentId = data.student?.current_semester_id;
           // Pending semester IDs are negative to avoid collisions with semester-result IDs.
           const currentPending = currentId === null ? null : data.semesters.find(

@@ -11,6 +11,10 @@ const raw = express.raw({ type: MIME_LIST, limit: MAX_BYTES, inflate: false });
 router.get('/student', authenticate, authorize('student'), c.studentList);
 router.get('/student/:id/download', authenticate, authorize('student'), v.id, c.studentDownload);
 router.use(authenticate, authorize('admin'));
+router.use((req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD') return next();
+  return res.status(403).json({ success: false, message: 'Study materials are read-only for administrators.' });
+});
 
 router.get('/options', c.options);
 router.get('/summary', v.summary, c.summary);

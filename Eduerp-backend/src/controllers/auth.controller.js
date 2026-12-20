@@ -4,7 +4,7 @@ const model = require('../models/auth.model');
 const session = require('../middleware/session');
 const systemSettings = require('../models/systemSettings.model');
 const { recordAuthentication } = require('../models/activityLog.model');
-const roles = ['admin', 'student', 'faculty', 'parent'];
+const roles = ['admin', 'student', 'faculty'];
 const dummyHash = '$2b$12$C6UzMDM.H6dfI/f/IKcEe.9nCUs8X13Kp0OIYK8yOb3o8k9i0GBCi';
 
 function validString(value, min, max) { return typeof value === 'string' && value.length >= min && value.length <= max; }
@@ -57,7 +57,7 @@ module.exports = { login, activate };
 
 async function issueCode(req, res, next) {
   const { role, identifier, activationCode } = req.body || {};
-  if (!['student','faculty','parent'].includes(role) || !validString(identifier,1,254) || !identifier.trim() || typeof activationCode !== 'string' || !/^[a-fA-F0-9]{64}$/.test(activationCode)) return res.status(400).json({ success: false, message: 'Invalid request.' });
+  if (!['student','faculty'].includes(role) || !validString(identifier,1,254) || !identifier.trim() || typeof activationCode !== 'string' || !/^[a-fA-F0-9]{64}$/.test(activationCode)) return res.status(400).json({ success: false, message: 'Invalid request.' });
   try {
     const hash = crypto.createHash('sha256').update(activationCode.toLowerCase()).digest('hex');
     const issued = await model.issueCode(role, identifier.trim(), hash);

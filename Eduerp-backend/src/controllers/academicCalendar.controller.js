@@ -22,7 +22,9 @@ const handle = (fn) => async (req, res, next) => {
 
 exports.list = handle(async (req, res) => {
   if (!validate(req, res)) return;
-  const result = await AcademicCalendar.list(req.query);
+  // Faculty may only read published events meant for them; drafts, archived and student/staff-only events stay hidden.
+  const filters = req.auth.role === 'faculty' ? { ...req.query, status: 'published', audience: undefined, audiences: ['all', 'faculty'] } : req.query;
+  const result = await AcademicCalendar.list(filters);
   res.json({ success: true, ...result });
 });
 

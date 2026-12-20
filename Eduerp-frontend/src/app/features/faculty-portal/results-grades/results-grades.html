@@ -1,0 +1,201 @@
+<div class="rg-page">
+
+  <section class="rg-hero" aria-label="Results and Grades">
+    @if (bannerOk()) {
+      <img class="rg-hero-img" src="images/faculty-images/results-and-grades-hero-banner-.png" alt="" aria-hidden="true" (error)="bannerOk.set(false)" />
+    }
+    <div class="rg-hero-body">
+      <span class="rg-eyebrow"><span class="material-symbols-outlined" aria-hidden="true">grading</span>MY ACADEMICS</span>
+      <h1>Results &amp; Grades</h1>
+      <p>Review marks, grades and result status for the students in your assigned classes.</p>
+      <div class="rg-hero-actions">
+        <button type="button" class="rg-btn light" (click)="exportCsv()" [disabled]="!allocationId() || exporting() || !pagination().total">
+          <span class="material-symbols-outlined" aria-hidden="true">download</span>{{ exporting() ? 'Exporting...' : 'Export Marks' }}
+        </button>
+        <button type="button" class="rg-btn ghost-light" (click)="retry()" [disabled]="state() === 'loading'">
+          <span class="material-symbols-outlined" aria-hidden="true">refresh</span>Refresh
+        </button>
+      </div>
+    </div>
+  </section>
+
+  @if (state() === 'loading' && !overview()) {
+    <div class="rg-skeleton" role="status" aria-label="Loading results"><span></span><span></span><span></span><span></span></div>
+  } @else if (state() === 'error' || state() === 'forbidden') {
+    <div class="rg-alert" role="alert">
+      <span class="material-symbols-outlined" aria-hidden="true">error</span>
+      <span>{{ error() }}</span>
+      @if (state() === 'error') { <button type="button" class="rg-btn small" (click)="retry()">Retry</button> }
+    </div>
+  } @else {
+    @if (error()) {
+      <div class="rg-alert" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ error() }}</span></div>
+    }
+
+    <section class="rg-cards" aria-label="Results summary">
+      <article class="rg-card"><span class="rg-ico violet material-symbols-outlined" aria-hidden="true">class</span><div><small>Assigned Classes</small><strong>{{ cards().classes }}</strong></div></article>
+      <article class="rg-card"><span class="rg-ico green material-symbols-outlined" aria-hidden="true">task_alt</span><div><small>Evaluated Results</small><strong>{{ cards().evaluated }}</strong></div></article>
+      <article class="rg-card"><span class="rg-ico amber material-symbols-outlined" aria-hidden="true">schedule</span><div><small>Pending Results</small><strong>{{ cards().pending }}</strong></div></article>
+      <article class="rg-card"><span class="rg-ico blue material-symbols-outlined" aria-hidden="true">published_with_changes</span><div><small>Published Results</small><strong>{{ cards().published }}</strong></div></article>
+    </section>
+
+    @if (bands().length) {
+      <section class="rg-scale" aria-label="Grading scale">
+        <div class="rg-scale-title"><span class="material-symbols-outlined" aria-hidden="true">layers</span><strong>{{ scaleName() || 'Grading Scale' }}</strong></div>
+        <div class="rg-scale-bands">
+          @for (b of bands(); track b.grade_letter) {
+            <span class="rg-chip" [class.fail]="!b.is_pass" [title]="b.grade_points + ' grade points'">{{ b.grade_letter }}: {{ bandRange(b) }}</span>
+          }
+        </div>
+      </section>
+    }
+
+    <section class="rg-filters" aria-label="Filters">
+      <label class="rg-field">
+        <span>Academic year</span>
+        <select [ngModel]="yearId()" (ngModelChange)="onYear($event)" [disabled]="!years().length" aria-label="Academic year">
+          @for (y of years(); track y.id) { <option [ngValue]="y.id">{{ y.name }}</option> }
+        </select>
+      </label>
+      <label class="rg-field wide">
+        <span>Class</span>
+        <select [ngModel]="allocationId()" (ngModelChange)="onClass($event)" [disabled]="!classes().length" aria-label="Class">
+          @for (c of classes(); track c.allocation_id) { <option [ngValue]="c.allocation_id">{{ classLabel(c) }}</option> }
+        </select>
+      </label>
+      <label class="rg-field">
+        <span>Status</span>
+        <select [ngModel]="status()" (ngModelChange)="onStatus($event)" aria-label="Status">
+          <option value="">All</option><option value="evaluated">Evaluated</option><option value="pending">Pending</option>
+          <option value="absent">Absent</option><option value="fail">Failed</option>
+        </select>
+      </label>
+    </section>
+
+    @if (!classes().length) {
+      <div class="rg-empty"><span class="material-symbols-outlined" aria-hidden="true">class</span><h2>No classes allocated</h2><p>Classes assigned to you by the administration appear here with their results.</p></div>
+    } @else {
+      <div class="rg-grid">
+        <section class="rg-panel" aria-label="Student results">
+          <header class="rg-panel-head">
+            <div>
+              <h2><span class="material-symbols-outlined" aria-hidden="true">table_chart</span>Student Results</h2>
+              @if (current(); as c) { <p>{{ c.subject_code }} - {{ c.subject_name }}</p> }
+            </div>
+            <div class="rg-search">
+              <span class="material-symbols-outlined" aria-hidden="true">search</span>
+              <input type="search" placeholder="Search student by name or roll no..." [ngModel]="search()" (ngModelChange)="onSearch($event)" aria-label="Search students" />
+            </div>
+          </header>
+
+          @if (summary(); as s) {
+            <div class="rg-mini">
+              <span><strong>{{ s.total }}</strong> students</span>
+              <span><strong>{{ s.evaluated }}</strong> evaluated</span>
+              <span><strong>{{ s.pending }}</strong> pending</span>
+              <span>Pass rate <strong>{{ s.pass_rate === null ? '-' : s.pass_rate + '%' }}</strong></span>
+              <span>Average <strong>{{ s.avg_percentage === null ? '-' : s.avg_percentage + '%' }}</strong></span>
+            </div>
+          }
+
+          @if (listLoading() && !rows().length) {
+            <div class="rg-skeleton small" role="status" aria-label="Loading students"><span></span><span></span></div>
+          } @else if (!rows().length) {
+            <div class="rg-empty small">
+              <span class="material-symbols-outlined" aria-hidden="true">person_search</span>
+              <h2>{{ hasFilters() ? 'No students match these filters' : 'No students in this class yet' }}</h2>
+              @if (hasFilters()) { <button type="button" class="rg-btn small" (click)="clearFilters()">Clear filters</button> }
+            </div>
+          } @else {
+            <div class="rg-table-wrap" [class.busy]="listLoading()">
+              <table class="rg-table">
+                <thead>
+                  <tr>
+                    <th scope="col" [attr.aria-sort]="ariaSort('roll')"><button type="button" (click)="sortBy('roll')">Roll No.</button></th>
+                    <th scope="col" [attr.aria-sort]="ariaSort('name')"><button type="button" (click)="sortBy('name')">Student</button></th>
+                    <th scope="col" class="num">Internal</th>
+                    <th scope="col" class="num">Exam</th>
+                    <th scope="col" class="num" [attr.aria-sort]="ariaSort('total')"><button type="button" (click)="sortBy('total')">Total</button></th>
+                    <th scope="col" [attr.aria-sort]="ariaSort('grade')"><button type="button" (click)="sortBy('grade')">Grade</button></th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of rows(); track r.id) {
+                    <tr [class.selected]="r.id === selectedId()" (click)="select(r)" tabindex="0" (keydown.enter)="select(r)" (keydown.space)="$event.preventDefault(); select(r)">
+                      <td data-label="Roll No.">{{ r.enrollment_no }}</td>
+                      <td data-label="Student"><span class="rg-avatar" aria-hidden="true">{{ initials(r.full_name) }}</span>{{ r.full_name }}</td>
+                      <td data-label="Internal" class="num">{{ mark(r.internal_marks) }}</td>
+                      <td data-label="Exam" class="num">{{ mark(r.exam_marks) }}</td>
+                      <td data-label="Total" class="num">{{ mark(r.total_marks) }}</td>
+                      <td data-label="Grade"><strong>{{ r.grade_letter || '-' }}</strong></td>
+                      <td data-label="Status"><span class="rg-pill" [ngClass]="r.state">{{ stateLabel(r.state) }}</span></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <footer class="rg-pager">
+              <span>{{ rangeLabel() }}</span>
+              <div>
+                <button type="button" class="rg-btn small ghost" (click)="goTo(pagination().page - 1)" [disabled]="pagination().page <= 1">Previous</button>
+                <span class="rg-page-no">Page {{ pagination().page }} of {{ pagination().totalPages || 1 }}</span>
+                <button type="button" class="rg-btn small ghost" (click)="goTo(pagination().page + 1)" [disabled]="pagination().page >= pagination().totalPages">Next</button>
+              </div>
+            </footer>
+          }
+        </section>
+
+        <aside class="rg-panel" aria-label="Student marks breakdown" aria-live="polite">
+          <header class="rg-panel-head"><h2><span class="material-symbols-outlined" aria-hidden="true">person</span>Student Marks Breakdown</h2></header>
+          @if (detailLoading()) {
+            <div class="rg-skeleton small" role="status" aria-label="Loading breakdown"><span></span><span></span></div>
+          } @else if (detailError()) {
+            <div class="rg-alert" role="alert"><span>{{ detailError() }}</span></div>
+          } @else if (detail(); as d) {
+            <div class="rg-student">
+              <h3>{{ d.student.full_name }}</h3>
+              <p>Roll No. {{ d.student.enrollment_no }} | {{ d.class.subject_code }} - {{ d.class.subject_name }}</p>
+              <p>{{ d.class.course_name }} - {{ d.class.semester_name }} | {{ d.class.batch_name || 'Section ' + d.class.section_name }}</p>
+            </div>
+            <table class="rg-break">
+              <thead><tr><th scope="col">Component</th><th scope="col" class="num">Marks</th></tr></thead>
+              <tbody>
+                <tr><td>Internal Assessment</td><td class="num">{{ mark(d.result.internal_marks) }}</td></tr>
+                <tr><td>End / Mid Semester Exam</td><td class="num">{{ mark(d.result.exam_marks) }}</td></tr>
+                <tr class="total"><td>Total</td><td class="num">{{ mark(d.result.total_marks) }} / {{ mark(d.result.max_total_marks) }}</td></tr>
+              </tbody>
+            </table>
+            <div class="rg-facts">
+              <div><small>Grade</small><strong class="grade">{{ d.result.grade_letter || '-' }}</strong></div>
+              <div><small>Percentage</small><strong>{{ d.result.percentage === null ? '-' : d.result.percentage + '%' }}</strong></div>
+              <div><small>Status</small><span class="rg-pill" [ngClass]="d.result.state">{{ stateLabel(d.result.state) }}</span></div>
+              <div><small>Result stage</small><strong>{{ publicationLabel(d.result.publication) }}</strong></div>
+            </div>
+            @if (d.components.length) {
+              <h4>Internal components</h4>
+              <ul class="rg-list">
+                @for (c of d.components; track c.name) {
+                  <li><span>{{ c.name }}<small>{{ c.weightage }}% weight{{ c.approved ? '' : ' | not approved' }}</small></span>
+                    <strong>{{ c.status === 'absent' ? 'Absent' : c.status === 'exempted' ? 'Exempted' : mark(c.marks_obtained) + ' / ' + c.max_marks }}</strong></li>
+                }
+              </ul>
+            }
+            @if (d.exams.length) {
+              <h4>Examinations</h4>
+              <ul class="rg-list">
+                @for (e of d.exams; track e.title) {
+                  <li><span>{{ e.title }}<small>{{ e.exam_status }}</small></span>
+                    <strong>{{ e.attendance_status === 'absent' ? 'Absent' : mark(e.marks_obtained) + ' / ' + e.max_marks }}</strong></li>
+                }
+              </ul>
+            }
+            <p class="rg-note">Marks are entered in Internal Assessments and Examinations. Grades are generated and published by the administration.</p>
+          } @else {
+            <div class="rg-empty small"><span class="material-symbols-outlined" aria-hidden="true">touch_app</span><h2>Select a student</h2><p>Choose a row to see the marks breakdown.</p></div>
+          }
+        </aside>
+      </div>
+    }
+  }
+</div>

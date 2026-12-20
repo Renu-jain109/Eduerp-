@@ -25,7 +25,7 @@ const DEFAULTS = {
   institution: {
     name: '', code: '', type: 'school', established_year: null, time_zone: 'Asia/Kolkata',
     date_format: 'DD MMM, YYYY', language: 'en-IN',
-    portals: { parent: true, student: true, staff: true }, maintenance_mode: false
+    portals: { student: true, staff: true }, maintenance_mode: false
   },
   security: {
     session_timeout_minutes: 60, password_min_length: 12,
@@ -114,7 +114,7 @@ async function sanitize(group, input, current) {
         time_zone: zone,
         date_format: oneOf(input.date_format, DATE_FORMATS, 'Date format'),
         language: oneOf(input.language, LANGUAGES, 'Language'),
-        portals: { parent: bool(portals.parent, 'Parent portal'), student: bool(portals.student, 'Student portal'), staff: bool(portals.staff, 'Staff portal') },
+        portals: { student: bool(portals.student, 'Student portal'), staff: bool(portals.staff, 'Staff portal') },
         maintenance_mode: bool(input.maintenance_mode, 'Maintenance mode')
       };
     }
@@ -223,6 +223,7 @@ function merge(group, stored) {
     if (isObject(value) && isObject(base[key])) base[key] = { ...base[key], ...value };
     else base[key] = value;
   }
+  if (group === 'institution' && isObject(base.portals)) delete base.portals.parent;
   return base;
 }
 
@@ -245,7 +246,7 @@ async function portalGate(role) {
     if (role !== 'admin' && institution.maintenance_mode) {
       return { status: 503, message: 'The system is under maintenance. Please try again later.' };
     }
-    const portal = { student: 'student', parent: 'parent', faculty: 'staff' }[role];
+    const portal = { student: 'student', faculty: 'staff' }[role];
     if (portal && institution.portals[portal] === false) {
       return { status: 403, message: 'This portal is currently disabled by the administrator.' };
     }

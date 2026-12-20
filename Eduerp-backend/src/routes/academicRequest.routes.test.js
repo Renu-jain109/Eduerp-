@@ -32,7 +32,9 @@ async function boot(t, handler) {
 test('academic requests are limited to administrators', async t => {
   const { call, touched } = await boot(t, () => [[]]);
   for (const path of ['', '/summary', '/options', '/types', '/events', '/reports', '/students', '/1']) assert.equal((await call(path)).status, 401, path);
-  for (const role of ['faculty', 'student', 'parent']) {
+  // The Parent portal was removed: a parent session is no longer valid at all (401).
+  assert.equal((await call('', { role: 'parent' })).status, 401);
+  for (const role of ['faculty', 'student']) {
     for (const path of ['', '/summary', '/types']) assert.equal((await call(path, { role })).status, 403, `${role} ${path}`);
     assert.equal((await call('/1/approve', { role, method: 'POST', body: {} })).status, 403);
     assert.equal((await call('', { role, method: 'POST', body: { student_id: 1, type_id: 1, subject: 'Leave' } })).status, 403);

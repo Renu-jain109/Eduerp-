@@ -1,0 +1,479 @@
+<div class="sm-page">
+
+  <section class="sm-hero" aria-label="Student Mentoring">
+    @if (bannerOk()) {
+      <img class="sm-hero-img" src="images/faculty-images/student-mentoring-hero-banner.png" alt="" aria-hidden="true" (error)="bannerOk.set(false)" />
+    }
+    <div class="sm-hero-body">
+      <span class="sm-eyebrow"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>STUDENT SERVICES &amp; DUTIES</span>
+      <h1>Student Mentoring</h1>
+      <p>Support assigned mentees, track counseling sessions and monitor academic follow-ups.</p>
+      <div class="sm-hero-actions">
+        <button type="button" class="sm-btn light" (click)="openSession('schedule')" [disabled]="state() !== 'ready' || !cards().mentees">
+          <span class="material-symbols-outlined" aria-hidden="true">add</span>Schedule Session
+        </button>
+        <button type="button" class="sm-btn ghost-light" (click)="showMenteeList()" [disabled]="state() !== 'ready'">
+          <span class="material-symbols-outlined" aria-hidden="true">groups</span>View Mentee List
+        </button>
+      </div>
+    </div>
+  </section>
+
+  @if (state() === 'loading' && !overview()) {
+    <div class="sm-skeleton" role="status" aria-label="Loading student mentoring"><span></span><span></span><span></span><span></span></div>
+  } @else if (state() === 'error' || state() === 'forbidden') {
+    <div class="sm-alert" role="alert">
+      <span class="material-symbols-outlined" aria-hidden="true">error</span>
+      <span>{{ error() }}</span>
+      @if (state() === 'error') { <button type="button" class="sm-btn small" (click)="retry()">Retry</button> }
+    </div>
+  } @else {
+    @if (error()) {
+      <div class="sm-alert" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ error() }}</span></div>
+    }
+    @if (notice()) {
+      <div class="sm-notice" role="status"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span>{{ notice() }}</span></div>
+    }
+
+    <section class="sm-cards" aria-label="Mentoring summary">
+      <article class="sm-card"><span class="sm-ico violet material-symbols-outlined" aria-hidden="true">groups</span><div><small>Assigned Mentees</small><strong>{{ cards().mentees }}</strong></div></article>
+      <article class="sm-card"><span class="sm-ico green material-symbols-outlined" aria-hidden="true">event_available</span><div><small>Sessions This Week</small><strong>{{ cards().sessions_this_week }}</strong></div></article>
+      <article class="sm-card"><span class="sm-ico amber material-symbols-outlined" aria-hidden="true">assignment_late</span><div><small>Pending Follow-ups</small><strong>{{ cards().pending_follow_ups }}</strong></div></article>
+      <article class="sm-card"><span class="sm-ico red material-symbols-outlined" aria-hidden="true">warning</span><div><small>At-Risk Students</small><strong>{{ cards().at_risk }}</strong></div></article>
+    </section>
+
+    <section class="sm-filters" aria-label="Filters">
+      <label class="sm-field">
+        <span>Academic Year</span>
+        <select [ngModel]="yearId()" (ngModelChange)="onYear($event)" [disabled]="!years().length" aria-label="Academic year">
+          @for (y of years(); track y.id) { <option [ngValue]="y.id">{{ y.name }}</option> }
+        </select>
+      </label>
+      <label class="sm-field">
+        <span>Program / Semester</span>
+        <select [ngModel]="program()" (ngModelChange)="onProgram($event)" aria-label="Program and semester">
+          <option value="">All programs</option>
+          @for (p of programs(); track p.value) { <option [value]="p.value">{{ p.label }}</option> }
+        </select>
+      </label>
+      <label class="sm-field">
+        <span>Mentee Group</span>
+        <select [ngModel]="group()" (ngModelChange)="onGroup($event)" aria-label="Mentee group">
+          <option value="all">All Mentees</option>
+          <option value="with_case">With an open case</option>
+          <option value="without_case">Without a case</option>
+          <option value="at_risk">At risk</option>
+          <option value="follow_up_due">Follow-up due</option>
+        </select>
+      </label>
+      <div class="sm-filter-actions">
+        <button type="button" class="sm-btn" (click)="openSession('note')" [disabled]="!cards().mentees"><span class="material-symbols-outlined" aria-hidden="true">add</span>Add Mentoring Note</button>
+        <button type="button" class="sm-btn ghost" (click)="openCases()"><span class="material-symbols-outlined" aria-hidden="true">folder_open</span>View Cases</button>
+      </div>
+    </section>
+
+    <section class="sm-panel" aria-label="Weekly mentoring schedule">
+      <div class="sm-panel-head">
+        <h2><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Weekly Mentoring Schedule</h2>
+        <div class="sm-week-nav">
+          <button type="button" class="sm-icon-btn" (click)="shiftWeek(-1)" aria-label="Previous week"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+          <span class="sm-week-label">{{ weekLabel() }}</span>
+          <button type="button" class="sm-icon-btn" (click)="shiftWeek(1)" aria-label="Next week"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+          <button type="button" class="sm-btn ghost small" (click)="thisWeek()" [disabled]="isThisWeek()">Today</button>
+        </div>
+      </div>
+      @if (scheduleError()) {
+        <div class="sm-alert inline" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ scheduleError() }}</span><button type="button" class="sm-btn small" (click)="loadSchedule()">Retry</button></div>
+      } @else if (scheduleLoading() && !schedule()) {
+        <div class="sm-week-skeleton" role="status" aria-label="Loading schedule"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      } @else if (schedule(); as s) {
+        <div class="sm-week" [class.busy]="scheduleLoading()">
+          @for (d of s.days; track d.date) {
+            <article class="sm-day" [class.today]="d.is_today" [class.follow]="dayKind(d) === 'follow'">
+              <header><strong>{{ dayName(d) }}</strong><span class="sm-day-tag" [class.follow]="dayKind(d) === 'follow'">{{ dayCount(d) }}</span></header>
+              @for (x of d.sessions; track x.id) {
+                <button type="button" class="sm-slot" [class.done]="x.status === 'completed'" (click)="select(x.student_id)" [attr.aria-label]="'Open ' + x.student_name">
+                  <strong>{{ x.student_name }}</strong>
+                  <span>{{ slot(x) }}</span>
+                  <span>{{ categoryLabel[x.category] }} &middot; {{ modeLabel[x.mode] }}</span>
+                  @if (x.status === 'completed') { <em>Done</em> }
+                </button>
+              }
+              @if (d.follow_ups.length) {
+                <div class="sm-slot follow-slot">
+                  <strong>Follow-up: {{ d.follow_ups.length }} student{{ d.follow_ups.length === 1 ? '' : 's' }}</strong>
+                  <span>{{ d.follow_ups[0].student_name }}@if (d.follow_ups.length > 1) { and {{ d.follow_ups.length - 1 }} more }</span>
+                </div>
+              }
+              @if (d.plans_due) { <div class="sm-slot follow-slot"><strong>{{ d.plans_due }} action{{ d.plans_due === 1 ? '' : 's' }} due</strong></div> }
+            </article>
+          }
+        </div>
+      }
+    </section>
+
+    <nav class="sm-tabs" role="tablist" aria-label="Mentoring views">
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'directory'" [class.active]="tab() === 'directory'" (click)="setTab('directory')"><span class="material-symbols-outlined" aria-hidden="true">groups</span>Mentee Directory</button>
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'history'" [class.active]="tab() === 'history'" (click)="setTab('history')"><span class="material-symbols-outlined" aria-hidden="true">history</span>Session History</button>
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'risk'" [class.active]="tab() === 'risk'" (click)="setTab('risk')"><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>Risk Insights</button>
+    </nav>
+
+    @if (tab() === 'directory') {
+      <div class="sm-grid" id="mentee-directory">
+        <section class="sm-panel" aria-label="Mentee directory">
+          <div class="sm-panel-head"><h2>Mentee Directory</h2></div>
+          <div class="sm-toolbar">
+            <div class="sm-search">
+              <span class="material-symbols-outlined" aria-hidden="true">search</span>
+              <input type="search" placeholder="Search by student name or enrollment..." [ngModel]="search()" (ngModelChange)="onSearch($event)" (keydown.enter)="applySearch()" aria-label="Search mentees" maxlength="100" />
+            </div>
+            <select [ngModel]="status()" (ngModelChange)="onStatus($event)" aria-label="Allocation status">
+              <option value="">All statuses</option><option value="active">Active</option><option value="pending">Pending</option>
+            </select>
+            <select [ngModel]="risk()" (ngModelChange)="onRisk($event)" aria-label="Risk level">
+              <option value="">All risk levels</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="unknown">No data</option>
+            </select>
+            <button type="button" class="sm-btn" (click)="applySearch()">Search</button>
+          </div>
+
+          @if (listError()) {
+            <div class="sm-alert inline" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ listError() }}</span><button type="button" class="sm-btn small" (click)="loadMentees()">Retry</button></div>
+          } @else {
+            <div class="sm-table-wrap" [class.busy]="listLoading()">
+              <table class="sm-table">
+                <thead><tr><th>Student</th><th>Enrollment</th><th>Program</th><th>Attendance</th><th>Performance Risk</th><th>Last Session</th><th>Actions</th></tr></thead>
+                <tbody>
+                  @for (m of rows(); track m.id) {
+                    <tr [class.selected]="m.id === selectedId()" (click)="select(m.id)" (keydown.enter)="select(m.id)" tabindex="0">
+                      <td><span class="sm-avatar" aria-hidden="true">{{ initials(m.full_name) }}</span>{{ m.full_name }}</td>
+                      <td>{{ m.enrollment_no }}</td>
+                      <td>{{ m.course_name }}</td>
+                      <td>@if (m.attendance !== null) { <span class="sm-pill" [ngClass]="attendanceClass(m)">{{ m.attendance }}%</span> } @else { <span class="sm-muted">No records</span> }</td>
+                      <td><span class="sm-pill" [ngClass]="'risk-' + m.risk">{{ riskLabel[m.risk] }}</span></td>
+                      <td>{{ m.last_session ? dateText(m.last_session) : 'None yet' }}</td>
+                      <td><button type="button" class="sm-icon-btn" (click)="select(m.id); $event.stopPropagation()" [attr.aria-label]="'View ' + m.full_name"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button></td>
+                    </tr>
+                  } @empty {
+                    <tr class="sm-empty-row"><td colspan="7">
+                      @if (listLoading()) { Loading mentees... }
+                      @else if (!cards().mentees) { No mentees are allocated to you for this academic year. Mentor allocations are made by the administration. }
+                      @else { No mentees match these filters. }
+                    </td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div class="sm-pager">
+              <span>{{ range() }}</span>
+              <div>
+                <button type="button" class="sm-btn ghost small" (click)="goPage(pagination().page - 1)" [disabled]="pagination().page <= 1 || listLoading()">Previous</button>
+                <span class="sm-page-no">Page {{ pagination().page }} of {{ pagination().totalPages }}</span>
+                <button type="button" class="sm-btn ghost small" (click)="goPage(pagination().page + 1)" [disabled]="pagination().page >= pagination().totalPages || listLoading()">Next</button>
+              </div>
+            </div>
+          }
+        </section>
+
+        <aside class="sm-panel sm-detail" aria-label="Mentee details" aria-live="polite">
+          <div class="sm-panel-head"><h2><span class="material-symbols-outlined" aria-hidden="true">badge</span>Mentee Details</h2></div>
+          @if (detailLoading() && !detail()) {
+            <div class="sm-detail-skeleton" role="status" aria-label="Loading mentee"><span></span><span></span><span></span></div>
+          } @else if (detailError()) {
+            <div class="sm-alert inline" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ detailError() }}</span></div>
+          } @else if (detail(); as d) {
+            <div class="sm-person">
+              <span class="sm-avatar big" aria-hidden="true">{{ initials(d.full_name) }}</span>
+              <div><strong>{{ d.full_name }}</strong><small>{{ d.enrollment_no }} &middot; {{ d.course_name }} &middot; {{ d.semester_name }}</small></div>
+              <span class="sm-pill" [class.risk-low]="d.allocation_status === 'active'" [class.risk-medium]="d.allocation_status === 'pending'">{{ d.allocation_status === 'active' ? 'Active' : 'Pending' }}</span>
+            </div>
+            <div class="sm-stats">
+              <div><small>Attendance</small><strong>{{ d.attendance !== null ? d.attendance + '%' : 'No records' }}</strong></div>
+              <div><small>Current CGPA</small><strong>{{ d.cgpa !== null ? (d.cgpa | number:'1.1-2') : 'Not available' }}</strong></div>
+              <div><small>Risk Level</small><strong class="sm-risk" [ngClass]="'risk-' + d.risk">{{ riskLabel[d.risk] }}</strong></div>
+            </div>
+
+            <div class="sm-block">
+              <h3><span class="material-symbols-outlined" aria-hidden="true">sticky_note_2</span>Counseling Notes <small>(Last Session)</small></h3>
+              @if (d.last_session_note) {
+                <p>{{ d.last_session_note.summary || 'No note was written for this session.' }}</p>
+                <small class="sm-muted">{{ dateText(d.last_session_note.date) }}</small>
+              } @else { <p class="sm-muted">No completed session has been recorded for this mentee.</p> }
+            </div>
+
+            <div class="sm-block">
+              <h3><span class="material-symbols-outlined" aria-hidden="true">warning</span>Academic Alerts</h3>
+              @if (d.alerts.length) { <ul class="sm-alerts">@for (a of d.alerts; track a) { <li>{{ a }}</li> }</ul> }
+              @else { <p class="sm-muted">No alerts from attendance, CGPA or action plans.</p> }
+            </div>
+
+            <div class="sm-follow">
+              <h3><span class="material-symbols-outlined" aria-hidden="true">event</span>Next Follow-up</h3>
+              <span class="sm-follow-date">{{ followText(d) }}</span>
+            </div>
+
+            <div class="sm-block">
+              <h3><span class="material-symbols-outlined" aria-hidden="true">checklist</span>Action Plan
+                @if (d.active_case) { <small>{{ d.active_case.code }} &middot; {{ d.active_case.title }}</small> }
+              </h3>
+              @if (!d.active_case) {
+                @if (d.case_id && !d.case_is_mine) { <p class="sm-muted">This mentee has an open case with another mentor.</p> }
+                @else { <p class="sm-muted">No open mentoring case. Open one to track sessions and action plans.</p> }
+              } @else {
+                <ul class="sm-plans">
+                  @for (p of planGroups().open; track p.id) {
+                    <li [class.overdue]="p.overdue">
+                      <label><input type="checkbox" (change)="togglePlan(p)" [attr.aria-label]="'Mark ' + p.title + ' as done'" /><span>{{ p.title }}</span></label>
+                      @if (p.due_date) { <small>Due {{ dateText(p.due_date) }}@if (p.overdue) { (overdue) }</small> }
+                    </li>
+                  } @empty { <li class="sm-muted">No open actions.</li> }
+                  @for (p of planGroups().done; track p.id) {
+                    <li class="done"><label><input type="checkbox" checked (change)="togglePlan(p)" [disabled]="p.status === 'cancelled'" [attr.aria-label]="'Reopen ' + p.title" /><span>{{ p.title }}</span></label></li>
+                  }
+                </ul>
+                <form class="sm-plan-form" (ngSubmit)="addPlan()">
+                  <input type="text" name="planTitle" [(ngModel)]="planForm.title" placeholder="Add an action..." maxlength="200" aria-label="New action" />
+                  <input type="date" name="planDue" [(ngModel)]="planForm.due_date" aria-label="Action due date" />
+                  <button type="submit" class="sm-btn small">Add</button>
+                </form>
+              }
+            </div>
+
+            @if (d.sessions.length) {
+              <div class="sm-block">
+                <h3><span class="material-symbols-outlined" aria-hidden="true">history</span>Recent Sessions</h3>
+                <ul class="sm-recent">
+                  @for (s of d.sessions.slice(0, 4); track s.id) {
+                    <li>
+                      <span>{{ dateText(s.session_date) }} &middot; {{ modeLabel[s.mode] }}</span>
+                      <span class="sm-pill" [ngClass]="'st-' + s.status">{{ s.status === 'scheduled' ? 'Scheduled' : s.status === 'completed' ? 'Done' : 'Cancelled' }}</span>
+                      @if (s.status === 'scheduled') {
+                        <button type="button" class="sm-link" (click)="setSessionStatus(s.id, 'completed')">Mark done</button>
+                        <button type="button" class="sm-link danger" (click)="setSessionStatus(s.id, 'cancelled')">Cancel</button>
+                      }
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
+
+            <div class="sm-detail-actions">
+              <button type="button" class="sm-btn" (click)="openSession('schedule', d.id)">Schedule Session</button>
+              <button type="button" class="sm-btn ghost" (click)="openSession('note', d.id)">Add Note</button>
+              @if (!d.case_id) { <button type="button" class="sm-btn ghost" (click)="openCase(d.id)">Open Case</button> }
+            </div>
+          } @else {
+            <p class="sm-muted pad">Select a mentee to see attendance, CGPA, notes and the next follow-up.</p>
+          }
+        </aside>
+      </div>
+    }
+
+    @if (tab() === 'history') {
+      <section class="sm-panel" aria-label="Session history">
+        <div class="sm-panel-head"><h2><span class="material-symbols-outlined" aria-hidden="true">history</span>Session History</h2></div>
+        <div class="sm-toolbar">
+          <div class="sm-search">
+            <span class="material-symbols-outlined" aria-hidden="true">search</span>
+            <input type="search" placeholder="Search student, case or note..." [ngModel]="hSearch()" (ngModelChange)="onHSearch($event)" aria-label="Search sessions" maxlength="100" />
+          </div>
+          <select [ngModel]="hStatus()" (ngModelChange)="hStatus.set($event); onHFilter()" aria-label="Session status">
+            <option value="">All statuses</option><option value="scheduled">Scheduled</option><option value="completed">Done</option><option value="cancelled">Cancelled</option>
+          </select>
+          <select [ngModel]="hMode()" (ngModelChange)="hMode.set($event); onHFilter()" aria-label="Session mode">
+            <option value="">All modes</option><option value="in_person">In person</option><option value="online">Online</option><option value="phone">Phone</option>
+          </select>
+          <input type="date" [ngModel]="hFrom()" (ngModelChange)="hFrom.set($event); onHFilter()" aria-label="From date" />
+          <input type="date" [ngModel]="hTo()" (ngModelChange)="hTo.set($event); onHFilter()" aria-label="To date" />
+        </div>
+        @if (hError()) {
+          <div class="sm-alert inline" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ hError() }}</span><button type="button" class="sm-btn small" (click)="loadHistory()">Retry</button></div>
+        } @else {
+          <div class="sm-table-wrap" [class.busy]="hLoading()">
+            <table class="sm-table">
+              <thead><tr><th>Date</th><th>Student</th><th>Case</th><th>Mode</th><th>Status</th><th>Notes</th><th></th></tr></thead>
+              <tbody>
+                @for (s of history(); track s.id) {
+                  <tr>
+                    <td>{{ dateText(s.session_date) }}<small class="sm-sub">{{ clock(s.session_time) }}</small></td>
+                    <td><span class="sm-avatar" aria-hidden="true">{{ initials(s.student_name) }}</span>{{ s.student_name }}<small class="sm-sub">{{ s.enrollment_no }}</small></td>
+                    <td>{{ s.case_title }}<small class="sm-sub">{{ categoryLabel[s.category] }}</small></td>
+                    <td>{{ modeLabel[s.mode] }}</td>
+                    <td><span class="sm-pill" [ngClass]="'st-' + s.status">{{ s.status === 'scheduled' ? 'Scheduled' : s.status === 'completed' ? 'Done' : 'Cancelled' }}</span></td>
+                    <td class="sm-note-cell">{{ s.summary || '-' }}</td>
+                    <td>
+                      @if (s.status === 'scheduled') {
+                        <button type="button" class="sm-link" (click)="setSessionStatus(s.id, 'completed')">Mark done</button>
+                        <button type="button" class="sm-link danger" (click)="setSessionStatus(s.id, 'cancelled')">Cancel</button>
+                      }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr class="sm-empty-row"><td colspan="7">{{ hLoading() ? 'Loading sessions...' : 'No sessions match these filters. Sessions you schedule or record will appear here.' }}</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="sm-pager">
+            <span>{{ hPagination().total }} session{{ hPagination().total === 1 ? '' : 's' }}</span>
+            <div>
+              <button type="button" class="sm-btn ghost small" (click)="hGo(hPagination().page - 1)" [disabled]="hPagination().page <= 1 || hLoading()">Previous</button>
+              <span class="sm-page-no">Page {{ hPagination().page }} of {{ hPagination().totalPages }}</span>
+              <button type="button" class="sm-btn ghost small" (click)="hGo(hPagination().page + 1)" [disabled]="hPagination().page >= hPagination().totalPages || hLoading()">Next</button>
+            </div>
+          </div>
+        }
+      </section>
+    }
+
+    @if (tab() === 'risk') {
+      <section class="sm-panel" aria-label="Risk insights">
+        <div class="sm-panel-head"><h2><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>Risk Insights</h2></div>
+        @if (insightsError()) {
+          <div class="sm-alert inline" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ insightsError() }}</span><button type="button" class="sm-btn small" (click)="loadInsights()">Retry</button></div>
+        } @else if (insightsLoading() && !insights()) {
+          <div class="sm-detail-skeleton" role="status" aria-label="Loading risk insights"><span></span><span></span><span></span></div>
+        } @else if (insights(); as i) {
+          @if (!i.total) { <p class="sm-muted pad">No mentees are allocated to you for this academic year.</p> }
+          @else {
+            <div class="sm-bars" role="img" [attr.aria-label]="'Mentees by risk level out of ' + i.total">
+              @for (b of levelBars(); track b.level) {
+                <div class="sm-bar-row"><span>{{ riskLabel[b.level] }}</span><div class="sm-bar"><i [ngClass]="'risk-' + b.level" [style.width.%]="b.width"></i></div><strong>{{ b.count }}</strong></div>
+              }
+            </div>
+            <p class="sm-rule">Risk is calculated from the data on record: attendance below the course minimum or CGPA below {{ i.rules.low_cgpa }} is High. Attendance within {{ i.rules.watch_margin }} points of the minimum, CGPA below {{ i.rules.watch_cgpa }} or an overdue action is Medium.</p>
+            @if (i.students.length) {
+              <div class="sm-table-wrap">
+                <table class="sm-table">
+                  <thead><tr><th>Student</th><th>Risk</th><th>Attendance</th><th>CGPA</th><th>Why</th><th></th></tr></thead>
+                  <tbody>
+                    @for (s of i.students; track s.id) {
+                      <tr>
+                        <td><span class="sm-avatar" aria-hidden="true">{{ initials(s.full_name) }}</span>{{ s.full_name }}<small class="sm-sub">{{ s.enrollment_no }}</small></td>
+                        <td><span class="sm-pill" [ngClass]="'risk-' + s.risk">{{ riskLabel[s.risk] }}</span></td>
+                        <td>{{ s.attendance !== null ? s.attendance + '%' : '-' }}</td>
+                        <td>{{ s.cgpa !== null ? (s.cgpa | number:'1.1-2') : '-' }}</td>
+                        <td class="sm-note-cell">{{ s.reasons.join(' ') }}</td>
+                        <td><button type="button" class="sm-btn ghost small" (click)="openFromRisk(s.id)">View</button></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else { <p class="sm-muted pad">No mentee is at High or Medium risk.</p> }
+          }
+        }
+      </section>
+    }
+  }
+
+  @if (dialog() === 'session') {
+    <div class="sm-backdrop" (click)="closeDialog()"></div>
+    <div class="sm-dialog" role="dialog" aria-modal="true" [attr.aria-label]="sessionMode() === 'note' ? 'Add mentoring note' : 'Schedule session'">
+      <header><h2>{{ sessionMode() === 'note' ? 'Add Mentoring Note' : 'Schedule Session' }}</h2><button type="button" class="sm-icon-btn" (click)="closeDialog()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
+      <form (ngSubmit)="saveSession()" class="sm-form">
+        @if (formError()) { <div class="sm-alert inline" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ formError() }}</span></div> }
+        <label>Mentee
+          <select name="student" [(ngModel)]="form.student_id" required>
+            <option [ngValue]="null" disabled>Select a mentee</option>
+            @for (m of options(); track m.id) { <option [ngValue]="m.id">{{ m.full_name }} ({{ m.enrollment_no }})</option> }
+          </select>
+        </label>
+        @if (caseElsewhere()) { <p class="sm-hint warn">This mentee has an open case with another mentor, so you cannot add sessions.</p> }
+        @if (needsCase()) {
+          <div class="sm-case-box">
+            <p class="sm-hint">This mentee has no open case, so one will be opened with this session.</p>
+            <label>Case category
+              <select name="caseCategory" [(ngModel)]="form.case_category">@for (c of categories(); track c) { <option [ngValue]="c">{{ categoryLabel[c] }}</option> }</select>
+            </label>
+            <label>Case title <input type="text" name="caseTitle" [(ngModel)]="form.case_title" maxlength="150" placeholder="e.g. Academic progress review" /></label>
+          </div>
+        }
+        <div class="sm-row">
+          <label>Date <input type="date" name="date" [(ngModel)]="form.session_date" required /></label>
+          <label>Time <input type="time" name="time" [(ngModel)]="form.session_time" /></label>
+        </div>
+        <div class="sm-row">
+          <label>Mode
+            <select name="mode" [(ngModel)]="form.mode"><option value="in_person">In person</option><option value="online">Online</option><option value="phone">Phone</option></select>
+          </label>
+          <label>Duration (minutes) <input type="number" name="duration" [(ngModel)]="form.duration_minutes" min="1" max="600" /></label>
+        </div>
+        <label>{{ sessionMode() === 'note' ? 'Counseling note' : 'Agenda (optional)' }}
+          <textarea name="summary" rows="4" [(ngModel)]="form.summary" maxlength="1000" [placeholder]="sessionMode() === 'note' ? 'What was discussed and agreed?' : 'What will the session cover?'"></textarea>
+        </label>
+        <label>Next follow-up date (optional) <input type="date" name="followUp" [(ngModel)]="form.next_follow_up" /></label>
+        <footer>
+          <button type="button" class="sm-btn ghost" (click)="closeDialog()" [disabled]="saving()">Cancel</button>
+          <button type="submit" class="sm-btn" [disabled]="saving()">{{ saving() ? 'Saving...' : (sessionMode() === 'note' ? 'Save Note' : 'Schedule') }}</button>
+        </footer>
+      </form>
+    </div>
+  }
+
+  @if (dialog() === 'case') {
+    <div class="sm-backdrop" (click)="closeDialog()"></div>
+    <div class="sm-dialog" role="dialog" aria-modal="true" aria-label="Open mentoring case">
+      <header><h2>Open Mentoring Case</h2><button type="button" class="sm-icon-btn" (click)="closeDialog()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
+      <form (ngSubmit)="saveCase()" class="sm-form">
+        @if (formError()) { <div class="sm-alert inline" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ formError() }}</span></div> }
+        <label>Mentee
+          <select name="cstudent" [(ngModel)]="caseForm.student_id" required>
+            <option [ngValue]="null" disabled>Select a mentee</option>
+            @for (m of options(); track m.id) { <option [ngValue]="m.id" [disabled]="!!m.case_id">{{ m.full_name }} ({{ m.enrollment_no }}){{ m.case_id ? ' - has an open case' : '' }}</option> }
+          </select>
+        </label>
+        <label>Category
+          <select name="ccat" [(ngModel)]="caseForm.category">@for (c of categories(); track c) { <option [ngValue]="c">{{ categoryLabel[c] }}</option> }</select>
+        </label>
+        <label>Title <input type="text" name="ctitle" [(ngModel)]="caseForm.title" maxlength="150" required /></label>
+        <label>Description (optional) <textarea name="cdesc" rows="3" [(ngModel)]="caseForm.description" maxlength="1000"></textarea></label>
+        <label>First follow-up date (optional) <input type="date" name="cfollow" [(ngModel)]="caseForm.next_follow_up" /></label>
+        <footer>
+          <button type="button" class="sm-btn ghost" (click)="closeDialog()" [disabled]="saving()">Cancel</button>
+          <button type="submit" class="sm-btn" [disabled]="saving()">{{ saving() ? 'Saving...' : 'Open Case' }}</button>
+        </footer>
+      </form>
+    </div>
+  }
+
+  @if (dialog() === 'cases') {
+    <div class="sm-backdrop" (click)="closeDialog()"></div>
+    <div class="sm-dialog wide" role="dialog" aria-modal="true" aria-label="Mentoring cases">
+      <header><h2>My Mentoring Cases</h2><button type="button" class="sm-icon-btn" (click)="closeDialog()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
+      <div class="sm-form">
+        <div class="sm-toolbar">
+          <select [ngModel]="casesStatus()" (ngModelChange)="onCasesStatus($event)" aria-label="Case status">
+            <option value="open">Open</option><option value="follow_up_due">Follow-up due</option><option value="resolved">Resolved</option><option value="closed">Closed</option>
+          </select>
+          <button type="button" class="sm-btn" (click)="openCase()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Open Case</button>
+        </div>
+        @if (casesError()) { <div class="sm-alert inline" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ casesError() }}</span><button type="button" class="sm-btn small" (click)="loadCases()">Retry</button></div> }
+        <div class="sm-table-wrap" [class.busy]="casesLoading()">
+          <table class="sm-table">
+            <thead><tr><th>Case</th><th>Student</th><th>Category</th><th>Opened</th><th>Follow-up</th><th>Sessions</th><th></th></tr></thead>
+            <tbody>
+              @for (c of cases(); track c.id) {
+                <tr>
+                  <td>{{ c.code }}<small class="sm-sub">{{ c.title }}</small></td>
+                  <td>{{ c.student_name }}<small class="sm-sub">{{ c.enrollment_id }}</small></td>
+                  <td>{{ categoryLabel[c.category] }}</td>
+                  <td>{{ dateText(c.opened_on) }}</td>
+                  <td>{{ c.next_follow_up ? dateText(c.next_follow_up) : '-' }}</td>
+                  <td>{{ c.session_count }}</td>
+                  <td>
+                    @if (c.status === 'active') {
+                      <button type="button" class="sm-link" (click)="caseAction(c, 'resolve')">Resolve</button>
+                      <button type="button" class="sm-link danger" (click)="caseAction(c, 'close')">Close</button>
+                    } @else { <button type="button" class="sm-link" (click)="caseAction(c, 'reopen')">Reopen</button> }
+                  </td>
+                </tr>
+              } @empty {
+                <tr class="sm-empty-row"><td colspan="7">{{ casesLoading() ? 'Loading cases...' : 'No cases in this view.' }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  }
+</div>

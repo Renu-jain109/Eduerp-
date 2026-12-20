@@ -1,1 +1,27 @@
-<app-document-directory [overview]="true" />
+<div class="sx-page">
+  <section class="sx-hero"><div>
+    <span class="sx-tag"><span class="material-symbols-outlined" aria-hidden="true">folder</span>STUDENT SERVICES</span>
+    <h1>My Documents</h1><p>Documents on your student record that the administration has verified.</p>
+  </div></section>
+
+  @if (toast()) { <p class="sx-note bad" role="alert">{{ toast() }}</p> }
+
+  <section class="sx-card">
+    <div class="sx-actions" style="justify-content:flex-start">
+      <input class="sx-search" type="search" placeholder="Search by file name" [value]="search()" (input)="search.set($any($event.target).value)" (keyup.enter)="load()" />
+      <button type="button" class="sx-btn light" (click)="load()">Search</button>
+    </div>
+    @if (loading()) { <div class="sx-state">Loading your documents...</div> }
+    @else if (error()) { <div class="sx-state" role="alert"><b>{{ error() }}</b><button type="button" class="sx-btn" (click)="load()">Retry</button></div> }
+    @else if (!rows().length) { <div class="sx-state">No verified documents are on your record yet. Ask the administration office if one is missing.</div> }
+    @else {
+      <div class="sx-table-wrap"><table class="sx-table"><thead><tr><th>Document</th><th>Type</th><th>Size</th><th>Uploaded</th><th></th></tr></thead><tbody>
+        @for (d of rows(); track d.id) {
+          <tr><td><b>{{ d.original_filename }}</b></td><td>{{ label(d.category) }}</td><td>{{ size(d.byte_size) }}</td><td>{{ d.uploaded_at.slice(0, 10) }}</td>
+            <td><button type="button" class="sx-btn light" [disabled]="busy() === d.id" (click)="open(d, 'preview')">View</button>
+              <button type="button" class="sx-btn light" [disabled]="busy() === d.id" (click)="open(d, 'download')">Download</button></td></tr>
+        }
+      </tbody></table></div>
+    }
+  </section>
+</div>

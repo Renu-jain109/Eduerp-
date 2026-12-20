@@ -1,0 +1,143 @@
+<div class="sm-shell">
+  <section class="sm-hero">
+    <img class="sm-hero-img" src="images/faculty-images/study-materials-hero-banner.png" alt="" aria-hidden="true" />
+    <div class="sm-hero-copy">
+      <span class="sm-tag"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span> Teaching &amp; Assessment</span>
+      <h1>Study Materials</h1>
+      <p>Organize and publish study resources for your assigned classes by syllabus unit.</p>
+      <div class="sm-hero-actions">
+        <button type="button" class="sm-btn hero" (click)="openForm()" [disabled]="!allocation()">Upload Material <span class="material-symbols-outlined" aria-hidden="true">upload</span></button>
+      </div>
+    </div>
+  </section>
+
+  @if (toast()) { <div class="sm-toast" role="status">{{ toast() }}</div> }
+
+  @switch (state()) {
+    @case ('loading') { <div class="sm-card sm-skel">@for (i of [1,2,3]; track i) { <div></div> }</div> }
+    @case ('forbidden') { <div class="sm-card sm-state" role="alert"><span class="material-symbols-outlined" aria-hidden="true">lock</span><b>Access denied</b><span>{{ error() }}</span></div> }
+    @case ('error') { <div class="sm-card sm-state" role="alert"><b>{{ error() }}</b><button type="button" class="sm-btn" (click)="ngOnInit()">Retry</button></div> }
+    @case ('empty') { <div class="sm-card sm-state"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span><b>No classes allocated</b><span>Materials can be shared once a class is allocated to you.</span></div> }
+    @default {
+      <section class="sm-stats" aria-label="Summary">
+        <div class="sm-stat"><span class="sm-ico"><span class="material-symbols-outlined" aria-hidden="true">folder_open</span></span><div><small>Published</small><b>{{ summary() ? summary()!.published : '—' }}</b></div></div>
+        <div class="sm-stat"><span class="sm-ico amber"><span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span></span><div><small>Unpublished</small><b>{{ summary() ? summary()!.pending : '—' }}</b></div></div>
+        <div class="sm-stat"><span class="sm-ico"><span class="material-symbols-outlined" aria-hidden="true">share</span></span><div><small>Shared This Week</small><b>{{ summary() ? summary()!.shared_this_week : '—' }}</b></div></div>
+        <div class="sm-stat"><span class="sm-ico red"><span class="material-symbols-outlined" aria-hidden="true">edit_note</span></span><div><small>Changes Needed</small><b>{{ summary() ? summary()!.rejected : '—' }}</b></div></div>
+      </section>
+
+      <section class="sm-card sm-filters" aria-label="Class">
+        <span class="sm-flabel"><span class="material-symbols-outlined" aria-hidden="true">stacks</span> Subject / Class</span>
+        <select [ngModel]="allocationId()" (ngModelChange)="pick($event)" aria-label="Subject and class">
+          @for (a of allocations(); track a.allocation_id) { <option [ngValue]="a.allocation_id">{{ a.label }} · {{ a.academic_year_name }}</option> }
+        </select>
+        <select [(ngModel)]="f.material_type" (ngModelChange)="filter()" aria-label="Material type"><option value="">All types</option>
+          @for (t of types; track t) { <option [value]="t">{{ typeLabel(t) }}</option> }</select>
+        <select [(ngModel)]="f.status" (ngModelChange)="filter()" aria-label="Status"><option value="">Active</option><option value="published">Published</option>
+          <option value="pending">Unpublished</option><option value="rejected">Changes needed</option><option value="archived">Archived</option></select>
+        <label class="sm-search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input type="search" [(ngModel)]="f.search" (ngModelChange)="onSearch()" placeholder="Search title or file" aria-label="Search materials" maxlength="100" /></label>
+      </section>
+
+      <section class="sm-card sm-units">
+        <header><h2><span class="material-symbols-outlined" aria-hidden="true">folder</span> Browse by Unit</h2>
+          @if (unitId()) { <button type="button" class="sm-link" (click)="chooseUnit(null)">Show all units</button> }</header>
+        @if (units().length) {
+          <div class="sm-unit-row">
+            @for (u of units(); track u.id) {
+              <button type="button" class="sm-unit" [class.on]="unitId() === u.id" (click)="chooseUnit(u.id)" [attr.aria-pressed]="unitId() === u.id">
+                <span class="material-symbols-outlined" aria-hidden="true">folder</span>
+                <span><b>Unit {{ u.number }}</b><span>{{ u.title }}</span><small>({{ u.materials }} material{{ u.materials === 1 ? '' : 's' }})</small></span>
+              </button>
+            }
+          </div>
+        } @else { <p class="sm-muted">No official syllabus units are synced for this class yet. Sync them in My Subjects &amp; Syllabus.</p> }
+      </section>
+
+      <div class="sm-main">
+        <section class="sm-card">
+          <header class="sm-head"><h2><span class="material-symbols-outlined" aria-hidden="true">description</span> My Materials @if (allocation(); as a) { <small>({{ a.subject_code }} – {{ a.subject_name }})</small> }</h2></header>
+          @switch (listState()) {
+            @case ('loading') { <div class="sm-skel">@for (i of [1,2,3,4]; track i) { <div></div> }</div> }
+            @case ('error') { <div class="sm-state" role="alert"><b>{{ error() }}</b><button type="button" class="sm-btn" (click)="load()">Retry</button></div> }
+            @case ('forbidden') { <div class="sm-state" role="alert"><b>Access denied.</b></div> }
+            @default {
+              @if (!rows().length) {
+                <div class="sm-state"><span class="material-symbols-outlined" aria-hidden="true">upload_file</span><b>No materials yet</b><span>Upload notes, slides or references for this class.</span></div>
+              } @else {
+                <div class="sm-table-wrap"><table>
+                  <thead><tr><th scope="col">File</th><th scope="col">Type</th><th scope="col">Unit</th><th scope="col">Shared</th><th scope="col">Visibility</th><th scope="col">Status</th></tr></thead>
+                  <tbody>
+                    @for (m of rows(); track m.id) {
+                      <tr [class.sel]="selected()?.id === m.id" (click)="selected.set(m)" (keydown.enter)="selected.set(m)" tabindex="0" [attr.aria-label]="'Select ' + m.title">
+                        <td><span class="sm-file" [attr.data-ext]="ext(m)">{{ ext(m) }}</span><b>{{ m.title }}</b><small>{{ m.original_filename || 'No file yet' }}</small></td>
+                        <td class="cap">{{ typeLabel(m.material_type) }}</td>
+                        <td>{{ m.unit_title || '—' }}</td>
+                        <td>{{ m.published_at ? (m.published_at | date:'EEE, d MMM y') : '—' }}</td>
+                        <td><span class="sm-pill" [ngClass]="'v-' + m.visibility">{{ visibilityLabel(m.visibility) }}</span></td>
+                        <td><span class="sm-pill" [ngClass]="'s-' + m.status">{{ statusLabel(m.status) }}</span></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table></div>
+                <footer class="sm-pager"><span>Showing {{ rows().length }} of {{ page()!.pagination.total }}</span>
+                  <div><button type="button" (click)="goTo(f.page - 1)" [disabled]="f.page <= 1" aria-label="Previous page"><span class="material-symbols-outlined">chevron_left</span></button>
+                    <b>{{ f.page }}</b><button type="button" (click)="goTo(f.page + 1)" [disabled]="f.page >= page()!.pagination.totalPages" aria-label="Next page"><span class="material-symbols-outlined">chevron_right</span></button></div></footer>
+              }
+            }
+          }
+        </section>
+
+        <aside class="sm-card sm-detail">
+          <header class="sm-head"><h2><span class="material-symbols-outlined" aria-hidden="true">info</span> Material Details</h2></header>
+          @if (selected(); as m) {
+            <div class="sm-d-title"><span class="sm-file lg" [attr.data-ext]="ext(m)">{{ ext(m) }}</span><b>{{ m.title }}</b></div>
+            @if (m.status === 'rejected' && m.review_note) { <div class="sm-note"><b>Changes needed:</b> {{ m.review_note }}</div> }
+            <dl>
+              <div><dt>Subject</dt><dd>{{ allocation()?.subject_code }}</dd></div>
+              <div><dt>Class</dt><dd>{{ allocation()?.batch_name || 'Section ' + allocation()?.section_name }}</dd></div>
+              <div><dt>Unit</dt><dd>{{ m.unit_title || '—' }}</dd></div>
+              <div><dt>File</dt><dd>{{ m.original_filename || 'No file' }} {{ size(m.size_bytes) }}</dd></div>
+              <div><dt>Shared</dt><dd>{{ m.published_at ? (m.published_at | date:'EEE, d MMM y') : 'Not yet' }}</dd></div>
+              <div><dt>Visibility</dt><dd>{{ visibilityLabel(m.visibility) }}</dd></div>
+              <div><dt>Status</dt><dd>{{ statusLabel(m.status) }}</dd></div>
+              <div><dt>Student views / downloads</dt><dd>{{ m.views }} / {{ m.downloads }}</dd></div>
+            </dl>
+            @if (m.description) { <p class="sm-muted">{{ m.description }}</p> }
+            <div class="sm-d-actions">
+              <button type="button" class="sm-btn ghost" (click)="download(m)" [disabled]="!m.has_file"><span class="material-symbols-outlined" aria-hidden="true">download</span>Download</button>
+              @if (editable(m)) {
+                <button type="button" class="sm-btn" (click)="publish(m)" [disabled]="!m.has_file">Publish</button>
+                <button type="button" class="sm-btn" (click)="openForm(m)"><span class="material-symbols-outlined" aria-hidden="true">edit</span>Edit</button>
+                <button type="button" class="sm-btn ghost danger" (click)="remove(m)">Delete</button>
+              }
+              @if (m.status === 'published') { <button type="button" class="sm-btn ghost" (click)="archive(m)">Stop sharing</button> }
+            </div>
+          } @else { <p class="sm-muted">Select a material to see its details.</p> }
+        </aside>
+      </div>
+    }
+  }
+</div>
+
+@if (formOpen()) {
+  <div class="sm-backdrop" (click)="formOpen.set(false)">
+    <form class="sm-modal" role="dialog" aria-modal="true" [attr.aria-label]="editId() ? 'Edit material' : 'Upload material'" (click)="$event.stopPropagation()" (ngSubmit)="save()">
+      <header><h3>{{ editId() ? 'Edit material' : 'Upload material' }}</h3><button type="button" class="sm-x" (click)="formOpen.set(false)" aria-label="Close">×</button></header>
+      <p class="sm-muted">{{ allocation()?.label }}</p>
+      <label>File {{ editId() ? '(optional, replaces the current file)' : '*' }}<input type="file" [accept]="allowed" (change)="onFile($event)" /></label>
+      <label>Title *<input name="title" [(ngModel)]="form.title" maxlength="200" required /></label>
+      <div class="sm-two">
+        <label>Type<select name="type" [(ngModel)]="form.material_type">@for (t of types; track t) { <option [value]="t">{{ typeLabel(t) }}</option> }</select></label>
+        <label>Syllabus unit<select name="unit" [(ngModel)]="form.unit_id"><option value="">No unit</option>@for (u of units(); track u.id) { <option [ngValue]="u.id">Unit {{ u.number }} – {{ u.title }}</option> }</select></label>
+      </div>
+      <fieldset><legend>Who can see it</legend>
+        <label class="sm-inline"><input type="radio" name="vis" value="class" [(ngModel)]="form.visibility" /> This class only</label>
+      </fieldset>
+      <label>Description<textarea name="desc" rows="3" maxlength="2000" [(ngModel)]="form.description"></textarea></label>
+      @if (formError()) { <div class="sm-error" role="alert">{{ formError() }}</div> }
+      <footer><button type="button" class="sm-btn ghost" (click)="formOpen.set(false)">Cancel</button>
+        <button type="submit" class="sm-btn" [disabled]="saving()">{{ saving() ? 'Saving…' : editId() ? 'Save changes' : 'Upload' }}</button></footer>
+    </form>
+  </div>
+}

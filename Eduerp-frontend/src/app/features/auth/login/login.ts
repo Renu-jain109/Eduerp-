@@ -6,7 +6,7 @@ import { AuthService } from '../../../core/services/auth.service';
 
 function passwordBytes(control: AbstractControl): ValidationErrors | null { return new TextEncoder().encode(control.value || '').length > 72 ? { passwordBytes: true } : null; }
 
-export type PortalRole = 'student' | 'faculty' | 'parent' | 'admin';
+export type PortalRole = 'student' | 'faculty' | 'admin';
 
 interface RoleConfig {
   badge: string;
@@ -62,25 +62,6 @@ const PORTAL_CONFIGS: Record<PortalRole, RoleConfig> = {
       'Class & Timetable Management',
       'Attendance & Marks Approval',
       'Question Papers & Evaluations'
-    ]
-  },
-  parent: {
-    badge: 'PARENT PORTAL',
-    roleTag: 'Parent',
-    signInTitle: 'Sign In to Parent Portal',
-    signInSubtitle: 'Stay connected with your child’s academic progress, attendance, and institutional updates.',
-    idLabel: 'Registered Mobile or Parent Email',
-    idPlaceholder: 'parent@email.com',
-    signUpTitle: 'Activate Parent Account',
-    signUpSubtitle: 'Link your ward’s enrollment ID to monitor academic updates and fee receipts.',
-    signUpIdLabel: 'Ward Enrollment ID',
-    signUpIdPlaceholder: 'STU-2026-104',
-    overlayHeading: 'New to EduERP Parent?',
-    overlayDesc: 'Activate your parent account to view attendance alerts, report cards, and faculty notices.',
-    features: [
-      'Real-Time Attendance Alerts',
-      'Exam Report Cards & Progress',
-      'Fee Status & Institutional Notices'
     ]
   }
 };
@@ -150,7 +131,7 @@ export class Login implements OnInit {
   onSignUp() {
     if (this.signUpForm.invalid || this.loading()) { this.signUpForm.markAllAsTouched(); return; }
     const v = this.signUpForm.getRawValue(); this.loading.set(true); this.message.set('');
-    const identifier = this.currentRole() === 'parent' ? v.email : v.userId;
+    const identifier = v.userId;
     this.auth.activate(this.currentRole(), (identifier || '').trim(), v.password || '', (v.activationCode || '').trim()).subscribe({
       next: r => { this.loading.set(false); this.signInForm.controls.email.setValue((identifier || '').trim()); this.signUpForm.controls.activationCode.reset(); this.signUpForm.controls.password.reset(); this.message.set(r.message); this.isSignUp.set(false); },
       error: (error: HttpErrorResponse) => { this.loading.set(false); this.message.set(error.status === 429 ? 'Too many attempts. Please wait before trying again.' : error.status === 0 ? 'Cannot reach the server. Please try again.' : 'Activation failed. Check your details and code. If you already activated your account, try signing in.'); }

@@ -18,7 +18,6 @@ export const GROUP_BY_ADMIN_PATH: Record<string, string> = {
   '/admin/faculty': 'faculty',
   '/admin/faculty-responsibilities': 'faculty',
   '/admin/faculty-reports': 'faculty',
-  '/admin/parents': 'parents',
   '/admin/designations': 'designations',
   '/admin/user-accounts': 'user_accounts',
   '/admin/attendance': 'attendance',

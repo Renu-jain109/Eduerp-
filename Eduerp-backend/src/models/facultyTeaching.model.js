@@ -45,7 +45,8 @@ async function listSubjects(userId, { academicYearId } = {}) {
   const [rows] = await db.execute(
     `SELECT a.id AS allocation_id, a.course_subject_id, s.code AS subject_code, s.name AS subject_name,
             s.credits, s.subject_type, co.id AS course_id, co.name AS course_name, sm.id AS semester_id, sm.name AS semester_name,
-            sec.id AS section_id, sec.name AS section_name, sec.academic_year_id, b.name AS batch_name,
+            sec.id AS section_id, sec.name AS section_name, sec.academic_year_id, ay.name AS academic_year_name, ay.is_current AS academic_year_current,
+            dep.name AS department_name, b.name AS batch_name,
             (SELECT COUNT(*) FROM syllabus_units su WHERE su.allocation_id = a.id) AS total_units,
             (SELECT COUNT(*) FROM syllabus_units su WHERE su.allocation_id = a.id AND su.is_completed = 1) AS completed_units,
             (SELECT COUNT(*) FROM syllabus_units su WHERE su.allocation_id = a.id AND su.is_completed = 0
@@ -59,6 +60,8 @@ async function listSubjects(userId, { academicYearId } = {}) {
      JOIN courses co ON co.id = cs.course_id
      JOIN semesters sm ON sm.id = cs.semester_id
      JOIN sections sec ON sec.id = a.section_id
+     LEFT JOIN academic_years ay ON ay.id = sec.academic_year_id
+     LEFT JOIN departments dep ON dep.id = co.department_id
      LEFT JOIN batches b ON b.id = a.batch_id
      WHERE u.id = ? AND a.status = 'active'${yearSql}
      ORDER BY s.name, sec.name`, params);
@@ -210,6 +213,30 @@ async function checkLinks(conn, allocationId, { unit_id, topic_id }) {
   }
 }
 
+/** Title of the published institutional holiday that applies to this allocation on this date, or null. */
+async function holidayOn(conn, allocationId, date) {
+  const [rows] = await conn.execute(
+    `SELECT e.title FROM subject_allocations a
+     JOIN course_subjects cs ON cs.id = a.course_subject_id JOIN courses co ON co.id = cs.course_id JOIN sections sec ON sec.id = a.section_id
+     JOIN academic_calendar_events e ON e.is_holiday = 1 AND e.status = 'published' AND e.audience IN ('all','faculty')
+       AND e.start_date <= ? AND e.end_date >= ?
+       AND (e.academic_year_id IS NULL OR e.academic_year_id = sec.academic_year_id) AND (e.department_id IS NULL OR e.department_id = co.department_id)
+       AND (e.course_id IS NULL OR e.course_id = cs.course_id) AND (e.semester_id IS NULL OR e.semester_id = cs.semester_id)
+       AND (e.section_id IS NULL OR e.section_id = a.section_id)
+     WHERE a.id = ? LIMIT 1`, [date, date, allocationId]);
+  return rows.length ? rows[0].title : null;
+}
+
+async function assertWorkingDay(conn, allocationId, date) {
+  const holiday = await holidayOn(conn, allocationId, date);
+  if (holiday) throw fail(409, `${date} is an institutional holiday (${holiday}). Choose another date.`);
+}
+
+async function today(conn) {
+  const [[r]] = await conn.execute("SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d') AS d");
+  return r.d;
+}
+
 /** Lesson plans */
 async function listPlans(allocationId, userId) {
   const conn = await db.getConnection();
@@ -228,6 +255,7 @@ async function createPlan(allocationId, userId, d) {
   return withTx(async conn => {
     await assertOwnership(conn, allocationId, userId);
     await checkLinks(conn, allocationId, d);
+    await assertWorkingDay(conn, allocationId, d.planned_date);
     const [r] = await conn.execute(
       `INSERT INTO lesson_plans (allocation_id, unit_id, topic_id, title, objectives, planned_date, planned_minutes, created_by)
        VALUES (?,?,?,?,?,?,?,?)`,
@@ -249,6 +277,7 @@ async function updatePlan(planId, userId, d) {
     if (p.status === 'taught') throw fail(409, 'A lesson that has been taught cannot be edited.');
     const v = { ...p, ...d };
     await checkLinks(conn, p.allocation_id, v);
+    if (v.status !== 'cancelled' && d.planned_date) await assertWorkingDay(conn, p.allocation_id, String(d.planned_date).slice(0, 10));
     await conn.execute(
       'UPDATE lesson_plans SET unit_id=?, topic_id=?, title=?, objectives=?, planned_date=?, planned_minutes=?, status=? WHERE id=?',
       [v.unit_id || null, v.topic_id || null, String(v.title).trim(), v.objectives || null, v.planned_date, v.planned_minutes || 60,
@@ -288,9 +317,13 @@ async function logLecture(allocationId, userId, d) {
       const [[plan]] = await conn.execute('SELECT * FROM lesson_plans WHERE id = ? AND allocation_id = ? FOR UPDATE', [d.lesson_plan_id, allocationId]);
       if (!plan) throw fail(400, 'Lesson plan does not belong to this subject.');
       if (plan.status === 'taught') throw fail(409, 'This lesson plan is already logged as taught.');
+      if (plan.status === 'cancelled') throw fail(409, 'A cancelled lesson plan cannot be logged as taught. Reinstate it first.');
       unitId = unitId || plan.unit_id; topicId = topicId || plan.topic_id;
     }
     await checkLinks(conn, allocationId, { unit_id: unitId, topic_id: topicId });
+    // A lecture is a record of something that happened: it cannot be in the future or on an institutional holiday.
+    if (String(d.lecture_date) > await today(conn)) throw fail(409, 'A lecture in the future cannot be recorded as delivered.');
+    await assertWorkingDay(conn, allocationId, String(d.lecture_date));
     const [r] = await conn.execute(
       `INSERT INTO lecture_logs (allocation_id, lesson_plan_id, unit_id, topic_id, lecture_date, duration_minutes, summary, created_by)
        VALUES (?,?,?,?,?,?,?,?)`,
@@ -356,6 +389,32 @@ async function materialFile(materialId, userId) {
   } finally { conn.release(); }
 }
 
-module.exports = { materialFile, assertOwnership, unitStatus, weeksLeft, aggregateProgress, listSubjects, syncMaster, overview,
+/** Read-only subject resources: published study materials for the allocation's subject.
+ *  Scoped to faculty: only allocations owned by the caller are accessible. */
+async function listResources(allocationId, userId) {
+  const conn = await db.getConnection();
+  try {
+    await assertOwnership(conn, allocationId, userId);
+    const [[alloc]] = await conn.execute(
+      `SELECT a.course_subject_id, cs.subject_id FROM subject_allocations a
+       JOIN course_subjects cs ON cs.id = a.course_subject_id WHERE a.id = ?`, [allocationId]);
+    if (!alloc) throw fail(404, 'Allocation not found.');
+    const [rows] = await conn.execute(
+      `SELECT m.id, m.title, m.material_type, m.status, m.published_at,
+              f.original_filename, f.mime_type, f.size_bytes,
+              su.title AS unit_title,
+              COALESCE(ii.full_name, 'System') AS uploader_name
+       FROM study_materials m
+       LEFT JOIN study_material_files f ON f.material_id = m.id
+       LEFT JOIN syllabus_units su ON su.id = m.unit_id AND su.allocation_id = ?
+       LEFT JOIN users uu ON uu.id = m.uploaded_by
+       LEFT JOIN institutional_identities ii ON ii.id = uu.identity_id
+       WHERE m.subject_id = ? AND m.status = 'published'
+       ORDER BY m.published_at DESC, m.id DESC LIMIT 100`, [allocationId, alloc.subject_id]);
+    return rows.map(r => ({ ...r, size_bytes: r.size_bytes ? Number(r.size_bytes) : null, has_file: !!r.original_filename }));
+  } finally { conn.release(); }
+}
+
+module.exports = { holidayOn, assertWorkingDay, today, withTx, checkLinks, fail, materialFile, assertOwnership, unitStatus, weeksLeft, aggregateProgress, listSubjects, syncMaster, overview,
   addTopic, toggleTopic, deleteTopic, listPlans, createPlan, updatePlan, deletePlan, listLectures, logLecture,
-  outcomeMatrix, progressReport };
+  outcomeMatrix, progressReport, listResources };

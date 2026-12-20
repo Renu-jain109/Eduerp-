@@ -1,8 +1,8 @@
 # EduERP Phase 1 — Backend API Contract & Database Dependency Plan
 
-**Base URL:** `/api`  
-**Authentication:** `eduerp_session` HttpOnly cookie (JWT HS256 + `auth_sessions` DB verification via `authenticate` middleware).  
-**Authorization:** Role-based via `authorize(...roles)` middleware (`admin`, `faculty`, `student`, `parent`).
+**Base URL:** `/api`
+**Authentication:** `eduerp_session` HttpOnly cookie (JWT HS256 + `auth_sessions` DB verification via `authenticate` middleware).
+**Authorization:** Role-based via `authorize(...roles)` middleware (`admin`, `faculty`, `student`).
 
 ---
 
@@ -44,7 +44,7 @@
 
 ---
 
-## Database Dependency Plan (Phase 1 — 16 Modules)
+## Database Dependency Plan (Phase 1 - 15 Modules)
 
 | Order | Module | Table(s) | Depends On | API Resource | Status |
 |---|---|---|---|---|---|
@@ -57,13 +57,12 @@
 | 7 | Subjects | `subjects`, `course_subjects` | `departments`, `courses`, `semesters` | `/api/subjects` | Planned |
 | 8 | Faculty | `faculty` | `departments`, `institutional_identities` | `/api/faculty` | Planned |
 | 9 | Students & Admissions | `students` | `courses`, `departments`, `academic_years`, `batches`, `semesters`, `sections`, `institutional_identities` | `/api/students` | Planned |
-| 10 | Parents | `parents` *(if needed)*, `parent_student_relationships` | `institutional_identities`, `students` | `/api/parents` | Planned |
-| 11 | Subject Allocation | `subject_allocations` | `faculty`, `subjects`, `courses`, `semesters`, `sections`, `academic_years` | `/api/subject-allocations` | Planned |
-| 12 | User Accounts | `users`, `institutional_identities`, `activation_codes`, `auth_sessions` | Existing auth tables | `/api/user-accounts` | Planned |
-| 13 | Attendance | `attendance_sessions`, `attendance_records` | `academic_years`, `courses`, `semesters`, `sections`, `subjects`, `faculty`, `students` | `/api/attendance` | Planned |
-| 14 | Timetable | `timetable_entries` | `academic_years`, `courses`, `semesters`, `sections`, `subjects`, `faculty` | `/api/timetable` | Planned |
-| 15 | Examinations | `examinations`, `examination_schedules` | `academic_years`, `courses`, `semesters`, `subjects` | `/api/examinations` | Planned |
-| 16 | Results & Grades | `examination_results` | `examinations`, `examination_schedules`, `students` | `/api/results` | Planned |
+| 10 | Subject Allocation | `subject_allocations` | `faculty`, `subjects`, `courses`, `semesters`, `sections`, `academic_years` | `/api/subject-allocations` | Planned |
+| 11 | User Accounts | `users`, `institutional_identities`, `activation_codes`, `auth_sessions` | Existing auth tables | `/api/user-accounts` | Planned |
+| 12 | Attendance | `attendance_sessions`, `attendance_records` | `academic_years`, `courses`, `semesters`, `sections`, `subjects`, `faculty`, `students` | `/api/attendance` | Planned |
+| 13 | Timetable | `timetable_entries` | `academic_years`, `courses`, `semesters`, `sections`, `subjects`, `faculty` | `/api/timetable` | Planned |
+| 14 | Examinations | `examinations`, `examination_schedules` | `academic_years`, `courses`, `semesters`, `subjects` | `/api/examinations` | Planned |
+| 15 | Results & Grades | `examination_results` | `examinations`, `examination_schedules`, `students` | `/api/results` | Planned |
 
 ---
 

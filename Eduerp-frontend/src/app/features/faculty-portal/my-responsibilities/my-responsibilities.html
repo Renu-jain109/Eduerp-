@@ -1,0 +1,231 @@
+<div class="mr-page">
+
+  <!-- HERO -->
+  <section class="mr-hero" aria-label="My Responsibilities">
+    @if (bannerOk()) {
+      <img class="mr-hero-img" src="images/faculty-images/my-responsibilities-hero-banner.png" alt="" aria-hidden="true" (error)="bannerOk.set(false)" />
+    }
+    <div class="mr-hero-copy">
+      <span class="mr-tag"><span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>STUDENT SERVICES &amp; DUTIES</span>
+      <h1>My Responsibilities</h1>
+      <p>Track teaching workload, assigned duties and operational responsibilities across your academic role.</p>
+      <div class="mr-hero-actions">
+        <button type="button" class="mr-btn hero-primary" (click)="viewDuties()" [disabled]="forbidden()"><span class="material-symbols-outlined" aria-hidden="true">checklist</span>View Duties</button>
+        <button type="button" class="mr-btn hero-ghost" (click)="downloadSummary()" [disabled]="loading() || forbidden()"><span class="material-symbols-outlined" aria-hidden="true">download</span>Download Summary</button>
+      </div>
+    </div>
+  </section>
+
+  @if (forbidden()) {
+    <div class="mr-state card" role="alert"><span class="material-symbols-outlined" aria-hidden="true">lock</span><strong>You do not have access to My Responsibilities</strong>Your session may have expired, or this is not a faculty account. Sign in again as faculty.</div>
+  } @else {
+
+  <!-- KPI -->
+  <section class="mr-kpis" aria-label="Summary" [attr.aria-busy]="loading()">
+    @for (k of [
+      { label: 'Active Duties', icon: 'assignment', tone: 'violet', value: data()?.summary?.active_duties, unit: '', note: 'Not yet completed' },
+      { label: 'Teaching Hours', icon: 'school', tone: 'green', value: data()?.summary?.teaching_hours, unit: ' hrs', note: 'this week, published timetable' },
+      { label: 'Pending Tasks', icon: 'event_available', tone: 'amber', value: data()?.summary?.pending_tasks, unit: '', note: 'Assigned duties and duty sessions' },
+      { label: 'Upcoming Deadlines', icon: 'calendar_month', tone: 'red', value: data()?.summary?.upcoming_deadlines, unit: '', note: 'Due in the next 14 days' }
+    ]; track k.label) {
+      <div class="mr-kpi" [ngClass]="'t-' + k.tone">
+        <span class="mr-kpi-ico" aria-hidden="true"><span class="material-symbols-outlined">{{ k.icon }}</span></span>
+        <div>
+          <small>{{ k.label }}</small>
+          @if (loading() && !data()) { <span class="mr-skel kpi"></span> }
+          @else if (error()) { <b class="na">—</b> }
+          @else { <b>{{ k.value ?? '—' }}<span class="unit">{{ k.unit }}</span></b> }
+          <em>{{ k.note }}</em>
+        </div>
+      </div>
+    }
+  </section>
+
+  @if (error()) { <div class="mr-alert" role="alert">{{ error() }} <button type="button" (click)="load()">Retry</button></div> }
+
+  <!-- FILTERS -->
+  <section class="mr-card mr-filters" aria-label="Filters">
+    <div class="mr-fields">
+      <div class="mr-field">
+        <span class="mr-label">Duty Type</span>
+        <div class="mr-filter">
+          <button type="button" class="mr-select" aria-haspopup="listbox" [attr.aria-expanded]="openFilter() === 'type'" (click)="toggleFilter('type', $event)">{{ type() }}<span class="material-symbols-outlined" aria-hidden="true">expand_more</span></button>
+          @if (openFilter() === 'type') {
+            <ul class="mr-menu" role="listbox" aria-label="Duty type">@for (t of types; track t) { <li role="option" [attr.aria-selected]="t === type()"><button type="button" [class.on]="t === type()" (click)="setType(t)">{{ t }}</button></li> }</ul>
+          }
+        </div>
+      </div>
+      <div class="mr-field">
+        <span class="mr-label">Department Scope</span>
+        <div class="mr-filter">
+          <button type="button" class="mr-select" aria-haspopup="listbox" [attr.aria-expanded]="openFilter() === 'dept'" (click)="toggleFilter('dept', $event)">{{ deptName() || 'All departments' }}<span class="material-symbols-outlined" aria-hidden="true">expand_more</span></button>
+          @if (openFilter() === 'dept') {
+            <ul class="mr-menu" role="listbox" aria-label="Department">
+              <li role="option" [attr.aria-selected]="!dept()"><button type="button" [class.on]="!dept()" (click)="setDept(null)">All departments</button></li>
+              @for (d of data()?.departments ?? []; track d.id) { <li role="option" [attr.aria-selected]="d.id === dept()"><button type="button" [class.on]="d.id === dept()" (click)="setDept(d.id)">{{ d.name }}</button></li> }
+            </ul>
+          }
+        </div>
+      </div>
+      @if ((data()?.academic_years?.length ?? 0) > 1) {
+        <div class="mr-field">
+          <span class="mr-label">Academic Year</span>
+          <div class="mr-filter">
+            <button type="button" class="mr-select" aria-haspopup="listbox" [attr.aria-expanded]="openFilter() === 'year'" (click)="toggleFilter('year', $event)">{{ yearName() }}<span class="material-symbols-outlined" aria-hidden="true">expand_more</span></button>
+            @if (openFilter() === 'year') {
+              <ul class="mr-menu" role="listbox" aria-label="Academic year">@for (y of data()!.academic_years; track y.id) { <li role="option" [attr.aria-selected]="y.id === yearId()"><button type="button" [class.on]="y.id === yearId()" (click)="setYear(y.id)">{{ y.name }}</button></li> }</ul>
+            }
+          </div>
+        </div>
+      }
+      <div class="mr-field">
+        <span class="mr-label">Week Range</span>
+        <div class="mr-week-pick"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>{{ weekLabel() }}</div>
+      </div>
+    </div>
+    <div class="mr-quick">
+      <button type="button" class="mr-btn primary" (click)="go('/faculty/lesson-planning')"><span class="material-symbols-outlined" aria-hidden="true">edit_calendar</span>Open Planner</button>
+      <button type="button" class="mr-btn" (click)="go('/faculty/my-classes')"><span class="material-symbols-outlined" aria-hidden="true">layers</span>View Allocations</button>
+    </div>
+  </section>
+
+  <!-- WEEK OVERVIEW -->
+  <section class="mr-card mr-week" aria-label="Weekly responsibilities overview">
+    <header>
+      <h2><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Weekly Responsibilities Overview</h2>
+      <div class="mr-week-nav">
+        <button type="button" class="mr-icon" (click)="moveWeek(-1)" aria-label="Previous week"><span class="material-symbols-outlined">chevron_left</span></button>
+        <span class="mr-week-label">{{ weekLabel() }}</span>
+        <button type="button" class="mr-icon" (click)="moveWeek(1)" aria-label="Next week"><span class="material-symbols-outlined">chevron_right</span></button>
+        <button type="button" class="mr-btn sm" (click)="thisWeek()" [disabled]="isThisWeek()">Today</button>
+      </div>
+    </header>
+    @if (loading() && !data()) {
+      <div class="mr-days">@for (i of [1, 2, 3, 4, 5, 6, 7]; track i) { <div class="mr-day"><span class="mr-skel"></span><span class="mr-skel w60"></span></div> }</div>
+    } @else if (data()) {
+      <div class="mr-days" [class.loading]="loading()">
+        @for (d of data()!.days; track d.date) {
+          <button type="button" class="mr-day" [class.today]="d.date === today()" [class.sel]="d.date === selDay()" (click)="pickDay(d)" [attr.aria-label]="longDay(d.date) + ', ' + hours(d.hours) + ' hours'">
+            <span class="mr-day-head"><b>{{ dayHead(d.date) }}</b><small>{{ hours(d.hours) }} {{ d.hours === 1 ? 'hr' : 'hrs' }}</small></span>
+            @for (i of d.items.slice(0, 3); track i.key) {
+              <span class="mr-item" [ngClass]="'k-' + i.kind"><i aria-hidden="true"></i><span><b>{{ i.title }}</b>@if (i.start_time) { <small>{{ range(i) }}</small> } @else if (i.subtitle) { <small>{{ i.subtitle }}</small> }</span></span>
+            }
+            @if (d.items.length > 3) { <small class="mr-more">+{{ d.items.length - 3 }} more</small> }
+            @if (!d.items.length) { <small class="mr-none">No responsibilities</small> }
+          </button>
+        }
+      </div>
+      @if (dayItems(); as day) {
+        @if (day.items.length > 3) {
+          <div class="mr-day-detail"><b>{{ longDay(day.date) }}</b>
+            <ul>@for (i of day.items; track i.key) { <li><span class="mr-item" [ngClass]="'k-' + i.kind"><i aria-hidden="true"></i>{{ i.title }}</span><small>{{ range(i) || i.subtitle }}</small></li> }</ul></div>
+        }
+      }
+    }
+  </section>
+
+  <!-- TABS -->
+  <nav class="mr-tabs" role="tablist" aria-label="Responsibility views" #listCard>
+    <button type="button" role="tab" [class.on]="tab() === 'list'" [attr.aria-selected]="tab() === 'list'" (click)="tab.set('list')"><span class="material-symbols-outlined" aria-hidden="true">checklist</span>Duty List</button>
+    <button type="button" role="tab" [class.on]="tab() === 'workload'" [attr.aria-selected]="tab() === 'workload'" (click)="tab.set('workload')"><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>Workload Summary</button>
+    <button type="button" role="tab" [class.on]="tab() === 'timeline'" [attr.aria-selected]="tab() === 'timeline'" (click)="tab.set('timeline')"><span class="material-symbols-outlined" aria-hidden="true">schedule</span>Timeline</button>
+  </nav>
+
+  <div class="mr-main">
+    <section class="mr-card mr-list" role="tabpanel">
+      @if (tab() === 'list') {
+        <header>
+          <h2><span class="material-symbols-outlined" aria-hidden="true">assignment</span>Assigned Responsibilities</h2>
+          <label class="mr-search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+            <input type="search" [ngModel]="search()" (ngModelChange)="onSearch($event)" placeholder="Search by responsibility, class or scope..." aria-label="Search responsibilities" /></label>
+        </header>
+        @if (loading() && !data()) {
+          <div class="mr-skel-rows" role="status" aria-label="Loading">@for (i of [1, 2, 3, 4]; track i) { <div class="mr-skel-row"><span class="mr-skel w40"></span><span class="mr-skel w20"></span><span class="mr-skel w20"></span></div> }</div>
+        } @else if (!rows().length && !error()) {
+          <div class="mr-state"><span class="material-symbols-outlined" aria-hidden="true">inventory_2</span><strong>No responsibilities yet</strong>You have no teaching allocations, mentees or assigned duties{{ yearName() ? ' in ' + yearName() : '' }}. Duties are assigned by the administration.</div>
+        } @else if (!filtered().length) {
+          <div class="mr-state"><span class="material-symbols-outlined" aria-hidden="true">search_off</span><strong>No matching responsibilities</strong>Try other filters.<button type="button" class="mr-btn" (click)="clearFilters()">Clear filters</button></div>
+        } @else {
+          <div class="mr-table-wrap">
+            <table class="mr-table">
+              <thead><tr><th scope="col">Responsibility</th><th scope="col">Category</th><th scope="col">Assigned Scope</th><th scope="col">Due Date</th><th scope="col">Progress</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+              <tbody>
+                @for (r of pageRows(); track r.key) {
+                  <tr [class.sel]="selected()?.key === r.key" (click)="select(r)">
+                    <td><span class="mr-ico" [ngClass]="catClass(r.category)"><span class="material-symbols-outlined" aria-hidden="true">{{ icon(r.category) }}</span></span><b>{{ r.title }}</b></td>
+                    <td><span class="mr-cat" [ngClass]="catClass(r.category)">{{ r.category }}</span></td>
+                    <td>{{ r.scope }}</td>
+                    <td>{{ dueLabel(r.due_date) }}</td>
+                    <td>@if (r.progress === null) { <span class="mr-na" title="Progress is not tracked for this duty">—</span> } @else { <span class="mr-prog" [class.done]="r.progress === 100">{{ r.progress }}%</span> }</td>
+                    <td><span class="mr-status" [ngClass]="r.status">{{ statusLabel(r.status) }}</span></td>
+                    <td><button type="button" class="mr-eye" (click)="$event.stopPropagation(); select(r)" [attr.aria-label]="'View details of ' + r.title"><span class="material-symbols-outlined">visibility</span></button></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <footer class="mr-pager">
+            <span>Showing {{ (page() - 1) * pageSize + 1 }}–{{ (page() - 1) * pageSize + pageRows().length }} of {{ filtered().length }}</span>
+            <div><button type="button" class="mr-btn sm" (click)="goPage(page() - 1)" [disabled]="page() <= 1">Previous</button>
+              <span>Page {{ page() }} of {{ pages() }}</span>
+              <button type="button" class="mr-btn sm" (click)="goPage(page() + 1)" [disabled]="page() >= pages()">Next</button></div>
+          </footer>
+        }
+      }
+
+      @if (tab() === 'workload') {
+        <header><h2><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>Workload Summary <small>{{ weekLabel() }}</small></h2></header>
+        @if (!data()) { <div class="mr-skel-rows"><span class="mr-skel"></span><span class="mr-skel"></span></div> }
+        @else {
+          <div class="mr-work">
+            <div class="mr-total"><b>{{ hours(data()!.workload.total_hours) }}</b><span>hours this week<small>teaching + assigned duty hours</small></span></div>
+            <ul class="mr-bars">
+              <li><span>Teaching (timetable)</span><i><u [style.width.%]="barWidth(data()!.workload.teaching_hours)"></u></i><b>{{ hours(data()!.workload.teaching_hours) }} h</b></li>
+              @for (t of data()!.workload.by_type; track t.type) { <li><span>{{ t.type }} duties <small>({{ t.count }})</small></span><i><u class="alt" [style.width.%]="barWidth(t.hours)"></u></i><b>{{ hours(t.hours) }} h</b></li> }
+              <li class="plain"><span>Duty sessions scheduled</span><b>{{ hours(data()!.workload.duty_session_hours) }} h</b></li>
+              <li class="plain"><span>Active mentees</span><b>{{ data()!.workload.mentees }}</b></li>
+            </ul>
+            <p class="mr-foot">Duty hours come from the weekly hours the administration set on each duty that is active this week. Duty sessions are listed separately and are not added again.</p>
+          </div>
+        }
+      }
+
+      @if (tab() === 'timeline') {
+        <header><h2><span class="material-symbols-outlined" aria-hidden="true">schedule</span>Timeline <small>upcoming</small></h2></header>
+        @if (!data()) { <div class="mr-skel-rows"><span class="mr-skel"></span><span class="mr-skel"></span></div> }
+        @else if (!data()!.timeline.length) { <div class="mr-state"><span class="material-symbols-outlined" aria-hidden="true">event_available</span><strong>Nothing upcoming</strong>No scheduled duty sessions or due dates from today.</div> }
+        @else {
+          <ol class="mr-timeline">
+            @for (e of data()!.timeline; track e.key) { <li [ngClass]="'k-' + e.kind"><span class="mr-tl-date"><b>{{ fmt(e.date, false) }}</b></span><i aria-hidden="true"></i><span class="mr-tl-body"><b>{{ e.title }}</b><small>{{ e.detail }}</small></span></li> }
+          </ol>
+        }
+      }
+    </section>
+
+    <!-- DETAILS -->
+    <aside class="mr-card mr-detail" aria-label="Responsibility details">
+      <header><h2><span class="material-symbols-outlined" aria-hidden="true">menu_book</span>Responsibility Details</h2></header>
+      @if (selected(); as r) {
+        <div class="mr-detail-top">
+          <span class="mr-ico lg" [ngClass]="catClass(r.category)"><span class="material-symbols-outlined" aria-hidden="true">{{ icon(r.category) }}</span></span>
+          <div><h3>{{ r.title }}</h3><p>{{ r.scope }}</p></div>
+          <span class="mr-status" [ngClass]="r.status">{{ statusLabel(r.status) }}</span>
+        </div>
+        <section><h4><span class="material-symbols-outlined" aria-hidden="true">format_list_bulleted</span>Linked Classes / Sections</h4>
+          @for (l of r.linked; track l) { <p>{{ l }}</p> }</section>
+        @if (r.notes) { <section><h4><span class="material-symbols-outlined" aria-hidden="true">sticky_note_2</span>Notes</h4><p>{{ r.notes }}</p></section> }
+        @if (r.hours_per_week !== null) { <section class="row"><h4><span class="material-symbols-outlined" aria-hidden="true">timer</span>Hours per week</h4><b>{{ hours(r.hours_per_week) }} h</b></section> }
+        <section class="row"><h4><span class="material-symbols-outlined" aria-hidden="true">event</span>{{ r.kind === 'teaching' ? 'Academic year ends' : 'Next Deadline' }}</h4>@if (r.due_date) { <span class="mr-deadline"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>{{ dueLabel(r.due_date) }}</span> } @else { <b>—</b> }</section>
+        <section><h4><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>Progress Snapshot</h4>
+          @if (r.progress === null) { <p class="mr-muted">Progress is not tracked for this duty.</p> }
+          @else { <p>{{ r.progress }}% complete</p><div class="mr-bar"><i [style.width.%]="r.progress"></i></div> }</section>
+        <p class="mr-readonly"><span class="material-symbols-outlined" aria-hidden="true">lock</span>Duties are assigned and updated by the administration.</p>
+      } @else {
+        <div class="mr-state flat"><span class="material-symbols-outlined" aria-hidden="true">touch_app</span>{{ loading() ? 'Loading…' : 'Select a responsibility to see its details.' }}</div>
+      }
+    </aside>
+  </div>
+  }
+</div>
+
+@if (toast()) { <div class="mr-toast" role="status" aria-live="polite">{{ toast() }} <button type="button" (click)="dismissToast()" aria-label="Dismiss">×</button></div> }

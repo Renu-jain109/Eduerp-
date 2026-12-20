@@ -34,11 +34,11 @@ const STUDENT_SCOPE = `m.status='published' AND EXISTS (
     AND (m.course_id IS NULL OR m.course_id=ep.course_id) AND (m.semester_number IS NULL OR m.semester_number=sem.semester_number)
     AND (m.academic_year_id IS NULL OR m.academic_year_id=ep.academic_year_id)
     AND (vs.classification='core' OR EXISTS (SELECT 1 FROM student_elective_selections es WHERE es.enrollment_id=ep.id AND es.mapping_id=vs.mapping_id))
-    AND (m.allocation_id IS NULL OR EXISTS (SELECT 1 FROM subject_allocations sa WHERE sa.id=m.allocation_id AND sa.status='active' AND sa.course_subject_id=cs.id AND sa.section_id=ep.section_id AND (sa.batch_id IS NULL OR sa.batch_id=ep.batch_id)))
+    AND m.allocation_id IS NOT NULL AND EXISTS (SELECT 1 FROM subject_allocations sa WHERE sa.id=m.allocation_id AND sa.status='active' AND sa.course_subject_id=cs.id AND sa.section_id=ep.section_id AND (sa.batch_id IS NULL OR sa.batch_id=ep.batch_id))
 )`;
 
 async function studentList(userId) {
-  const [rows] = await db.execute(`SELECT m.id,m.title,m.description,m.material_type,s.name subject_name,f.original_filename FROM study_materials m JOIN subjects s ON s.id=m.subject_id JOIN study_material_files f ON f.material_id=m.id WHERE ${STUDENT_SCOPE} ORDER BY m.published_at DESC,m.id DESC LIMIT 100`, [userId]);
+  const [rows] = await db.execute(`SELECT m.id,m.title,m.description,m.material_type,m.published_at,m.semester_number,s.name subject_name,f.original_filename,f.mime_type,f.size_bytes FROM study_materials m JOIN subjects s ON s.id=m.subject_id JOIN study_material_files f ON f.material_id=m.id WHERE ${STUDENT_SCOPE} ORDER BY m.published_at DESC,m.id DESC LIMIT 100`, [userId]);
   return rows;
 }
 async function studentFile(id, userId) {

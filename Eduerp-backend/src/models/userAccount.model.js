@@ -35,7 +35,7 @@ function buildBaseQuery(sortBy = 'full_name', sortOrder = 'asc') {
 }
 
 function buildWhereClause(search, role) {
-  const where = [];
+  const where = ["r.name IN ('admin','faculty','student')"];
   const params = [];
   if (search) {
     where.push('(ii.full_name LIKE ? OR ii.institutional_id LIKE ? OR ii.email LIKE ?)');
@@ -103,7 +103,7 @@ async function getById(identityId) {
     LEFT JOIN activation_codes ac ON ac.id = (
       SELECT id FROM activation_codes WHERE identity_id = ii.id AND used_at IS NULL ORDER BY expires_at DESC LIMIT 1
     )
-    WHERE ii.id = ?`,
+    WHERE ii.id = ? AND r.name IN ('admin','faculty','student')`,
     [identityId]
   );
   if (!rows[0]) return null;
@@ -115,13 +115,9 @@ async function generateActivationCode(identityId) {
   try {
     await connection.beginTransaction();
     const [[identity]] = await connection.execute(`SELECT i.id, i.status, r.name AS role FROM institutional_identities i JOIN roles r ON r.id = i.role_id WHERE i.id = ? FOR UPDATE`, [identityId]);
-    if (!identity || identity.status !== 'active' || !['student', 'faculty', 'parent'].includes(identity.role)) { await connection.rollback(); return { error: 'Identity is unavailable or ineligible for activation.' }; }
+    if (!identity || identity.status !== 'active' || !['student', 'faculty'].includes(identity.role)) { await connection.rollback(); return { error: 'Identity is unavailable or ineligible for activation.' }; }
     const [existing] = await connection.execute('SELECT id FROM users WHERE identity_id = ? FOR UPDATE', [identityId]);
     if (existing.length) { await connection.rollback(); return { error: 'Identity already has an account. Use account management for suspended accounts.' }; }
-    if (identity.role === 'parent') {
-      const [eligible] = await connection.execute(`SELECT ps.student_identity_id FROM parent_student_relationships ps JOIN institutional_identities st ON st.id=ps.student_identity_id JOIN roles sr ON sr.id=st.role_id WHERE ps.parent_identity_id=? AND ps.verified_at IS NOT NULL AND st.status='active' AND sr.name='student' LIMIT 1`, [identityId]);
-      if (!eligible.length) { await connection.rollback(); return { error: 'A verified active student relationship is required.' }; }
-    }
     const plainCode = crypto.randomBytes(32).toString('hex');
     const hash = crypto.createHash('sha256').update(plainCode).digest('hex');
     await connection.execute('UPDATE activation_codes SET used_at = UTC_TIMESTAMP() WHERE identity_id = ? AND used_at IS NULL', [identityId]);
@@ -136,7 +132,7 @@ async function suspend(identityId, currentAdminUserId) {
   try {
     await connection.beginTransaction();
     const [admins] = await connection.execute(`SELECT u.id, u.identity_id FROM users u JOIN institutional_identities i ON i.id=u.identity_id JOIN roles r ON r.id=i.role_id WHERE r.name='admin' AND u.status='active' AND i.status='active' ORDER BY u.id FOR UPDATE`);
-    const [[target]] = await connection.execute('SELECT id, status FROM users WHERE identity_id = ? FOR UPDATE', [identityId]);
+    const [[target]] = await connection.execute("SELECT u.id, u.status FROM users u JOIN institutional_identities i ON i.id=u.identity_id JOIN roles r ON r.id=i.role_id WHERE u.identity_id = ? AND r.name IN ('admin','faculty','student') FOR UPDATE", [identityId]);
     if (!target || target.status !== 'active') { await connection.rollback(); return { error: 'Active account not found.' }; }
     if (String(target.id) === String(currentAdminUserId)) { await connection.rollback(); return { error: 'Cannot suspend your own account.' }; }
     if (admins.some(admin => String(admin.id) === String(target.id)) && admins.length <= 1) { await connection.rollback(); return { error: 'Cannot suspend the last active administrator.' }; }
@@ -147,7 +143,7 @@ async function suspend(identityId, currentAdminUserId) {
 }
 
 async function reactivate(identityId) {
-  const [result] = await db.execute("UPDATE users SET status = 'active' WHERE identity_id = ? AND status = 'suspended'", [identityId]);
+  const [result] = await db.execute("UPDATE users u JOIN institutional_identities i ON i.id=u.identity_id JOIN roles r ON r.id=i.role_id SET u.status = 'active' WHERE u.identity_id = ? AND u.status = 'suspended' AND r.name IN ('admin','faculty','student')", [identityId]);
   if (!result.affectedRows) return { error: 'Account is not suspended.' };
   return { success: true };
 }

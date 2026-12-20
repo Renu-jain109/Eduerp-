@@ -32,7 +32,7 @@ router.get('/summary', controller.summary);
 router.get('/timetable', controller.timetable);
 
 // Static routes BEFORE parameterized /:id routes
-router.get('/results/me', authorize('student', 'parent'), controller.getStudentResults);
+router.get('/results/me', authorize('student'), controller.getStudentResults);
 router.patch('/marks/:markId/correct', authorize('admin'),
   body('marksObtained').isFloat({ min: 0 }).toFloat(),
   body('attendanceStatus').isIn(['present', 'absent']),

@@ -102,7 +102,7 @@ router.post(
 
 router.get(
   '/transcript/me',
-  authorize('student', 'parent'),
+  authorize('student'),
   controller.getStudentTranscript
 );
 

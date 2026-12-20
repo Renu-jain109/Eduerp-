@@ -34,9 +34,6 @@ const createStudentValidator = [
   body('document_draft_id').optional().isUUID(4),
   body('entry_type').optional().isIn(['standard', 'transfer', 'external_board', 'transfer_external_board']),
   body('curriculum_id').optional({ values: 'null' }).isInt({ min: 1 }).toInt(),
-  body('parent_id').optional({ values: 'null' }).isInt({ min: 1 }).toInt(),
-  body('parent_relationship_verified').if(body('parent_id').exists({ values: 'null' })).custom(value => value === true)
-    .withMessage('Confirm the verified parent relationship.'),
   body('student_id').not().exists().withMessage('Student ID is assigned automatically.'),
   body('full_name').isString().notEmpty().withMessage('Full name is required.'),
   body('email').optional({ nullable: true }).isEmail().withMessage('Valid email required.'),

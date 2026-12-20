@@ -3,7 +3,6 @@ const db = require('../config/db');
 const { randomUUID } = require('node:crypto');
 const { fail, ready } = require('./academicTransaction');
 const progression = require('./academicProgression.model');
-const parents = require('./parent.model');
 
 const PERSONAL_FIELDS = [
   'date_of_birth', 'gender', 'guardian_name', 'guardian_relationship', 'guardian_mobile',
@@ -91,10 +90,6 @@ const BASE_SELECT = `
     s.enrollment_status, s.status,
     EXISTS(SELECT 1 FROM users u WHERE u.identity_id = s.identity_id AND u.status != 'deleted') AS has_account,
     ${ACCOUNT_STATUS_SQL} AS account_status,
-    EXISTS(SELECT 1 FROM parent_student_relationships ps
-      JOIN institutional_identities pi ON pi.id = ps.parent_identity_id
-      WHERE ps.student_identity_id = s.identity_id AND ps.verified_at IS NOT NULL
-        AND pi.status = 'active') AS has_verified_parent,
     s.created_at, s.updated_at
   FROM students s
   JOIN institutional_identities ii ON ii.id = s.identity_id
@@ -129,16 +124,8 @@ async function getById(id) {
   const sql = `${BASE_SELECT} WHERE s.id = ?`;
   const [rows] = await db.execute(sql, [id]);
   if (!rows[0]) return undefined;
-  const [linked_parents] = await db.execute(
-    `SELECT p.id, pi.full_name, ps.verified_at
-       FROM parent_student_relationships ps
-       JOIN institutional_identities pi ON pi.id = ps.parent_identity_id
-       JOIN parents p ON p.identity_id = pi.id
-      WHERE ps.student_identity_id = ? AND ps.verified_at IS NOT NULL
-      ORDER BY pi.full_name, p.id`, [rows[0].identity_id]
-  );
   const capabilities = await admissionCapabilities(db);
-  if (!capabilities.personal_details_available) return { ...rows[0], linked_parents, ...capabilities };
+  if (!capabilities.personal_details_available) return { ...rows[0], ...capabilities };
   const [[details]] = await db.execute(
     `SELECT DATE_FORMAT(date_of_birth, '%Y-%m-%d') AS date_of_birth,
       gender, guardian_name, guardian_relationship, guardian_mobile,
@@ -146,7 +133,7 @@ async function getById(id) {
       ${capabilities.guardian_email_available ? ', guardian_email' : ''}
      FROM students WHERE id = ?`, [id]
   );
-  return { ...rows[0], ...details, linked_parents, ...capabilities };
+  return { ...rows[0], ...details, ...capabilities };
 }
 
 async function getByIdentityId(identityId) {
@@ -227,14 +214,6 @@ async function createInTransaction(connection, data, actor, applicationId) {
     await progression.bindInTransaction(connection, studentResult.insertId, {
       curriculum_id: data.curriculum_id, operation_key: randomUUID()
     }, actor);
-  }
-  if (data.parent_id) {
-    const [[parent]] = await connection.execute(`SELECT p.id FROM parents p
-      JOIN institutional_identities i ON i.id = p.identity_id
-      WHERE p.id = ? AND p.status = 'active' AND i.status = 'active' FOR UPDATE`, [data.parent_id]);
-    if (!parent) throw fail(422, 'Select an active parent account.');
-    const link = await parents.linkStudent(parent.id, identity_id, false, connection);
-    if (!link.valid || !link.affectedRows) throw fail(422, 'The selected parent could not be linked.');
   }
   await documents.move(connection, owner, { type: 'student', id: studentResult.insertId });
   return { insertId: studentResult.insertId, student_id };

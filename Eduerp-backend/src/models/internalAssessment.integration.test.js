@@ -30,7 +30,6 @@ test('assessment workflow on isolated MySQL', { skip: !port || !directory }, asy
     CREATE TABLE sections (id BIGINT UNSIGNED PRIMARY KEY, course_id BIGINT UNSIGNED, semester_id BIGINT UNSIGNED, academic_year_id BIGINT UNSIGNED);
     CREATE TABLE subject_allocations (id BIGINT UNSIGNED PRIMARY KEY, faculty_id BIGINT UNSIGNED, course_subject_id BIGINT UNSIGNED, section_id BIGINT UNSIGNED, batch_id BIGINT UNSIGNED, status VARCHAR(20));
     CREATE TABLE students (id BIGINT UNSIGNED PRIMARY KEY, identity_id BIGINT UNSIGNED, student_id VARCHAR(20), course_id BIGINT UNSIGNED, semester_id BIGINT UNSIGNED, section_id BIGINT UNSIGNED, batch_id BIGINT UNSIGNED, academic_year_id BIGINT UNSIGNED, status VARCHAR(20), enrollment_status VARCHAR(20));
-    CREATE TABLE parent_student_relationships (student_identity_id BIGINT UNSIGNED, parent_identity_id BIGINT UNSIGNED, verified_at DATETIME);
     INSERT INTO institutional_identities VALUES (1,'Admin','active'),(2,'Faculty','active'),(3,'Student','active'),(4,'Other student','active'),(5,'Other faculty','active');
     INSERT INTO users VALUES (1,1),(2,2),(3,3),(4,4),(5,5);
     INSERT INTO faculty VALUES (1,2),(2,5);

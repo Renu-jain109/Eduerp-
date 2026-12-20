@@ -50,6 +50,7 @@ router.post(
   body('passing_marks').optional().isFloat({ min: 0 }).toFloat(),
   body('is_optional').optional().isBoolean().toBoolean(),
   body('sequence').optional().isInt({ min: 1 }).toInt(),
+  body('scheduled_date').optional({ nullable: true }).matches(/^\d{4}-\d{2}-\d{2}$/).isISO8601({ strict: true }),
   validate,
   controller.addComponent
 );
@@ -66,7 +67,8 @@ router.patch('/components/:componentId', authorize('admin', 'faculty'), componen
   body('weightage').isFloat({ gt: 0, max: 100 }).toFloat(),
   body('passing_marks').optional().isFloat({ min: 0 }).toFloat(),
   body('is_optional').optional().isBoolean().toBoolean(),
-  body('sequence').optional().isInt({ min: 1 }).toInt(), validate, controller.updateComponent);
+  body('sequence').optional().isInt({ min: 1 }).toInt(),
+  body('scheduled_date').optional({ nullable: true }).matches(/^\d{4}-\d{2}-\d{2}$/).isISO8601({ strict: true }), validate, controller.updateComponent);
 
 router.post(
   '/configs/:configId/publish',
@@ -96,7 +98,7 @@ router.get(
 // Marks entry routes — static /scores/me BEFORE parameterized routes
 router.get(
   '/scores/me',
-  authorize('student', 'parent'),
+  authorize('student'),
   query('studentId').optional().isInt({ min: 1 }).toInt(),
   validate,
   controller.getStudentScores

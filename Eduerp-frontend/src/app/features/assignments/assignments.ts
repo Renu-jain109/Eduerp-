@@ -36,8 +36,6 @@ export class Assignments {
 
   readonly tabs: { id: Tab; label: string; icon: string }[] = [
     { id: 'directory', label: 'Assignment Directory', icon: 'format_list_bulleted' },
-    { id: 'review', label: 'Submission Review', icon: 'task_alt' },
-    { id: 'create', label: 'Create & Schedule', icon: 'calendar_month' },
     { id: 'reports', label: 'Reports', icon: 'bar_chart' },
     { id: 'audit', label: 'Audit Log', icon: 'history' },
   ];
@@ -54,7 +52,7 @@ export class Assignments {
   readonly tabLoading = signal(false);
 
   // directory
-  readonly draft = signal({ search: '', subject_id: '', course_id: '', semester_number: '', status: '' });
+  readonly draft = signal({ search: '', department_id: '', faculty_id: '', academic_year_id: '', subject_id: '', course_id: '', semester_number: '', status: '' });
   readonly applied = signal<Record<string, string>>({});
   readonly rows = signal<Assignment[]>([]);
   readonly pagination = signal<Pagination>(EMPTY_PAGE);
@@ -201,7 +199,7 @@ export class Assignments {
   }
 
   // ---- directory filters ----
-  setDraft(key: 'search' | 'subject_id' | 'course_id' | 'semester_number' | 'status', value: string) {
+  setDraft(key: 'search' | 'department_id' | 'faculty_id' | 'academic_year_id' | 'subject_id' | 'course_id' | 'semester_number' | 'status', value: string) {
     this.draft.update(d => ({ ...d, [key]: value, ...(key === 'course_id' ? { semester_number: '' } : {}) }));
   }
   applyFilters() {
@@ -210,7 +208,7 @@ export class Assignments {
     this.applied.set(out); this.page.set(1); this.loadDirectory();
   }
   resetFilters() {
-    this.draft.set({ search: '', subject_id: '', course_id: '', semester_number: '', status: '' });
+    this.draft.set({ search: '', department_id: '', faculty_id: '', academic_year_id: '', subject_id: '', course_id: '', semester_number: '', status: '' });
     this.applied.set({}); this.page.set(1); this.loadDirectory();
   }
   exportCsv() {

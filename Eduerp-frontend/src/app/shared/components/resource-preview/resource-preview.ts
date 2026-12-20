@@ -3,12 +3,11 @@ import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
 export interface PreviewField { label: string; type?: 'text' | 'email' | 'date' | 'time' | 'number' | 'select' | 'textarea'; required?: boolean; group?: string; options?: readonly string[]; min?: number; }
-export interface PreviewConfig { title: string; description: string; action: string; fields: PreviewField[]; columns: string[]; filters?: string[]; summary?: string[]; formNote?: string; tabs?: string[]; tabViews?: { fields: PreviewField[]; columns: string[] }[]; variant?: 'weekly' | 'results' | 'parents' | 'attendance' | 'examinations' | 'accounts' | 'subjects'; }
+export interface PreviewConfig { title: string; description: string; action: string; fields: PreviewField[]; columns: string[]; filters?: string[]; summary?: string[]; formNote?: string; tabs?: string[]; tabViews?: { fields: PreviewField[]; columns: string[] }[]; variant?: 'weekly' | 'results' | 'attendance' | 'examinations' | 'accounts' | 'subjects'; }
 @Component({ selector: 'app-resource-preview', imports: [ReactiveFormsModule], templateUrl: './resource-preview.html', styleUrl: './resource-preview.css' })
 export class ResourcePreview implements OnInit, AfterViewInit {
   readonly config = input.required<PreviewConfig>();
   @ViewChild('formDialog') private readonly dialog?: ElementRef<HTMLDialogElement>;
-  @ViewChild('relationshipDialog') private readonly relationshipDialog?: ElementRef<HTMLDialogElement>;
   @ViewChild('curriculumDialog') private readonly curriculumDialog?: ElementRef<HTMLDialogElement>;
   @ViewChild('activationDialog') private readonly activationDialog?: ElementRef<HTMLDialogElement>;
   private readonly fb = inject(FormBuilder);
@@ -60,8 +59,6 @@ export class ResourcePreview implements OnInit, AfterViewInit {
   }
   closeForm(): void { this.dialog?.nativeElement.close(); }
   validateForm(): void { this.form().markAllAsTouched(); }
-  openRelationships(): void { this.relationshipDialog?.nativeElement.showModal(); }
-  closeRelationships(): void { this.relationshipDialog?.nativeElement.close(); }
   openCurriculum(): void { this.curriculumDialog?.nativeElement.showModal(); }
   closeCurriculum(): void { this.curriculumDialog?.nativeElement.close(); }
   openActivation(): void { this.activationDialog?.nativeElement.showModal(); }

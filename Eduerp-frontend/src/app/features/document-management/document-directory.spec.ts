@@ -11,7 +11,7 @@ function doc(overrides: Partial<SharedDocument>): SharedDocument {
     category: 'supporting', original_filename: 'file.pdf', mime_type: 'application/pdf', byte_size: 1024,
     uploaded_at: '2026-01-01T00:00:00Z', uploaded_by: null, status: 'pending_verification',
     reviewed_at: null, reviewed_by: null, rejection_reason: null, replaces_id: null,
-    share_with_parent: 0, faculty_user_id: null, ...overrides,
+    faculty_user_id: null, ...overrides,
   };
 }
 

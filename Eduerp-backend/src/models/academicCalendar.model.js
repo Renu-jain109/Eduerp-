@@ -53,6 +53,10 @@ async function list(filters = {}) {
   if (filters.status) { where.push('e.status = ?'); params.push(filters.status); }
   else { where.push("e.status != 'archived'"); }
   if (filters.audience) { where.push('e.audience = ?'); params.push(filters.audience); }
+  if (Array.isArray(filters.audiences) && filters.audiences.length) {
+    where.push(`e.audience IN (${filters.audiences.map(() => '?').join(',')})`);
+    params.push(...filters.audiences);
+  }
   if (filters.department_id) { where.push('e.department_id = ?'); params.push(Number(filters.department_id)); }
   if (filters.course_id) { where.push('e.course_id = ?'); params.push(Number(filters.course_id)); }
   if (filters.semester_id) { where.push('e.semester_id = ?'); params.push(Number(filters.semester_id)); }

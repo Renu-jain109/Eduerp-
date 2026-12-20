@@ -1,4 +1,4 @@
-﻿import { DatePipe, DecimalPipe, PercentPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, PercentPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -90,7 +90,7 @@ export class StudentDashboard {
   protected readonly notices = section<Notice[]>();
   protected readonly exams = section<Record<string, string | null>[]>();
   protected readonly admitCards = section<AdmitCard[]>();
-  protected readonly statuses = statuses;
+  protected readonly statuses = statuses; protected readonly bannerOk = signal(true);
   protected readonly attendanceSemester = signal('');
   protected readonly campus = computed(() => {
     const parts = Object.fromEntries(campusTime.formatToParts(this.clock()).map(part => [part.type, part.value]));
@@ -100,7 +100,7 @@ export class StudentDashboard {
 
   protected readonly classes = computed(() => {
     const { date, weekday, time } = this.campus();
-    return (this.timetable().data ?? []).filter(slot => slot.weekday === weekday &&
+    return (this.timetable().data ?? []).filter(slot => Number(slot.weekday) % 7 === weekday &&
       (!slot.effective_from || slot.effective_from <= date) &&
       (!slot.effective_to || slot.effective_to >= date)).map(slot => ({
         ...slot,
@@ -159,6 +159,17 @@ export class StudentDashboard {
     .filter(event => event.date >= this.campus().date)
     .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4));
 
+  protected readonly weekDays = computed(() => {
+    const today = this.campus().date;
+    const base = new Date(today + 'T00:00:00Z');
+    const monday = base.getTime() - ((base.getUTCDay() + 6) % 7) * 86_400_000;
+    return Array.from({ length: 7 }, (_, index) => {
+      const day = new Date(monday + index * 86_400_000);
+      const iso = day.toISOString().slice(0, 10);
+      return { iso, letter: 'MTWTFSS'[index], day: day.getUTCDate(), today: iso === today };
+    });
+  });
+
   protected readonly deadlines = computed(() => {
     const events = new Map<string, CalendarEvent & { time: string }>();
     for (const event of this.calendar().data ?? []) {
@@ -177,6 +188,13 @@ export class StudentDashboard {
     return [...events.values()].filter(event =>
       event.date > today.date || (event.date === today.date && (!event.time || event.time >= today.time)))
       .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, 4);
+  });
+
+  protected readonly upcoming = computed(() => {
+    const merged = new Map<string, { title: string; date: string; sub: string }>();
+    for (const event of this.upcomingEvents()) merged.set(event.date + event.title, { title: event.title, date: event.date, sub: event.category });
+    for (const item of this.deadlines()) merged.set(item.date + item.title, { title: item.title, date: item.date, sub: item.time || item.category });
+    return [...merged.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
   });
 
   constructor() {

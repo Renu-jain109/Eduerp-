@@ -7,15 +7,23 @@ const assert = require('assert/strict');
 const path = require('path');
 
 const calls = [];
+const transactions = [];
 let handler = () => [[]];
-const fakeDb = { execute: async (sql, params = []) => { calls.push({ sql, params }); return handler(sql, params); } };
+const connection = {
+  execute: async (sql, params = []) => { calls.push({ sql, params }); return handler(sql, params); },
+  beginTransaction: async () => { transactions.push('begin'); },
+  commit: async () => { transactions.push('commit'); },
+  rollback: async () => { transactions.push('rollback'); },
+  release: () => { transactions.push('release'); },
+};
+const fakeDb = { execute: connection.execute, getConnection: async () => connection };
 const dbPath = require.resolve(path.join(__dirname, '../config/db'));
 require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: fakeDb };
 const Model = require('./studyMaterial.model');
 
 const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
-const reset = (h) => { calls.length = 0; handler = h || (() => [[]]); };
+const reset = (h) => { calls.length = 0; transactions.length = 0; handler = h || (() => [[]]); };
 const rejects = async (p, status, text) => {
   try { await p; } catch (e) { assert.equal(e.status, status); if (text) assert.match(e.message, text); return; }
   assert.fail('expected rejection');
@@ -48,12 +56,14 @@ test('create rejects a semester outside the program', async () => {
   await rejects(Model.create({ title: 'T', subject_id: 1, course_id: 2, semester_number: 7 }, { id: 1 }), 400, /Semester/);
 });
 test('approve needs a file and a valid state', async () => {
-  reset(() => [[row({ original_filename: null })]]);
+  reset((sql) => sql.includes('FROM study_material_files') ? [[]] : [[row()]]);
   await rejects(Model.transition(4, 'approve', { id: 1 }), 409, /Upload a file/);
+  assert.deepEqual(transactions, ['begin', 'rollback', 'release']);
   reset(() => [[row({ status: 'archived' })]]);
   await rejects(Model.transition(4, 'approve', { id: 1 }), 409);
   reset((sql) => (sql.startsWith('UPDATE') ? [{}] : [[row()]]));
   await Model.transition(4, 'approve', { id: 1 });
+  assert.deepEqual(transactions, ['begin', 'commit', 'release']);
   assert.ok(calls.some((c) => c.sql.startsWith('UPDATE study_materials') && c.params[0] === 'published'));
 });
 test('reject stores the trimmed note', async () => {

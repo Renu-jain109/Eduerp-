@@ -1,19 +1,21 @@
 # EduERP project status
 
-**Snapshot date:** December 7, 2026  
+**Parent portal retirement:** Application cleanup is in progress. Admin, Faculty and Student are the supported roles; old parent sessions are rejected. The [database archive proposal](PARENT_PORTAL_CLEANUP.md) is pending review and has not been run.
+
+**Snapshot date:** December 14, 2026
 **Task definitions:** [Implementation roadmap](IMPLEMENTATION_ROADMAP.md)
 
 **Archive threshold:** When this file reaches 100 distinct task entries, retain 50 here and move the rest to `PROJECT_STATUS_ARCHIVE.md`.
 
 **Milestone status:** M1 is complete based on the user's confirmation, including M1.2–M1.4. Individual manual check results were not supplied. M2.1 remains open. The user explicitly selected [M12 — Admin Students & Admissions](M12_STUDENTS_AND_ADMISSIONS.md) as the current implementation focus.
 
-**M12 progress:** Admin directory, profile, account, curriculum and parent workflows were extended through the existing APIs. A focused MySQL directory/profile read check and the existing My Program route test passed. The personal-details migration is prepared and awaiting approval. Manual browser acceptance and the remaining M12 features are listed in the milestone file.
+**M12 progress:** Admin directory, profile, account, and curriculum workflows were extended through the existing APIs. A focused MySQL directory/profile read check and the existing My Program route test passed. The personal-details migration is prepared and awaiting approval. Manual browser acceptance and the remaining M12 features are listed in the milestone file.
 
 ## Implemented features and completed checks
 
 | Roadmap tasks | Implementation present in the workspace | Verification |
 | --- | --- | --- |
-| M1.3, M2.2 | Role-based login, account administration, parent–student links, and activity history | M1 access baseline is user-confirmed. The admin people and accounts workflow remains under M2.2. |
+| M1.3, M2.2 | Role-based login, account administration and activity history | M1 access baseline is user-confirmed. The admin people and accounts workflow remains under M2.2. |
 | M2.1–M2.3 | Admin modules for departments, programs, years, semesters, sections and batches, subjects, designations, and student and faculty records | Admin routes and backend modules are present. The enrollment walkthrough is pending. |
 | M3.1–M3.3 | Curriculum drafts, validation, publication and archival, curriculum binding and electives, subject allocation, and a faculty syllabus hub | Curriculum validation test passed. The admin and faculty walkthrough is pending. |
 | M3.4 | My Program frontend and student API, including a curriculum download endpoint | Session scoping and the isolated MySQL download check passed. Manual browser verification and My Subjects integration are pending. |
@@ -44,7 +46,7 @@ node --test src/routes/studentPortal.routes.test.js src/routes/studentDashboard.
 | First-release foundation | M2.1–M2.3, M3.1–M3.4 | Walk through academic setup, enrollment, curriculum publishing and binding, and faculty allocation. Connect My Subjects and verify My Program with live test records. |
 | First-release workflow | M4.1–M4.4 | Verify timetable publication and faculty attendance. Connect the student timetable, attendance, and academic calendar screens. |
 | First-release workflow | M5.1–M5.4, M6.1–M6.4 | Verify the examination workflow, connect student internal assessments, examinations, and results, then verify progression against published grades and enrollment history. |
-| First-release workflow | M7.1–M7.5 | Verify dashboard totals and notices. Connect student notices, implement in-app notifications and the linked-student parent dashboard, then run the four-role walkthrough. |
+| First-release workflow | M7.1–M7.5 | Verify dashboard totals and notices. Connect student notices, implement in-app notifications, then run the three-role walkthrough. |
 | Portal extension | M8.1–M8.3 | Implement study materials, assignments, submissions, and feedback. Confirm whether assignment marks feed into internal assessments. |
 | Portal extension | M9.1–M9.4 | Confirm fee rules and implement charges, recorded payments, receipts, My Fees, and Payment History. Add online payments if required. |
 | Portal extension | M10.1–M10.4 | Implement Academic Requests, My Documents, Mentoring & Guidance, and Help & Support. |

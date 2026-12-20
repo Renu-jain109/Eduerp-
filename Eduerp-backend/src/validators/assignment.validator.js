@@ -16,7 +16,7 @@ const listFilters = [
   query('sortBy').optional({ values: 'falsy' }).isIn(['title', 'subject', 'due', 'status', 'created']),
   query('sortOrder').optional({ values: 'falsy' }).isIn(['asc', 'desc']),
   query('semester_number').optional({ values: 'falsy' }).isInt({ min: 1, max: 20 }).toInt(),
-  optId('subject_id'), optId('course_id'), optId('academic_year_id'),
+  optId('subject_id'), optId('department_id'), optId('faculty_id'), optId('course_id'), optId('academic_year_id'),
 ];
 
 const fields = (isUpdate) => {

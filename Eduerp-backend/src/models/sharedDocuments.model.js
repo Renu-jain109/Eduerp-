@@ -10,7 +10,7 @@ const types = {
 };
 const entryTypes = ['standard', 'transfer', 'external_board', 'transfer_external_board'];
 const ownerColumns = { draft: 'draft_id', application: 'application_id', student: 'student_id', identity: 'owner_identity_id' };
-const columns = 'd.id,d.draft_id,d.application_id,d.student_id,d.owner_identity_id,d.category,d.original_filename,d.mime_type,d.byte_size,d.uploaded_by,d.uploaded_at,d.status,d.reviewed_by,d.reviewed_at,d.rejection_reason,d.replaces_id,d.share_with_parent,d.faculty_user_id';
+const columns = 'd.id,d.draft_id,d.application_id,d.student_id,d.owner_identity_id,d.category,d.original_filename,d.mime_type,d.byte_size,d.uploaded_by,d.uploaded_at,d.status,d.reviewed_by,d.reviewed_at,d.rejection_reason,d.replaces_id,d.faculty_user_id';
 const sortColumns = { uploaded_at: 'd.uploaded_at', filename: 'd.original_filename', category: 'd.category', status: 'd.status', owner: 'owner_name', size: 'd.byte_size', id: 'd.id' };
 
 function required(entryType = 'standard') {
@@ -145,9 +145,9 @@ async function checkOwner(conn, owner, actor, token) {
 
 async function save(conn, owner, category, file, actor, previous) {
   const field = ownerWhere(owner);
-  const [result] = await conn.execute('INSERT INTO shared_documents (' + field + ',storage_key,category,original_filename,mime_type,byte_size,contents,uploaded_by,replaces_id,share_with_parent,faculty_user_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+  const [result] = await conn.execute('INSERT INTO shared_documents (' + field + ',storage_key,category,original_filename,mime_type,byte_size,contents,uploaded_by,replaces_id,faculty_user_id) VALUES (?,?,?,?,?,?,?,?,?,?)',
     [owner.id, randomUUID(), category, file.name, file.mime, file.contents.length, file.contents, actor?.id ?? null,
-      previous?.id ?? null, previous?.share_with_parent ?? false, previous?.faculty_user_id ?? null]);
+      previous?.id ?? null, previous?.faculty_user_id ?? null]);
   await audit(conn, actor, 'created', result.insertId, previous ? 'Document replacement uploaded.' : 'Document uploaded.');
   return result.insertId;
 }
@@ -201,7 +201,6 @@ function scope(actor) {
   const enrolled = 'EXISTS (SELECT 1 FROM students st WHERE st.id=d.student_id AND st.status="active" AND st.identity_id=';
   const verified = 'd.status="verified" AND (';
   if (actor.role === 'student') return { sql: verified + enrolled + identity + ') OR d.owner_identity_id=' + identity + ')', params: [actor.id,actor.id] };
-  if (actor.role === 'parent') return { sql: verified + 'd.owner_identity_id=' + identity + ' OR (d.share_with_parent=1 AND EXISTS (SELECT 1 FROM students st JOIN parent_student_relationships p ON p.student_identity_id=st.identity_id WHERE st.id=d.student_id AND st.status="active" AND p.verified_at IS NOT NULL AND p.parent_identity_id=' + identity + ')))', params: [actor.id, actor.id] };
   if (actor.role === 'faculty') return { sql: verified + 'd.faculty_user_id=?)', params: [actor.id] };
   throw fail(403, 'Document access is forbidden.');
 }
@@ -318,9 +317,8 @@ async function manage(actor, id, operation, input) {
         const [[faculty]] = await conn.execute('SELECT u.id FROM users u JOIN institutional_identities i ON i.id=u.identity_id JOIN roles r ON r.id=i.role_id WHERE u.id=? AND r.name="faculty" AND i.status="active" AND u.status="active"', [input.faculty_user_id]);
         if (!faculty) throw fail(422, 'Select an active Faculty user.');
       }
-      if (input.share_with_parent && !doc.student_id) throw fail(422, 'Parent sharing requires an enrolled student.');
-      await conn.execute('UPDATE shared_documents SET share_with_parent=?,faculty_user_id=? WHERE id=?',
-        [input.share_with_parent, input.faculty_user_id ?? null, id]);
+      await conn.execute('UPDATE shared_documents SET faculty_user_id=? WHERE id=?',
+        [input.faculty_user_id ?? null, id]);
       await audit(conn, actor, 'updated', id, 'Document access permissions updated.', 'security');
       return { id };
     }

@@ -5,7 +5,7 @@
   <div class="ua-hero-text">
     <span class="ua-hero-kicker">USER ACCOUNTS</span>
     <h2 class="ua-hero-title">User Accounts</h2>
-    <p>Manage institutional identities, user accounts, roles, and access across students, faculty, staff, and parents,
+    <p>Manage institutional identities, user accounts, roles, and access across students, faculty, and staff,
       securely and efficiently.</p>
     <ul class="ua-chips" aria-label="Capabilities">
       <li><span class="material-symbols-outlined" aria-hidden="true">groups</span> Institutional Directory</li>
@@ -58,7 +58,7 @@
       <p>Review and manage identity and account states for your institution.</p>
     </div>
     <button class="ua-add" type="button" disabled
-      title="Identities are created from the Students, Faculty and Parents modules."><span
+      title="Identities are created from the Students and Faculty modules."><span
         class="material-symbols-outlined" aria-hidden="true">add</span> Add User Account</button>
   </div>
 
@@ -78,7 +78,6 @@
         <option value="admin">Admin</option>
         <option value="student">Student</option>
         <option value="faculty">Faculty</option>
-        <option value="parent">Parent</option>
       </select></label>
     <label class="ua-filter"><span>Account Status</span><select #statusInput [value]="filterAccountStatus()"
         [disabled]="!serviceAvailable()" (change)="setFilterAccountStatus(statusInput.value)">

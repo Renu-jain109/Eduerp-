@@ -7,7 +7,7 @@ import { SystemSettingsData } from '../../core/models/system-settings.model';
 function payload(): SystemSettingsData {
   return {
     settings: {
-      institution: { name: 'Sample Institute', code: 'SI-01', type: 'college', established_year: 2010, time_zone: 'Asia/Kolkata', date_format: 'DD MMM, YYYY', language: 'en-IN', portals: { parent: true, student: true, staff: true }, maintenance_mode: false },
+      institution: { name: 'Sample Institute', code: 'SI-01', type: 'college', established_year: 2010, time_zone: 'Asia/Kolkata', date_format: 'DD MMM, YYYY', language: 'en-IN', portals: { student: true, staff: true }, maintenance_mode: false },
       security: { session_timeout_minutes: 60, password_min_length: 12, password_require_uppercase: false, password_require_number: false, password_require_special: false },
       notifications: { channels: { email: false, sms: false, in_app: true }, channel_priority: ['in_app', 'email', 'sms'], rules: { notice_published: true } },
       academic: { default_academic_year_id: null, grading_scale_id: null, default_class_type: 'regular', attendance_calculation: 'working_days' },

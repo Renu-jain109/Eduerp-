@@ -1,7 +1,7 @@
 const ActivityLog = require('../models/activityLog.model');
 
 // Record selected mutations without capturing request bodies or credentials.
-const modules = new Set(['academic-years','departments','designations','courses','semesters','sections','batches','subjects','faculty','students','parents','user-accounts','subject-allocations','attendance','timetable']);
+const modules = new Set(['academic-years','departments','designations','courses','semesters','sections','batches','subjects','faculty','students','user-accounts','subject-allocations','attendance','timetable']);
 module.exports = function activityAudit(req, res, next) {
   const send = res.json.bind(res);
   res.json = function auditedJson(payload) {
@@ -14,7 +14,7 @@ module.exports = function activityAudit(req, res, next) {
     if (resource === 'timetable') return send(payload);
     // Existing controllers already record these actions.
     if (resource === 'students' && ['admission-requests', 'imports', 'reports'].includes(parts[1])) return send(payload);
-    if ((resource === 'students' && ((req.method === 'POST' && parts.length === 1) || req.method === 'PATCH' || tail === 'archive')) || (resource === 'parents' && req.method === 'POST' && parts.length === 1)) return send(payload);
+    if ((resource === 'students' && ((req.method === 'POST' && parts.length === 1) || req.method === 'PATCH' || tail === 'archive'))) return send(payload);
     let action = req.method === 'POST' ? 'created' : req.method === 'DELETE' ? 'archived' : 'updated';
     if (resource === 'designations' && req.method === 'PATCH' && req.body?.status === 'inactive') action = 'archived';
     else if (resource === 'designations' && req.method === 'PATCH' && req.body?.status === 'active') action = 'activated';

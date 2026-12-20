@@ -22,7 +22,7 @@ export interface SharedDocument {
   category: DocumentCategory; original_filename: string; mime_type: string; byte_size: number;
   uploaded_at: string; uploaded_by: number | null; status: DocumentStatus; reviewed_at: string | null;
   reviewed_by: number | null; rejection_reason: string | null; replaces_id: number | null;
-  share_with_parent: number | boolean; faculty_user_id: number | null;
+  faculty_user_id: number | null;
 }
 interface Response<T> { success: boolean; data: T }
 interface DocumentPage { data: SharedDocument[]; counts: Record<DocumentStatus,number>; pagination: { page: number; limit: number; total: number; totalPages: number } }
@@ -103,9 +103,9 @@ export class SharedDocumentsService {
     });
   }
 
-  access(id: number, share_with_parent: boolean, faculty_user_id: number | null) {
+  access(id: number, faculty_user_id: number | null) {
     return this.http.patch<Response<{ id: number }>>(this.base + '/' + id + '/access',
-      { share_with_parent, faculty_user_id }, this.credentials);
+      { faculty_user_id }, this.credentials);
   }
 
   private ownerParams(owner?: DocumentOwner): Record<string, string> {

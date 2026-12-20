@@ -39,7 +39,6 @@ export class StudyMaterials {
 
   readonly tabs: { id: Tab; label: string; icon: string }[] = [
     { id: 'library', label: 'Material Library', icon: 'layers' },
-    { id: 'queue', label: 'Approval Queue', icon: 'schedule' },
     { id: 'faculty', label: 'Faculty Uploads', icon: 'groups' },
     { id: 'analytics', label: 'Access Analytics', icon: 'bar_chart' },
   ];
@@ -214,7 +213,7 @@ export class StudyMaterials {
   setStatusPill(status: string) { this.setDraft('status', status); this.applyFilters(); }
   tabTitle() { return { library: 'Study Materials Library', queue: 'Approval Queue', faculty: 'Faculty Uploads', analytics: 'Access Analytics' }[this.tab()]; }
   tabSubtitle() {
-    return { library: 'Search and manage study materials, notes and question papers.', queue: 'Review materials waiting to be published.',
+    return { library: 'Search and review study materials, notes and question papers.', queue: 'Review materials waiting to be published.',
       faculty: 'See how much each faculty member has uploaded.', analytics: 'Views and downloads over the last 30 days.' }[this.tab()];
   }
   filterByUploader(row: FacultyUploadRow) {

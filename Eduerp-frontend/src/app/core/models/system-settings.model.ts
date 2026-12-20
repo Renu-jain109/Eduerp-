@@ -8,7 +8,7 @@ export interface InstitutionSettings {
   time_zone: string;
   date_format: string;
   language: string;
-  portals: { parent: boolean; student: boolean; staff: boolean };
+  portals: { student: boolean; staff: boolean };
   maintenance_mode: boolean;
 }
 

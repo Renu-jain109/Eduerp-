@@ -1,1 +1,31 @@
-<p>my-fees works!</p>
+<div class="sx-page">
+  <section class="sx-hero"><div>
+    <span class="sx-tag"><span class="material-symbols-outlined" aria-hidden="true">payments</span>FINANCE</span>
+    <h1>My Fees</h1><p>Your fee dues and balances. Pay at the accounts office; payments appear here once recorded.</p>
+  </div><a class="sx-btn light" routerLink="/student/payment-history">Payment History</a></section>
+
+  @if (loading()) { <div class="sx-card sx-state">Loading your fees...</div> }
+  @else if (error()) { <div class="sx-card sx-state" role="alert"><b>{{ error() }}</b><button type="button" class="sx-btn" (click)="load()">Retry</button></div> }
+  @else if (data(); as d) {
+    <section class="sx-kpis">
+      <div class="sx-kpi"><small>Total Fees</small><b>{{ inr(d.summary.total) }}</b></div>
+      <div class="sx-kpi"><small>Paid</small><b>{{ inr(d.summary.paid) }}</b></div>
+      <div class="sx-kpi"><small>Balance</small><b>{{ inr(d.summary.balance) }}</b></div>
+      <div class="sx-kpi"><small>Next Due</small><b>{{ d.summary.next_due || '-' }}</b></div>
+    </section>
+    @if (d.summary.overdue) { <p class="sx-note bad" role="status">{{ d.summary.overdue }} due(s) are past the due date.</p> }
+    <section class="sx-card">
+      <h2>Fee Dues</h2>
+      @if (!d.dues.length) { <div class="sx-state">No fees have been set for you yet.</div> }
+      @else {
+        <div class="sx-table-wrap"><table class="sx-table"><thead><tr><th>Fee</th><th>Due Date</th><th>Amount</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead><tbody>
+          @for (x of d.dues; track x.id) {
+            <tr><td><b>{{ x.title }}</b><small>{{ x.academic_year_name }}{{ x.semester_name ? ' | ' + x.semester_name : '' }}</small></td><td>{{ x.due_date }}</td>
+              <td>{{ inr(x.amount) }}</td><td>{{ inr(x.amount_paid) }}</td><td><b>{{ inr(x.balance) }}</b></td>
+              <td><span [class]="'sx-chip ' + chip(x.state, x.days_overdue)">{{ label(x.state, x.days_overdue) }}</span></td></tr>
+          }
+        </tbody></table></div>
+      }
+    </section>
+  }
+</div>

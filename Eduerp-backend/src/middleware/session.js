@@ -12,6 +12,7 @@ function secret() {
 }
 function options() { return { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/' }; }
 async function create(user, res) {
+  if (!['admin', 'faculty', 'student'].includes(user.role)) return false;
   const id = crypto.randomBytes(32).toString('hex');
   const minutes = await systemSettings.sessionMinutes();
   const connection = await db.getConnection();
@@ -33,6 +34,7 @@ async function authenticate(req, res, next) {
     const cookie = (req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith(cookieName + '='));
     if (!cookie) return res.status(401).json({ success: false, message: 'Authentication required.' });
     const payload = jwt.verify(cookie.slice(cookieName.length + 1), secret(), { algorithms: ['HS256'] });
+    if (!['admin', 'faculty', 'student'].includes(payload.role)) return res.status(401).json({ success: false, message: 'Session unavailable.' });
     if (typeof payload.sub !== 'string' || !/^\d+$/.test(payload.sub) || typeof payload.jti !== 'string' || !/^[a-f0-9]{64}$/.test(payload.jti)) throw new Error('Invalid token');
     const [rows] = await db.execute(`SELECT u.id, i.full_name, r.name AS role FROM auth_sessions s
       JOIN users u ON u.id = s.user_id JOIN institutional_identities i ON i.id = u.identity_id
@@ -46,7 +48,7 @@ async function authenticate(req, res, next) {
       if (gate) return res.status(gate.status).json({ success: false, message: gate.message, code: 'PORTAL_UNAVAILABLE' });
     }
     // Staff roles (admin, faculty) are matrix-checked here so routes that only call authenticate() cannot bypass the matrix.
-    // Student and parent are checked in authorize() instead, so their own-data routes stay available.
+    // Students are checked in authorize() instead, so their own-data routes stay available.
     if (req.permissionGroup && (req.auth.role === 'admin' || req.auth.role === 'faculty')) {
       const decision = await permissions.check(req);
       if (!decision.allowed) return denyByMatrix(req, res, decision);

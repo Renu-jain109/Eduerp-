@@ -55,12 +55,12 @@ test('taught lesson plans cannot be deleted', async () => {
 
 test('logging a lecture marks the plan taught and completes the topic', async () => {
   const state = stub([[{ id: 3 }], [{ id: 8, allocation_id: 3, status: 'planned', unit_id: 2, topic_id: 4 }],
-    [{ id: 2 }], [{ id: 4, unit_id: 2 }], { insertId: 11 }, {}, {}]);
+    [{ id: 2 }], [{ id: 4, unit_id: 2 }], [{ d: '2026-12-15' }], [], { insertId: 11 }, {}, {}]);
   const id = await model.logLecture(3, 5, { lesson_plan_id: 8, lecture_date: '2026-01-02', complete_topic: true });
   assert.equal(id, 11);
   assert.equal(state.committed, true);
-  assert.match(state.queries[5].sql, /UPDATE lesson_plans SET status = 'taught'/);
-  assert.match(state.queries[6].sql, /UPDATE syllabus_topics SET is_completed = 1/);
+  assert.match(state.queries[7].sql, /UPDATE lesson_plans SET status = 'taught'/);
+  assert.match(state.queries[8].sql, /UPDATE syllabus_topics SET is_completed = 1/);
 });
 
 test('syncing the master syllabus only inserts units that are missing', async () => {

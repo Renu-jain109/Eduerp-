@@ -42,7 +42,7 @@ export class Notices {
   readonly form = this.fb.nonNullable.group({
     title: ['', [Validators.required, Validators.maxLength(255)]],
     description: ['', Validators.required],
-    audience: ['all' as 'all'|'students'|'faculty'|'parents'],
+    audience: ['all' as 'all'|'students'|'faculty'],
     priority: ['normal' as 'normal'|'important'|'urgent'],
     publish_date: ['', Validators.required],
     expires_at: [''],

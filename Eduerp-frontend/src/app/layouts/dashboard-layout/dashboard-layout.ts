@@ -27,7 +27,7 @@ interface NotificationItem { id: string; category: string; title: string; messag
 
 const overview: NavItem = { label: 'Dashboard', icon: 'dashboard', available: true };
 
-const navigation: Record<Role, NavSection[]> = {
+export const navigation: Record<Role, NavSection[]> = {
   admin: [
     { label: 'OVERVIEW', items: [{ ...overview, icon: 'home', path: '/admin/dashboard' }, { label: 'Recent Activity', icon: 'history', path: '/admin/activity-history' }] },
     { label: 'ACADEMIC MANAGEMENT', items: [{ label: 'Academic Years', icon: 'event', path: '/admin/academic-years' }, { label: 'Departments', icon: 'account_balance', path: '/admin/departments' }, { label: 'Courses & Programs', icon: 'menu_book', path: '/admin/courses' }, { label: 'Semesters', icon: 'date_range', path: '/admin/semesters' }, { label: 'Sections & Batches', icon: 'groups', path: '/admin/sections-batches' }, { label: 'Subjects', icon: 'library_books', path: '/admin/subjects' }, { label: 'Curriculum Management', icon: 'account_tree', path: '/admin/curriculum-management' }, { label: 'Subject Allocation', icon: 'assignment_ind', path: '/admin/subject-allocation' }, { label: 'Academic Calendar', icon: 'calendar_month', path: '/admin/academic-calendar' }, { label: 'Academic Progression', icon: 'trending_up', path: '/admin/academic-progression' }] },
@@ -37,7 +37,6 @@ const navigation: Record<Role, NavSection[]> = {
         { label: 'Students & Admissions', icon: 'school', path: '/admin/students' },
         { label: 'Faculty', icon: 'badge', path: '/admin/faculty' },
         { label: 'Designations', icon: 'work', path: '/admin/designations' },
-        { label: 'Parents', icon: 'family_restroom', path: '/admin/parents' },
         { label: 'User Accounts', icon: 'manage_accounts', path: '/admin/user-accounts' },
         { label: 'Mentor Allocation', icon: 'supervisor_account', path: '/admin/mentor-allocation' },
         { label: 'Faculty Responsibilities', icon: 'assignment_ind', path: '/admin/faculty-responsibilities' },
@@ -95,46 +94,44 @@ const navigation: Record<Role, NavSection[]> = {
     },
   ],
   faculty: [
-    { label: 'OVERVIEW', items: [overview] },
+    { label: 'OVERVIEW', items: [{ ...overview, icon: 'dashboard', path: '/faculty/dashboard', available: true }] },
     {
       label: 'MY ACADEMICS', items: [
         { label: 'My Subjects & Syllabus', icon: 'library_books', path: '/faculty/my-subjects', available: true },
-        { label: 'Academic Calendar', icon: 'event' },
-        { label: 'My Classes', icon: 'co_present' },
-        { label: 'My Students', icon: 'school', path: '/faculty/students', available: true },
-        { label: 'My Timetable', icon: 'calendar_month', path: '/faculty/timetable', available: true },
+        { label: 'Academic Calendar', icon: 'event', path: '/faculty/academic-calendar', available: true },
+        { label: 'My Classes', icon: 'co_present', path: '/faculty/my-classes', available: true },
+        { label: 'My Students', icon: 'school', path: '/faculty/my-students', available: true },
+        { label: 'My Timetable', icon: 'calendar_month', path: '/faculty/my-timetable', available: true },
       ]
     },
     {
       label: 'TEACHING & ASSESSMENT', items: [
-        { label: 'Lesson Planning', icon: 'edit_calendar' },
-        { label: 'Class Attendance', icon: 'fact_check' },
-        { label: 'Examination Duties', icon: 'quiz' },
-        { label: 'Manage Assignments', icon: 'assignment' },
-        { label: 'Teaching Resources', icon: 'menu_book' },
-        { label: 'Internal Assessments', icon: 'rule' },
-        { label: 'Results & Grading', icon: 'grading' },
+        { label: 'Lesson Planning', icon: 'edit_calendar', path: '/faculty/lesson-planning', available: true },
+        { label: 'Attendance', icon: 'fact_check', path: '/faculty/attendance', available: true },
+        { label: 'Examinations', icon: 'quiz', path: '/faculty/examinations', available: true },
+        { label: 'Assignments', icon: 'assignment', path: '/faculty/assignments', available: true },
+        { label: 'Study Materials', icon: 'menu_book', path: '/faculty/study-materials', available: true },
+        { label: 'Internal Assessments', icon: 'rule', path: '/faculty/internal-assessments', available: true },
+        { label: 'Results & Grades', icon: 'grading', path: '/faculty/results-grades', available: true },
       ]
     },
     {
       label: 'STUDENT SERVICES & DUTIES', items: [
-        { label: 'My Mentees', icon: 'diversity_3' },
-        { label: 'Academic Requests', icon: 'contact_support' },
-        { label: 'My Documents', icon: 'folder', path: '/faculty/shared-documents', available: true },
-        { label: 'My Responsibilities', icon: 'assignment_ind' },
+        { label: 'Student Mentoring', icon: 'diversity_3', path: '/faculty/student-mentoring', available: true },
+        { label: 'Academic Requests', icon: 'contact_support', path: '/faculty/academic-requests', available: true },
+        { label: 'My Documents', icon: 'folder', path: '/faculty/my-documents', available: true },
+        { label: 'My Responsibilities', icon: 'assignment_ind', path: '/faculty/my-responsibilities', available: true },
       ]
     },
     {
       label: 'ANALYTICS', items: [
-        { label: 'Student Performance', icon: 'monitoring' },
-        { label: 'My Teaching Workload', icon: 'work_history' },
+        { label: 'Student Performance', icon: 'monitoring', path: '/faculty/student-performance', available: true },
       ]
     },
     {
       label: 'COMMUNICATION', items: [
-        { label: 'Notices & Announcements', icon: 'campaign', path: '/faculty/notices', available: true },
-        { label: 'My Notifications', icon: 'notifications', path: '/faculty/notifications', available: true },
-        { label: 'My Messages', icon: 'forum', path: '/faculty/messages', available: true },
+        { label: 'Notices & Announcements', icon: 'campaign', path: '/faculty/notices-announcements', available: true },
+        { label: 'Messages', icon: 'forum', path: '/faculty/messages', available: true },
       ]
     },
   ],
@@ -180,7 +177,6 @@ const navigation: Record<Role, NavSection[]> = {
       ]
     }
   ],
-  parent: [{ label: 'OVERVIEW', items: [overview] }, { label: 'MY FAMILY', items: [{ label: 'My Children', icon: 'family_restroom', path: '/parent/children', available: true }, { label: 'Attendance', icon: 'fact_check' }, { label: 'Academic Performance', icon: 'monitoring' }, { label: 'Fees', icon: 'payments' }, { label: 'Notices', icon: 'campaign', path: '/parent/notices', available: true }, { label: 'Messages', icon: 'forum', path: '/parent/messages', available: true }, { label: 'Notifications', icon: 'notifications', path: '/parent/notifications', available: true }, { label: 'Shared Documents', icon: 'folder', path: '/parent/shared-documents', available: true }] }]
 };
 
 @Component({
@@ -324,7 +320,7 @@ export class DashboardLayout {
   }
 
   navbarNotificationPath(path: string | null): string | null {
-    return path && /^\/(admin|faculty|student|parent)\/[a-z0-9/-]+$/.test(path) ? path : null;
+    return path && /^\/(admin|faculty|student)\/[a-z0-9/-]+$/.test(path) ? path : null;
   }
 
   openRecordPath(path: string): void {
@@ -382,7 +378,7 @@ export class DashboardLayout {
   readonly roleLabel = computed(() => {
     const role = this.role();
     if (!role) return '';
-    return { admin: 'Administrator', faculty: 'Faculty', student: 'Student', parent: 'Parent' }[role];
+    return { admin: 'Administrator', faculty: 'Faculty', student: 'Student' }[role];
   });
 
   readonly sections = computed(() => {

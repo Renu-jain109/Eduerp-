@@ -31,6 +31,7 @@ export interface ComponentInput {
   passing_marks?: number;
   is_optional?: boolean;
   sequence?: number;
+  scheduled_date?: string | null;
 }
 
 export interface AssessmentComponent extends Omit<ComponentInput, 'max_marks' | 'weightage' | 'passing_marks' | 'is_optional'> {

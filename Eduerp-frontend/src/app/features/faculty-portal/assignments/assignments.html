@@ -1,0 +1,290 @@
+<div class="as-page">
+
+  <!-- HERO -->
+  <section class="as-hero" aria-label="Assignments">
+    @if (bannerOk()) {
+      <img class="as-hero-img" src="images/faculty-images/assignments-hero-banner.png" alt="" aria-hidden="true" (error)="bannerOk.set(false)" />
+    }
+    <div class="as-hero-copy">
+      <span class="as-tag"><span class="material-symbols-outlined" aria-hidden="true">description</span>TEACHING &amp; ASSESSMENT</span>
+      <h1>Assignments</h1>
+      <p>Create and manage assignments, set deadlines, track submissions, and review student work.</p>
+      <div class="as-hero-actions">
+        <button type="button" class="as-btn hero-primary" (click)="openCreate()" [disabled]="optionsLoading() || forbidden()">Create Assignment <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button>
+        <button type="button" class="as-btn hero-ghost" (click)="reviewNext()" [disabled]="listLoading() || forbidden()"><span class="material-symbols-outlined" aria-hidden="true">rate_review</span>Review Submissions</button>
+      </div>
+    </div>
+  </section>
+
+  @if (forbidden()) {
+    <div class="as-state card" role="alert"><span class="material-symbols-outlined" aria-hidden="true">lock</span><strong>You do not have access to Assignments</strong>Your session may have expired, or this is not a faculty account. Sign in again as faculty.</div>
+  } @else {
+
+  <!-- KPI -->
+  <section class="as-kpis" aria-label="Summary">
+    @for (k of [
+      { label: 'Active', icon: 'description', tone: 'violet', value: summary()?.active, note: 'Open for submission' },
+      { label: 'Due This Week', icon: 'event', tone: 'green', value: summary()?.due_this_week, note: 'Open, due by Sunday' },
+      { label: 'Awaiting Review', icon: 'schedule', tone: 'amber', value: summary()?.awaiting_review, note: 'Submissions to grade' },
+      { label: 'Drafts', icon: 'layers', tone: 'blue', value: summary()?.drafts, note: 'Not yet published' }
+    ]; track k.label) {
+      <div class="as-kpi" [ngClass]="'t-' + k.tone">
+        <span class="as-kpi-ico" aria-hidden="true"><span class="material-symbols-outlined">{{ k.icon }}</span></span>
+        <div><small>{{ k.label }}</small>
+          @if (!summary() && !summaryError()) { <span class="as-skel kpi"></span> }
+          @else { <b [class.na]="summaryError()">{{ summaryError() ? '—' : k.value }}</b> }
+          <em>{{ k.note }}</em>
+        </div>
+      </div>
+    }
+  </section>
+
+  <!-- DEADLINES -->
+  <section class="as-card as-deadlines" aria-label="Submission deadlines">
+    <span class="as-dl-title"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Submission Deadlines</span>
+    <div class="as-dl-chips">
+      <span class="as-dl" [class.hot]="(summary()?.deadlines?.today ?? 0) > 0">Today: <b>{{ summary()?.deadlines?.today ?? '—' }}</b></span>
+      <span class="as-dl on">This Week: <b>{{ summary()?.deadlines?.this_week ?? '—' }}</b></span>
+      <span class="as-dl">Next Week: <b>{{ summary()?.deadlines?.next_week ?? '—' }}</b></span>
+      <span class="as-dl">Later: <b>{{ summary()?.deadlines?.later ?? '—' }}</b></span>
+    </div>
+    <button type="button" class="as-link" (click)="showActive()">Show open assignments</button>
+  </section>
+
+  <!-- FILTERS -->
+  <section class="as-card as-filters" aria-label="Filters">
+    <span class="as-filters-ico material-symbols-outlined" aria-hidden="true">filter_alt</span>
+    @if (years().length > 1) {
+      <div class="as-filter">
+        <button type="button" class="as-filter-btn" aria-haspopup="listbox" [attr.aria-expanded]="openFilter() === 'year'" (click)="toggleFilter('year', $event)"><span>Year:</span><b>{{ yearName() }}</b><span class="material-symbols-outlined" aria-hidden="true">expand_more</span></button>
+        @if (openFilter() === 'year') {
+          <ul class="as-menu" role="listbox" aria-label="Academic year">@for (y of years(); track y.id) { <li role="option" [attr.aria-selected]="y.id === yearId()"><button type="button" [class.on]="y.id === yearId()" (click)="setYear(y.id)">{{ y.name }}</button></li> }</ul>
+        }
+      </div>
+    }
+    <div class="as-filter wide">
+      <button type="button" class="as-filter-btn" aria-haspopup="listbox" [attr.aria-expanded]="openFilter() === 'offering'" (click)="toggleFilter('offering', $event)" [disabled]="optionsLoading()">
+        <span>Subject:</span><b>{{ offering() ? offeringLabel(offering()!) : 'All my subjects' }}</b><span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+      </button>
+      @if (openFilter() === 'offering') {
+        <ul class="as-menu" role="listbox" aria-label="Subject">
+          <li role="option" [attr.aria-selected]="!offeringKey()"><button type="button" [class.on]="!offeringKey()" (click)="setOffering('')">All my subjects</button></li>
+          @for (o of offerings(); track o.key) {
+            <li role="option" [attr.aria-selected]="o.key === offeringKey()"><button type="button" [class.on]="o.key === offeringKey()" (click)="setOffering(o.key)">{{ offeringLabel(o) }}<small>{{ offeringSub(o) }} · {{ o.sections.length }} {{ o.sections.length === 1 ? 'section' : 'sections' }}</small></button></li>
+          }
+        </ul>
+      }
+    </div>
+    @if (offering(); as o) { <span class="as-chip-info"><span class="material-symbols-outlined" aria-hidden="true">school</span>{{ offeringSub(o) }}</span> }
+    <div class="as-filter">
+      <button type="button" class="as-filter-btn" aria-haspopup="listbox" [attr.aria-expanded]="openFilter() === 'status'" (click)="toggleFilter('status', $event)"><span>Status:</span><b>{{ stateLabel(state()) }}</b><span class="material-symbols-outlined" aria-hidden="true">expand_more</span></button>
+      @if (openFilter() === 'status') {
+        <ul class="as-menu" role="listbox" aria-label="Status">
+          <li role="option" [attr.aria-selected]="!state()"><button type="button" [class.on]="!state()" (click)="setState('')">All</button></li>
+          @for (s of states; track s) { <li role="option" [attr.aria-selected]="state() === s"><button type="button" [class.on]="state() === s" (click)="setState(s)">{{ stateLabel(s) }}</button></li> }
+        </ul>
+      }
+    </div>
+    <div class="as-filter">
+      <button type="button" class="as-filter-btn" aria-haspopup="listbox" [attr.aria-expanded]="openFilter() === 'month'" (click)="toggleFilter('month', $event)"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span><b>{{ monthLabel() || 'Any due month' }}</b><span class="material-symbols-outlined" aria-hidden="true">expand_more</span></button>
+      @if (openFilter() === 'month') {
+        <ul class="as-menu" role="listbox" aria-label="Due month">
+          <li role="option" [attr.aria-selected]="!month()"><button type="button" [class.on]="!month()" (click)="setMonth('')">Any due month</button></li>
+          @for (m of months(); track m.value) { <li role="option" [attr.aria-selected]="month() === m.value"><button type="button" [class.on]="month() === m.value" (click)="setMonth(m.value)">{{ m.label }}</button></li> }
+        </ul>
+      }
+    </div>
+    @if (hasFilters()) { <button type="button" class="as-link" (click)="clearFilters()">Clear</button> }
+  </section>
+
+  @if (optionsError()) { <div class="as-alert" role="alert">{{ optionsError() }} <button type="button" (click)="loadOptions()">Retry</button></div> }
+
+  @if (!optionsLoading() && !optionsError() && !offerings().length) {
+    <div class="as-state card"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span><strong>No allocated subjects</strong>You can set assignments only for subjects allocated to you{{ yearName() ? ' in ' + yearName() : '' }}. Allocation is managed by the administration.</div>
+  } @else {
+
+  <div class="as-main">
+    <!-- LIST -->
+    <section class="as-card as-list" aria-label="My assignments">
+      <header class="as-list-head">
+        <h2><span class="material-symbols-outlined" aria-hidden="true">assignment</span>My Assignments @if (offering(); as o) { <small>({{ offeringLabel(o) }})</small> }</h2>
+        <span class="as-count">{{ total() }} {{ total() === 1 ? 'assignment' : 'assignments' }}</span>
+      </header>
+      <label class="as-search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input type="search" [ngModel]="search()" (ngModelChange)="onSearch($event)" placeholder="Search assignment by title..." aria-label="Search assignments" />
+      </label>
+
+      @if (listLoading()) {
+        <div class="as-skel-rows" role="status" aria-label="Loading assignments">@for (i of [1, 2, 3, 4]; track i) { <div class="as-skel-row"><span class="as-skel w40"></span><span class="as-skel w20"></span><span class="as-skel w20"></span></div> }</div>
+      } @else if (listError()) {
+        <div class="as-alert" role="alert">{{ listError() }} <button type="button" (click)="loadList()">Retry</button></div>
+      } @else if (!rows().length) {
+        <div class="as-state"><span class="material-symbols-outlined" aria-hidden="true">{{ hasFilters() ? 'search_off' : 'note_add' }}</span>
+          <strong>{{ hasFilters() ? 'No matching assignments' : 'No assignments yet' }}</strong>
+          {{ hasFilters() ? 'Try other filters.' : 'Create your first assignment for one of your subjects.' }}
+          @if (!hasFilters()) { <button type="button" class="as-btn primary" (click)="openCreate()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Create Assignment</button> }
+        </div>
+      } @else {
+        <div class="as-table-wrap">
+          <table class="as-table">
+            <thead><tr><th scope="col">#</th><th scope="col">Title</th><th scope="col">Subject</th><th scope="col">Due Date</th><th scope="col" class="num">Submitted</th><th scope="col">Status</th></tr></thead>
+            <tbody>
+              @for (a of rows(); track a.id; let i = $index) {
+                <tr [class.sel]="a.id === selId()" (click)="select(a)" tabindex="0" (keydown.enter)="select(a)" [attr.aria-selected]="a.id === selId()">
+                  <td class="muted">{{ (page() - 1) * 10 + i + 1 }}</td>
+                  <td><b class="title">{{ a.title }}</b></td>
+                  <td>{{ a.subject_code }}</td>
+                  <td>{{ dueLabel(a.due_at) }}</td>
+                  <td class="num">{{ a.submissions }}/{{ a.expected }}</td>
+                  <td>
+                    <span class="as-pill" [ngClass]="a.effective_status">{{ stateLabel(a.effective_status) }}</span>
+                    @if (a.pending_reviews) { <span class="as-pill review" [title]="a.pending_reviews + ' awaiting review'"><span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span>{{ a.pending_reviews }}</span> }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (pages() > 1) {
+          <footer class="as-pager">
+            <span>Page {{ page() }} of {{ pages() }}</span>
+            <button type="button" class="as-icon" (click)="goPage(page() - 1)" [disabled]="page() <= 1" aria-label="Previous page"><span class="material-symbols-outlined">chevron_left</span></button>
+            <button type="button" class="as-icon" (click)="goPage(page() + 1)" [disabled]="page() >= pages()" aria-label="Next page"><span class="material-symbols-outlined">chevron_right</span></button>
+          </footer>
+        }
+      }
+    </section>
+
+    <!-- DETAILS -->
+    <aside class="as-card as-detail" aria-label="Assignment details">
+      <header><h2><span class="material-symbols-outlined" aria-hidden="true">person</span>Assignment Details</h2></header>
+      @if (selected(); as a) {
+        <h3>{{ a.title }}</h3>
+        <p class="as-detail-sub">{{ a.subject_code }} – {{ a.subject_name }} <span class="sep">|</span> {{ a.sections?.length ? 'Section ' + sectionsLabel(a) : 'All my sections' }}</p>
+        <p class="as-detail-sub">{{ a.course_name }} · Sem {{ a.semester_number }} · {{ a.code }}</p>
+        <dl class="as-facts">
+          <div><dt><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Due Date</dt><dd>{{ dueLabel(a.due_at) }} <small>{{ dueTime(a.due_at) }}</small></dd></div>
+          <div><dt><span class="material-symbols-outlined" aria-hidden="true">groups</span>Submitted</dt><dd>{{ a.submissions }} / {{ a.expected }}</dd></div>
+          <div><dt><span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span>Awaiting review</dt><dd>{{ a.pending_reviews }}</dd></div>
+          <div><dt><span class="material-symbols-outlined" aria-hidden="true">grade</span>Max marks</dt><dd>{{ a.max_marks }}</dd></div>
+          @if (a.publish_at) { <div><dt><span class="material-symbols-outlined" aria-hidden="true">schedule_send</span>Publishes</dt><dd>{{ dueLabel(a.publish_at) }} <small>{{ dueTime(a.publish_at) }}</small></dd></div> }
+          <div><dt><span class="material-symbols-outlined" aria-hidden="true">flag</span>Status</dt><dd><span class="as-pill" [ngClass]="a.effective_status">{{ stateLabel(a.effective_status) }}</span></dd></div>
+        </dl>
+        @if (a.description) { <p class="as-desc">{{ a.description }}</p> }
+        <div class="as-detail-actions">
+          @if (a.status === 'draft') { <button type="button" class="as-btn primary" (click)="transition(a, 'publish')" [disabled]="busy()"><span class="material-symbols-outlined" aria-hidden="true">send</span>Publish</button> }
+          @if (canEdit(a)) { <button type="button" class="as-btn" (click)="openEdit(a)" [disabled]="busy()"><span class="material-symbols-outlined" aria-hidden="true">edit</span>Edit</button> }
+          @if (a.status === 'published') { <button type="button" class="as-btn" (click)="transition(a, 'close')" [disabled]="busy()"><span class="material-symbols-outlined" aria-hidden="true">lock</span>Close</button> }
+          @if (a.status === 'published' && !a.submissions) { <button type="button" class="as-btn" (click)="transition(a, 'unpublish')" [disabled]="busy()">Move to draft</button> }
+          @if (a.status === 'closed') { <button type="button" class="as-btn" (click)="transition(a, 'reopen')" [disabled]="busy()"><span class="material-symbols-outlined" aria-hidden="true">lock_open</span>Reopen</button> }
+          @if (!a.submissions) { <button type="button" class="as-btn danger" (click)="remove(a)" [disabled]="busy()"><span class="material-symbols-outlined" aria-hidden="true">delete</span>Delete</button> }
+        </div>
+        <button type="button" class="as-btn primary block" (click)="openSubmissions(a)" [disabled]="a.status === 'draft'"><span class="material-symbols-outlined" aria-hidden="true">groups</span>View Submissions</button>
+        @if (a.status === 'draft') { <p class="as-note">Publish the assignment before recording submissions.</p> }
+      } @else {
+        <div class="as-state flat"><span class="material-symbols-outlined" aria-hidden="true">touch_app</span>{{ listLoading() ? 'Loading…' : 'Select an assignment to see its details.' }}</div>
+      }
+    </aside>
+  </div>
+  }
+  }
+</div>
+
+<!-- CREATE / EDIT -->
+@if (formOpen()) {
+  <div class="as-backdrop" (click)="busy() || formOpen.set(false)">
+    <form class="as-modal" role="dialog" aria-modal="true" aria-labelledby="as-form-title" (click)="$event.stopPropagation()" (ngSubmit)="save('draft')">
+      <header><h3 id="as-form-title">{{ editId() ? 'Edit assignment' : 'Create assignment' }}</h3>
+        <button type="button" class="as-x" (click)="formOpen.set(false)" aria-label="Close"><span class="material-symbols-outlined">close</span></button></header>
+      <label>Subject
+        <select name="offering" [(ngModel)]="form.offeringKey" required>
+          @for (o of offerings(); track o.key) { <option [value]="o.key">{{ offeringLabel(o) }} · {{ offeringSub(o) }}</option> }
+        </select>
+        @if (formOffering(); as o) { <small>Covers your {{ o.sections.length === 1 ? 'section' : 'sections' }}: {{ offeringSections(o) }}</small> }
+      </label>
+      <label>Title<input name="title" [(ngModel)]="form.title" maxlength="200" required placeholder="e.g. Linked List Implementation" /></label>
+      <label>Instructions<textarea name="description" rows="3" maxlength="2000" [(ngModel)]="form.description" placeholder="What students must submit"></textarea></label>
+      <div class="as-two">
+        <label>Due date<input type="date" name="due_date" [(ngModel)]="form.due_date" required /></label>
+        <label>Due time<input type="time" name="due_time" [(ngModel)]="form.due_time" /></label>
+      </div>
+      <div class="as-two">
+        <label>Publish on (optional)<input type="date" name="publish_date" [(ngModel)]="form.publish_date" /></label>
+        <label>Publish time<input type="time" name="publish_time" [(ngModel)]="form.publish_time" [disabled]="!form.publish_date" /></label>
+      </div>
+      <label>Maximum marks<input type="number" name="max_marks" min="0.5" max="1000" step="0.5" [(ngModel)]="form.max_marks" /></label>
+      @if (formError()) { <p class="as-err" role="alert">{{ formError() }}</p> }
+      <div class="as-modal-actions">
+        <button type="button" class="as-btn" (click)="formOpen.set(false)" [disabled]="busy()">Cancel</button>
+        <button type="submit" class="as-btn" [disabled]="busy()">{{ editId() ? 'Save changes' : 'Save as draft' }}</button>
+        <button type="button" class="as-btn primary" (click)="save('publish')" [disabled]="busy()">{{ busy() ? 'Saving…' : (editId() ? 'Save & publish' : 'Publish') }}</button>
+      </div>
+    </form>
+  </div>
+}
+
+<!-- SUBMISSIONS -->
+@if (subsOpen() && selected(); as a) {
+  <div class="as-backdrop" (click)="busy() || subsOpen.set(false)">
+    <section class="as-modal wide" role="dialog" aria-modal="true" aria-labelledby="as-subs-title" (click)="$event.stopPropagation()">
+      <header><div><h3 id="as-subs-title">Submissions · {{ a.title }}</h3><p>{{ a.subject_code }} · {{ a.submissions }}/{{ a.expected }} submitted · max {{ a.max_marks }} marks</p></div>
+        <button type="button" class="as-x" (click)="subsOpen.set(false)" aria-label="Close"><span class="material-symbols-outlined">close</span></button></header>
+      <div class="as-subs-tools">
+        <div class="as-seg" role="group" aria-label="Show">
+          <button type="button" [class.on]="subsFilter() === ''" (click)="setSubsFilter('')">All</button>
+          <button type="button" [class.on]="subsFilter() === 'submitted'" (click)="setSubsFilter('submitted')">Awaiting review</button>
+          <button type="button" [class.on]="subsFilter() === 'reviewed'" (click)="setSubsFilter('reviewed')">Reviewed</button>
+        </div>
+        @if (a.status === 'published') {
+          <div class="as-record">
+            <select [ngModel]="recordStudent()" (ngModelChange)="recordStudent.set($event)" aria-label="Student who submitted" [disabled]="!pending().length">
+              <option [ngValue]="null">{{ pending().length ? 'Record a submission for…' : 'Every student has submitted' }}</option>
+              @for (p of pending(); track p.id) { <option [ngValue]="p.id">{{ p.name }} ({{ p.code }})</option> }
+            </select>
+            <button type="button" class="as-btn primary" (click)="record()" [disabled]="busy() || !recordStudent()">Record</button>
+          </div>
+        }
+      </div>
+      @if (subError()) { <p class="as-err" role="alert">{{ subError() }}</p> }
+      @if (subsLoading()) { <div class="as-skel-rows">@for (i of [1, 2, 3]; track i) { <span class="as-skel"></span> }</div> }
+      @else if (subsError()) { <div class="as-alert" role="alert">{{ subsError() }} <button type="button" (click)="loadSubs()">Retry</button></div> }
+      @else if (!subs().length) { <div class="as-state flat"><span class="material-symbols-outlined" aria-hidden="true">inbox</span>No submissions {{ subsFilter() ? 'in this view' : 'yet' }}.</div> }
+      @else {
+        <div class="as-table-wrap">
+          <table class="as-table">
+            <thead><tr><th scope="col">Student</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col" class="num">Marks</th><th scope="col">Action</th></tr></thead>
+            <tbody>
+              @for (s of subs(); track s.id) {
+                <tr>
+                  <td><b>{{ s.student_name }}</b><small class="block">{{ s.student_code }}</small></td>
+                  <td>{{ dueLabel(s.submitted_at) }} <small>{{ dueTime(s.submitted_at) }}</small>@if (s.is_late) { <span class="as-pill overdue">Late</span> }</td>
+                  <td><span class="as-pill" [ngClass]="s.status === 'reviewed' ? 'active' : 'review'">{{ s.status === 'reviewed' ? 'Reviewed' : 'Awaiting review' }}</span></td>
+                  <td class="num">
+                    @if (reviewId() === s.id) { <input class="as-marks" type="number" min="0" [max]="s.max_marks" step="0.5" [ngModel]="reviewMarks()" (ngModelChange)="reviewMarks.set($event)" [attr.aria-label]="'Marks for ' + s.student_name" /> / {{ s.max_marks }} }
+                    @else { {{ s.marks === null ? '—' : s.marks + ' / ' + s.max_marks }} }
+                  </td>
+                  <td>
+                    @if (reviewId() === s.id) {
+                      <div class="as-review">
+                        <input type="text" maxlength="1000" placeholder="Feedback (optional)" [ngModel]="reviewFeedback()" (ngModelChange)="reviewFeedback.set($event)" aria-label="Feedback" />
+                        <button type="button" class="as-btn primary sm" (click)="saveReview(s)" [disabled]="busy()">Save</button>
+                        <button type="button" class="as-btn sm" (click)="reviewId.set(null)">Cancel</button>
+                      </div>
+                    } @else if (s.status === 'submitted') {
+                      <button type="button" class="as-btn primary sm" (click)="startReview(s)">Review</button>
+                    } @else {
+                      <button type="button" class="as-btn sm" (click)="startReview(s)">Edit marks</button>
+                      <button type="button" class="as-link" (click)="reopenReview(s)">Reopen</button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  </div>
+}
+
+@if (toast()) { <div class="as-toast" role="status" aria-live="polite">{{ toast() }} <button type="button" (click)="dismissToast()" aria-label="Dismiss">×</button></div> }

@@ -518,15 +518,6 @@ async function getStudentTranscript(studentId, auth) {
       [studentId, auth.id]
     );
     if (!match) throw fail(403, 'Forbidden.');
-  } else if (auth.role === 'parent') {
-    const [[match]] = await db.execute(
-      `SELECT psr.id FROM parent_student_relationships psr
-       JOIN students st ON st.identity_id = psr.student_identity_id
-       WHERE st.id = ? AND psr.parent_identity_id = (SELECT identity_id FROM users WHERE id = ?)
-         AND psr.verified_at IS NOT NULL`,
-      [studentId, auth.id]
-    );
-    if (!match) throw fail(403, 'Forbidden.');
   } else if (!['admin', 'faculty'].includes(auth.role)) {
     throw fail(403, 'Forbidden.');
   }

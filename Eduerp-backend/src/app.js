@@ -7,15 +7,16 @@ const allowedOrigins = [
   process.env.FRONTEND_ORIGIN || 'http://localhost:4200',
   'http://localhost:4200',
   'http://127.0.0.1:4200',
-  'http://localhost:4500'
+  'http://localhost:4500',
+  'http://localhost:5343',
+  'http://localhost:51380'
 ];
-
 app.use(cors({
   origin: allowedOrigins,
   credentials: true,
   exposedHeaders: ['Retry-After'],
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
+  allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key']
 }));
 app.use('/api/auth', (req, res, next) => {
   res.set('Cache-Control', 'no-store');
@@ -45,6 +46,7 @@ app.use('/api/admissions', require('./routes/publicAdmissions.routes'));
 app.use('/api/documents', require('./routes/sharedDocuments.routes'));
 app.use('/api/auth', require('./routes/auth.routes'));
 app.use('/api/dashboard', require('./routes/dashboard.routes'));
+app.use('/api/student-services', require('./routes/studentServices.routes'));
 app.use('/api/student-portal', require('./routes/studentPortal.routes'));
 app.use('/api/search', require('./routes/search.routes'));
 app.use('/api/student-portal', require('./routes/studentPortal.routes'));
@@ -64,7 +66,6 @@ app.use('/api/subject-allocations', require('./routes/subjectAllocation.routes')
 app.use('/api/attendance', require('./routes/attendance.routes'));
 app.use('/api/attendance-analytics', require('./routes/attendanceAnalytics.routes'));
 app.use('/api/students', require('./routes/student.routes'));
-app.use('/api/parents', require('./routes/parent.routes'));
 app.use('/api/user-accounts', require('./routes/userAccount.routes'));
 app.use('/api/activity-log', require('./routes/activityLog.routes'));
 app.use('/api/notices', require('./routes/notice.routes'));
@@ -81,6 +82,21 @@ app.use('/api/student-performance', require('./routes/studentPerformance.routes'
 app.use('/api/admission-reports', require('./routes/admissionReports.routes'));
 app.use('/api/syllabus', require('./routes/syllabus.routes'));
 app.use('/api/faculty-teaching', require('./routes/facultyTeaching.routes'));
+app.use('/api/faculty-calendar', require('./routes/facultyCalendar.routes'));
+app.use('/api/faculty-examinations', require('./routes/facultyExaminations.routes'));
+app.use('/api/faculty-assessments', require('./routes/facultyAssessments.routes'));
+app.use('/api/faculty-academic-requests', require('./routes/facultyAcademicRequests.routes'));
+app.use('/api/faculty-student-performance', require('./routes/facultyStudentPerformance.routes'));
+app.use('/api/faculty-study-materials', require('./routes/facultyStudyMaterials.routes'));
+app.use('/api/faculty-classes', require('./routes/facultyClasses.routes'));
+app.use('/api/faculty-results', require('./routes/facultyResults.routes'));
+app.use('/api/faculty-documents', require('./routes/facultyDocuments.routes'));
+app.use('/api/faculty-messages', require('./routes/facultyMessages.routes'));
+app.use('/api/faculty-duties', require('./routes/facultyDuties.routes'));
+app.use('/api/faculty-attendance', require('./routes/facultyAttendance.routes'));
+app.use('/api/faculty-mentoring', require('./routes/facultyMentoring.routes'));
+app.use('/api/faculty-notices', require('./routes/facultyNotices.routes'));
+app.use('/api/faculty-assignments', require('./routes/facultyAssignments.routes'));
 app.use('/api/system-settings', require('./routes/systemSettings.routes'));
 app.use('/api/mentor-allocations', require('./routes/mentorAllocation.routes'));
 app.use('/api/academic-requests', require('./routes/academicRequest.routes'));

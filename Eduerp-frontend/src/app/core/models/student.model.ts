@@ -21,8 +21,6 @@ export interface StudentInput {
   admission_date: string;
   enrollment_status?: 'enrolled' | 'graduated' | 'withdrawn' | 'suspended';
   curriculum_id?: number;
-  parent_id?: number;
-  parent_relationship_verified?: boolean;
   document_draft_id?: string;
   entry_type?: string;
 }
@@ -42,8 +40,6 @@ export interface Student extends StudentInput {
   status: 'active' | 'inactive';
   has_account: boolean;
   account_status?: StudentAccountStatus;
-  has_verified_parent?: boolean;
-  linked_parents?: { id: number; full_name: string; verified_at: string }[];
   created_at: string;
   updated_at: string;
 }

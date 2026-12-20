@@ -26,7 +26,7 @@
  *
  * Lockout protection: the admin login role always keeps full access to PROTECTED_GROUPS, whatever the matrix says,
  * and rolesPermissions.setPermissions refuses to save a matrix that would remove it.
- * Self-service: student and parent requests to /me style paths, the student study-material routes and the personal
+ * Self-service: student requests to /me style paths, the student study-material routes and the personal
  * messages group are scoped to the caller's own record inside the controllers and are not matrix controlled.
  * Notifications are personal and are not a permission group at all.
  */
@@ -49,15 +49,14 @@ const GROUP_BY_PREFIX = {
   '/api/subjects': 'subjects', '/api/subject-allocations': 'subjects', '/api/syllabus': 'syllabus',
   '/api/students': 'students', '/api/academic-progression': 'students',
   '/api/faculty': 'faculty', '/api/faculty-responsibilities': 'faculty', '/api/faculty-reports': 'faculty',
-  '/api/parents': 'parents',
   '/api/designations': 'designations',
   '/api/user-accounts': 'user_accounts',
   '/api/attendance': 'attendance', '/api/attendance-analytics': 'attendance',
   '/api/timetable': 'timetable',
   '/api/examinations': 'examinations', '/api/examination-reports': 'examinations',
   '/api/results': 'results',
-  '/api/internal-assessments': 'internal_assessment',
-  '/api/student-performance': 'student_performance',
+  '/api/internal-assessments': 'internal_assessment', '/api/faculty-assessments': 'internal_assessment',
+  '/api/student-performance': 'student_performance', '/api/faculty-student-performance': 'student_performance',
   '/api/notices': 'notices',
   '/api/documents': 'documents',
   '/api/roles-permissions': 'roles_permissions',
@@ -71,7 +70,7 @@ const GROUP_BY_PREFIX = {
   '/api/assignments': 'assignments',
   '/api/study-materials': 'study_materials',
   '/api/mentor-allocations': 'mentoring', '/api/student-mentoring': 'mentoring',
-  '/api/academic-requests': 'academic_requests',
+  '/api/academic-requests': 'academic_requests', '/api/faculty-academic-requests': 'academic_requests',
   '/api/messages': 'messages',
   '/api/admission-reports': 'admission_reports',
 };
@@ -134,7 +133,7 @@ function classify(method, path) {
 const actionFor = (method, path) => classify(method, path).action;
 
 function isSelfService(role, path, group) {
-  if (role !== 'student' && role !== 'parent') return false;
+  if (role !== 'student') return false;
   if (SELF_SERVICE_GROUPS.includes(group)) return true;
   const p = String(path || '').split('?')[0].toLowerCase();
   return /(^|\/)me(\/|$)/.test(p) || /^\/api\/study-materials\/student(\/|$)/.test(p);
@@ -170,7 +169,7 @@ const flagsOf = (p, extended) => {
 };
 const fullGrant = () => Object.fromEntries(ACTIONS.map((a) => [a, true]));
 
-/** Load the policy for one login role (admin, faculty, student, parent). */
+/** Load the policy for one login role (admin, faculty, student). */
 async function policyFor(role) {
   const hit = cache.get(role);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.policy;

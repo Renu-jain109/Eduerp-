@@ -1,0 +1,174 @@
+<div class="st-shell">
+  <section class="st-hero">
+    <div class="st-hero-copy">
+      <span class="st-tag"><span class="material-symbols-outlined" aria-hidden="true">school</span> My Academics</span>
+      <h1>My Students</h1>
+      <p>Students enrolled in the classes allocated to you, with their attendance in your classes.</p>
+    </div>
+    <div class="st-hero-art" aria-hidden="true">
+      <span class="material-symbols-outlined a1">groups</span>
+      <span class="material-symbols-outlined a2">menu_book</span>
+      <span class="material-symbols-outlined a3">workspace_premium</span>
+    </div>
+  </section>
+
+  @if (state() === 'forbidden') {
+    <div class="st-panel st-state" role="alert">
+      <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+      <strong>Access denied</strong><span>{{ error() }}</span>
+    </div>
+  } @else {
+    <section class="st-stats" aria-label="Summary">
+      <div class="st-stat"><span class="st-ico"><span class="material-symbols-outlined" aria-hidden="true">groups</span></span>
+        <div><small>Assigned Students</small><b>{{ summary() ? summary()!.students : '—' }}</b></div></div>
+      <div class="st-stat"><span class="st-ico"><span class="material-symbols-outlined" aria-hidden="true">grid_view</span></span>
+        <div><small>Sections</small><b>{{ summary() ? summary()!.sections : '—' }}</b></div></div>
+      <div class="st-stat"><span class="st-ico green"><span class="material-symbols-outlined" aria-hidden="true">fact_check</span></span>
+        <div><small>Average Attendance</small><b>{{ summary()?.average_attendance != null ? (summary()!.average_attendance + '%') : '—' }}</b>
+          @if (summary() && summary()!.average_attendance == null) { <em>No attendance recorded</em> }</div></div>
+      <div class="st-stat"><span class="st-ico amber"><span class="material-symbols-outlined" aria-hidden="true">priority_high</span></span>
+        <div><small>Needs Attention</small><b>{{ summary() ? summary()!.needs_attention : '—' }}</b>
+          @if (result()?.minimum_attendance != null) { <em>Below {{ result()!.minimum_attendance }}%</em> }</div></div>
+    </section>
+
+    <section class="st-panel st-filters" aria-label="Filters">
+      <label class="st-search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input type="search" [ngModel]="search()" (ngModelChange)="onSearch($event)" placeholder="Search by name or enrollment number" aria-label="Search students" maxlength="100" /></label>
+      <select [ngModel]="yearId()" (ngModelChange)="onYear($event)" aria-label="Academic year">
+        @for (y of years(); track y.id) { <option [ngValue]="y.id">{{ y.name }}</option> }
+      </select>
+      <select [ngModel]="allocationId() ?? ''" (ngModelChange)="onClass($event)" aria-label="Class or section" [disabled]="!hasClasses()">
+        <option value="">All my classes</option>
+        @for (c of classes(); track c.allocation_id) { <option [value]="c.allocation_id">{{ classLabel(c) }}</option> }
+      </select>
+      <select [ngModel]="status()" (ngModelChange)="onStatus($event)" aria-label="Status">
+        <option value="">All statuses</option>
+        <option value="on_track">On track</option>
+        <option value="needs_attention">Needs attention</option>
+        <option value="no_records">No attendance yet</option>
+      </select>
+      <button type="button" class="st-btn ghost" (click)="clearFilters()">Clear</button>
+      <button type="button" class="st-btn" (click)="exportCsv()" [disabled]="exporting() || !pagination().total">
+        <span class="material-symbols-outlined" aria-hidden="true">download</span>{{ exporting() ? 'Exporting…' : 'Export CSV' }}</button>
+    </section>
+
+    <div class="st-main">
+      <section class="st-panel st-table-card">
+        <header class="st-card-head">
+          <div><h2>Student Directory</h2><p>Only students enrolled in your allocated classes appear here.</p></div>
+        </header>
+
+        @if (state() === 'error') {
+          <div class="st-state" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span>
+            <strong>Something went wrong</strong><span>{{ error() }}</span>
+            <button type="button" class="st-btn" (click)="retry()">Retry</button></div>
+        } @else if (state() === 'loading' && !result()) {
+          <div class="st-skeleton" aria-busy="true" aria-label="Loading students">
+            @for (i of [1,2,3,4,5]; track i) { <div class="st-sk-row"></div> }
+          </div>
+        } @else if (!hasClasses()) {
+          <div class="st-state"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span>
+            <strong>No classes allocated</strong><span>You have no active class allocations for this academic year.</span></div>
+        } @else if (!rows().length) {
+          <div class="st-state"><span class="material-symbols-outlined" aria-hidden="true">person_search</span>
+            <strong>No students found</strong><span>No enrolled students match these filters.</span></div>
+        } @else {
+          <div class="st-table-wrap" [class.dim]="state() === 'loading'">
+            <table>
+              <thead><tr>
+                <th scope="col" [attr.aria-sort]="ariaSort('enrollment')"><button type="button" (click)="sortBy('enrollment')">Enrollment No <span class="material-symbols-outlined" aria-hidden="true">unfold_more</span></button></th>
+                <th scope="col" [attr.aria-sort]="ariaSort('name')"><button type="button" (click)="sortBy('name')">Student <span class="material-symbols-outlined" aria-hidden="true">unfold_more</span></button></th>
+                <th scope="col">Class</th>
+                <th scope="col" [attr.aria-sort]="ariaSort('attendance')"><button type="button" (click)="sortBy('attendance')">Attendance <span class="material-symbols-outlined" aria-hidden="true">unfold_more</span></button></th>
+                <th scope="col">Status</th>
+                <th scope="col"><span class="sr-only">Actions</span></th>
+              </tr></thead>
+              <tbody>
+                @for (s of rows(); track s.id) {
+                  <tr>
+                    <td class="mono">{{ s.enrollment_no }}</td>
+                    <td><div class="st-person"><span class="st-avatar">{{ initials(s.full_name) }}</span>
+                      <div><b>{{ s.full_name }}</b><small>{{ s.course_name }} · {{ s.semester_name }}</small></div></div></td>
+                    <td><b class="st-sec">Section {{ s.section_name }}</b><small>{{ classesOf(s) }}</small></td>
+                    <td>
+                      @if (s.attendance != null) {
+                        <div class="st-att"><span class="st-bar"><i [style.width.%]="s.attendance" [class.low]="s.status === 'needs_attention'"></i></span><b>{{ s.attendance }}%</b></div>
+                      } @else { <span class="muted">No records</span> }
+                    </td>
+                    <td><span class="st-pill" [class]="'st-pill ' + s.status">{{ statusLabel(s.status) }}</span></td>
+                    <td class="st-actions">
+                      <button type="button" class="st-btn sm" (click)="open(s)" [attr.aria-label]="'View ' + s.full_name">View</button>
+                      <a class="st-btn sm ghost" routerLink="/faculty/messages" [attr.aria-label]="'Message ' + s.full_name">Message</a>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <footer class="st-pager">
+            <span>{{ rangeLabel() }}</span>
+            <div>
+              <button type="button" (click)="goTo(page() - 1)" [disabled]="page() <= 1" aria-label="Previous page"><span class="material-symbols-outlined">chevron_left</span></button>
+              <span>{{ pagination().page }} / {{ pagination().totalPages || 1 }}</span>
+              <button type="button" (click)="goTo(page() + 1)" [disabled]="page() >= pagination().totalPages" aria-label="Next page"><span class="material-symbols-outlined">chevron_right</span></button>
+            </div>
+          </footer>
+        }
+      </section>
+
+      <aside class="st-side">
+        <section class="st-panel st-follow">
+          <h3><span class="material-symbols-outlined" aria-hidden="true">assignment_late</span> Academic Follow-up</h3>
+          @if (summary(); as sm) {
+            @if (sm.needs_attention) {
+              <p><b>{{ sm.needs_attention }}</b> student(s) are below the minimum attendance{{ result()?.minimum_attendance != null ? ' of ' + result()!.minimum_attendance + '%' : '' }} in your classes.</p>
+              <button type="button" class="st-btn" (click)="onStatus('needs_attention')">Show these students</button>
+            } @else if (sm.average_attendance == null) {
+              <p>No attendance has been recorded for your classes yet.</p>
+            } @else {
+              <p>All students with attendance records are on track.</p>
+            }
+          } @else { <p class="muted">Loading…</p> }
+          <nav class="st-links" aria-label="Related modules">
+            <a routerLink="/faculty/my-classes"><span class="material-symbols-outlined" aria-hidden="true">co_present</span>My Classes</a>
+            <a routerLink="/faculty/attendance"><span class="material-symbols-outlined" aria-hidden="true">fact_check</span>Attendance</a>
+            <a routerLink="/faculty/student-mentoring"><span class="material-symbols-outlined" aria-hidden="true">diversity_3</span>Mentoring</a>
+          </nav>
+        </section>
+      </aside>
+    </div>
+  }
+</div>
+
+@if (detail() || detailLoading() || detailError()) {
+  <div class="st-backdrop" (click)="closeDetail()">
+    <aside class="st-drawer" role="dialog" aria-modal="true" aria-label="Student details" (click)="$event.stopPropagation()" (keydown.escape)="closeDetail()" tabindex="-1">
+      <header><h3>Student details</h3><button type="button" class="st-x" (click)="closeDetail()" aria-label="Close">×</button></header>
+      @if (detailLoading()) { <div class="st-skeleton">@for (i of [1,2,3]; track i) { <div class="st-sk-row"></div> }</div> }
+      @if (detailError()) { <div class="st-state" role="alert"><strong>{{ detailError() }}</strong></div> }
+      @if (detail(); as d) {
+        <div class="st-d-head"><span class="st-avatar lg">{{ initials(d.full_name) }}</span>
+          <div><b>{{ d.full_name }}</b><small>{{ d.enrollment_no }}</small></div></div>
+        <dl class="st-dl">
+          <div><dt>Program</dt><dd>{{ d.course_name }}</dd></div>
+          <div><dt>Semester</dt><dd>{{ d.semester_name }}</dd></div>
+          <div><dt>Section</dt><dd>{{ d.section_name }}</dd></div>
+          <div><dt>Academic year</dt><dd>{{ d.academic_year_name }}</dd></div>
+          <div><dt>Attendance (your classes)</dt><dd>{{ d.attendance != null ? d.attendance + '%' : 'No records' }}</dd></div>
+          <div><dt>Status</dt><dd><span [class]="'st-pill ' + d.status">{{ statusLabel(d.status) }}</span></dd></div>
+        </dl>
+        <h4>Your classes with this student</h4>
+        <table class="st-mini">
+          <thead><tr><th scope="col">Subject</th><th scope="col">Held</th><th scope="col">P / L / A</th><th scope="col">%</th></tr></thead>
+          <tbody>
+            @for (c of d.classes; track c.allocation_id) {
+              <tr><td><b>{{ c.subject_code }}</b><small>{{ c.subject_name }} · {{ c.label }}</small></td><td>{{ c.sessions_held }}</td>
+                <td>{{ c.present }} / {{ c.late }} / {{ c.absent }}</td><td>{{ c.attendance != null ? c.attendance + '%' : '—' }}</td></tr>
+            }
+          </tbody>
+        </table>
+        <p class="muted small">Minimum attendance: {{ d.minimum_attendance }}% (institutional policy).</p>
+      }
+    </aside>
+  </div>
+}

@@ -810,21 +810,6 @@
               <label class="admission-field"><span>Emergency Contact Number @if (!editing()) { <span class="erp-required" aria-hidden="true">*</span> }</span><span class="erp-input-shell"><span class="erp-input-icon material-symbols-outlined" aria-hidden="true">call</span><input type="tel" formControlName="emergency_contact_mobile" [attr.disabled]="!personalDetailsAvailable() ? '' : null"></span></label>
             </div>
             @if (!personalDetailsAvailable() || !guardianEmailAvailable()) { <p class="field-hint">Guardian contact fields require the approved student-details migrations.</p> }
-            @if (!editing()) {
-              <label class="admission-field">Link Existing Parent<input #admissionParentSearch type="search" placeholder="Parent name, email or ID" (keydown.enter)="$event.preventDefault(); searchAdmissionParents(admissionParentSearch.value)"></label>
-              <div class="admission-file">
-                <button class="utility-button" type="button" (click)="searchAdmissionParents(admissionParentSearch.value)">Search Parents</button>
-                <a class="utility-button" routerLink="/admin/parents" target="_blank" rel="noopener">Register New Parent</a>
-              </div>
-              @if (admissionParentLoading()) { <p role="status">Searching parents…</p> }
-              @for (parent of admissionParentResults(); track parent.id) {
-                <div class="admission-file">{{ parent.full_name }} · {{ parent.parent_id }} <button class="utility-button" type="button" (click)="admissionParent.set(parent); admissionParentVerified.set(false)">Select Parent</button></div>
-              }
-              @if (admissionParent(); as parent) {
-                <div class="admission-file">{{ parent.full_name }} <button class="utility-button" type="button" (click)="admissionParent.set(null); admissionParentVerified.set(false)">Remove</button></div>
-                <label><input type="checkbox" [checked]="admissionParentVerified()" (change)="admissionParentVerified.set($any($event.target).checked)"> I have verified this parent–student relationship.</label>
-              }
-            } @else { <p class="field-hint">Manage existing parent links from the student profile.</p> }
           </section>
         }
         @case (3) {
@@ -885,7 +870,6 @@
                   <div><dt>Mobile</dt><dd>{{ details.guardian_mobile || '—' }}</dd></div>
                   <div><dt>Emergency contact</dt><dd>{{ details.emergency_contact_name || '—' }}</dd></div>
                   <div><dt>Emergency number</dt><dd>{{ details.emergency_contact_mobile || '—' }}</dd></div>
-                  <div class="review-wide"><dt>Linked parent</dt><dd>{{ admissionParent()?.full_name || 'No new parent link' }}</dd></div>
                 </dl>
               </section>
               @if (!editing()) {
@@ -1072,34 +1056,6 @@
             <div class="detail-item"><dt>Email</dt><dd class="detail-email">{{ viewing()!.guardian_email || '—' }}</dd></div>
           </dl>
         }
-        <h4 class="profile-subtitle">Verified parents</h4>
-        @for (parent of viewing()!.linked_parents ?? []; track parent.id) {
-          <div class="profile-link-row">
-            <span class="profile-link-name"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span><strong>{{ parent.full_name }}</strong></span>
-            <button class="utility-button" type="button" [disabled]="profileActionWorking()" (click)="changeParentLink(parent.id, false)">Unlink</button>
-          </div>
-        } @empty { <p class="profile-empty">{{ profileLoading() || profileError() ? 'Verified parent details are unavailable.' : 'No verified parents are linked.' }}</p> }
-        @if (viewing()!.status === 'active') {
-          <h4 class="profile-subtitle">Link an existing parent</h4>
-          <div class="profile-subcard">
-            <label class="profile-field" for="find-parent">Search by name or parent ID</label>
-            <div class="profile-search">
-              <input id="find-parent" #parentSearch type="search" placeholder="Enter parent name or ID" (keydown.enter)="searchParents(parentSearch.value)">
-              <button class="utility-button" type="button" (click)="searchParents(parentSearch.value)"><span class="material-symbols-outlined" aria-hidden="true">search</span> Search</button>
-            </div>
-            @if (parentSearchLoading()) { <p class="profile-empty" role="status">Searching parents…</p> }
-            @if (parentMatches().length) {
-              <label class="profile-confirm"><input type="checkbox" #confirmRelationship> I have verified this parent–student relationship.</label>
-              @for (parent of parentMatches(); track parent.id) {
-                <div class="profile-link-row">
-                  <span class="profile-link-name"><strong>{{ parent.full_name }}</strong><small>{{ parent.parent_id }}</small></span>
-                  <button class="utility-button" type="button" [disabled]="!confirmRelationship.checked || profileActionWorking()" (click)="changeParentLink(parent.id, true)">Link verified parent</button>
-                </div>
-              }
-            }
-          </div>
-        }
-        <div class="profile-section-actions"><a class="utility-button" routerLink="/admin/parents" (click)="closeView()"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span> Open Parents</a></div>
         </section>
       }
       @if (profileTab() === 'Documents') {

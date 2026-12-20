@@ -6,12 +6,11 @@
     <span class="sm-hero-icon material-symbols-outlined" aria-hidden="true">auto_stories</span>
     <div>
       <span class="sm-eyebrow">ACADEMIC RESOURCES</span>
-      <h1>Study Materials</h1>
-      <p>Manage, review and organize study materials, lecture notes, question papers and other learning resources.</p>
+      <h1>Study Materials Overview</h1>
+      <p>Monitor study materials, lecture notes, question papers and other learning resources.</p>
     </div>
   </div>
   <div class="sm-hero-actions">
-    <button class="primary" type="button" (click)="openForm()" [disabled]="!options()">+ Add Material</button>
     <button class="export-button" type="button" (click)="exportCsv()"><span class="material-symbols-outlined" aria-hidden="true">download</span>Export</button>
   </div>
 </header>
@@ -74,29 +73,18 @@
   </form>
   @if (uploaderFilter(); as u) {<div class="chip-row"><span class="chip">Uploaded by {{ u.name }}<button type="button" (click)="clearUploader()" aria-label="Clear uploader filter"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></span></div>}
   }
-
-  @if (tab() === 'library') {  @if (selectedIds().length) {
-  <div class="bulk" role="region" aria-label="Bulk actions"><strong>{{ selectedIds().length }} selected</strong>
-    <button type="button" class="ghost" (click)="bulk('approve')"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Publish</button>
-    <button type="button" class="ghost" (click)="bulk('archive')"><span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>Archive</button>
-    <button type="button" class="ghost danger" (click)="askDelete(selectedIds(), selectedIds().length + ' materials')"><span class="material-symbols-outlined" aria-hidden="true">delete</span>Delete</button>
-    <button type="button" class="link" (click)="selectedIds.set([])">Clear</button></div>
-  }
-  @if (loading() && !rows().length) {
+  @if (tab() === 'library') { @if (loading() && !rows().length) {
   <p class="empty">Loading study materials...</p>
   } @else if (!rows().length) {
-  <div class="empty"><span class="material-symbols-outlined big" aria-hidden="true">folder_open</span><p>No study materials match your filters.</p>
-    <button type="button" class="primary small" (click)="openForm()">Add the first material</button></div>
+  <div class="empty"><span class="material-symbols-outlined big" aria-hidden="true">folder_open</span><p>No study materials match your filters.</p></div>
   } @else {
   <div class="table-wrap">
     <table>
       <thead><tr>
-        <th class="c-chk"><input type="checkbox" [checked]="allSelected()" (change)="toggleAll()" aria-label="Select all materials"></th>
         <th>Material Title</th><th>Subject</th><th>Uploaded By</th><th>Type</th><th>Uploaded On</th><th>Status</th><th class="c-act">Actions</th></tr></thead>
       <tbody>
         @for (m of rows(); track m.id) {
         <tr [class.is-selected]="selectedIds().includes(m.id)">
-          <td class="c-chk"><input type="checkbox" [checked]="selectedIds().includes(m.id)" (change)="toggle(m.id)" [attr.aria-label]="'Select ' + m.title"></td>
           <td><span class="file-cell"><span class="fico" [class]="'fico ' + fileKind(m.original_filename).cls">{{ fileKind(m.original_filename).label }}</span>
             <button type="button" class="title-btn" (click)="openView(m)">{{ m.title }}</button></span></td>
           <td>{{ m.subject_name }}</td>
@@ -106,9 +94,7 @@
           <td><span class="status st-{{ m.status }}"><i></i>{{ statusLabel(m.status) }}</span></td>
           <td class="c-act"><span class="acts">
             <button type="button" class="icon" (click)="openView(m)" aria-label="View" title="View"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
-            <button type="button" class="icon" (click)="openForm(m)" aria-label="Edit" title="Edit"><span class="material-symbols-outlined" aria-hidden="true">edit_square</span></button>
             <button type="button" class="icon" (click)="download(m)" [disabled]="!m.has_file" aria-label="Download" title="Download"><span class="material-symbols-outlined" aria-hidden="true">download</span></button>
-            <button type="button" class="icon danger" (click)="askDelete([m.id], '&quot;' + m.title + '&quot;')" aria-label="Delete" title="Delete"><span class="material-symbols-outlined" aria-hidden="true">delete</span></button>
           </span></td>
         </tr>
         }
@@ -125,31 +111,6 @@
       <button type="button" (click)="goPage(pagination().totalPages, pagination().totalPages)" [disabled]="pagination().page === pagination().totalPages" aria-label="Last page"><span class="material-symbols-outlined" aria-hidden="true">keyboard_double_arrow_right</span></button>
     </nav>
   </div>
-  }
-  }
-
-  @if (tab() === 'queue') {
-  @if (tabLoading() && !queue().length) {<p class="empty">Loading the approval queue...</p>}
-  @else if (!queue().length) {<div class="empty"><span class="material-symbols-outlined big" aria-hidden="true">task_alt</span><p>Nothing is waiting for review.</p></div>}
-  @else {
-  <div class="table-wrap"><table>
-    <thead><tr><th>Material Title</th><th>Subject</th><th>Uploaded By</th><th>Type</th><th>Submitted</th><th class="c-act">Review</th></tr></thead>
-    <tbody>@for (m of queue(); track m.id) {
-      <tr>
-        <td><span class="file-cell"><span class="fico {{ fileKind(m.original_filename).cls }}">{{ fileKind(m.original_filename).label }}</span><button type="button" class="title-btn" (click)="openView(m)">{{ m.title }}</button></span></td>
-        <td>{{ m.subject_name }}</td>
-        <td><span class="person"><span class="avatar" [style.background]="color(m.uploader_name)">{{ initials(m.uploader_name) }}</span>{{ m.uploader_name }}</span></td>
-        <td><span class="tag t-{{ m.material_type }}">{{ typeLabel(m.material_type) }}</span></td>
-        <td class="nowrap">{{ fmtDate(m.created_at) }}</td>
-        <td class="c-act"><span class="acts">
-          <button type="button" class="ghost sm" (click)="preview(m)" [disabled]="!m.has_file"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span>Open</button>
-          <button type="button" class="ghost sm ok" (click)="approve(m)" [disabled]="!m.has_file"><span class="material-symbols-outlined" aria-hidden="true">check</span>Approve</button>
-          <button type="button" class="ghost sm danger" (click)="openReject(m)"><span class="material-symbols-outlined" aria-hidden="true">close</span>Reject</button>
-        </span></td></tr>}
-    </tbody></table></div>
-  @if (queuePage().totalPages > 1) {<div class="pager"><span class="range">Page {{ queuePage().page }} of {{ queuePage().totalPages }}</span>
-    <nav class="pages"><button type="button" (click)="goPage(queuePage().page - 1, queuePage().totalPages)" [disabled]="queuePage().page === 1" aria-label="Previous page"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
-    <button type="button" (click)="goPage(queuePage().page + 1, queuePage().totalPages)" [disabled]="queuePage().page === queuePage().totalPages" aria-label="Next page"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button></nav></div>}
   }
   }
 
@@ -200,42 +161,6 @@
   }
 </section>
 
-<!-- Add / edit -->
-<dialog #formDialog class="dlg" aria-labelledby="sm-form-title">
-  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
-    <header><h2 id="sm-form-title">{{ editing() ? 'Edit Material' : 'Add Material' }}</h2>
-      <button type="button" class="icon" (click)="closeForm()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
-    <div class="dlg-body">
-      @if (formError()) {<div class="sm-alert" role="alert"><span class="msg">{{ formError() }}</span></div>}
-      <label class="field wide"><span>Material title *</span><input formControlName="title" maxlength="200" placeholder="e.g. Data Structures - Unit 1 Notes" [class.bad]="form.controls.title.touched && form.controls.title.invalid"></label>
-      <label class="field"><span>Department</span>
-        <select formControlName="department_id" (change)="onFormDepartment()"><option value="">All departments</option>@for (d of options()?.departments ?? []; track d.id) {<option [value]="'' + d.id">{{ d.name }}</option>}</select></label>
-      <label class="field"><span>Subject *</span>
-        <select formControlName="subject_id" [class.bad]="form.controls.subject_id.touched && form.controls.subject_id.invalid"><option value="">Select subject</option>@for (s of formSubjects(); track s.id) {<option [value]="'' + s.id">{{ s.name }} ({{ s.code }})</option>}</select></label>
-      <label class="field"><span>Program</span>
-        <select formControlName="course_id"><option value="">Any program</option>@for (p of formPrograms(); track p.id) {<option [value]="'' + p.id">{{ p.name }}</option>}</select></label>
-      <label class="field"><span>Semester</span>
-        <select formControlName="semester_number"><option value="">Any semester</option>@for (n of semesters(); track n) {<option [value]="'' + n">Semester {{ n }}</option>}</select></label>
-      <label class="field"><span>Type *</span>
-        <select formControlName="material_type">@for (t of options()?.types ?? []; track t) {<option [value]="t">{{ typeLabel(t) }}</option>}</select></label>
-      <label class="field"><span>Academic year</span>
-        <select formControlName="academic_year_id"><option value="">Not specific</option>@for (y of options()?.academic_years ?? []; track y.id) {<option [value]="'' + y.id">{{ y.name }}</option>}</select></label>
-      @if (!editing()) {
-      <label class="field"><span>Publish</span>
-        <select formControlName="status"><option value="published">Publish now</option><option value="pending">Send to approval queue</option></select></label>
-      }
-      <label class="field wide"><span>Description</span><textarea formControlName="description" rows="3" maxlength="1000"></textarea></label>
-      <div class="field wide"><span>{{ editing() ? 'Replace file (optional)' : 'File *' }}</span>
-        <label class="drop"><span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
-          <span>{{ pickedFile() ? pickedFile()!.name + ' (' + fmtSize(pickedFile()!.size) + ')' : (editing()?.original_filename ? 'Current: ' + editing()!.original_filename : 'Choose a file (max 15 MB)') }}</span>
-          <input type="file" (change)="pickFile($event)" accept=".pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.txt,.png,.jpg,.jpeg"></label>
-        <small class="hint">PDF, Office documents, text or images.</small></div>
-    </div>
-    <footer><button type="button" class="ghost" (click)="closeForm()">Cancel</button>
-      <button type="submit" class="primary small" [disabled]="saving()">{{ saving() ? 'Saving...' : editing() ? 'Save Changes' : 'Add Material' }}</button></footer>
-  </form>
-</dialog>
-
 <!-- View -->
 <dialog #viewDialog class="dlg" aria-labelledby="sm-view-title">
   @if (selected(); as m) {
@@ -259,35 +184,9 @@
     @if (m.status === 'rejected' && m.review_note) {<p class="note"><strong>Rejection note:</strong> {{ m.review_note }}</p>}
   </div>
   <footer>
-    @if (m.status === 'published' || m.status === 'pending') {<button type="button" class="ghost" (click)="archive(m); closeView()"><span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>Archive</button>}
-    @if (m.status === 'archived') {<button type="button" class="ghost" (click)="restore(m); closeView()"><span class="material-symbols-outlined" aria-hidden="true">unarchive</span>Restore</button>}
-    @if (m.status === 'pending' || m.status === 'rejected') {<button type="button" class="ghost ok" (click)="approve(m); closeView()" [disabled]="!m.has_file"><span class="material-symbols-outlined" aria-hidden="true">check</span>Publish</button>}
     <button type="button" class="ghost" (click)="preview(m)" [disabled]="!m.has_file"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span>Open</button>
     <button type="button" class="primary small" (click)="download(m)" [disabled]="!m.has_file"><span class="material-symbols-outlined" aria-hidden="true">download</span>Download</button>
   </footer>
   }
-</dialog>
-
-<!-- Reject -->
-<dialog #rejectDialog class="dlg small" aria-labelledby="sm-reject-title">
-  <header><h2 id="sm-reject-title">Reject material</h2><button type="button" class="icon" (click)="closeReject()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
-  <div class="dlg-body">
-    @if (formError()) {<div class="sm-alert" role="alert"><span class="msg">{{ formError() }}</span></div>}
-    <p>Reject <strong>{{ rejecting()?.title }}</strong>? You can add a short reason for the uploader.</p>
-    <label class="field wide"><span>Reason (optional)</span><textarea [formControl]="rejectNote" rows="3" maxlength="500"></textarea></label>
-  </div>
-  <footer><button type="button" class="ghost" (click)="closeReject()">Cancel</button>
-    <button type="button" class="primary small danger-fill" (click)="submitReject()" [disabled]="saving()">{{ saving() ? 'Rejecting...' : 'Reject' }}</button></footer>
-</dialog>
-
-<!-- Delete -->
-<dialog #confirmDialog class="dlg small" aria-labelledby="sm-del-title">
-  <header><h2 id="sm-del-title">Delete material</h2><button type="button" class="icon" (click)="closeConfirm()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
-  <div class="dlg-body">
-    @if (formError()) {<div class="sm-alert" role="alert"><span class="msg">{{ formError() }}</span></div>}
-    <p>Delete {{ confirm()?.label }}? The file and its access history are removed. This cannot be undone.</p>
-  </div>
-  <footer><button type="button" class="ghost" (click)="closeConfirm()">Cancel</button>
-    <button type="button" class="primary small danger-fill" (click)="confirmDelete()" [disabled]="saving()">{{ saving() ? 'Deleting...' : 'Delete' }}</button></footer>
 </dialog>
 

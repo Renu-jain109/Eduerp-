@@ -34,7 +34,8 @@ test('student dashboard uses the session identity for private records', async t 
 
   for (const path of ['profile', 'attendance', 'calendar', 'admit-cards', 'notices']) {
     assert.equal((await request(path)).status, 401);
-    for (const role of ['admin', 'faculty', 'parent']) assert.equal((await request(path, role)).status, 403);
+    for (const role of ['admin', 'faculty']) assert.equal((await request(path, role)).status, 403);
+    assert.equal((await request(path, 'parent')).status, 401);
   }
   assert.equal(identityReads.length, 0);
 

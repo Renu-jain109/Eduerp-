@@ -1,1 +1,175 @@
-<p>examinations works!</p>
+<div class="ex">
+  <header class="editorial-hero ex-hero student-hero learning-hero">
+    <img class="ex-hero-art" [src]="bannerSrc()" alt="" aria-hidden="true" (error)="bannerFailed()">
+    <div class="editorial-hero-copy ex-hero-copy">
+      <span class="editorial-eyebrow">Learning &amp; Assessment</span>
+      <h1>My Examinations</h1>
+      <p class="learning-hero-description">Be ready for what&#39;s next.</p>
+    </div>
+  </header>
+
+  <section class="ex-kpis" aria-label="Examination summary">
+    <div class="ex-kpi"><span class="material-symbols-outlined" aria-hidden="true">event</span>Upcoming Exams : <b>{{ loading() || timetable() === null ? '—' : upcoming().length }}</b></div>
+    <div class="ex-kpi"><span class="material-symbols-outlined" aria-hidden="true">badge</span>Admit Cards : <b>{{ loading() || cards() === null ? '—' : cards()!.length + ' Available' }}</b></div>
+    <div class="ex-kpi"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Completed Exams : <b>{{ loading() || timetable() === null ? '—' : completed().length }}</b></div>
+  </section>
+
+  <div class="ex-grid">
+    <section class="ex-card ex-main">
+      <div class="ex-tabs" role="tablist">
+        <button type="button" role="tab" [class.on]="tab() === 'timetable'" [attr.aria-selected]="tab() === 'timetable'" (click)="tab.set('timetable')"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Exam Schedule</button>
+        <button type="button" role="tab" [class.on]="tab() === 'cards'" [attr.aria-selected]="tab() === 'cards'" (click)="tab.set('cards')"><span class="material-symbols-outlined" aria-hidden="true">badge</span>Admit Cards</button>
+        <button type="button" role="tab" [class.on]="tab() === 'results'" [attr.aria-selected]="tab() === 'results'" (click)="tab.set('results')"><span class="material-symbols-outlined" aria-hidden="true">history</span>Exam History</button>
+        <button type="button" role="tab" [class.on]="tab() === 'instructions'" [attr.aria-selected]="tab() === 'instructions'" (click)="tab.set('instructions')"><span class="material-symbols-outlined" aria-hidden="true">description</span>Instructions</button>
+      </div>
+
+      @if (loading()) { <div class="ex-empty" role="status"><div class="ex-spin"></div><b>Loading your examinations…</b></div> }
+      @else {
+      @switch (tab()) {
+        @case ('timetable') {
+          <div class="ex-filters">
+            <label class="ex-search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+              <input type="search" placeholder="Search by subject or exam..." [value]="search()" (input)="search.set($any($event.target).value)" aria-label="Search exams"></label>
+            <label>Academic Year
+              <select (change)="year.set($any($event.target).value)" [disabled]="!yearNames().length" aria-label="Academic year" title="Exams are shown for the academic year you are enrolled in.">
+                <option value="">{{ yearNames().length ? 'All Years' : 'Current year' }}</option>
+                @for (y of yearNames(); track y) { <option [value]="y">{{ y }}</option> }
+              </select></label>
+            <label>Semester
+              <select (change)="semester.set($any($event.target).value)" [disabled]="!semesters().length" aria-label="Semester">
+                <option value="">{{ semesters().length ? 'All Semesters' : 'Current semester' }}</option>
+                @for (s of semesters(); track s) { <option [value]="s">{{ s }}</option> }
+              </select></label>
+            <label>Exam Type
+              <select (change)="examType.set($any($event.target).value)" [disabled]="!examTypes().length" aria-label="Exam type">
+                <option value="">All Exam Types</option>
+                @for (t of examTypes(); track t) { <option [value]="t">{{ label(t) }}</option> }
+              </select></label>
+          </div>
+          @if (timetable() === null) {
+            <div class="ex-empty err" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><b>Could not load the timetable.</b><button type="button" class="ex-btn" (click)="load()">Retry</button></div>
+          } @else if (!papers().length) {
+            <div class="ex-empty" role="status"><span class="ex-empty-ico"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span></span><b>No exam papers are scheduled for you yet</b><p>{{ emptyReason() }}</p>@if (headerYearMissing()) { <p>No academic year is selected in the header, because none is marked as current. The exam schedule does not depend on it.</p> }</div>
+          } @else {
+            <div class="ex-tablewrap" tabindex="0" role="region" aria-label="Exam schedule">
+              <table class="ex-table">
+                <thead><tr><th scope="col">Date &amp; Time</th><th scope="col">Subject</th><th scope="col">Exam Type</th><th scope="col">Venue</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+                <tbody>
+                  @for (p of visible(); track $index) {
+                    <tr>
+                      <td><b>{{ fmtDate(p.date) }}</b><small>{{ range(p.row) }}</small></td>
+                      <td><b>{{ p.row.subject_name }}</b><small>{{ p.row.code }}</small></td>
+                      <td>@if (p.type) { <span class="ex-type">{{ label(p.type) }}</span> } @else { — }</td>
+                      <td>{{ p.row.room || '—' }}</td>
+                      <td><span class="ex-st" [attr.data-st]="p.status">{{ p.status }}</span></td>
+                      <td>
+                        @if (p.card) { <button type="button" class="ex-btn solid" (click)="cardView.set(p.card)"><span class="material-symbols-outlined" aria-hidden="true">badge</span>View Admit Card</button> }
+                        @else { <button type="button" class="ex-btn" (click)="detail.set(p)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span>View Details</button> }
+                      </td>
+                    </tr>
+                  } @empty { <tr><td colspan="6" class="ex-none">No exams match your filters.</td></tr> }
+                </tbody>
+              </table>
+            </div>
+          }
+        }
+        @case ('cards') {
+          @if (cards() === null) {
+            <div class="ex-empty err" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><b>Could not load admit cards.</b><button type="button" class="ex-btn" (click)="load()">Retry</button></div>
+          } @else if (!cards()!.length) {
+            <div class="ex-empty" role="status"><span class="ex-empty-ico"><span class="material-symbols-outlined" aria-hidden="true">badge</span></span><b>No admit cards issued yet</b><p>Admit cards appear here once they are issued for your examinations.</p></div>
+          } @else {
+            <ul class="ex-cards">
+              @for (c of cards(); track c.id) {
+                <li><span class="ex-ico"><span class="material-symbols-outlined" aria-hidden="true">badge</span></span>
+                  <div><b>{{ c.title }}</b><small>{{ c.code }} · Admit card {{ c.admit_card_number }} · {{ cardInfo(c) }}</small></div>
+                  <button type="button" class="ex-btn solid" (click)="cardView.set(c)">View Admit Card</button></li>
+              }
+            </ul>
+          }
+        }
+        @case ('results') {
+          @if (results() === null) {
+            <div class="ex-empty err" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><b>Could not load results.</b><button type="button" class="ex-btn" (click)="load()">Retry</button></div>
+          } @else if (!results()!.length) {
+            <div class="ex-empty" role="status"><span class="ex-empty-ico"><span class="material-symbols-outlined" aria-hidden="true">history</span></span><b>No results published yet</b><p>Your published exam results will be listed here.</p></div>
+          } @else {
+            <div class="ex-tablewrap" tabindex="0" role="region" aria-label="Exam history">
+              <table class="ex-table">
+                <thead><tr><th scope="col">Examination</th><th scope="col">Subject</th><th scope="col">Marks</th><th scope="col">Score</th><th scope="col">Status</th></tr></thead>
+                <tbody>
+                  @for (r of results(); track $index) {
+                    <tr><td><b>{{ r.exam_title }}</b><small>{{ r.exam_code }}</small></td><td>{{ r.subject_name }}</td>
+                      <td>{{ r.marks_obtained === null ? '-' : r.marks_obtained + ' / ' + r.max_marks }}<small>Pass {{ r.passing_marks }}</small></td><td>{{ pct(r) }}</td>
+                      <td>@if (r.attendance_status !== 'present') { <span class="ex-st" data-st="Today">{{ label(r.attendance_status) }}</span> } @else if (+r.passed) { <span class="ex-st" data-st="Upcoming">Pass</span> } @else { <span class="ex-st" data-st="Fail">Fail</span> }</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        }
+        @case ('instructions') {
+          <div class="ex-empty" role="status"><span class="ex-empty-ico"><span class="material-symbols-outlined" aria-hidden="true">description</span></span><b>No exam instructions published</b><p>Your institution has not published examination instructions in the system yet. Please check the notices or ask your exam office.</p></div>
+        }
+      }
+      }
+    </section>
+
+    <aside class="ex-side">
+      <section class="ex-panel">
+        <h2><span class="material-symbols-outlined" aria-hidden="true">event</span>Next Examination</h2>
+        <div class="ex-panel-body">
+          @if (loading()) { <p class="ex-hint">Loading…</p> }
+          @else if (timetable() === null) { <p class="ex-hint err">Unavailable right now.</p> }
+          @else if (next(); as n) {
+            <div class="ex-next">
+              <span class="ex-cal"><b>{{ n.date.getDate() }}</b><small>{{ n.date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }).toUpperCase() }}</small><em>{{ n.date.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase() }}</em></span>
+              <div class="ex-ninfo">
+                <p><span class="material-symbols-outlined" aria-hidden="true">menu_book</span><b>{{ n.row.subject_name }}</b></p>
+                <p><span class="material-symbols-outlined" aria-hidden="true">schedule</span>{{ range(n.row) }}</p>
+                <p><span class="material-symbols-outlined" aria-hidden="true">location_on</span>{{ n.row.room || '—' }}</p>
+              </div>
+            </div>
+            @if (n.card) { <button type="button" class="ex-wide" (click)="cardView.set(n.card)"><span class="material-symbols-outlined" aria-hidden="true">badge</span>View Admit Card</button> }
+            @else { <button type="button" class="ex-wide light" (click)="detail.set(n)">View Details</button> }
+          } @else { <p class="ex-hint">No upcoming exams.</p> }
+        </div>
+      </section>
+
+      <section class="ex-panel">
+        <h2><span class="material-symbols-outlined" aria-hidden="true">checklist</span>Before Your Exam</h2>
+        <div class="ex-panel-body">
+          @if (facts().length) {
+            <ul class="ex-checks">@for (f of facts(); track $index) { <li>{{ f }}</li> }</ul>
+          } @else { <p class="ex-hint">Details for your next exam will appear here.</p> }
+          <p class="ex-hint"><span class="ex-soon">Institution rules</span> Not published in the system yet.</p>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  @if (detail(); as d) {
+    <div class="sx-backdrop" (click)="detail.set(null)"></div>
+    <div class="sx-modal" role="dialog" aria-modal="true" [attr.aria-label]="d.row.subject_name">
+      <h2>{{ d.row.subject_name }}</h2>
+      <small>{{ d.row.code }} · {{ d.row.title }}</small>
+      <p><b>Date:</b> {{ fmtDate(d.date) }}</p>
+      <p><b>Time:</b> {{ range(d.row) }}</p>
+      <p><b>Venue:</b> {{ d.row.room || '—' }}</p>
+      <p><b>Semester:</b> {{ d.row.semester_name || '—' }}</p>
+      <p><b>Status:</b> {{ d.status }}</p>
+      <div class="sx-actions"><button type="button" class="sx-btn light" (click)="detail.set(null)">Close</button></div>
+    </div>
+  }
+
+  @if (cardView(); as c) {
+    <div class="sx-backdrop" (click)="cardView.set(null)"></div>
+    <div class="sx-modal" role="dialog" aria-modal="true" aria-label="Admit card">
+      <h2>Admit Card</h2>
+      <small>{{ c.title }} · {{ c.code }}</small>
+      <p><b>Admit card number:</b> {{ c.admit_card_number }}</p>
+      @for (p of papersOf(c); track $index) { <p>{{ fmtDate(p.date) }} · {{ range(p.row) }} · {{ p.row.subject_name }} · {{ p.row.room || '—' }}</p> } @empty { <p class="sx-note">No exam papers are listed for this card in your current academic year and semester.</p> }
+      <div class="sx-actions"><button type="button" class="sx-btn light" (click)="cardView.set(null)">Close</button></div>
+    </div>
+  }
+</div>

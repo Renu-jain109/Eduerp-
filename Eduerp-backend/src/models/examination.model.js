@@ -43,15 +43,6 @@ function scope(auth) {
 
   const id = auth.role === 'student'
     ? `st.identity_id=(SELECT identity_id FROM users WHERE id=?)`
-    : auth.role === 'parent'
-      ? `EXISTS (
-          SELECT 1 FROM parent_student_relationships p
-          WHERE p.student_identity_id=st.identity_id
-          AND p.parent_identity_id=(
-            SELECT identity_id FROM users WHERE id=?
-          )
-          AND p.verified_at IS NOT NULL
-        )`
       : null;
 
   if (!id) throw fail(403, 'Forbidden.');
@@ -515,16 +506,6 @@ async function cards(id, auth) {
 
   if (auth.role === 'student') {
     sql += ' AND st.identity_id=(SELECT identity_id FROM users WHERE id=?)';
-    p.push(auth.id);
-  } else if (auth.role === 'parent') {
-    sql += ` AND EXISTS (
-      SELECT 1 FROM parent_student_relationships ps
-      WHERE ps.student_identity_id=st.identity_id
-      AND ps.parent_identity_id=(
-        SELECT identity_id FROM users WHERE id=?
-      )
-      AND ps.verified_at IS NOT NULL
-    )`;
     p.push(auth.id);
   } else if (auth.role !== 'admin') {
     throw fail(403, 'Forbidden.');
@@ -1029,28 +1010,17 @@ async function overrideEligibility(eligibilityId, reason, auth) {
 
 async function getStudentResults(studentId, auth) {
   if (auth.role === 'student') {
+    // A student always gets their own results. The route used to pass the user id as a student id, which failed.
     const [[match]] = await db.execute(
       `SELECT st.id FROM students st
        JOIN institutional_identities ii ON ii.id=st.identity_id
-       WHERE st.id=?
-       AND ii.id=(SELECT identity_id FROM users WHERE id=?)`,
-      [studentId, auth.id]
+       WHERE ii.id=(SELECT identity_id FROM users WHERE id=?)
+       ORDER BY (st.status='active') DESC, st.id DESC LIMIT 1`,
+      [auth.id]
     );
 
     if (!match) throw fail(403, 'Forbidden.');
-  } else if (auth.role === 'parent') {
-    const [[match]] = await db.execute(
-      `SELECT psr.id FROM parent_student_relationships psr
-       JOIN students st ON st.identity_id=psr.student_identity_id
-       WHERE st.id=?
-       AND psr.parent_identity_id=(
-         SELECT identity_id FROM users WHERE id=?
-       )
-       AND psr.verified_at IS NOT NULL`,
-      [studentId, auth.id]
-    );
-
-    if (!match) throw fail(403, 'Forbidden.');
+    studentId = match.id;
   } else if (!['admin', 'faculty'].includes(auth.role)) {
     throw fail(403, 'Forbidden.');
   }

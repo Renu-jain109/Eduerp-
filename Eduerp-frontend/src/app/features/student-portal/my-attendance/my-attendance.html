@@ -1,1 +1,193 @@
-<p>my-attendance works!</p>
+<div class="ma-page">
+  <section class="editorial-hero ma-hero student-hero" aria-labelledby="ma-title">
+    @if (bannerOk()) { <img class="ma-hero-art" src="images/student-images/my-attendance-hero-banner.png" alt="" aria-hidden="true" (error)="bannerOk.set(false)"> }
+    <div class="editorial-hero-copy ma-hero-copy">
+      <span class="editorial-eyebrow">My Academics</span><h1 id="ma-title">My Attendance</h1><p class="student-hero-description">Your attendance across subjects.</p>
+      @if (academicYear() || semester()) {
+      <span class="ma-hero-eyebrow">{{ academicYear() }}@if (academicYear() && semester()) {<span aria-hidden="true"> · </span>}{{ semester() }}</span>
+      }
+
+
+    </div>
+  </section>
+
+  @if (loading()) {
+    <div class="ma-card ma-state" role="status">Loading your attendance...</div>
+  } @else if (error()) {
+    <div class="ma-card ma-state" role="alert"><b>{{ error() }}</b><button type="button" class="ma-btn" (click)="load()">Retry</button></div>
+  } @else {
+    <section class="ma-summary" aria-label="Summary">
+      <div class="ma-ring-block">
+        <div class="ma-ring" [class.low]="isLow(overall().pct)" [style.--p]="overall().pct ?? 0">
+          <div><strong>{{ show(overall().pct) }}</strong><small>Attendance</small></div>
+        </div>
+        <div class="ma-threshold">
+          <small>Minimum Threshold</small>
+          <span class="ma-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.2 2.9 8 7 9 4.1-1 7-4.8 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg>{{ minimum() === null ? '-' : minimum() + '%' }}</span>
+        </div>
+      </div>
+
+      <div class="ma-dist">
+        <h2><span class="ma-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 16.8 9 5 9-5"/></svg></span>Attendance Distribution <small>({{ overall().total }} {{ overall().total === 1 ? 'Session' : 'Sessions' }})</small></h2>
+        <div class="ma-tiles">
+          <div class="tile present"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg><div><b>{{ overall().p }}</b><span>Present</span></div></div>
+          <div class="tile absent"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg><div><b>{{ overall().ab }}</b><span>Absent</span></div></div>
+          <div class="tile late"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><div><b>{{ overall().l }}</b><span>Late</span></div></div>
+          <div class="tile excused"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><div><b>{{ overall().e }}</b><span>Excused</span></div></div>
+        </div>
+      </div>
+
+      @if (below().length) {
+      <button type="button" class="ma-alert" (click)="statusFilter.set('below'); setTab('subjects')">
+        <svg class="alert-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5h.01"/></svg>
+        <span>
+          <strong>{{ below().length }} {{ below().length === 1 ? 'Subject' : 'Subjects' }} Below Minimum</strong>
+          <small>{{ belowNames() }} {{ below().length === 1 ? 'is' : 'are' }} below the {{ minimum() }}% threshold.</small>
+        </span>
+        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+      </button>
+      } @else {
+      <div class="ma-alert ok" role="status">
+        <svg class="alert-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+        <span><strong>{{ minimum() === null ? 'Minimum not set' : 'All subjects meet the minimum' }}</strong>
+          <small>{{ minimum() === null ? 'The institution has not published a minimum attendance.' : 'Keep it up. Every subject is at or above ' + minimum() + '%.' }}</small></span>
+      </div>
+      }
+    </section>
+
+    <h2 class="ma-section-title">Attendance Records</h2>
+    <section class="ma-records">
+      <div class="ma-tabs" role="tablist">
+        <button type="button" role="tab" [class.active]="tab() === 'subjects'" [attr.aria-selected]="tab() === 'subjects'" (click)="setTab('subjects')"><span class="material-symbols-outlined" aria-hidden="true">layers</span>Subject-wise</button>
+        <button type="button" role="tab" [class.active]="tab() === 'history'" [attr.aria-selected]="tab() === 'history'" (click)="setTab('history')"><span class="material-symbols-outlined" aria-hidden="true">history</span>Session History</button>
+        <button type="button" role="tab" [class.active]="tab() === 'calendar'" [attr.aria-selected]="tab() === 'calendar'" (click)="setTab('calendar')"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Calendar</button>
+      </div>
+
+      <div class="ma-filters">
+        <label>Academic Year<select disabled><option>{{ academicYear() || 'Current year' }}</option></select></label>
+        <label>Semester<select disabled><option>{{ semester() || 'Current semester' }}</option></select></label>
+        <span class="grow"></span>
+        <label class="search"><span class="sr-only">Search</span><span class="material-symbols-outlined" aria-hidden="true">search</span><input type="search" placeholder="Search subject or code..." [value]="search()" (input)="onSearch($event)"></label>
+        @if (tab() === 'subjects') {
+        <label class="status"><span class="sr-only">Status</span><span class="material-symbols-outlined" aria-hidden="true">filter_alt</span>
+          <select [value]="statusFilter()" (change)="onStatus($event)">
+            <option value="all">All Status</option><option value="below">Below minimum</option><option value="meeting">Meeting minimum</option><option value="none">No records</option>
+          </select>
+        </label>
+        <button type="button" class="ma-export" (click)="export()" [disabled]="!filteredSubjects().length"><span class="material-symbols-outlined" aria-hidden="true">download</span>Export</button>
+        }
+      </div>
+
+      @if (tab() === 'subjects') {
+        @if (!subjects().length) {
+          <div class="ma-state">No subjects are allocated to your class yet.</div>
+        } @else if (!filteredSubjects().length) {
+          <div class="ma-state">No subjects match your search or filter.</div>
+        } @else {
+        <div class="ma-table-wrap">
+          <div class="ma-grid ma-head" role="row">
+            <span>Subject</span><span>Recorded Sessions</span><span>Present</span><span>Absent</span><span>Late</span><span>Excused</span>
+            <span>Attendance{{ minimum() === null ? '' : ' (Threshold ' + minimum() + '%)' }}</span><span></span>
+          </div>
+          @for (s of filteredSubjects(); track s.subject_id; let i = $index) {
+          <div class="ma-row" [class.low]="isLow(s.pct)" [class.open]="expanded() === s.subject_id">
+            <button type="button" class="ma-grid ma-line" [attr.aria-expanded]="expanded() === s.subject_id" (click)="toggle(s.subject_id)">
+              <span class="ma-subject">
+                <span class="ma-sicon" aria-hidden="true"><svg viewBox="0 0 24 24">
+                  @switch (iconFor(i)) {
+                    @case (0) { <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/> }
+                    @case (1) { <path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 16.8 9 5 9-5"/> }
+                    @case (2) { <circle cx="8.5" cy="8.5" r="3.5"/><circle cx="15.5" cy="8.5" r="3.5"/><circle cx="8.5" cy="15.5" r="3.5"/><circle cx="15.5" cy="15.5" r="3.5"/> }
+                    @case (3) { <path d="M12 20c-6 0-9-3-9-9 4 0 7 1 9 4 2-3 5-4 9-4 0 6-3 9-9 9z"/><path d="M12 20v-6"/> }
+                    @case (4) { <path d="m12 3 9 9-9 9-9-9z"/><path d="m12 8 4 4-4 4-4-4z"/> }
+                    @default { <circle cx="12" cy="7.5" r="3"/><circle cx="6.5" cy="16.5" r="3"/><circle cx="17.5" cy="16.5" r="3"/> }
+                  }
+                </svg></span>
+                <span><b>{{ s.subject_name }}</b><small>{{ s.subject_code }}</small></span>
+              </span>
+              <span class="ma-sessions">
+                @for (r of sessionsOf(s).slice(0, 5); track r.id) {
+                  <span class="sess" [class]="'sess ' + statusOf(r)" [attr.title]="dateLabel(r.session_date) + ' - ' + label(statusOf(r))"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/>
+                    @switch (statusOf(r)) { @case ('present') { <path d="m8 12 3 3 5-6"/> } @case ('absent') { <path d="m9 9 6 6M15 9l-6 6"/> } @case ('late') { <path d="M12 7v5l3 2"/> } @default { <path d="M8 12h8"/> } }
+                  </svg></span>
+                }
+                @if (sessionsOf(s).length > 5) { <small>+{{ sessionsOf(s).length - 5 }}</small> }
+                @if (!sessionsOf(s).length) { <small class="muted">{{ sessionsLoading() ? '...' : '-' }}</small> }
+              </span>
+              <span class="num">{{ s.present }}</span><span class="num">{{ s.absent }}</span><span class="num">{{ s.late }}</span><span class="num">{{ s.excused }}</span>
+              <span class="ma-attend">
+                @if (s.pct === null) { <span class="ma-chip">No records yet</span> }
+                @else {
+                  <span class="ma-bar"><span class="fill" [style.width.%]="s.pct" [class.low]="isLow(s.pct)"></span>@if (minimum() !== null) { <i [style.left.%]="minimum()"></i> }</span>
+                  <b [class.low]="isLow(s.pct)">{{ s.pct }}%</b>
+                }
+              </span>
+              <span class="material-symbols-outlined chev" aria-hidden="true">{{ expanded() === s.subject_id ? 'expand_more' : 'chevron_right' }}</span>
+            </button>
+            @if (expanded() === s.subject_id) {
+            <div class="ma-detail">
+              <div class="d-sessions">
+                <b>Recorded Session ({{ sessionsOf(s).length }})</b>
+                <span class="d-chips">
+                  @for (r of sessionsOf(s); track r.id) { <span class="d-chip" [class]="'d-chip ' + statusOf(r)">{{ dateLabel(r.session_date) }} · {{ label(statusOf(r)) }}</span> }
+                  @if (!sessionsOf(s).length) { <small class="muted">No sessions recorded yet.</small> }
+                </span>
+              </div>
+              <div class="d-faculty"><small>Faculty</small><b>{{ facultyOf(s) || 'Not available' }}</b></div>
+              @if (needed(s); as k) { <div class="d-advice"><strong>Attend {{ k }} consecutive {{ k === 1 ? 'class' : 'classes' }} to reach {{ minimum() }}%</strong><small>if none are missed.</small></div> }
+              <button type="button" class="ma-btn ghost" (click)="viewHistory(s)">View history</button>
+            </div>
+            }
+          </div>
+          }
+        </div>
+        }
+        <div class="ma-footer">
+          <span><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span><b>{{ overall().total }} recorded {{ overall().total === 1 ? 'session' : 'sessions' }}</b></span>
+          <button type="button" class="ma-link" (click)="setTab('history')">View complete session history →</button>
+        </div>
+      }
+
+      @if (tab() === 'history') {
+        @if (sessionsLoading() && !sessions().length) { <div class="ma-state" role="status">Loading sessions...</div> }
+        @else if (sessionsError()) { <div class="ma-state" role="alert">{{ sessionsError() }} <button type="button" class="ma-btn" (click)="load()">Retry</button></div> }
+        @else if (!historyRows().length) { <div class="ma-state">{{ search() ? 'No sessions match your search.' : 'No attendance has been recorded for you yet.' }}</div> }
+        @else {
+          <div class="ma-table-wrap"><table class="ma-table">
+            <thead><tr><th>Date</th><th>Subject</th><th>Faculty</th><th>Status</th></tr></thead>
+            <tbody>
+              @for (r of historyView(); track r.id) {
+                <tr><td>{{ dateLabel(r.session_date) }}</td><td><b>{{ r.subject_name }}</b><small>{{ r.subject_code }}</small></td><td>{{ r.faculty_name }}</td>
+                  <td><span class="ma-chip" [class]="'ma-chip ' + statusOf(r)">{{ label(statusOf(r)) }}</span></td></tr>
+              }
+            </tbody>
+          </table></div>
+          <div class="ma-pager">
+            <button type="button" class="ma-btn ghost" [disabled]="historyPage() <= 1" (click)="historyPage.set(historyPage() - 1)">Previous</button>
+            <span>Page {{ historyPage() }} of {{ historyPages() }}</span>
+            <button type="button" class="ma-btn ghost" [disabled]="historyPage() >= historyPages()" (click)="historyPage.set(historyPage() + 1)">Next</button>
+          </div>
+        }
+      }
+
+      @if (tab() === 'calendar') {
+        <div class="ma-cal-head">
+          <button type="button" class="ma-btn ghost" aria-label="Previous month" (click)="shiftMonth(-1)">‹</button>
+          <b>{{ calTitle() }}</b>
+          <button type="button" class="ma-btn ghost" aria-label="Next month" (click)="shiftMonth(1)">›</button>
+        </div>
+        <div class="ma-cal" role="grid">
+          @for (d of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; track d) { <span class="dow">{{ d }}</span> }
+          @for (cell of calCells(); track $index) {
+            @if (cell) {
+            <div class="day" [class.has]="cell.rows.length"><b>{{ cell.day }}</b>
+              @for (r of cell.rows; track r.id) { <span class="dot" [class]="'dot ' + statusOf(r)" [attr.title]="r.subject_name + ' - ' + label(statusOf(r))"></span> }
+            </div>
+            } @else { <div class="day blank"></div> }
+          }
+        </div>
+        <div class="ma-legend"><span><i class="dot present"></i>Present</span><span><i class="dot absent"></i>Absent</span><span><i class="dot late"></i>Late</span><span><i class="dot excused"></i>Excused</span></div>
+      }
+    </section>
+  }
+</div>

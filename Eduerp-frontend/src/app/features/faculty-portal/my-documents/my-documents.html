@@ -1,0 +1,269 @@
+<div class="md-page" (click)="menuId.set(null)">
+
+  <section class="md-hero" aria-label="My Documents">
+    @if (bannerOk()) {
+      <img class="md-hero-img" src="images/faculty-images/my-document-hero-banner.png" alt="" aria-hidden="true" (error)="bannerOk.set(false)" />
+    }
+    <div class="md-hero-body">
+      <span class="md-eyebrow"><span class="material-symbols-outlined" aria-hidden="true">folder_open</span>STUDENT SERVICES &amp; DUTIES</span>
+      <h1>My Documents</h1>
+      <p>Access important faculty files, institutional records and submitted documents from one secure workspace.</p>
+      <div class="md-hero-actions">
+        <button type="button" class="md-btn light" (click)="openUpload()" [disabled]="state() !== 'ready'"><span class="material-symbols-outlined" aria-hidden="true">add</span>Upload Document</button>
+        <button type="button" class="md-btn ghost-light" (click)="browseLibrary()"><span class="material-symbols-outlined" aria-hidden="true">layers</span>Browse Library</button>
+      </div>
+    </div>
+  </section>
+
+  @if (notice()) {
+    <div class="md-notice" role="status"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span>{{ notice() }}</span>
+      <button type="button" class="md-x" (click)="dismissNotice()" aria-label="Dismiss">&times;</button></div>
+  }
+  @if (actionError()) {
+    <div class="md-alert" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ actionError() }}</span>
+      <button type="button" class="md-x" (click)="dismissNotice()" aria-label="Dismiss">&times;</button></div>
+  }
+
+  @if (state() === 'loading' && !options()) {
+    <div class="md-skeleton" role="status" aria-label="Loading documents"><span></span><span></span><span></span><span></span></div>
+  } @else if (state() === 'error' || state() === 'forbidden') {
+    <div class="md-alert" role="alert">
+      <span class="material-symbols-outlined" aria-hidden="true">error</span><span>{{ error() }}</span>
+      @if (state() === 'error') { <button type="button" class="md-btn small" (click)="retry()">Retry</button> }
+    </div>
+  } @else {
+    <section class="md-cards" aria-label="Document summary">
+      <article class="md-card"><span class="md-ico violet material-symbols-outlined" aria-hidden="true">folder</span><div><small>Total Documents</small><strong>{{ summary()?.total ?? 0 }}</strong></div></article>
+      <article class="md-card"><span class="md-ico green material-symbols-outlined" aria-hidden="true">verified_user</span><div><small>Pending Verification</small><strong>{{ summary()?.pending ?? 0 }}</strong></div></article>
+      <article class="md-card"><span class="md-ico indigo material-symbols-outlined" aria-hidden="true">group</span><div><small>Shared Files</small><strong>{{ summary()?.shared ?? 0 }}</strong></div></article>
+      <article class="md-card"><span class="md-ico rose material-symbols-outlined" aria-hidden="true">upload</span><div><small>Recent Uploads</small><strong>{{ summary()?.recent ?? 0 }} <em>in last 7 days</em></strong></div></article>
+    </section>
+
+    <section class="md-filters" aria-label="Filters">
+      <label class="md-field"><span>Category</span>
+        <select [ngModel]="category()" (ngModelChange)="onCategory($event)" aria-label="Category">
+          <option value="">All Categories</option>
+          @for (c of categories(); track c.key) { <option [value]="c.key">{{ c.label }}</option> }
+        </select></label>
+      <label class="md-field"><span>Visibility</span>
+        <select [ngModel]="visibility()" (ngModelChange)="onVisibility($event)" aria-label="Visibility">
+          <option value="">All Documents</option><option value="private">Private</option><option value="shared">Shared</option>
+        </select></label>
+      <label class="md-field"><span>Academic Year</span>
+        <select [ngModel]="yearId()" (ngModelChange)="onYear($event)" aria-label="Academic year">
+          <option [ngValue]="null">All Years</option>
+          @for (y of years(); track y.id) { <option [ngValue]="y.id">{{ y.name }}</option> }
+        </select></label>
+      <div class="md-filter-actions">
+        @if (hasFilters()) { <button type="button" class="md-btn ghost" (click)="clearFilters()">Clear Filters</button> }
+        <button type="button" class="md-btn" (click)="openUpload()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Upload New</button>
+        <button type="button" class="md-btn ghost" (click)="downloadReport()" [disabled]="exporting()"><span class="material-symbols-outlined" aria-hidden="true">download</span>{{ exporting() ? 'Preparing...' : 'Download Report' }}</button>
+      </div>
+    </section>
+
+    <section class="md-panel" id="md-library" aria-label="Document library">
+      <h2 class="md-title"><span class="material-symbols-outlined" aria-hidden="true">description</span>Document Library</h2>
+      <div class="md-tiles">
+        @for (t of tiles(); track t.key) {
+          <button type="button" class="md-tile" [class.active]="category() === t.key" (click)="onTile(t.key); $event.stopPropagation()" [attr.aria-pressed]="category() === t.key">
+            <span class="md-tile-ico material-symbols-outlined" [ngClass]="t.key" aria-hidden="true">{{ icon(t.key) }}</span>
+            <span><strong>{{ t.label }}</strong><small>{{ t.count }} {{ t.count === 1 ? 'document' : 'documents' }}</small></span>
+          </button>
+        }
+      </div>
+      <div class="md-strip">
+        <div><span class="material-symbols-outlined" aria-hidden="true">schedule</span><strong>Recent Uploads</strong><span>{{ summary()?.recent ?? 0 }} documents in last 7 days</span></div>
+        <div class="warn"><span class="material-symbols-outlined" aria-hidden="true">warning</span><strong>Expiring Records</strong><span>{{ summary()?.expiring ?? 0 }} documents expiring in next 30 days</span></div>
+        <button type="button" class="md-link" (click)="viewExpiring(); $event.stopPropagation()" [disabled]="!summary()?.expiring">View Expiring <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button>
+      </div>
+    </section>
+
+    <nav class="md-tabs" role="tablist" aria-label="Document views">
+      <button type="button" role="tab" [class.active]="tab() === 'all'" [attr.aria-selected]="tab() === 'all'" (click)="setTab('all')"><span class="material-symbols-outlined" aria-hidden="true">description</span>All Documents</button>
+      <button type="button" role="tab" [class.active]="tab() === 'shared_with_me'" [attr.aria-selected]="tab() === 'shared_with_me'" (click)="setTab('shared_with_me')"><span class="material-symbols-outlined" aria-hidden="true">group</span>Shared With Me@if (summary()?.shared_with_me) { <em>{{ summary()?.shared_with_me }}</em> }</button>
+      <button type="button" role="tab" [class.active]="tab() === 'activity'" [attr.aria-selected]="tab() === 'activity'" (click)="setTab('activity')"><span class="material-symbols-outlined" aria-hidden="true">history</span>Recent Activity</button>
+    </nav>
+
+    <div class="md-grid">
+      <section class="md-panel" aria-label="Documents">
+        @if (tab() !== 'activity') {
+          <div class="md-search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+            <input type="search" placeholder="Search documents by name or keyword..." [ngModel]="search()" (ngModelChange)="onSearch($event)" aria-label="Search documents" /></div>
+        }
+
+        @if (listLoading() && !rows().length && !events().length) {
+          <div class="md-skeleton small" role="status" aria-label="Loading"><span></span><span></span></div>
+        } @else if (tab() === 'activity') {
+          @if (!events().length) {
+            <div class="md-empty"><span class="material-symbols-outlined" aria-hidden="true">history</span><h3>No activity yet</h3><p>Uploads, shares and downloads appear here.</p></div>
+          } @else {
+            <ul class="md-events">
+              @for (e of events(); track e.id) {
+                <li><span class="md-dot"></span><div><strong>{{ describe(e) }}</strong> {{ e.title }}@if (e.detail && e.action !== 'uploaded') { <small>{{ e.detail }}</small> }</div><time>{{ e.created_at | date:'dd MMM yyyy, h:mm a' }}</time></li>
+              }
+            </ul>
+          }
+        } @else if (!rows().length) {
+          <div class="md-empty">
+            <span class="material-symbols-outlined" aria-hidden="true">folder_off</span>
+            <h3>{{ tab() === 'shared_with_me' ? 'Nothing has been shared with you' : hasFilters() ? 'No documents match these filters' : 'No documents yet' }}</h3>
+            @if (tab() === 'shared_with_me') { <p>Documents your colleagues share with you appear here.</p> }
+            @else if (hasFilters()) { <button type="button" class="md-btn small" (click)="clearFilters()">Clear Filters</button> }
+            @else { <p>Upload your first document to start your library.</p><button type="button" class="md-btn small" (click)="openUpload()">Upload Document</button> }
+          </div>
+        } @else {
+          <div class="md-table-wrap" [class.busy]="listLoading()">
+            <table class="md-table">
+              <thead><tr>
+                <th scope="col" [attr.aria-sort]="ariaSort('title')"><button type="button" (click)="sortBy('title')">Document Name</button></th>
+                <th scope="col">Category</th>
+                <th scope="col" [attr.aria-sort]="ariaSort('uploaded_at')"><button type="button" (click)="sortBy('uploaded_at')">Uploaded On</button></th>
+                <th scope="col" [attr.aria-sort]="ariaSort('size')"><button type="button" (click)="sortBy('size')">Size</button></th>
+                <th scope="col">Access</th><th scope="col">Status</th><th scope="col" class="act">Actions</th>
+              </tr></thead>
+              <tbody>
+                @for (d of rows(); track d.id) {
+                  <tr [class.selected]="selected()?.id === d.id" (click)="select(d); $event.stopPropagation()" tabindex="0" (keydown.enter)="select(d)">
+                    <td data-label="Document"><span class="md-file" [ngClass]="extClass(d)">{{ ext(d) }}</span><span class="md-name">{{ d.title }}@if (isSharedWithMe(d)) { <small>from {{ d.owner_name }}</small> }</span></td>
+                    <td data-label="Category"><span class="md-cat" [ngClass]="d.category">{{ d.category_label }}</span></td>
+                    <td data-label="Uploaded On">{{ d.uploaded_at | date:'dd MMM yyyy' }}</td>
+                    <td data-label="Size">{{ size(d.byte_size) }}</td>
+                    <td data-label="Access"><span class="md-access"><span class="material-symbols-outlined" aria-hidden="true">{{ d.access === 'shared' || isSharedWithMe(d) ? 'group' : 'lock' }}</span>{{ isSharedWithMe(d) ? 'Shared with you' : d.access === 'shared' ? 'Shared' : 'Private' }}</span></td>
+                    <td data-label="Status"><span class="md-pill" [ngClass]="d.status">{{ statusLabel(d.status) }}</span></td>
+                    <td data-label="Actions" class="act">
+                      <button type="button" class="md-icon" (click)="select(d); $event.stopPropagation()" [attr.aria-label]="'View ' + d.title"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+                      <span class="md-menu-wrap">
+                        <button type="button" class="md-icon" (click)="menuId.set(menuId() === d.id ? null : d.id); $event.stopPropagation()" [attr.aria-label]="'More actions for ' + d.title" aria-haspopup="menu" [attr.aria-expanded]="menuId() === d.id"><span class="material-symbols-outlined" aria-hidden="true">more_horiz</span></button>
+                        @if (menuId() === d.id) {
+                          <div class="md-menu" role="menu" (click)="$event.stopPropagation()">
+                            <button type="button" role="menuitem" (click)="open(d)">Open</button>
+                            <button type="button" role="menuitem" (click)="download(d)">Download</button>
+                            @if (d.is_owner) {
+                              <button type="button" role="menuitem" (click)="openEdit(d)">Edit details</button>
+                              @if (canShare(d)) { <button type="button" role="menuitem" (click)="openShare(d)">Share / Manage access</button> }
+                              <button type="button" role="menuitem" class="danger" (click)="openDelete(d)">Delete</button>
+                            }
+                          </div>
+                        }
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        @if (pagination().total) {
+          <footer class="md-pager">
+            <span>{{ rangeLabel() }}</span>
+            <div>
+              <button type="button" class="md-btn small ghost" (click)="goTo(pagination().page - 1)" [disabled]="pagination().page <= 1">Previous</button>
+              <span class="md-page-no">Page {{ pagination().page }} of {{ pagination().totalPages || 1 }}</span>
+              <button type="button" class="md-btn small ghost" (click)="goTo(pagination().page + 1)" [disabled]="pagination().page >= pagination().totalPages">Next</button>
+            </div>
+          </footer>
+        }
+      </section>
+
+      <aside class="md-panel" aria-label="Document preview" aria-live="polite">
+        <h2 class="md-title"><span class="material-symbols-outlined" aria-hidden="true">description</span>Document Preview</h2>
+        @if (selected(); as d) {
+          <div class="md-prev-head">
+            <span class="md-file big" [ngClass]="extClass(d)">{{ ext(d) }}</span>
+            <div><h3>{{ d.title }}</h3><p>{{ d.category_label }} &middot; {{ size(d.byte_size) }}</p></div>
+            <span class="md-pill" [ngClass]="d.status">{{ statusLabel(d.status) }}</span>
+          </div>
+          @if (d.status === 'rejected' && d.rejection_reason) { <p class="md-reject">Rejected: {{ d.rejection_reason }}</p> }
+          <dl class="md-facts">
+            <div><dt>Uploaded On</dt><dd>{{ d.uploaded_at | date:'dd MMM yyyy, h:mm a' }}</dd></div>
+            <div><dt>Uploaded By</dt><dd>{{ d.is_owner ? (d.owner_name || '') + ' (You)' : d.owner_name }}</dd></div>
+            <div><dt>Access</dt><dd>{{ !d.is_owner ? 'Shared with you' : d.access === 'shared' ? 'Shared with ' + d.share_count + (d.share_count === 1 ? ' colleague' : ' colleagues') : 'Private (Only me)' }}</dd></div>
+            <div><dt>Valid Till</dt><dd>{{ d.valid_till ? (d.valid_till | date:'dd MMM yyyy') : 'No expiry' }}</dd></div>
+            @if (d.academic_year_name) { <div><dt>Academic Year</dt><dd>{{ d.academic_year_name }}</dd></div> }
+          </dl>
+          <div class="md-tags" aria-label="Tags">
+            <span class="material-symbols-outlined" aria-hidden="true">sell</span>
+            @for (t of d.tags; track t) { <span class="md-tag">{{ t }}</span> }
+            @if (d.is_owner) {
+              <form class="md-tag-add" (ngSubmit)="addTag()"><input name="tag" [ngModel]="newTag()" (ngModelChange)="newTag.set($event)" placeholder="Add Tag" maxlength="30" aria-label="Add tag" /><button type="submit" class="md-icon" aria-label="Add tag"><span class="material-symbols-outlined" aria-hidden="true">add</span></button></form>
+            }
+          </div>
+          <div class="md-preview" [attr.data-state]="previewState()">
+            @if (previewState() === 'loading') { <span class="md-muted">Loading preview...</span> }
+            @else if (previewImage(); as img) { <img [src]="img" [alt]="'Preview of ' + d.title" /> }
+            @else if (previewFrame(); as frame) { <iframe [src]="frame" [title]="'Preview of ' + d.title"></iframe> }
+            @else { <span class="md-muted"><span class="material-symbols-outlined" aria-hidden="true">draft</span>No preview for this file type. Use Download.</span> }
+          </div>
+          <div class="md-prev-actions">
+            <button type="button" class="md-btn" (click)="open(d)"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span>Open</button>
+            <button type="button" class="md-btn ghost" (click)="download(d)"><span class="material-symbols-outlined" aria-hidden="true">download</span>Download</button>
+            @if (canShare(d)) {
+              <button type="button" class="md-btn ghost" (click)="openShare(d)"><span class="material-symbols-outlined" aria-hidden="true">group_add</span>Share</button>
+              <button type="button" class="md-btn ghost" (click)="openShare(d)"><span class="material-symbols-outlined" aria-hidden="true">lock</span>Manage Access</button>
+            }
+          </div>
+        } @else {
+          <div class="md-empty small"><span class="material-symbols-outlined" aria-hidden="true">touch_app</span><h3>Select a document</h3><p>Choose a row to see its details and preview.</p></div>
+        }
+      </aside>
+    </div>
+  }
+
+  @if (dialog(); as which) {
+    <div class="md-backdrop" (click)="closeDialog()"></div>
+    <div class="md-dialog" role="dialog" aria-modal="true" [attr.aria-label]="which === 'upload' ? 'Upload document' : which === 'edit' ? 'Edit document details' : which === 'share' ? 'Share document' : 'Delete document'" (keydown.escape)="closeDialog()">
+      @if (which === 'upload' || which === 'edit') {
+        <h2>{{ which === 'upload' ? 'Upload Document' : 'Edit Details' }}</h2>
+        <form (ngSubmit)="which === 'upload' ? submitUpload() : submitEdit()" class="md-form">
+          @if (which === 'upload') {
+            <label>File<input type="file" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.ppt,.pptx,.xls,.xlsx" (change)="onFile($event)" /></label>
+            <p class="md-hint">PDF, PNG, JPG, Word, PowerPoint or Excel. Up to 10 MB.</p>
+          }
+          <label>Title<input name="title" [ngModel]="form().title" (ngModelChange)="patchForm({ title: $event })" maxlength="160" required /></label>
+          @if (which === 'upload') {
+            <label>Category<select name="category" [ngModel]="form().category" (ngModelChange)="patchForm({ category: $event })" required>
+              <option value="">Choose a category</option>
+              @for (c of categories(); track c.key) { <option [value]="c.key">{{ c.label }}{{ c.needs_verification ? ' (needs verification)' : '' }}</option> }
+            </select></label>
+          }
+          <label>Academic Year<select name="year" [ngModel]="form().academic_year_id" (ngModelChange)="patchForm({ academic_year_id: $event })">
+            <option [ngValue]="null">Not linked</option>
+            @for (y of years(); track y.id) { <option [ngValue]="y.id">{{ y.name }}</option> }
+          </select></label>
+          <label>Valid Till<input type="date" name="valid" [ngModel]="form().valid_till" (ngModelChange)="patchForm({ valid_till: $event })" /></label>
+          <label>Tags<input name="tags" [ngModel]="form().tags" (ngModelChange)="patchForm({ tags: $event })" placeholder="Separate with commas (up to 10)" /></label>
+          <label>Description<textarea name="desc" rows="2" maxlength="500" [ngModel]="form().description" (ngModelChange)="patchForm({ description: $event })"></textarea></label>
+          @if (dialogError()) { <p class="md-form-error" role="alert">{{ dialogError() }}</p> }
+          <div class="md-dialog-actions">
+            <button type="button" class="md-btn ghost" (click)="closeDialog()">Cancel</button>
+            <button type="submit" class="md-btn" [disabled]="busy()">{{ busy() ? 'Saving...' : which === 'upload' ? 'Upload' : 'Save' }}</button>
+          </div>
+        </form>
+      } @else if (which === 'share') {
+        <h2>Share &amp; Manage Access</h2>
+        <p class="md-hint">{{ selected()?.title }}. Colleagues you choose can view and download this file. They cannot edit or delete it.</p>
+        <label class="md-form-search">Find a colleague<input type="search" [ngModel]="colleagueQuery()" (ngModelChange)="onColleagueSearch($event)" placeholder="Search by name" /></label>
+        <ul class="md-people">
+          @for (c of colleagues(); track c.id) {
+            <li><label><input type="checkbox" [checked]="chosen().has(c.id)" (change)="toggleColleague(c)" /><span>{{ c.full_name }}<small>{{ c.department_name }}</small></span></label></li>
+          } @empty { <li class="md-muted">No colleagues found.</li> }
+        </ul>
+        <p class="md-hint">{{ chosen().size }} selected</p>
+        @if (dialogError()) { <p class="md-form-error" role="alert">{{ dialogError() }}</p> }
+        <div class="md-dialog-actions">
+          <button type="button" class="md-btn ghost" (click)="closeDialog()">Cancel</button>
+          <button type="button" class="md-btn" (click)="submitShares()" [disabled]="busy()">{{ busy() ? 'Saving...' : 'Save Access' }}</button>
+        </div>
+      } @else {
+        <h2>Delete document?</h2>
+        <p class="md-hint">{{ selected()?.title }} will be removed from your library and from anyone you shared it with.</p>
+        @if (dialogError()) { <p class="md-form-error" role="alert">{{ dialogError() }}</p> }
+        <div class="md-dialog-actions">
+          <button type="button" class="md-btn ghost" (click)="closeDialog()">Cancel</button>
+          <button type="button" class="md-btn danger" (click)="confirmDelete()" [disabled]="busy()">{{ busy() ? 'Deleting...' : 'Delete' }}</button>
+        </div>
+      }
+    </div>
+  }
+</div>

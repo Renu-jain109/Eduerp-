@@ -55,7 +55,9 @@ test('calendar writes are for administrators only', async (t) => {
   const { call, writes } = await boot(t);
   for (const [method, p, body] of WRITES) {
     assert.equal((await call(p, { method, body })).status, 401, `${method} ${p} without a session`);
-    for (const role of ['faculty', 'student', 'parent']) assert.equal((await call(p, { role, method, body })).status, 403, `${method} ${p} as ${role}`);
+    for (const role of ['faculty', 'student']) assert.equal((await call(p, { role, method, body })).status, 403, `${method} ${p} as ${role}`);
+    // The parent role was removed: session.js rejects any role outside admin/faculty/student as an unauthenticated session.
+    assert.equal((await call(p, { role: 'parent', method, body })).status, 401, `${method} ${p} as removed parent role`);
   }
   assert.equal((await call('/7/calendar')).status, 401);
   assert.equal((await call('/7/calendar', { role: 'student' })).status, 403);

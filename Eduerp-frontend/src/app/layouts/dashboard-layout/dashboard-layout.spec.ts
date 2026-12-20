@@ -27,11 +27,9 @@ describe('DashboardLayout', () => {
     expect(html.textContent).not.toContain('Departments');
     user.set({ id: 2, name: 'Faculty User', role: 'faculty' }); fixture.detectChanges();
     expect(html.textContent).toContain('My Classes');
-    user.set({ id: 3, name: 'Parent User', role: 'parent' }); fixture.detectChanges();
-    expect(html.textContent).toContain('My Children');
     user.set({ id: 4, name: 'Admin User', role: 'admin' }); fixture.detectChanges();
     expect(fixture.componentInstance.sections().length).toBe(9);
-    expect(fixture.componentInstance.sections().reduce((count, section) => count + section.items.length, 0)).toBe(45);
+    expect(fixture.componentInstance.sections().reduce((count, section) => count + section.items.length, 0)).toBe(44);
     const academic = fixture.componentInstance.sections().find(section => section.label === 'ACADEMIC MANAGEMENT')!;
     fixture.componentInstance.toggleGroup(academic); fixture.detectChanges();
     expect(html.textContent).toContain('Departments');
@@ -125,7 +123,7 @@ describe('DashboardLayout', () => {
     user.set({ id: 4, name: 'Admin User', role: 'admin' });
     const http = TestBed.inject(HttpTestingController);
     const flushPermissions = () => http.match(req => req.url.endsWith('/permissions/me')).forEach(req => req.flush({ success: true, data: { role: 'admin', enforced: false, groups: {}, protectedGroups: [] } }));
-    const years = [{ id: 1, name: '2025–26' }, { id: 2, name: '2026–27', is_current: true }];
+    const years = [{ id: 1, name: '2025ï¿½26' }, { id: 2, name: '2026ï¿½27', is_current: true }];
     const flushYears = () => http.expectOne(req => req.url.endsWith('/academic-years') && req.method === 'GET')
       .flush({ success: true, data: years, pagination: { page: 1, totalPages: 1 } });
 

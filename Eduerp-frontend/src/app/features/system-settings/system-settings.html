@@ -139,8 +139,6 @@
               <span class="ss-pill" [class]="'ss-pill ' + (draft.institution.maintenance_mode ? 'attention' : 'active')">{{ draft.institution.maintenance_mode ? 'Maintenance' : 'Active' }}</span>
             </div>
             <ul class="ss-toggles">
-              <li><span class="material-symbols-outlined" aria-hidden="true">family_restroom</span><label for="ss-parent">Enable Parent Portal</label>
-                <span class="ss-switch"><input id="ss-parent" type="checkbox" [(ngModel)]="draft.institution.portals.parent"><i></i></span></li>
               <li><span class="material-symbols-outlined" aria-hidden="true">school</span><label for="ss-student">Enable Student Portal</label>
                 <span class="ss-switch"><input id="ss-student" type="checkbox" [(ngModel)]="draft.institution.portals.student"><i></i></span></li>
               <li><span class="material-symbols-outlined" aria-hidden="true">badge</span><label for="ss-staff">Enable Staff Portal</label>

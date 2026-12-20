@@ -141,21 +141,6 @@ async function checkEligibilityHandler(req, res) {
       }
     }
 
-    // Parents can only check their linked child
-    if (req.auth.role === 'parent') {
-      const [rows] = await db.execute(
-        `SELECT ps.student_identity_id
-         FROM parent_student_relationships ps
-         JOIN users pu ON pu.identity_id = ps.parent_identity_id
-         JOIN students st ON st.identity_id = ps.student_identity_id
-         WHERE pu.id = ? AND st.id = ? AND ps.verified_at IS NOT NULL LIMIT 1`,
-        [req.auth.id, studentId]
-      );
-      if (!rows.length) {
-        return res.status(403).json({ success: false, message: 'Forbidden.' });
-      }
-    }
-
     const result = await checkEligibility(studentId, subjectId, academicYearId);
     return res.json({ success: true, data: result });
   } catch (err) {

@@ -78,6 +78,23 @@ export class MyProgram {
     return currentIdx >= 0 ? list[currentIdx] : list[0];
   });
 
+  readonly journeyYears = computed(() => {
+    const total = this.semestersList().length;
+    const years: { label: string; start: number; span: number }[] = [];
+    for (let first = 1, year = 1; first <= total; first += 2, year++) {
+      const last = Math.min(first + 1, total);
+      years.push({
+        label: `Year ${year} (Sem ${first}${last > first ? ' – ' + last : ''})`,
+        start: first,
+        span: last - first + 1,
+      });
+    }
+    return years;
+  });
+
+  readonly coreCount = computed(() => this.activeSemester()?.subjects.filter(s => !s.is_elective).length ?? 0);
+  readonly electiveCount = computed(() => this.activeSemester()?.subjects.filter(s => s.is_elective).length ?? 0);
+
   readonly expectedCompletionYear = computed(() => {
     const start = this.enrollment()?.academic_year_start;
     const duration = this.program()?.duration_years;

@@ -43,7 +43,6 @@ async function validatePlacement(conn, data) {
   if (sections.length && !sections.some(section => Number(section.id) === Number(data.section_id))) throw fail(422, 'Select an active section for this placement.');
   if (batches.length && !batches.some(batch => Number(batch.id) === Number(data.batch_id))) throw fail(422, 'Select an active batch for this section.');
   if (data.enrollment_status && data.enrollment_status !== 'enrolled') throw fail(422, 'Final admission creates an enrolled student record.');
-  if (data.parent_id && data.parent_relationship_verified !== true) throw fail(422, 'Confirm the verified relationship before linking the parent.');
 }
 
 module.exports = { missingPersonal, validatePersonal, validatePlacement, placementChoices };

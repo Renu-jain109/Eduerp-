@@ -91,7 +91,7 @@
       <label>Owner type <select [value]="uploadOwnerType()" (change)="changeUploadOwner($any($event.target).value)">
           <option value="student">Student</option>
           <option value="application">Admission Applicant</option>
-          <option value="identity">Faculty, Parent or institutional identity</option>
+          <option value="identity">Faculty or institutional identity</option>
           <option value="draft">Admission Draft</option>
         </select></label>
       @if (uploadOwnerType(); as kind) {
@@ -235,8 +235,6 @@
     <section class="document-modal-section">
       <h4>Access permissions</h4>
       <div class="document-controls document-modal-actions">
-        @if (doc.student_id) { <label class="document-checkbox"><input type="checkbox" [checked]="parentAccess()"
-            (change)="parentAccess.set($any($event.target).checked)"> Share with verified linked parents</label> }
         <app-document-owner-picker kind="faculty" label="Authorized faculty" [id]="facultyAccess()"
           [disabled]="busy()" (idChange)="facultyAccess.set($event)" />
         <button type="button" class="document-button document-primary" [disabled]="busy()"

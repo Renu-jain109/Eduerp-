@@ -1,23 +1,307 @@
-<section aria-labelledby="timetable-heading">
-  <h1 id="timetable-heading">My Timetable</h1>
-  <div>
-    <button type="button" (click)="move(-1)">Previous week</button>
-    <span>{{ week() | date:'d MMM y' }} – {{ day(6) | date:'d MMM y' }}</span>
-    <button type="button" (click)="move(1)">Next week</button>
-  </div>
-  @if (loading()) { <p role="status">Loading timetable...</p> }
-  @else if (error()) { <p role="alert">{{ error() }} <button type="button" (click)="load()">Retry</button></p> }
-  @else {
-    @for (index of [0, 1, 2, 3, 4, 5, 6]; track index) {
-      <section>
-        <h2>{{ day(index) | date:'EEEE, d MMM' }}</h2>
-        @for (entry of sessions(index); track entry.id) {
-          <article>
-            <strong>{{ entry.start_time }} – {{ entry.end_time }} · {{ entry.subject_name }}</strong>
-            <p>{{ entry.session_type }} · {{ entry.faculty_name }} · {{ entry.course_name }} · {{ entry.section_name }}{{ entry.batch_name ? ' / ' + entry.batch_name : '' }} · {{ entry.room }}</p>
-          </article>
-        } @empty { <p>No classes scheduled.</p> }
-      </section>
+<div class="tt-page">
+  <!-- Hero -->
+  <section class="editorial-hero tt-hero student-hero" aria-labelledby="timetable-heading">
+    @if (bannerOk()) { <img class="hero-art" src="images/student-images/my-timetable-hero-banner.png" alt="" aria-hidden="true" (error)="bannerOk.set(false)"> }
+    <div class="editorial-hero-copy hero-copy">
+      <span class="editorial-eyebrow">My Academics</span><h1 id="timetable-heading">My Timetable</h1><p class="student-hero-description">Your classes and schedule, in one place.</p>
+
+      @if (semester() || academicYear()) {
+      <p class="hero-meta">
+        <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>
+        {{ semester() }}@if (semester() && academicYear()) {<span>, </span>}@if (academicYear()) {Academic Year {{ academicYear() }}}
+      </p>
+      }
+    </div>
+  </section>
+
+  <!-- KPI cards -->
+  <section class="summary-cards" aria-label="Timetable summary">
+    <article class="kpi">
+      <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 16.8 9 5 9-5"/></svg></span>
+      <div class="kpi-copy"><strong>{{ entriesLoaded() ? weekSessionCount() : '—' }}</strong><span>Classes This Week</span></div>
+      <img class="kpi-art" src="images/student-images/dashboard/study-materials-books-illustration.svg" alt="" aria-hidden="true">
+    </article>
+    <article class="kpi">
+      <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16M8 14h.01M12 14h.01M16 14h.01"/></svg></span>
+      <div class="kpi-copy"><strong>{{ upcomingEntries() === null ? '—' : todaySlots().length }}</strong><span>Today's Classes</span></div>
+      <img class="kpi-art" src="images/student-images/kpi/attendance-card-bg.svg" alt="" aria-hidden="true">
+    </article>
+    <article class="kpi">
+      <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+      <div class="kpi-copy"><strong>{{ nextSlot() ? time12(nextSlot()!.slot.entry.start_time) : '—' }}</strong><span>Next Class</span></div>
+      <img class="kpi-art" src="images/student-images/kpi/hourglass-card-bg.svg" alt="" aria-hidden="true">
+    </article>
+    <article class="kpi">
+      <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 20v-6M12 20V6M18 20v-10"/></svg></span>
+      <div class="kpi-copy"><strong>{{ entriesLoaded() ? hoursLabel(weekHours()) : '—' }}</strong><span>Scheduled Hours</span></div>
+      <img class="kpi-art" src="images/student-images/kpi/cgpa-card-bg.svg" alt="" aria-hidden="true">
+    </article>
+  </section>
+
+  <!-- Workspace -->
+  <section class="workspace-card" aria-label="Timetable workspace">
+    <div class="toolbar">
+      <div class="seg" role="tablist" aria-label="Timetable view">
+        @if (!mobile()) {
+        <button type="button" role="tab" [class.active]="effectiveView() === 'week'" [attr.aria-selected]="effectiveView() === 'week'" (click)="setView('week')">Week</button>
+        }
+        <button type="button" role="tab" [class.active]="effectiveView() === 'day'" [attr.aria-selected]="effectiveView() === 'day'" (click)="setView('day')">Day</button>
+        <button type="button" role="tab" [class.active]="effectiveView() === 'agenda'" [attr.aria-selected]="effectiveView() === 'agenda'" (click)="setView('agenda')">Agenda</button>
+      </div>
+      <span class="tb-sep" aria-hidden="true"></span>
+      <div class="nav-group">
+        <button type="button" class="icon-btn" aria-label="Previous" (click)="step(-1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+        <button type="button" class="range-btn" (click)="openPicker(picker)" aria-label="Choose date range">
+          <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>{{ rangeLabel() }}<span class="material-symbols-outlined chev" aria-hidden="true">expand_more</span>
+        </button>
+        <input #picker class="date-input" type="date" tabindex="-1" aria-hidden="true" [value]="selectedDate()" (change)="pickDate(picker)">
+        <button type="button" class="icon-btn" aria-label="Next" (click)="step(1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+      </div>
+      <button type="button" class="today-btn" (click)="today()">Today</button>
+      <span class="spacer"></span>
+      <button type="button" class="tool-btn" [class.active]="filtersOpen() || filtersActive()" [attr.aria-expanded]="filtersOpen()" (click)="toggleFilters()">
+        <span class="material-symbols-outlined" aria-hidden="true">filter_alt</span>Filter
+        @if (filtersActive()) { <span class="dot" aria-hidden="true"></span> }
+      </button>
+      <button type="button" class="tool-btn" (click)="download()" [disabled]="!entriesLoaded() || !weekSessionCount()" [attr.title]="entriesLoaded() && weekSessionCount() ? null : 'No published schedule to download'">
+        <span class="material-symbols-outlined" aria-hidden="true">download</span>Download<span class="material-symbols-outlined chev" aria-hidden="true">expand_more</span>
+      </button>
+    </div>
+
+    @if (filtersOpen()) {
+    <div class="filter-panel">
+      <label>Academic Year<select disabled><option>{{ academicYear() || 'Current year' }}</option></select></label>
+      <label>Semester<select disabled><option>{{ semester() || 'Current semester' }}</option></select></label>
+      <label>Subject
+        <select [value]="subjectFilter()" (change)="onSubject($event)">
+          <option value="all">All subjects</option>
+          @for (option of subjectOptions(); track option.code) { <option [value]="option.code">{{ option.name }}</option> }
+        </select>
+      </label>
+      <label>Session Type
+        <select [value]="typeFilter()" (change)="onType($event)">
+          <option value="all">All types</option>
+          <option value="theory">Theory</option>
+          <option value="practical">Practical / Lab</option>
+        </select>
+      </label>
+      @if (filtersActive()) { <button type="button" class="link-btn" (click)="clearFilters()">Clear filters</button> }
+    </div>
     }
+
+    <div class="workspace-body">
+      <div class="calendar-area">
+        @if (error()) {
+        <div class="notice-bar error" role="alert">
+          <span class="material-symbols-outlined" aria-hidden="true">cloud_off</span>
+          <span><strong>Timetable unavailable.</strong> {{ error() }}</span>
+          <button type="button" class="link-btn" (click)="retry()">Retry</button>
+        </div>
+        } @else if (!entriesLoaded()) {
+        <div class="notice-bar" role="status" aria-live="polite">
+          <span class="spinner small" aria-hidden="true"></span>
+          <span><strong>Loading timetable…</strong> Fetching your published class schedule.</span>
+        </div>
+        } @else if (unpublished()) {
+        <div class="notice-bar info" role="status">
+          <span class="material-symbols-outlined" aria-hidden="true">info</span>
+          <span><strong>Timetable not published yet.</strong> Your classes will appear here once your department publishes the schedule.</span>
+        </div>
+        } @else if (weekSessionCount() === 0) {
+        <div class="notice-bar info" role="status">
+          <span class="material-symbols-outlined" aria-hidden="true">event_available</span>
+          <span><strong>No classes scheduled</strong> for {{ rangeLabel() }}.</span>
+        </div>
+        } @else if (filtersActive() && !agendaDays().length) {
+        <div class="notice-bar info" role="status">
+          <span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>
+          <span><strong>No matching classes.</strong> No sessions match the selected filters for this week.</span>
+          <button type="button" class="link-btn" (click)="clearFilters()">Clear filters</button>
+        </div>
+        }
+
+        @if (effectiveView() === 'agenda') {
+        @if (!agendaDays().length) { <p class="agenda-empty">No sessions to list for this week.</p> }
+        <div class="agenda-list">
+          @for (day of agendaDays(); track day.date) {
+          <section class="agenda-day" [class.today]="day.today">
+            <h3>{{ dayLong(day.date) }} @if (day.today) { <span class="pill">Today</span> }<small>{{ sessionWord(day.slots.length) }}</small></h3>
+            @for (slot of day.slots; track slot.entry.id) {
+            <button type="button" class="agenda-row" [class]="'agenda-row ' + typeClass(slot.entry)" (click)="openDetail(slot)" [attr.aria-label]="slotLabel(slot)">
+              <span class="ar-time">{{ slot.entry.start_time }} – {{ slot.entry.end_time }}</span>
+              <span class="ar-main"><strong>{{ slot.entry.subject_name }}</strong><small>{{ slot.entry.faculty_name }}</small></span>
+              <span class="ar-room"><span class="material-symbols-outlined" aria-hidden="true">location_on</span>{{ slot.entry.room }}</span>
+              <span class="type-pill" [class]="'type-pill ' + typeClass(slot.entry)">{{ typeLabel(slot.entry) }}</span>
+              @if (isOngoing(slot)) { <span class="live-pill">Ongoing</span> }
+            </button>
+            }
+          </section>
+          }
+        </div>
+        } @else {
+        <div class="cal-scroll">
+          <div class="cal" [style.--cols]="visibleDays().length" role="grid" aria-label="Weekly timetable">
+            <div class="cal-head" role="row">
+              <span class="gutter"></span>
+              @for (day of visibleDays(); track day.date) {
+              <button type="button" class="day-head" [class.today]="day.today" [class.selected]="day.selected && !day.today" (click)="selectDay(day.date)" role="columnheader" [attr.aria-label]="dayLong(day.date)">
+                <strong>{{ day.weekday }}</strong>
+                <span>{{ day.label }}</span>
+                <small>{{ day.slots.length ? sessionWord(day.slots.length) : (entriesLoaded() ? 'No session' : 'Unavailable') }}</small>
+              </button>
+              }
+            </div>
+            <div class="cal-body" [style.height.px]="gridHeight()">
+              <div class="gutter">
+                @for (hour of hours(); track hour.label) { <span class="hour-label" [style.top.px]="hour.top">{{ hour.label }}</span> }
+              </div>
+              @for (day of visibleDays(); track day.date) {
+              <div class="day-col" [class.today]="day.today" [class.selected]="day.selected && !day.today" role="gridcell">
+                @for (slot of day.slots; track slot.entry.id) {
+                <button type="button" class="slot" [class]="'slot ' + typeClass(slot.entry)" [class.upcoming]="isUpcoming(slot)" [class.ongoing]="isOngoing(slot)"
+                  [style.top.px]="slotTop(slot)" [style.height.px]="slotHeight(slot)"
+                  [style.left]="'calc(' + (slot.lane / slot.lanes * 100) + '% + 2px)'" [style.width]="'calc(' + (100 / slot.lanes) + '% - 4px)'"
+                  (click)="openDetail(slot)" [attr.aria-label]="slotLabel(slot)" [title]="slotLabel(slot)">
+                  <strong>{{ slot.entry.subject_name }}</strong>
+                  <span>{{ slot.entry.start_time }} – {{ slot.entry.end_time }}</span>
+                  <span>{{ slot.entry.room }} • {{ typeLabel(slot.entry) }}</span>
+                  @if (slotHeight(slot) >= 64 && slot.lanes === 1) { <em>{{ slot.entry.faculty_name }}</em> }
+                </button>
+                }
+                @if (day.today && nowOffset() !== null) { <span class="now-line" [style.top.px]="nowOffset()" aria-hidden="true"></span> }
+              </div>
+              }
+            </div>
+          </div>
+        </div>
+        }
+      </div>
+
+      <aside class="side-panel" aria-label="Schedule for the selected day">
+        <header class="sp-head">
+          <h2>{{ selectedLabel() }}</h2>
+          @if (selectedIsToday()) { <span class="pill">Today</span> }
+        </header>
+
+        @if (nextSlot(); as next) {
+        <article class="next-card">
+          <span class="nc-label"><span class="material-symbols-outlined" aria-hidden="true">bolt</span>Next Class</span>
+          <p class="nc-countdown" role="status" aria-live="polite">Next class in {{ countdown() }} &middot; {{ nextWhen() }}</p>
+          <div class="nc-main">
+            <strong class="nc-time">{{ next.slot.entry.start_time }}</strong>
+            <div class="nc-info">
+              <h3>{{ next.slot.entry.subject_name }}</h3>
+              <p><span class="material-symbols-outlined" aria-hidden="true">schedule</span>{{ next.slot.entry.start_time }} – {{ next.slot.entry.end_time }}</p>
+              <p><span class="material-symbols-outlined" aria-hidden="true">location_on</span>{{ next.slot.entry.room }}</p>
+              <p><span class="material-symbols-outlined" aria-hidden="true">person</span>{{ next.slot.entry.faculty_name }}</p>
+              <p><span class="material-symbols-outlined" aria-hidden="true">label</span>{{ typeLabel(next.slot.entry) }}</p>
+            </div>
+          </div>
+          <button type="button" class="nc-link" (click)="openDetail(next.slot)">Class details →</button>
+        </article>
+        } @else {
+        <article class="next-card none">
+          <span class="nc-label"><span class="material-symbols-outlined" aria-hidden="true">bolt</span>Next Class</span>
+          <p class="nc-empty">No upcoming classes{{ upcomingEntries() === null ? ' (schedule unavailable)' : '' }}.</p>
+        </article>
+        }
+
+        <h3 class="sp-title">{{ selectedIsToday() ? "Today's Schedule" : 'Schedule' }}</h3>
+        @if (selectedSlots().length) {
+        <ol class="timeline">
+          @for (slot of selectedSlots(); track slot.entry.id) {
+          <li [class.ongoing]="isOngoing(slot)">
+            <button type="button" (click)="openDetail(slot)" [attr.aria-label]="slotLabel(slot)">
+              <small>{{ slot.entry.start_time }} – {{ slot.entry.end_time }}</small>
+              <strong>{{ slot.entry.subject_name }}</strong>
+              <span>{{ slot.entry.room }} • {{ typeLabel(slot.entry) }}</span>
+            </button>
+          </li>
+          }
+        </ol>
+        } @else {
+        <p class="sp-empty">No classes on this day.</p>
+        }
+        @if (noMoreToday() && selectedSlots().length) {
+        <p class="no-more"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>No more classes scheduled</p>
+        }
+      </aside>
+    </div>
+  </section>
+
+  <!-- Analytics -->
+  <section class="lower-grid">
+    <article class="panel-card workload">
+      <header class="pc-head">
+        <span class="title-icon material-symbols-outlined" aria-hidden="true">bar_chart</span>
+        <div><h2>Daily Workload</h2><p>Scheduled class hours per day ({{ rangeLabel() }})</p></div>
+      </header>
+      <div class="chart" role="img" [attr.aria-label]="'Daily scheduled class hours for the selected week'">
+        <div class="y-axis" aria-hidden="true">@for (tick of workload().ticks; track tick) { <span>{{ tick }}h</span> }</div>
+        <div class="plot">
+          <div class="grid-lines" aria-hidden="true">@for (tick of workload().ticks; track tick) { <span></span> }</div>
+          <div class="bars">
+            @for (row of workload().rows; track row.date) {
+            <div class="bar-col" tabindex="0" [attr.aria-label]="row.weekday + ' ' + row.label + ': ' + hoursLabel(row.hours)">
+              <span class="bar-value">{{ entriesLoaded() ? hoursLabel(row.hours) : '—' }}</span>
+              <span class="bar" [class.empty]="!row.hours" [style.height.%]="row.hours / workload().max * 100"></span>
+              <span class="tip" role="tooltip">{{ row.weekday }}, {{ row.label }}<br>{{ entriesLoaded() ? hoursLabel(row.hours) + ' · ' + sessionWord(row.slots.length) : 'Unavailable' }}</span>
+              <span class="bar-label"><strong>{{ row.weekday }}</strong><small>{{ row.label }}</small></span>
+            </div>
+            }
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <article class="panel-card subject-summary">
+      <header class="pc-head">
+        <span class="title-icon material-symbols-outlined" aria-hidden="true">menu_book</span>
+        <div><h2>Subject Schedule</h2><p>{{ subjectSummary().length }} {{ subjectSummary().length === 1 ? 'subject' : 'subjects' }} in your timetable</p></div>
+      </header>
+      @if (subjectSummary().length) {
+      <ul class="subject-list">
+        @for (subject of subjectSummary(); track subject.code) {
+        <li>
+          <span class="s-dot" aria-hidden="true"></span>
+          <div class="s-name"><strong>{{ subject.name }}</strong><small>{{ subject.code }} · {{ hoursLabel(subject.hours) }}</small></div>
+          <span class="count-pill">{{ sessionWord(subject.slots.length) }}</span>
+          <ul class="s-times">
+            @for (slot of subject.slots; track slot.entry.id) {
+            <li>{{ weekdayOf(slot.date) }}, {{ slot.entry.start_time }} – {{ slot.entry.end_time }} · {{ slot.entry.room }} · {{ typeLabel(slot.entry) }}</li>
+            }
+          </ul>
+        </li>
+        }
+      </ul>
+      } @else {
+      <p class="sp-empty">No subjects scheduled for the selected week.</p>
+      }
+    </article>
+  </section>
+
+  @if (detail(); as slot) {
+  <div class="modal-backdrop" (click)="closeDetail()">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="detail-title" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <div>
+          <span class="type-pill" [class]="'type-pill ' + typeClass(slot.entry)">{{ typeLabel(slot.entry) }}</span>
+          <h2 id="detail-title">{{ slot.entry.subject_name }}</h2>
+          <small>{{ slot.entry.subject_code }}</small>
+        </div>
+        <button type="button" class="close-btn" aria-label="Close" (click)="closeDetail()"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+      </div>
+      <dl class="detail-list">
+        <div><dt>Date</dt><dd>{{ dayLong(slot.date) }}</dd></div>
+        <div><dt>Time</dt><dd>{{ slot.entry.start_time }} – {{ slot.entry.end_time }}</dd></div>
+        <div><dt>Room</dt><dd>{{ slot.entry.room }}</dd></div>
+        <div><dt>Faculty</dt><dd>{{ slot.entry.faculty_name }}</dd></div>
+        <div><dt>Course</dt><dd>{{ slot.entry.course_name }}</dd></div>
+        <div><dt>Section</dt><dd>{{ slot.entry.section_name }}{{ slot.entry.batch_name ? ' / ' + slot.entry.batch_name : '' }}</dd></div>
+        <div><dt>Semester</dt><dd>{{ slot.entry.semester_name }}</dd></div>
+        @if (slot.entry.notes) { <div><dt>Notes</dt><dd>{{ slot.entry.notes }}</dd></div> }
+      </dl>
+    </div>
+  </div>
   }
-</section>
+</div>

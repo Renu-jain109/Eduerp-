@@ -32,7 +32,9 @@ test('faculty roster and activity endpoints are admin-only and validate input', 
 
   for (const path of ['/7/roster', '/7/activity']) {
     assert.equal((await get(path)).status, 401);
-    for (const role of ['faculty', 'student', 'parent']) assert.equal((await get(path, role)).status, 403, `${role} ${path}`);
+    for (const role of ['faculty', 'student']) assert.equal((await get(path, role)).status, 403, `${role} ${path}`);
+    // The Parent portal was removed, so a parent session is no longer a valid session at all.
+    assert.equal((await get(path, 'parent')).status, 401, `parent ${path}`);
   }
   assert.equal(calls.length, 0, 'no data is read for unauthorised callers');
 

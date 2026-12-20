@@ -5,6 +5,10 @@ const v = require('../validators/assignment.validator');
 const { authenticate, authorize } = require('../middleware/session');
 
 router.use(authenticate, authorize('admin'));
+router.use((req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD') return next();
+  return res.status(403).json({ success: false, message: 'Assignments are read-only for administrators.' });
+});
 
 router.get('/options', c.options);
 router.get('/summary', v.summary, c.summary);

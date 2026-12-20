@@ -37,7 +37,7 @@
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
-.portal-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+.portal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
 .portal-card { position: relative; display: flex; flex-direction: column; min-height: 350px; padding: 34px; overflow: hidden; color: var(--text-primary); text-decoration: none; border: 1px solid var(--border); border-radius: 22px; background: var(--surface); box-shadow: 0 12px 32px rgba(15,23,42,.05); transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
 .portal-card::before { content: ''; position: absolute; inset: 0 0 auto; height: 5px; background: var(--primary-gradient); }
 .portal-card:hover { transform: translateY(-6px); border-color: rgba(79,70,229,.3); box-shadow: 0 20px 40px rgba(15,23,42,.1); }
