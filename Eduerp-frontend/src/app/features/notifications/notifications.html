@@ -127,7 +127,7 @@
             <td data-label="Actions">
               <div class="actions">
                 <button type="button" title="View details" [attr.aria-label]="'View ' + item.title"
-                  (click)="open(item)"><span class="material-symbols-outlined">visibility</span></button>
+                  (click)="open(item)" data-act="basic"><span class="material-symbols-outlined">visibility</span><span class="act-label">View</span></button>
                 @if (!item.read_at) { <button type="button" title="Mark as read"
                   [attr.aria-label]="'Mark ' + item.title + ' as read'" [disabled]="busy()" (click)="mark(item)"><span
                     class="material-symbols-outlined">done</span></button> }

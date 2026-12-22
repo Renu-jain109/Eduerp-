@@ -85,7 +85,7 @@
                             </div>
                         </div>
                         <ng-template #noClasses>
-                            <div class="fd-empty">No classes scheduled for this day.</div>
+        <div class="fd-empty"><strong><span class="material-symbols-outlined" aria-hidden="true">event_busy</span>No classes scheduled for this day.</strong><small>You have no teaching entries on <b>{{ dateTabs[selectedDateTab()]?.label }}</b>.</small></div>
                         </ng-template>
                     </ng-template>
                 </ng-template>
@@ -138,16 +138,15 @@
                         </svg></span>Quick Actions</h2>
                 <p>Teaching workspace</p>
             </div>
-            <div class="fd-action-grid">
-                <button type="button" (click)="schedulePanel.scrollIntoView({behavior: 'smooth', block: 'start'})">View
-                    Schedule</button>
-                <button type="button" routerLink="/faculty/attendance">Mark Attendance</button><button
-                    type="button" routerLink="/faculty/assignments">Create Assignment</button><button
-                    type="button" routerLink="/faculty/study-materials">Upload Material</button><button
-                    type="button" routerLink="/faculty/assignments">Evaluate Submissions</button><button
-                    type="button" routerLink="/faculty/internal-assessments">Record Marks</button><button type="button"
-                    routerLink="/faculty/notices-announcements" title="Notices for your own courses or department">Create Announcement</button>
-            </div>
+      <div class="fd-action-grid">
+        <button type="button" (click)="schedulePanel.scrollIntoView({behavior: 'smooth', block: 'start'})"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>View Schedule</button>
+        <button type="button" routerLink="/faculty/attendance"><span class="material-symbols-outlined" aria-hidden="true">how_to_reg</span>Mark Attendance</button>
+        <button type="button" routerLink="/faculty/assignments"><span class="material-symbols-outlined" aria-hidden="true">assignment_add</span>Create Assignment</button>
+        <button type="button" routerLink="/faculty/study-materials"><span class="material-symbols-outlined" aria-hidden="true">upload</span>Upload Material</button>
+        <button type="button" routerLink="/faculty/assignments"><span class="material-symbols-outlined" aria-hidden="true">fact_check</span>Evaluate Submissions</button>
+        <button type="button" routerLink="/faculty/internal-assessments"><span class="material-symbols-outlined" aria-hidden="true">format_list_numbered</span>Record Marks</button>
+        <button type="button" routerLink="/faculty/notices-announcements" title="Notices for your own courses or department"><span class="material-symbols-outlined" aria-hidden="true">campaign</span>Create Announcement</button>
+      </div>
         </section>
         <div class="fd-bottom-grid">
             <section class="fd-panel">

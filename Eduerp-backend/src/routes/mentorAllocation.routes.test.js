@@ -31,7 +31,9 @@ async function boot(t, handler) {
 test('mentor allocation is limited to administrators', async t => {
   const { call, queries } = await boot(t, () => [[]]);
   assert.equal((await call('')).status, 401);
-  for (const role of ['faculty', 'student', 'parent']) assert.equal((await call('', { role })).status, 403);
+  for (const role of ['faculty', 'student']) assert.equal((await call('', { role })).status, 403);
+  // The parent role was removed from the product: its sessions are rejected as unauthenticated.
+  assert.equal((await call('', { role: 'parent' })).status, 401);
   // Only the access-denied audit trail may touch the database, never the allocation tables.
   assert.equal(queries.filter(item => item.sql.includes('mentor_allocation')).length, 0);
 });

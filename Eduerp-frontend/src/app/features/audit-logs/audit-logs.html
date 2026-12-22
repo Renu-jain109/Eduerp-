@@ -254,9 +254,8 @@
                         </td>
                         <td>{{ activity.description }}</td>
                         <td>
-                            <button type="button" class="details-btn" [attr.aria-label]="'View activity ' + activity.id" (click)="viewDetails(activity)">
-                                <span class="material-symbols-outlined">visibility</span>
-                            </button>
+                            <button type="button" class="details-btn" [attr.aria-label]="'View activity ' + activity.id" (click)="viewDetails(activity)" data-act="basic">
+                                <span class="material-symbols-outlined">visibility</span><span class="act-label">View</span></button>
                         </td>
                     </tr>
                     } @empty {

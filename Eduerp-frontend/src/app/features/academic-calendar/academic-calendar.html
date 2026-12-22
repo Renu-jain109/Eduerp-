@@ -6,7 +6,7 @@
       <p>Plan, schedule and manage all key academic events, holidays and institutional activities for the academic year.</p>
     </div>
   </div>
-  <button class="primary" type="button" (click)="openForm()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Add Event</button>
+  @if (canCreate()) {<button class="primary" type="button" (click)="openForm()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Add Event</button>}
 </header>
 
 @if (alertText()) {
@@ -24,9 +24,9 @@
   <article><span class="ico red material-symbols-outlined" aria-hidden="true">warning</span><div><span>Holidays</span><strong>{{ stats().holidays }}</strong></div></article>
 </section>
 
-<section class="panel">
+<section class="panel" aria-labelledby="ac-directory-title">
   <div class="panel-head">
-    <div class="panel-title"><h2>Academic Calendar</h2><p>View and manage academic events, examinations, holidays and other key dates.</p></div>
+    <div class="panel-title"><h2 id="ac-directory-title">Academic Calendar</h2><p>View and manage academic events, examinations, holidays and other key dates.</p></div>
     <div class="view-toggle" role="group" aria-label="Calendar view">
       <button type="button" [class.selected]="view() === 'list'" [attr.aria-pressed]="view() === 'list'" (click)="view.set('list')"><span class="material-symbols-outlined" aria-hidden="true">view_list</span>List View</button>
       <button type="button" [class.selected]="view() === 'calendar'" [attr.aria-pressed]="view() === 'calendar'" (click)="view.set('calendar')"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Calendar View</button>
@@ -38,28 +38,39 @@
     <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search event by title</span><input type="search" placeholder="Search event by title..." [value]="search()" (input)="setFilter('search', $any($event.target).value)"></label>
     <label class="field"><span>Academic Year</span><select [disabled]="!academicYears().length" (change)="setYear($any($event.target).value)">@for (y of academicYears(); track y.id) {<option [value]="y.id" [selected]="y.id === yearId()">{{ y.name }}</option>}</select></label>
     <label class="field"><span>Event Type</span><select (change)="setFilter('type', $any($event.target).value)"><option value="" [selected]="!type()">All Types</option>@for (t of types; track t) {<option [value]="t" [selected]="t === type()">{{ t }}</option>}</select></label>
-    <label class="field"><span>Status</span><select (change)="setFilter('status', $any($event.target).value)"><option value="" [selected]="!status()">All Statuses</option>@for (s of statuses; track s) {<option [value]="s" [selected]="s === status()">{{ s }}</option>}</select></label>
+    <label class="field"><span>Status</span><select (change)="setFilter('status', $any($event.target).value)"><option value="" [selected]="!status()">All Statuses</option>@for (s of statusOptions; track s) {<option [value]="s" [selected]="s === status()">{{ s }}</option>}</select></label>
     <button class="clear" type="button" (click)="clear()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>Clear Filters</button>
   </div>
 
+  <ng-template #statusPill let-e>
+    @if (e.inactive) {<span class="status s-Inactive"><span class="material-symbols-outlined" aria-hidden="true">block</span>Inactive</span>}
+    @else {<span class="status s-{{ e.status }}"><span class="material-symbols-outlined" aria-hidden="true">{{ statusIcon(e.status) }}</span>{{ e.status }}</span>}
+  </ng-template>
+  <ng-template #rowActions let-e>
+    <button type="button" class="act" (click)="openView(e)" [attr.aria-label]="'View ' + e.title" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="act-label">View</span></button>
+    @if (canEdit() && !e.inactive) {<button type="button" class="act" (click)="openForm(e)" [attr.aria-label]="'Edit ' + e.title" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">edit</span><span class="act-label">Edit</span></button>}
+    @if (!e.inactive && canDeactivate()) {<button type="button" class="act state-off" (click)="askState(e)" [attr.aria-label]="'Deactivate ' + e.title" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">block</span><span class="act-label">Deactivate</span></button>}
+    @if (e.inactive && canActivate()) {<button type="button" class="act state-on" (click)="askState(e)" [attr.aria-label]="'Activate ' + e.title" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span class="act-label">Activate</span></button>}
+  </ng-template>
+
+  @if (loading() && !events().length) {
+  <div class="empty-box" role="status"><span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span><strong>Loading events…</strong></div>
+  } @else {
+
   @if (view() === 'list') {
-  <div class="table-wrap">
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Academic calendar events, scroll sideways on small screens">
     <table>
-      <thead><tr><th class="c-num">#</th><th>Event Title</th><th>Event Type</th><th>Start Date</th><th>End Date</th><th>Status</th><th class="c-act">Actions</th></tr></thead>
+      <thead><tr><th class="c-num" scope="col">#</th><th scope="col">Event Title</th><th scope="col">Event Type</th><th scope="col">Start Date</th><th scope="col">End Date</th><th scope="col">Status</th><th class="c-act" scope="col">Actions</th></tr></thead>
       <tbody>
         @for (e of pageItems(); track e.id; let i = $index) {
-        <tr>
-          <td data-label="#">{{ (page() - 1) * 5 + i + 1 }}</td>
-          <td data-label="Event"><span class="title-cell"><span class="type-ico t-{{ e.type }} material-symbols-outlined" aria-hidden="true">{{ icon(e.type) }}</span><strong>{{ e.title }}</strong></span></td>
+        <tr [class.row-inactive]="e.inactive">
+          <td class="c-num" data-label="#">{{ (page() - 1) * 5 + i + 1 }}</td>
+          <td data-label="Event"><span class="title-cell"><span class="type-ico t-{{ e.type }} material-symbols-outlined" aria-hidden="true">{{ icon(e.type) }}</span><span class="title-stack"><strong>{{ e.title }}</strong><small>{{ e.audience }}@if (e.location) { · {{ e.location }} }</small></span></span></td>
           <td data-label="Type"><span class="tag t-{{ e.type }}">{{ e.type }}</span></td>
           <td data-label="Start">{{ fmt(e.start) }}</td>
           <td data-label="End">{{ fmt(e.end) }}</td>
-          <td data-label="Status"><span class="status s-{{ e.status }}"><span class="material-symbols-outlined" aria-hidden="true">{{ statusIcon(e.status) }}</span>{{ e.status }}</span></td>
-          <td class="c-act"><span class="actions">
-            <button type="button" class="icon-btn" (click)="openView(e)" [attr.aria-label]="'View ' + e.title" title="View"><span class="material-symbols-outlined">visibility</span></button>
-            <button type="button" class="icon-btn" (click)="openForm(e)" [attr.aria-label]="'Edit ' + e.title" title="Edit"><span class="material-symbols-outlined">edit</span></button>
-            <button type="button" class="icon-btn danger" (click)="askDelete(e)" [attr.aria-label]="'Delete ' + e.title" title="Delete"><span class="material-symbols-outlined">delete</span></button>
-          </span></td>
+          <td data-label="Status"><ng-container *ngTemplateOutlet="statusPill; context: { $implicit: e }" /></td>
+          <td class="c-act"><span class="actions"><ng-container *ngTemplateOutlet="rowActions; context: { $implicit: e }" /></span></td>
         </tr>
         } @empty { <tr class="empty"><td colspan="7"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span><strong>No events found</strong></td></tr> }
       </tbody>
@@ -67,46 +78,65 @@
   </div>
   <footer class="pager"><span>{{ rangeText() }}</span>
     <nav aria-label="Pagination"><button type="button" class="pg wide" [disabled]="page() === 1" (click)="go(page() - 1)">Previous</button>
-      @for (p of pages(); track p) {<button type="button" class="pg" [class.current]="p === page()" [attr.aria-current]="p === page() ? 'page' : null" (click)="go(p)">{{ p }}</button>}
+      @for (p of pages(); track p) {<button type="button" class="pg" [class.current]="p === page()" [attr.aria-current]="p === page() ? 'page' : null" [attr.aria-label]="'Page ' + p" (click)="go(p)">{{ p }}</button>}
       <button type="button" class="pg wide" [disabled]="page() === pageCount()" (click)="go(page() + 1)">Next</button></nav>
   </footer>
   }
 
   @if (view() === 'calendar') {
   <div class="cal">
-    <div class="cal-bar"><h3>{{ monthLabel() }}</h3>
-      <div class="cal-nav"><button type="button" class="icon-btn" (click)="shift(-1)" aria-label="Previous month"><span class="material-symbols-outlined">chevron_left</span></button><button type="button" class="today" (click)="today()">Today</button><button type="button" class="icon-btn" (click)="shift(1)" aria-label="Next month"><span class="material-symbols-outlined">chevron_right</span></button></div>
-    </div>
-    <div class="legend">@for (t of types; track t) {<span><i class="dot t-{{ t }}"></i>{{ t }}</span>}</div>
-    <div class="grid" role="grid">
-      @for (w of weekdays; track w) {<div class="wd" role="columnheader">{{ w }}</div>}
-      @for (c of cells(); track c.iso) {
-      <div class="cell" [class.other]="c.other" [class.today]="c.today" role="gridcell">
-        <span class="num">{{ c.day }}</span>
-        @for (e of c.events.slice(0, 2); track e.id) {<button type="button" class="chip t-{{ e.type }}" (click)="openView(e)" [title]="e.title">{{ e.title }}</button>}
-        @if (c.events.length > 2) {<span class="more">+{{ c.events.length - 2 }} more</span>}
-        <span class="dots" aria-hidden="true">@for (e of c.events.slice(0, 3); track e.id) {<i class="dot t-{{ e.type }}"></i>}</span>
+    <div class="cal-bar">
+      <div class="cal-title"><h3 aria-live="polite">{{ monthLabel() }}</h3><span class="cal-count">{{ filtered().length }} {{ filtered().length === 1 ? 'event' : 'events' }} in view</span></div>
+      <div class="cal-nav">
+        <button type="button" class="nav-btn" (click)="shift(-1)" aria-label="Previous month"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span><span class="nav-txt">Previous</span></button>
+        <button type="button" class="today" [class.is-today]="showingToday()" [attr.aria-pressed]="showingToday()" (click)="today()"><span class="material-symbols-outlined" aria-hidden="true">today</span>Today</button>
+        <button type="button" class="nav-btn" (click)="shift(1)" aria-label="Next month"><span class="nav-txt">Next</span><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
       </div>
-      }
     </div>
+    <ul class="legend" aria-label="Event type colours">@for (t of types; track t) {<li><span class="sw t-{{ t }}" aria-hidden="true"><span class="material-symbols-outlined">{{ icon(t) }}</span></span>{{ t }}</li>}</ul>
+    <div class="grid-scroll">
+      <div class="grid" [attr.aria-label]="monthLabel()" role="group">
+        <div class="wd-row" aria-hidden="true">@for (w of weekdays; track w) {<div class="wd">{{ w }}</div>}</div>
+        @for (c of cells(); track c.iso) {
+        <div class="cell" [class.other]="c.other" [class.today]="c.today" [class.has-events]="c.events.length" role="group"
+          [attr.aria-label]="longDate(c.iso) + (c.today ? ', today' : '') + ', ' + (c.events.length ? c.events.length + (c.events.length === 1 ? ' event' : ' events') : 'no events')">
+          <span class="num" aria-hidden="true">{{ c.day }}@if (c.today) {<small>Today</small>}</span>
+          @for (e of c.events.slice(0, cellLimit); track e.id) {<button type="button" class="chip t-{{ e.type }}" [class.from-prev]="e.start < c.iso" [class.to-next]="e.end > c.iso" (click)="openView(e)" [title]="e.title" [attr.aria-label]="chipLabel(e)"><span class="material-symbols-outlined" aria-hidden="true">{{ icon(e.type) }}</span><span class="chip-txt">{{ e.title }}</span></button>}
+          @if (c.events.length > cellLimit) {<button type="button" class="more" (click)="openDay(c.iso)" [attr.aria-label]="'Show all ' + c.events.length + ' events on ' + longDate(c.iso)">+{{ c.events.length - cellLimit }} more</button>}
+          @if (c.events.length) {<button type="button" class="day-btn" (click)="openDay(c.iso)" [attr.aria-label]="'Show ' + c.events.length + (c.events.length === 1 ? ' event' : ' events') + ' on ' + longDate(c.iso)"><span class="dots" aria-hidden="true">@for (e of c.events.slice(0, 3); track e.id) {<i class="dot t-{{ e.type }}"></i>}</span>@if (c.events.length > 3) {<small>+{{ c.events.length - 3 }}</small>}</button>}
+        </div>
+        }
+      </div>
+    </div>
+    @if (!filtered().length) {<p class="cal-empty" role="status"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span>No events match the current filters.</p>}
   </div>
   }
 
   @if (view() === 'timeline') {
   <div class="tl">
     @for (g of timeline(); track g.label) {
-    <section class="tl-group"><h3><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>{{ g.label }}</h3>
-      <ol>
-        @for (e of g.items; track e.id) {
-        <li class="tl-item"><span class="tl-node t-{{ e.type }}"></span>
-          <article class="tl-card">
-            <div class="tl-date"><strong>{{ day(e.start) }}</strong><span>{{ mon(e.start) }}</span></div>
-            <div class="tl-body">
-              <div class="tl-top"><span class="type-ico t-{{ e.type }} material-symbols-outlined" aria-hidden="true">{{ icon(e.type) }}</span><strong>{{ e.title }}</strong><span class="tag t-{{ e.type }}">{{ e.type }}</span><span class="status s-{{ e.status }}"><span class="material-symbols-outlined" aria-hidden="true">{{ statusIcon(e.status) }}</span>{{ e.status }}</span></div>
-              <p>{{ range(e) }} &bull; {{ e.audience }}@if (e.location) { &bull; {{ e.location }} }</p>
-            </div>
-            <span class="actions"><button type="button" class="icon-btn" (click)="openView(e)" [attr.aria-label]="'View ' + e.title"><span class="material-symbols-outlined">visibility</span></button><button type="button" class="icon-btn" (click)="openForm(e)" [attr.aria-label]="'Edit ' + e.title"><span class="material-symbols-outlined">edit</span></button></span>
-          </article>
+    <section class="tl-group" [attr.aria-label]="g.label">
+      <h3 class="tl-month"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>{{ g.label }}<small>{{ g.items.length }} {{ g.items.length === 1 ? 'event' : 'events' }}</small></h3>
+      <ol class="tl-days">
+        @for (d of g.days; track d.iso) {
+        <li class="tl-day">
+          <span class="tl-node" aria-hidden="true"></span>
+          <div class="tl-daycard">
+            <h4 class="tl-dayhead"><span class="tl-tile" aria-hidden="true"><b>{{ day(d.iso) }}</b><i>{{ mon(d.iso) }}</i></span><span class="tl-dayname">{{ longDate(d.iso) }}</span><span class="tl-daycount">{{ d.items.length }} {{ d.items.length === 1 ? 'event' : 'events' }}</span></h4>
+            <ul class="tl-rows">
+              @for (e of d.items; track e.id) {
+              <li class="tl-row t-{{ e.type }}" [class.row-inactive]="e.inactive">
+                <span class="type-ico t-{{ e.type }} material-symbols-outlined" aria-hidden="true">{{ icon(e.type) }}</span>
+                <div class="tl-main">
+                  <strong>{{ e.title }}</strong>
+                  <p><span><span class="material-symbols-outlined" aria-hidden="true">date_range</span>{{ range(e) }}</span><span><span class="material-symbols-outlined" aria-hidden="true">groups</span>{{ e.audience }}</span>@if (e.location) {<span><span class="material-symbols-outlined" aria-hidden="true">location_on</span>{{ e.location }}</span>}</p>
+                </div>
+                <div class="tl-tags"><span class="tag t-{{ e.type }}">{{ e.type }}</span><ng-container *ngTemplateOutlet="statusPill; context: { $implicit: e }" /></div>
+                <span class="actions"><ng-container *ngTemplateOutlet="rowActions; context: { $implicit: e }" /></span>
+              </li>
+              }
+            </ul>
+          </div>
         </li>
         }
       </ol>
@@ -114,7 +144,32 @@
     } @empty { <div class="empty-box"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span><strong>No events found</strong></div> }
   </div>
   }
+  }
 </section>
+
+<dialog #dayDialog class="dlg erp-record-editor" aria-labelledby="day-title" (close)="dayIso.set(null)">
+  @if (dayIso(); as iso) {
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">today</span>
+    <div><h2 id="day-title">{{ longDate(iso) }}</h2><p>{{ dayEvents().length }} {{ dayEvents().length === 1 ? 'event' : 'events' }} on this date</p></div>
+    <button type="button" aria-label="Close" (click)="close(dayDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <ul class="day-list">
+    @for (e of dayEvents(); track e.id) {
+    <li>
+      <span class="type-ico t-{{ e.type }} material-symbols-outlined" aria-hidden="true">{{ icon(e.type) }}</span>
+      <div class="tl-main"><strong>{{ e.title }}</strong><p><span>{{ range(e) }}</span></p>
+        <div class="tl-tags"><span class="tag t-{{ e.type }}">{{ e.type }}</span><ng-container *ngTemplateOutlet="statusPill; context: { $implicit: e }" /></div></div>
+      <span class="actions">
+        <button type="button" class="act" (click)="fromDay(e, 'view')" [attr.aria-label]="'View ' + e.title"><span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="act-label">View</span></button>
+        @if (canEdit() && !e.inactive) {<button type="button" class="act" (click)="fromDay(e, 'edit')" [attr.aria-label]="'Edit ' + e.title"><span class="material-symbols-outlined" aria-hidden="true">edit</span><span class="act-label">Edit</span></button>}
+        @if (!e.inactive && canDeactivate()) {<button type="button" class="act state-off" (click)="fromDay(e, 'state')" [attr.aria-label]="'Deactivate ' + e.title"><span class="material-symbols-outlined" aria-hidden="true">block</span><span class="act-label">Deactivate</span></button>}
+        @if (e.inactive && canActivate()) {<button type="button" class="act state-on" (click)="fromDay(e, 'state')" [attr.aria-label]="'Activate ' + e.title"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span class="act-label">Activate</span></button>}
+      </span>
+    </li>
+    } @empty { <li class="day-empty">No events on this date.</li> }
+  </ul>
+  <div class="dialog-actions"><button type="button" class="solid" (click)="close(dayDialog)"><span>Close</span></button></div>
+  }
+</dialog>
 
 <dialog #formDialog class="dlg erp-record-editor" aria-labelledby="form-title">
   <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">event</span>
@@ -146,21 +201,22 @@
     <button type="button" aria-label="Close" (click)="close(viewDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
   <div class="dlg-body details">
     <p><span>Type</span><span class="tag t-{{ s.type }}">{{ s.type }}</span></p>
-    <p><span>Status</span><span class="status s-{{ s.status }}">{{ s.status }}</span></p>
+    <p><span>Status</span><ng-container *ngTemplateOutlet="statusPill; context: { $implicit: s }" /></p>
     <p><span>Start</span><b>{{ fmt(s.start) }}</b></p>
     <p><span>End</span><b>{{ fmt(s.end) }}</b></p>
     <p><span>Audience</span><b>{{ s.audience }}</b></p>
     <p><span>Location</span><b>{{ s.location || 'Not specified' }}</b></p>
     <p class="full"><span>Description</span><b>{{ s.description || 'No description added.' }}</b></p>
   </div>
-  <div class="dialog-actions"><button type="button" (click)="close(viewDialog); openForm(s)"><span class="material-symbols-outlined" aria-hidden="true">edit</span><span>Edit Event</span></button><button type="button" class="solid" (click)="close(viewDialog)"><span>Close</span></button></div>
+  <div class="dialog-actions">@if (!s.inactive && canDeactivate()) {<button type="button" class="state-off" (click)="close(viewDialog); askState(s)"><span class="material-symbols-outlined" aria-hidden="true">block</span><span>Deactivate</span></button>}@if (s.inactive && canActivate()) {<button type="button" class="state-on" (click)="close(viewDialog); askState(s)"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span>Activate</span></button>}@if (canEdit() && !s.inactive) {<button type="button" (click)="close(viewDialog); openForm(s)"><span class="material-symbols-outlined" aria-hidden="true">edit</span><span>Edit Event</span></button>}<button type="button" class="solid" (click)="close(viewDialog)"><span>Close</span></button></div>
   }
 </dialog>
 
-<dialog #deleteDialog class="dlg small erp-record-editor" aria-labelledby="del-title">
-  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">delete</span>
-    <div><h2 id="del-title">Delete event?</h2><p>This action cannot be undone</p></div>
+<dialog #deleteDialog class="dlg small erp-record-editor" aria-labelledby="state-title" aria-describedby="state-desc">
+  <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">{{ stateMode() === 'deactivate' ? 'block' : 'check_circle' }}</span>
+    <div><h2 id="state-title">{{ stateMode() === 'deactivate' ? 'Deactivate event?' : 'Activate event?' }}</h2><p>{{ stateMode() === 'deactivate' ? 'The event is kept and can be activated again' : 'The event is restored and published again' }}</p></div>
     <button type="button" aria-label="Close" (click)="close(deleteDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
-  <div class="dlg-body"><p class="full">{{ selected()?.title }} will be removed from the calendar.</p></div>
-  <div class="dialog-actions"><button type="button" (click)="close(deleteDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Cancel</span></button><button type="button" class="danger-btn" (click)="remove()"><span class="material-symbols-outlined" aria-hidden="true">delete</span><span>Delete</span></button></div>
+  <div class="dlg-body"><p class="full" id="state-desc">@if (stateMode() === 'deactivate') {<b>{{ selected()?.title }}</b> will be hidden from the calendar, the student calendar and the faculty calendar. It is not deleted. Choose Status: Inactive to find it later.} @else {<b>{{ selected()?.title }}</b> will be restored and published, so its audience can see it again.}</p>
+    @if (stateError()) {<p class="error full" role="alert">{{ stateError() }}</p>}</div>
+  <div class="dialog-actions"><button type="button" (click)="close(deleteDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Cancel</span></button><button type="button" [class.danger-btn]="stateMode() === 'deactivate'" [class.solid]="stateMode() === 'activate'" [disabled]="stateBusy()" (click)="applyState()"><span class="material-symbols-outlined" aria-hidden="true">{{ stateMode() === 'deactivate' ? 'block' : 'check_circle' }}</span><span>{{ stateBusy() ? 'Savingâ€¦' : stateMode() === 'deactivate' ? 'Deactivate' : 'Activate' }}</span></button></div>
 </dialog>

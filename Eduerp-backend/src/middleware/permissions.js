@@ -73,6 +73,20 @@ const GROUP_BY_PREFIX = {
   '/api/academic-requests': 'academic_requests', '/api/faculty-academic-requests': 'academic_requests',
   '/api/messages': 'messages',
   '/api/admission-reports': 'admission_reports',
+  // Faculty Portal APIs, mapped to the group of the shared data they read or change, so a configured Faculty matrix
+  // applies to them as well. While the Faculty role is unconfigured, check() keeps legacy role-only behaviour.
+  // Not mapped on purpose (personal self-service, no matching group): faculty-classes (own roster), faculty-duties
+  // (own duty list), faculty-documents (own files; admin review is admin-only).
+  '/api/faculty-teaching': 'syllabus',
+  '/api/faculty-calendar': 'academic_calendar',
+  '/api/faculty-examinations': 'examinations',
+  '/api/faculty-study-materials': 'study_materials',
+  '/api/faculty-results': 'results',
+  '/api/faculty-attendance': 'attendance',
+  '/api/faculty-mentoring': 'mentoring',
+  '/api/faculty-notices': 'notices',
+  '/api/faculty-assignments': 'assignments',
+  '/api/faculty-messages': 'messages',
 };
 
 /** Groups that migration 139 adds. */
@@ -89,6 +103,8 @@ const RULES = [
   ['GET', /^\/api\/backup-recovery\/[^/]+\/download$/, 'export'],
   ['GET', /^\/api\/(documents|study-materials)\/[^/]+\/download$/, 'export'],
   ['GET', /^\/api\/study-materials\/student\/[^/]+\/download$/, 'view'], // student's own material (self-service, see isSelfService)
+  // Faculty opening a file they may already read (own or class material, a message they are part of)
+  ['GET', /^\/api\/faculty-(study-materials|teaching\/materials|messages\/attachments)\/[^/]+\/download$/, 'view'],
   // Refunds, approvals, locks, verification, corrections of recorded marks
   ['POST', /^\/api\/payments\/[^/]+\/refund$/, 'approve'],
   ['POST', /\/(approve|reject)$/, 'approve'],

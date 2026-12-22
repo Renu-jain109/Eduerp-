@@ -25,7 +25,8 @@
         'Unavailable' }}</strong></div>
   </article>
   <article><span class="material-symbols-outlined" aria-hidden="true">monitor_heart</span>
-    <div><small>This Week's Activities</small><strong>{{ weekLoading() ? '' : weekTotal() ?? 'Unavailable' }}</strong></div>
+    <div><small>This Week's Activities</small><strong>{{ weekLoading() ? '' : weekTotal() ?? 'Unavailable' }}</strong>
+    </div>
   </article>
 </section>
 
@@ -62,8 +63,8 @@
         (change)="filterDateFrom.set($any($event.target).value); apply()"></label>
     <label class="filter"><span>To</span><input class="date-input" type="date" [value]="filterDateTo()"
         (change)="filterDateTo.set($any($event.target).value); apply()"></label>
-    <button class="clear-btn" type="button" (click)="clearFilters()"><span
-        class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span> Clear Filters</button>
+    <button class="clear-btn" type="button" (click)="clearFilters()"><span class="material-symbols-outlined"
+        aria-hidden="true">filter_alt_off</span> Clear Filters</button>
   </div>
   @if(view()==='feed') { <div class="table-scroll">
     <table>
@@ -75,7 +76,8 @@
           <th>Performed By</th>
           <th><button type="button" class="sort-btn" (click)="setSort('module')">Module</button></th>
           <th><button type="button" class="sort-btn" (click)="setSort('action')">Action</button></th>
-          <th>Description</th><th>Actions</th>
+          <th>Description</th>
+          <th>Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -105,9 +107,19 @@
           <td class="date-cell">{{ formatDate(e.created_at) }}</td>
           <td class="performer-cell">{{ e.performer_name }}</td>
           <td><span class="module-tag">{{ displayModule(e.module) }}</span></td>
-          <td><span class="badge {{ actionBadgeClass(e.action) }}">{{ e.action }}</span></td>
+          <td><span class="badge {{ actionBadgeClass(e.action) }}">{{ e.action.replaceAll('_', ' ') }}</span></td>
           <td class="desc-cell"><button type="button" class="entry-button"
-              (click)="selected.set(e); activityDetail.showModal()">{{ e.description }}</button></td><td class="activity-actions"><button type="button" class="activity-menu-trigger" [attr.aria-label]="'Actions for '+e.description" [attr.popovertarget]="'activity-menu-'+e.id" (click)="$event.preventDefault();openMenu($event,e.id)"><span class="material-symbols-outlined" aria-hidden="true">more_horiz</span></button><div class="activity-menu" [id]="'activity-menu-'+e.id" popover="auto"><button type="button" (click)="openDetails(e,activityDetail)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span>View Details</button><button type="button" (click)="openRecord(e,activityRecord)"><span class="material-symbols-outlined" aria-hidden="true">description</span>View Record</button></div></td>
+              (click)="selected.set(e); activityDetail.showModal()">{{ e.description }}</button></td>
+          <td class="activity-actions"><button type="button" class="activity-menu-trigger"
+              [attr.aria-label]="'Actions for '+e.description" [attr.popovertarget]="'activity-menu-'+e.id"
+              (click)="$event.preventDefault();openMenu($event,e.id)"><span class="material-symbols-outlined"
+                aria-hidden="true">more_horiz</span></button>
+            <div class="activity-menu" [id]="'activity-menu-'+e.id" popover="auto"><button type="button"
+                (click)="openDetails(e,activityDetail)"><span class="material-symbols-outlined"
+                  aria-hidden="true">visibility</span>View Details</button><button type="button"
+                (click)="openRecord(e,activityRecord)"><span class="material-symbols-outlined"
+                  aria-hidden="true">description</span>View Record</button></div>
+          </td>
         </tr>
         } }
       </tbody>
@@ -116,11 +128,14 @@
     <p>Activity history is unavailable.</p>}@else if(!items().length){<p>No activities to display.</p>}@else{@for(e of
     items();track e.id){<button type="button" class="timeline-entry"
       (click)="selected.set(e); activityDetail.showModal()"><span
-        class="timeline-dot"></span><span><strong>{{e.description}}</strong><small>{{displayModule(e.module)}} · {{e.performer_name}} ·
+        class="timeline-dot"></span><span><strong>{{e.description}}</strong><small>{{displayModule(e.module)}} ·
+          {{e.performer_name}} ·
           {{formatDate(e.created_at)}}</small></span></button>}}
   </div> }
   <div class="table-footer">
-    <span>{{ loading() && total() === null ? '' : total() === null ? 'Records unavailable' : 'Showing ' + (total() ? ((page() - 1) * 10 + 1) : 0) + '–' + ((page() - 1) * 10 + items().length) + ' of ' + total() + ' records' }}</span>
+    <span>{{ loading() && total() === null ? '' : total() === null ? 'Records unavailable' : 'Showing ' + (total() ?
+      ((page() - 1) * 10 + 1) : 0) + '–' + ((page() - 1) * 10 + items().length) + ' of ' + total() + ' records'
+      }}</span>
     <div class="pagination">
       <button type="button" [disabled]="page() <= 1" (click)="changePage(-1)"><span class="material-symbols-outlined"
           aria-hidden="true">chevron_left</span> Prev</button>
@@ -131,11 +146,66 @@
   </div>
 </section>
 <dialog #activityDetail class="activity-dialog" aria-labelledby="activity-detail-title">
-  <div class="dialog-heading"><span class="dialog-icon material-symbols-outlined">history</span><div><h2 id="activity-detail-title">Activity details</h2><p>Review this activity in your institution.</p></div><button type="button" class="dialog-close" aria-label="Close" (click)="activityDetail.close()">×</button></div>
-  @if(selected();as entry){<div class="dialog-highlight">{{entry.description}}</div><dl class="detail-grid"><div><dt>Module</dt><dd>{{displayModule(entry.module)}}</dd></div><div><dt>Action</dt><dd>{{entry.action}}</dd></div><div><dt>Performed by</dt><dd>{{entry.performer_name}}</dd></div><div><dt>Date & time</dt><dd>{{formatDate(entry.created_at)}}</dd></div></dl>}
+  <div class="dialog-heading"><span class="dialog-icon material-symbols-outlined">history</span>
+    <div>
+      <h2 id="activity-detail-title">Activity details</h2>
+      <p>Review this activity in your institution.</p>
+    </div><button type="button" class="dialog-close" aria-label="Close" (click)="activityDetail.close()">×</button>
+  </div>
+  @if (selected(); as entry) {
+  <div class="dialog-highlight">{{ entry.description }}</div>
+
+  <dl class="detail-grid activity-detail-grid">
+    <div>
+      <dt><span class="material-symbols-outlined" aria-hidden="true">layers</span> Module</dt>
+      <dd>{{ displayModule(entry.module) }}</dd>
+    </div>
+
+    <div>
+      <dt><span class="material-symbols-outlined" aria-hidden="true">bolt</span> Action</dt>
+      <dd>{{ entry.action.replaceAll('_', ' ') }}</dd>
+    </div>
+
+    <div>
+      <dt><span class="material-symbols-outlined" aria-hidden="true">person</span> Performed by</dt>
+      <dd>{{ entry.performer_name }}</dd>
+    </div>
+
+    <div>
+      <dt><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span> Date &amp; time</dt>
+      <dd>{{ formatDate(entry.created_at) }}</dd>
+    </div>
+  </dl>
+  }
   <div class="dialog-footer"><button type="button" (click)="activityDetail.close()">Close</button></div>
 </dialog>
-<dialog #activityRecord class="activity-dialog" aria-labelledby="activity-record-title">
-  <div class="dialog-heading"><span class="dialog-icon material-symbols-outlined">description</span><div><h2 id="activity-record-title">Related record</h2><p>Record information captured with this activity.</p></div><button type="button" class="dialog-close" aria-label="Close" (click)="activityRecord.close()">×</button></div>
-  @if(selected();as entry){<dl class="detail-grid"><div><dt>Record</dt><dd>{{entry.entity_label || 'Not available'}}</dd></div><div><dt>Record ID</dt><dd>{{entry.entity_id ?? 'Not available'}}</dd></div><div><dt>Module</dt><dd>{{displayModule(entry.module)}}</dd></div><div><dt>Activity</dt><dd>{{entry.action}}</dd></div></dl><p class="record-note">This information reflects the activity log. Open the module to review current records.</p><div class="dialog-footer"><button type="button" (click)="activityRecord.close()">Close</button><button type="button" class="dialog-primary" (click)="openModule(entry,activityRecord)">Open module</button></div>}
+<dialog #activityRecord class="activity-dialog related-record-dialog" aria-labelledby="activity-record-title">
+  
+  <div class="dialog-heading"><span class="dialog-icon material-symbols-outlined">description</span>
+    <div>
+      <h2 id="activity-record-title">Related record</h2>
+      <p>Record information captured with this activity.</p>
+    </div><button type="button" class="dialog-close" aria-label="Close" (click)="activityRecord.close()">×</button>
+  </div>
+  @if(selected();as entry){<dl class="detail-grid">
+    <div>
+      <dt>Record</dt>
+      <dd>{{entry.entity_label || 'Not available'}}</dd>
+    </div>
+    <div>
+      <dt>Record ID</dt>
+      <dd>{{entry.entity_id ?? 'Not available'}}</dd>
+    </div>
+    <div>
+      <dt>Module</dt>
+      <dd>{{displayModule(entry.module)}}</dd>
+    </div>
+    <div>
+      <dt>Activity</dt>
+      <dd>{{ entry.action.replaceAll('_', ' ') }}</dd>
+    </div>
+  </dl>
+  <p class="record-note">This information reflects the activity log. Open the module to review current records.</p>
+  <div class="dialog-footer"><button type="button" (click)="activityRecord.close()">Close</button><button type="button"
+      class="dialog-primary" (click)="openModule(entry,activityRecord)">Open module</button></div>}
 </dialog>

@@ -128,7 +128,7 @@
             <td data-label="Lowest" class="c-num">{{ score(r.lowest) }}</td>
             <td data-label="Trend">@if (spark(r.trend); as s) {<svg class="spark" viewBox="0 0 68 26" role="img" [attr.aria-label]="'Pass rate trend for ' + r.name">@if (s.path) {<path [attr.d]="s.path" [attr.stroke]="s.color" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />}</svg>}</td>
             <td class="c-act"><span class="actions">
-              <button type="button" class="icon-btn" (click)="openDetail(r)" [attr.aria-label]="'View ' + r.name" title="View details"><span class="material-symbols-outlined">visibility</span></button>
+              <button type="button" class="icon-btn" (click)="openDetail(r)" [attr.aria-label]="'View ' + r.name" title="View details" data-act="basic"><span class="material-symbols-outlined">visibility</span><span class="act-label">View</span></button>
               <button type="button" class="icon-btn" (click)="analyse(r)" [attr.aria-label]="'Analyse ' + r.name" title="Open in Subject Analysis"><span class="material-symbols-outlined">bar_chart</span></button>
               <span class="more"><button type="button" class="icon-btn" (click)="toggleMenu($event, r.schedule_id)" [attr.aria-expanded]="menuFor() === r.schedule_id" aria-haspopup="menu" [attr.aria-label]="'More actions for ' + r.name"><span class="material-symbols-outlined">more_horiz</span></button>
                 @if (menuFor() === r.schedule_id) {<span class="menu" role="menu"><button type="button" role="menuitem" (click)="exportRow(r)"><span class="material-symbols-outlined" aria-hidden="true">download</span>Export this row (CSV)</button></span>}</span>

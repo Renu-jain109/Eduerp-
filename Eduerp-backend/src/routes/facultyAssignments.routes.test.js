@@ -31,6 +31,15 @@ async function boot(t, answer = () => undefined) {
     if (sql.includes('SELECT id FROM assignments WHERE id = ? AND faculty_id = ?')) return [args[0] === 1 && args[1] === MY_FACULTY ? [{ id: 1 }] : []];
     return [[]];
   });
+  t.mock.method(db, 'getConnection', async () => ({
+    beginTransaction: async () => {}, commit: async () => {}, rollback: async () => {}, release: () => {},
+    execute: async (sql, args) => {
+      if (sql.includes('FROM subject_allocations al') && sql.includes('FOR UPDATE')) return [[{ id: 1, faculty_id: MY_FACULTY }]];
+      if (sql.includes('SELECT a.* FROM assignments')) return [[{ ...ROW }]];
+      if (sql.includes('SELECT st.id FROM students st JOIN assignments') && sql.includes('FOR UPDATE')) return [[{ id: args[1] }]];
+      return db.execute(sql, args);
+    },
+  }));
   const server = app.listen(0, '127.0.0.1');
   await new Promise(r => server.once('listening', r));
   t.after(() => new Promise(r => server.close(r)));

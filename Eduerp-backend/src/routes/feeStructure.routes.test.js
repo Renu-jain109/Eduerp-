@@ -35,7 +35,9 @@ const valid = { name: 'B.Tech Sem 1 Tuition', category_id: 1, course_id: 3, acad
 test('fee structures are limited to administrators', async t => {
   const { call, touched } = await boot(t, () => [[]]);
   for (const path of ['', '/summary', '/options', '/categories', '/revisions', '/reports', '/1']) assert.equal((await call(path)).status, 401, path);
-  for (const role of ['faculty', 'student', 'parent']) {
+  // The parent role was removed from the product: its sessions are rejected as unauthenticated.
+  assert.equal((await call('', { role: 'parent' })).status, 401, 'parent');
+  for (const role of ['faculty', 'student']) {
     for (const path of ['', '/summary', '/options', '/categories', '/revisions', '/reports', '/1']) assert.equal((await call(path, { role })).status, 403, `${role} ${path}`);
     assert.equal((await call('', { role, method: 'POST', body: valid })).status, 403);
     assert.equal((await call('/1', { role, method: 'PATCH', body: { name: 'New name' } })).status, 403);

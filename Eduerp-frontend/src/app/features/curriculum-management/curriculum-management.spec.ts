@@ -93,7 +93,7 @@ describe('Curriculum Management', () => {
     http.expectOne(url + '?sort=recent&page=2').flush({ data: [row], summary, pagination: { page: 2, total: 11, totalPages: 2 } });
     fixture.detectChanges();
     expect(page.querySelector('.academic-table')?.textContent).toContain('Computing Curriculum');
-    expect(page.querySelector('.academic-footer')?.textContent).toContain('of 1 curricula');
+    expect(page.querySelector('.academic-footer')?.textContent).toContain('of 1 curriculum');
     http.verify();
   });
 

@@ -342,4 +342,6 @@ async function history(actor, id) {
 }
 
 module.exports = { types, entryTypes, MAX_BYTES, required, fileData, createDraft, requireDraft, ensureSchema,
-  upload, completion, checkAdmission, move, list, get, getForDraft, manage, restore, history };
+  upload, completion, checkAdmission, move, list, get, getForDraft, manage, restore, history,
+  // Content checks reused by message attachments (read-only helpers; no behaviour change here).
+  formats: { jpeg, png, pdf } };

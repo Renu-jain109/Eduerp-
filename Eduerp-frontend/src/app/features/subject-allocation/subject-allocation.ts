@@ -23,7 +23,7 @@ export class SubjectAllocation {
 
   readonly archivedCount = computed(() => {
     const s = this.summary();
-    return s ? s.total - s.active : null;
+    const n = s ? Number(s.total) - Number(s.active) : NaN; return Number.isFinite(n) ? n : null;
   });
 
   readonly activePercentage = computed(() => {
@@ -63,6 +63,23 @@ export class SubjectAllocation {
     const course = this.courseFilterValue();
     return this.items().filter(i => (!year || i.academic_year_name === year) && (!course || i.course_name === course));
   });
+
+  /** Timeline View: the current page's allocations grouped by academic year, in the order they arrive. */
+  readonly yearGroups = computed(() => {
+    const groups = new Map<string, Allocation[]>();
+    for (const row of this.rows()) {
+      const key = row.academic_year_name || 'Academic year not set';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(row);
+    }
+    return [...groups].map(([year, items]) => ({ year, items }));
+  });
+  readonly collapsedYears = signal<ReadonlySet<string>>(new Set());
+  toggleYear(year: string) {
+    const next = new Set(this.collapsedYears());
+    if (next.has(year)) next.delete(year); else next.add(year);
+    this.collapsedYears.set(next);
+  }
 
   clearAll() {
     this.yearFilterValue.set('');

@@ -45,7 +45,7 @@ const MENTEES = `
   JOIN courses c ON c.id = s.course_id
   JOIN semesters sem ON sem.id = s.semester_id
   JOIN academic_years ay ON ay.id = s.academic_year_id
-  LEFT JOIN mentoring_cases mc ON mc.student_id = s.id AND mc.status = 'active'
+  LEFT JOIN mentoring_cases mc ON mc.student_id = s.id AND mc.mentor_id = ma.faculty_id AND mc.status = 'active'
   WHERE ma.faculty_id = ? AND ma.status IN ('pending', 'active') AND s.status = 'active' AND s.enrollment_status = 'enrolled'`;
 
 /** Every current mentee of the faculty member with the numbers the page needs. Mentee counts are small, so filtering is done in JS. */
@@ -307,14 +307,14 @@ async function ownPlan(fac, id) {
 async function createCase(userId, input, actor) {
   const fac = await me(userId);
   await ownMentee(fac, input.student_id);
-  const id = await mentoring.createCase({ ...input, mentor_id: fac.id }, actor);
+  const id = await mentoring.createCase({ ...input, mentor_id: fac.id }, actor, { facultyId: fac.id });
   return mentoring.getCase(id);
 }
 
 async function transition(userId, caseId, name, input, actor) {
   const fac = await me(userId);
   await ownCase(fac, caseId);
-  return mentoring.getCase(await mentoring.transition(caseId, name, input, actor));
+  return mentoring.getCase(await mentoring.transition(caseId, name, input, actor, { facultyId: fac.id }));
 }
 
 /** Schedule or record a session. Either case_id, or student_id (the mentee's open case is used; new_case opens one when there is none). */
@@ -331,30 +331,31 @@ async function createSession(userId, input, actor) {
     else {
       if (!input.new_case || !input.new_case.title || !input.new_case.category) throw fail(409, 'Open a mentoring case for this mentee first.');
       if ((input.status || 'completed') === 'completed' && input.session_date > today()) throw fail(400, 'A future session cannot be marked as completed. Save it as scheduled.');
-      caseId = await mentoring.createCase({ student_id: input.student_id, mentor_id: fac.id, category: input.new_case.category, title: input.new_case.title,
-        description: input.new_case.description || null, next_follow_up: null }, actor);
+      const id = await mentoring.createCaseAndSession({ student_id: input.student_id, mentor_id: fac.id, category: input.new_case.category, title: input.new_case.title,
+        description: input.new_case.description || null, next_follow_up: null }, input, actor, { facultyId: fac.id, studentId: input.student_id });
+      return mentoring.getSession(id);
     }
   }
-  const id = await mentoring.createSession({ ...input, case_id: caseId }, actor);
+  const id = await mentoring.createSession({ ...input, case_id: caseId }, actor, { facultyId: fac.id, studentId: input.case_id ? undefined : input.student_id });
   return mentoring.getSession(id);
 }
 
 async function updateSession(userId, id, input, actor) {
   const fac = await me(userId);
   await ownSession(fac, id);
-  return mentoring.getSession(await mentoring.updateSession(id, input, actor));
+  return mentoring.getSession(await mentoring.updateSession(id, input, actor, { facultyId: fac.id }));
 }
 
 async function createPlan(userId, input, actor) {
   const fac = await me(userId);
   await ownCase(fac, input.case_id);
-  return mentoring.getPlan(await mentoring.createPlan(input, actor));
+  return mentoring.getPlan(await mentoring.createPlan(input, actor, { facultyId: fac.id }));
 }
 
 async function updatePlan(userId, id, input, actor) {
   const fac = await me(userId);
   await ownPlan(fac, id);
-  return mentoring.getPlan(await mentoring.updatePlan(id, input, actor));
+  return mentoring.getPlan(await mentoring.updatePlan(id, input, actor, { facultyId: fac.id }));
 }
 
 module.exports = {

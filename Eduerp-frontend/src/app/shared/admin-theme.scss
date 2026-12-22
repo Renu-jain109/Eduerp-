@@ -1,0 +1,229 @@
+/*
+ * EduERP Admin Portal design system (Phase 1: styling only).
+ *
+ * Scope: every rule lives under $admin, so Faculty, Student and public pages never match.
+ *   .admin-shell is also put on the Faculty shell, so the scope excludes .faculty-shell, and the repeated class
+ *   raises specificity above emulated-encapsulation component rules without using !important.
+ * Fonts: Inter for body, forms, tables, buttons and navigation; Plus Jakarta Sans for headings and KPI numbers.
+ *   Both are loaded in index.html (Google Fonts, display=swap); the stacks below fall back to system fonts offline.
+ * Modules keep their own layout, markup, bindings and handlers. This file changes type, colour, radius, spacing and states only.
+ */
+$admin: '.shell.admin-shell.admin-shell.admin-shell:not(.faculty-shell)';
+
+$font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+$font-display: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+
+#{$admin} {
+  /* Tokens */
+  --adm-primary: #4f46e5;
+  --adm-primary-hover: #4338ca;
+  --adm-primary-soft: #eef2ff;
+  --adm-ring: rgba(79, 70, 229, .22);
+  --adm-text: #0f172a;
+  --adm-text-2: #64748b;
+  --adm-text-3: #94a3b8;
+  --adm-bg: #f8fafc;
+  --adm-card: #ffffff;
+  --adm-border: #e2e8f0;
+  --adm-border-soft: #eef2f6;
+  --adm-radius-card: 16px;
+  --adm-radius-input: 10px;
+  --adm-radius-btn: 8px;
+  --adm-shadow-card: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 14px rgba(15, 23, 42, .05);
+  --adm-shadow-pop: 0 24px 64px rgba(15, 23, 42, .18);
+  --adm-font-body: #{$font-body};
+  --adm-font-display: #{$font-display};
+  /* Existing module CSS reads these names, so they follow the Admin fonts and accent. */
+  --font-family: #{$font-body};
+  --font-heading: #{$font-display};
+  --primary: #4f46e5;
+  --primary-dark: #4338ca;
+
+  background: var(--adm-bg);
+  font-family: $font-body;
+  color: var(--adm-text);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+
+  /* ---------- Page frame ---------- */
+  .main-area { background: var(--adm-bg); }
+  .content:not(:has(app-admin-dashboard)) { padding: clamp(16px, 2.2vw, 28px); background: var(--adm-bg); }
+  .content > * { font-family: $font-body; }
+  .content { font-size: 14px; line-height: 1.5; }
+
+  /* ---------- Typography ---------- */
+  h1, h2, h3, h4 { font-family: $font-display; color: var(--adm-text); font-synthesis: none; }
+  .content h1 { font-size: 30px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; }
+  .content .page-header:has(img) h1, .content header:has(> img) h1 { font-size: clamp(28px, 2.9vw, 38px); line-height: 1.12; letter-spacing: -.025em; }
+  .content .page-header p, .content header > div > p { font-family: $font-body; font-size: 14px; font-weight: 400; line-height: 1.55; }
+  .content h2 { font-size: 22px; font-weight: 650; line-height: 1.3; letter-spacing: -.01em; }
+  .content h3, .content h4 { font-size: 16px; font-weight: 600; line-height: 1.4; }
+  .content article h2, .content aside h2, .content .card h2 { font-size: 16px; font-weight: 600; letter-spacing: 0; }
+  dialog h2, .dlg h2, .erp-editor-heading h2 { font-size: 20px; font-weight: 650; line-height: 1.3; }
+  .content .eyebrow { font-family: $font-body; font-size: 12px; font-weight: 600; letter-spacing: .02em; text-transform: none; }
+  .content .breadcrumb {
+    margin: 0 0 12px; color: var(--adm-text-2); font-family: $font-body; font-size: 13px; font-weight: 500; line-height: 1.4;
+  }
+  .content small, .content .muted, .content .hint, .content .help { font-size: 12.5px; font-weight: 400; }
+
+  /* KPI and statistic numbers: display font, tabular figures. */
+  .content .summary strong, .content .stats strong, .content .kpi strong, .content .kpis strong, .content .metric strong,
+  .content .summary .num, .content .stats .num, .content .summary .big, .content .stats .big, .content .stat-value, .content .kpi-value {
+    font-family: $font-display; font-size: 32px; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums;
+  }
+  .content table, .content .num, .content .amount, .content .money, .content .percent, .content time, .content .badge, .content .pager, .content .table-footer {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- Cards ---------- */
+  .content .table-panel, .content .panel, .content .card, .content .summary > article, .content .stats > article,
+  .content .kpi, .content .kpi-card, .content .info-card, .content .report-card, .content .chart-card, .content .activity-card {
+    border: 1px solid var(--adm-border); border-radius: var(--adm-radius-card); background-color: var(--adm-card); box-shadow: var(--adm-shadow-card);
+  }
+  .content .panel-heading { margin-bottom: 16px; }
+  .content .panel-heading p { margin: 4px 0 0; color: var(--adm-text-2); font-size: 13px; }
+
+  /* ---------- Tables ---------- */
+  .content .table-scroll, .content .table-wrap { border-color: var(--adm-border); border-radius: 12px; }
+  .content table { border-collapse: separate; border-spacing: 0; font-family: $font-body; font-size: 14px; }
+  .content th {
+    padding: 12px 16px; border-bottom: 1px solid var(--adm-border); background: #f8fafc; color: var(--adm-text-2);
+    font-family: $font-body; font-size: 12px; font-weight: 600; line-height: 1.3; letter-spacing: .02em; text-align: left; text-transform: none; white-space: nowrap;
+  }
+  .content td {
+    padding: 12px 16px; border-bottom: 1px solid var(--adm-border-soft); color: var(--adm-text);
+    font-size: 14px; font-weight: 400; line-height: 1.45; vertical-align: middle;
+  }
+  .content tbody tr { height: 56px; transition: background-color .15s ease; }
+  .content tbody tr:hover td { background: #f8faff; }
+  .content tbody tr:last-child td { border-bottom: 0; }
+  .content td strong, .content td b, .content td .primary-text { font-weight: 600; }
+  .content td small, .content td .secondary-text { display: block; margin-top: 2px; color: var(--adm-text-2); font-size: 12.5px; font-weight: 400; }
+  .content th.num, .content td.num, .content th.numeric, .content td.numeric, .content td.amount, .content th.amount, .content td.right, .content th.right { text-align: right; }
+  .content td.actions, .content td:has(> .row-actions), .content td:has(> .c-act) { white-space: nowrap; }
+
+  /* Row actions and icon buttons */
+  .content .row-actions button, .content .c-act, .content .icon-btn {
+    display: inline-grid; place-items: center; min-width: 32px; min-height: 32px; border-radius: var(--adm-radius-btn); color: var(--adm-text-2); transition: background-color .15s ease, color .15s ease;
+  }
+  .content .row-actions button:hover:not(:disabled), .content .c-act:hover:not(:disabled), .content .icon-btn:hover:not(:disabled) { background: var(--adm-primary-soft); color: var(--adm-primary); }
+
+  /* Pagination */
+  .content .pager { font-family: $font-body; font-size: 13px; font-weight: 500; color: var(--adm-text-2); }
+  .content .pager button {
+    min-width: 36px; min-height: 36px; border: 1px solid var(--adm-border); border-radius: var(--adm-radius-btn); background: #fff; color: var(--adm-text);
+    font: 600 13px $font-body; transition: background-color .15s ease, border-color .15s ease;
+  }
+  .content .pager button:hover:not(:disabled) { border-color: #c7d2fe; background: var(--adm-primary-soft); }
+  .content .pager button[aria-current], .content .pager button.active, .content .pager button.selected { border-color: var(--adm-primary); background: var(--adm-primary); color: #fff; }
+  .content .pager button:disabled { opacity: .5; cursor: not-allowed; }
+
+  /* ---------- Status ---------- */
+  .content .badge, .content .status, .content .tag, .content .chip, .content .pill {
+    font-family: $font-body; font-size: 12px; font-weight: 600; line-height: 1.5; letter-spacing: .01em; text-transform: none;
+  }
+  .content .badge, .content .status:not(td), .content .tag, .content .pill { border-radius: 999px; }
+
+  /* ---------- Forms ---------- */
+  label, .field > span, .erp-field-label { font-family: $font-body; font-size: 13px; font-weight: 500; line-height: 1.4; color: #334155; }
+  .content input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='hidden']),
+  .content select, .content textarea {
+    font-family: $font-body; font-size: 14px; font-weight: 400; line-height: 1.4; color: var(--adm-text); border-radius: var(--adm-radius-input);
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  .content input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='hidden']):not(.search *, .erp-input-shell *, table *, .pager *, .module-search *),
+  .content select:not(.search *, table *, .pager *) { min-height: 44px; }
+  .content textarea { min-height: 96px; line-height: 1.5; }
+  .content input::placeholder, .content textarea::placeholder { color: var(--adm-text-3); font-weight: 400; }
+  .content input:disabled, .content select:disabled, .content textarea:disabled { background-color: #f1f5f9; color: var(--adm-text-2); cursor: not-allowed; }
+  .content input[type='checkbox'], .content input[type='radio'], .content input[type='range'], .content progress { accent-color: var(--adm-primary); }
+  .content input[type='file'] { font: 400 13px $font-body; }
+  .content input[type='file']::file-selector-button {
+    margin-right: 12px; padding: 8px 14px; border: 1px solid var(--adm-border); border-radius: var(--adm-radius-btn); background: #fff; color: var(--adm-text); font: 600 13px $font-body; cursor: pointer;
+  }
+  .content :is(input, select, textarea):focus-visible { outline: 0; border-color: var(--adm-primary); box-shadow: 0 0 0 3px var(--adm-ring); }
+  .content .error, .content .field-error, .content .erp-error { font-family: $font-body; font-size: 12.5px; font-weight: 500; }
+  .content .erp-required { font-weight: 600; }
+  .content fieldset legend, .content .form-section > h3, .content .section-heading { font-family: $font-display; font-size: 16px; font-weight: 600; }
+
+  /* ---------- Buttons ---------- */
+  .content button { font-family: $font-body; }
+  .content button.primary, .content a.primary, .content .erp-empty-button, .content .erp-empty-state button.erp-empty-button {
+    min-height: 40px; padding-block: 8px; border: 1px solid var(--adm-primary); border-radius: var(--adm-radius-btn);
+    background: var(--adm-primary); box-shadow: 0 1px 2px rgba(79, 70, 229, .25); color: #fff;
+    font: 600 14px/1.3 $font-body; letter-spacing: 0; text-decoration: none; transition: background-color .15s ease, box-shadow .15s ease;
+  }
+  .content button.primary:hover:not(:disabled), .content a.primary:hover, .content .erp-empty-button:hover { border-color: var(--adm-primary-hover); background: var(--adm-primary-hover); color: #fff; }
+  .content .toolbar button.primary { min-height: 44px; }
+  .content button.secondary, .content button.ghost, .content button.outline, .content a.secondary {
+    min-height: 40px; padding-block: 8px; border: 1px solid #cbd5e1; border-radius: var(--adm-radius-btn); background: #fff; color: #334155;
+    font: 600 14px/1.3 $font-body; transition: background-color .15s ease, border-color .15s ease;
+  }
+  .content button.secondary:hover:not(:disabled), .content button.ghost:hover:not(:disabled), .content button.outline:hover:not(:disabled) { border-color: #a5b4fc; background: var(--adm-primary-soft); color: var(--adm-primary-hover); }
+  .content button.danger, .content button.destructive {
+    border-radius: var(--adm-radius-btn); font: 600 14px/1.3 $font-body;
+  }
+  .content button.danger:not(.primary) { border: 1px solid #fecaca; background: #fff; color: #b91c1c; }
+  .content button.danger:not(.primary):hover:not(:disabled) { background: #fef2f2; border-color: #fca5a5; }
+  .content button.primary.danger { border-color: #dc2626; background: #dc2626; color: #fff; }
+  .content button.primary.danger:hover:not(:disabled) { border-color: #b91c1c; background: #b91c1c; }
+  .content button:disabled, .content button[aria-disabled='true'] { cursor: not-allowed; }
+  .content button.primary:disabled { border-color: #c7d2fe; background: #c7d2fe; box-shadow: none; color: #fff; }
+  .content button[aria-busy='true'] { cursor: progress; opacity: .85; }
+  .content :is(button, a, summary, [role='button'], [role='tab']):focus-visible { outline: 2px solid var(--adm-primary); outline-offset: 2px; }
+
+  /* ---------- Tabs, filters, view switches ---------- */
+  .content .tabs button, .content .tab-btn, .content .tab-bar button, .content .view-switch button { font: 600 14px/1.3 $font-body; border-radius: var(--adm-radius-btn); }
+  .content .tabs button[aria-selected='true'], .content .tab-btn.active, .content .tab-bar button.active, .content .view-switch button.selected { color: var(--adm-primary); }
+  .content .toolbar, .content .filters { font-family: $font-body; font-size: 14px; }
+  .content .toolbar label, .content .filters label { font-size: 13px; font-weight: 500; }
+
+  /* ---------- Alerts, empty and loading states ---------- */
+  .content .notice, .content .banner { border-radius: 10px; font: 500 13px/1.5 $font-body; }
+  .content .empty, .content .state, .content .erp-empty-state { font-family: $font-body; font-size: 14px; color: var(--adm-text-2); }
+  .content .erp-empty-state strong { font-family: $font-display; font-size: 16px; font-weight: 600; color: var(--adm-text); }
+  .content .erp-empty-icon { border-radius: 14px; background: var(--adm-primary-soft); color: var(--adm-primary); }
+  .content .summary-skeleton, .content .skeleton { border-radius: 8px; }
+  @media (prefers-reduced-motion: reduce) { .content *, .content *::before, .content *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+  /* ---------- Dialogs (native <dialog>, so they stay inside the Admin shell) ---------- */
+  dialog { font-family: $font-body; border-radius: var(--adm-radius-card); box-shadow: var(--adm-shadow-pop); color: var(--adm-text); }
+  dialog::backdrop { background: rgba(15, 23, 42, .45); backdrop-filter: blur(2px); }
+  dialog p, dialog li { font-size: 14px; line-height: 1.55; }
+  dialog .dialog-actions, dialog .dlg-actions, dialog .dlg-foot, dialog footer { gap: 12px; }
+  dialog.erp-record-editor {
+    --erp-field-bg: #f8fafc; --erp-field-border: #e2e8f0; --erp-field-ink: #0f172a; --erp-field-violet: #4f46e5; --erp-field-icon-bg: #eef2ff;
+    border-color: var(--adm-border);
+  }
+  /* The shared editor heading sets its background with !important, so the matching override needs it too. */
+  dialog.erp-record-editor > .erp-editor-heading { background: radial-gradient(ellipse at 90% -25%, #818cf838 0 30%, transparent 31%), linear-gradient(105deg, #1e1b4b, #4338ca) !important; }
+  dialog.erp-record-editor .erp-editor-heading p { font-size: 13px; }
+
+  /* ---------- Sidebar and top navigation ---------- */
+  .sidebar, .navbar { font-family: $font-body; }
+  .sidebar .nav-item { font-size: 14px; font-weight: 500; letter-spacing: 0; }
+  .sidebar .nav-item.active { font-weight: 600; }
+  .sidebar .section-toggle { font-size: 14px; font-weight: 600; }
+  .sidebar .workspace-copy strong { font-family: $font-display; font-size: 14px; font-weight: 700; text-transform: capitalize; }
+  .sidebar .workspace-copy span, .sidebar .sidebar-footer { font-size: 12px; font-weight: 400; }
+  .sidebar .module-search input { font: 400 14px $font-body; }
+  .navbar .search input, .navbar .year-copy strong, .navbar .profile-copy strong { font-family: $font-body; font-size: 14px; font-weight: 600; }
+  .navbar .year-copy small, .navbar .profile-copy span { font-size: 12px; font-weight: 400; }
+  .navbar .brand-name { font-family: $font-display; font-weight: 700; }
+
+  /* ---------- Responsive type ---------- */
+  @media (max-width: 1100px) { .content .summary strong, .content .stats strong, .content .kpi strong { font-size: 28px; } }
+  @media (max-width: 768px) {
+    .content h1 { font-size: 26px; }
+    .content .page-header:has(img) h1, .content header:has(> img) h1 { font-size: 28px; }
+    .content h2 { font-size: 20px; }
+    .content th, .content td { padding: 10px 12px; }
+    .content .summary strong, .content .stats strong, .content .kpi strong { font-size: 26px; }
+    .content .table-scroll, .content .table-wrap { overflow-x: auto; }
+  }
+  @media (max-width: 480px) {
+    .content h1 { font-size: 24px; }
+    .content .page-header:has(img) h1, .content header:has(> img) h1 { font-size: 26px; }
+    .content { font-size: 14px; }
+  }
+}

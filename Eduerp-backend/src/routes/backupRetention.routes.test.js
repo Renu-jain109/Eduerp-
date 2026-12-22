@@ -128,7 +128,9 @@ test('only administrators can change backup settings, on both endpoints', async 
   const { send, writes } = await boot(t);
   for (const url of [BR, SS]) {
     assert.equal((await send(url, { role: null, payload: body(30) })).status, 401);
-    for (const role of ['faculty', 'student', 'parent']) assert.equal((await send(url, { role, payload: body(30) })).status, 403, `${url} as ${role}`);
+    for (const role of ['faculty', 'student']) assert.equal((await send(url, { role, payload: body(30) })).status, 403, `${url} as ${role}`);
+    // The parent role was removed from the product: its sessions are rejected as unauthenticated.
+    assert.equal((await send(url, { role: 'parent', payload: body(30) })).status, 401, `${url} as parent`);
   }
   assert.equal(writes.length, 0);
 });

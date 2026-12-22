@@ -40,7 +40,9 @@ test('record search validates the query and inherits directory permissions', asy
   };
 
   assert.equal((await request(term)).status, 401);
-  for (const role of ['faculty', 'student', 'parent']) assert.equal((await request(term, role)).status, 403);
+  for (const role of ['faculty', 'student']) assert.equal((await request(term, role)).status, 403);
+  // The parent role was removed from the product: its sessions are rejected as unauthenticated.
+  assert.equal((await request(term, 'parent')).status, 401);
   assert.equal((await request(' x ', 'admin')).status, 400);
   assert.equal((await request('x'.repeat(81), 'admin')).status, 400);
   assert.equal(searches.length, 0);

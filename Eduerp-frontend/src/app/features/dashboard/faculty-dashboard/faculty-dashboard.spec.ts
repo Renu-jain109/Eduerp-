@@ -164,7 +164,9 @@ describe('FacultyDashboard', () => {
     flushClasses([cls()]);
     fixture.detectChanges();
     const buttons = [...fixture.nativeElement.querySelectorAll('.fd-action-grid button')] as HTMLButtonElement[];
-    const byText = (t: string) => buttons.find(b => b.textContent!.trim() === t)!;
+    // Label text only: the decorative icon (aria-hidden) is excluded, as it is for screen readers.
+    const label = (b: HTMLElement) => Array.from(b.childNodes).filter(n => !(n instanceof HTMLElement && n.getAttribute('aria-hidden') === 'true')).map(n => n.textContent).join('').replace(/\s+/g, ' ').trim();
+    const byText = (t: string) => buttons.find(b => label(b) === t)!;
     // Create Announcement opens the faculty notices page, where the server limits notices to the faculty member's own courses or department.
     for (const t of ['Mark Attendance', 'Create Assignment', 'Upload Material', 'Evaluate Submissions', 'Record Marks', 'Create Announcement']) expect(byText(t).disabled).toBe(false);
   });

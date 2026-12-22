@@ -28,9 +28,9 @@
             <h2>Designation Directory</h2>
             <p>View, search and manage all faculty designations.</p>
         </div>
-        <div class="views">@for(v of [{key:'list',label:'List View',icon:'list'},{key:'grid',label:'Grid
-            View',icon:'grid_view'},{key:'hierarchy',label:'Hierarchy View',icon:'account_tree'}];track v.key){<button
-                [class.selected]="view()===v.key" (click)="setView($any(v.key))">@if(v.key === 'hierarchy'){<svg
+        <div class="views" role="group" aria-label="Directory view">@for(v of [{key:'list',label:'List View',icon:'list'},{key:'grid',label:'Grid
+            View',icon:'grid_view'},{key:'hierarchy',label:'Hierarchy View',icon:'account_tree'}];track v.key){<button type="button"
+                [class.selected]="view()===v.key" [attr.aria-pressed]="view()===v.key" [attr.title]="v.label" (click)="setView($any(v.key))">@if(v.key === 'hierarchy'){<svg
                     class="hierarchy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect x="9" y="2" width="6" height="6" rx="1" />
@@ -63,78 +63,85 @@
     </div>
     @if(error()){<p class="notice" role="alert">{{error()}} <button (click)="load()">Retry</button></p>}
     @else if(loading()){<div class="skeleton" role="status">Loading designations…</div>}@else if(!items().length){<p
-        class="empty">No designations found.</p>}@else if(view()==='list'){<div class="table-scroll">
+        class="empty">No designations found.</p>}@else if(view()==='list'){<div class="table-scroll designation-table" tabindex="0" role="region" aria-label="Designation list, scroll sideways on small screens">
         <table>
             <thead>
                 <tr>
-                    <th>Designation Code</th>
-                    <th>Designation Name</th>
-                    <th>Description</th>
-                    <th>Assigned Faculty</th>
-                    <th>Status</th>
-                    <th>Actions</th>
+                    <th class="col-code" scope="col">Code</th>
+                    <th class="col-name" scope="col">Designation</th>
+                    <th class="col-description" scope="col">Description</th>
+                    <th class="col-num" scope="col">Assigned Faculty</th>
+                    <th class="col-status" scope="col">Status</th>
+                    <th class="col-actions" scope="col">Actions</th>
                 </tr>
             </thead>
             <tbody>@for(item of items();track item.id){<tr>
-                    <td><span class="code">{{item.code}}</span></td>
-                    <td data-label="designation-name"><strong>{{item.name}}</strong><small>{{item.hierarchy_rank ? 'Rank
-                            ' + item.hierarchy_rank : item.category}}{{item.academic_level ? ' • ' + item.academic_level
+                    <td class="col-code"><span class="code">{{item.code}}</span></td>
+                    <td class="col-name" data-label="designation-name"><strong>{{item.name}}</strong><small>{{item.hierarchy_rank ? 'Rank
+                            ' + item.hierarchy_rank : (item.category || 'Unclassified')}}{{item.academic_level ? ' • ' + item.academic_level
                             : ''}}</small></td>
-                    <td>{{item.description || '—'}}</td>
-                    <td><span class="faculty-count">{{item.assigned_faculty}}</span></td>
-                    <td><span class="badge" [class.active]="item.status==='active'">{{item.status}}</span></td>
+                    <td class="col-description" [class.is-missing]="!item.description">{{item.description || 'No description provided.'}}</td>
+                    <td class="col-num"><span class="faculty-count">{{item.assigned_faculty}}</span></td>
+                    <td class="col-status"><span class="badge" [class.active]="item.status==='active'">{{item.status}}</span></td>
                     <td>
-                        <div class="actions"><button aria-label="View designation" (click)="show(item)"><span
-                                    class="material-symbols-outlined">visibility</span></button><button
-                                aria-label="Edit designation" (click)="open(item)"><span
-                                    class="material-symbols-outlined">edit</span></button><button class="status-action" [class.activate-action]="item.status === 'inactive'"
-                                (click)="confirm(item)">{{item.status==='active'?'Deactivate':'Activate'}}</button>
+                        <div class="actions"><button aria-label="View designation" (click)="show(item)" data-act="basic"><span
+                                    class="material-symbols-outlined">visibility</span><span class="act-label">View</span></button><button
+                                aria-label="Edit designation" (click)="open(item)" data-act="basic"><span
+                                    class="material-symbols-outlined">edit</span><span class="act-label">Edit</span></button><button class="status-action" [class.activate-action]="item.status === 'inactive'"
+                                [attr.aria-label]="(item.status==='active'?'Deactivate ':'Activate ') + item.name" (click)="confirm(item)">{{item.status==='active'?'Deactivate':'Activate'}}</button>
                         </div>
                     </td>
                 </tr>}</tbody>
         </table>
-    </div>}@else if(view()==='grid'){<div class="grid">@for(item of items();track item.id){<article class="card" [class.inactive]="item.status==='inactive'">
-            <div class="card-top">
-                <div class="card-tags"><span class="code">{{item.code}}</span><span
-                        class="card-rank">{{item.hierarchy_rank ? 'Rank ' + item.hierarchy_rank :
-                        item.category}}{{item.academic_level ? ' • ' + item.academic_level : ''}}</span></div><span
-                    class="badge" [class.active]="item.status==='active'">{{item.status}}</span>
+    </div>}@else if(view()==='grid'){<div class="dg-grid">@for(item of items();track item.id){<article class="dg-card" [class.dg-off]="item.status==='inactive'" [attr.aria-label]="item.name">
+            <header class="dg-card-head">
+                <h3 class="dg-card-name" [title]="item.name">{{item.name}}</h3>
+                <span class="dg-status" [class.on]="item.status==='active'">{{item.status==='active' ? 'Active' : 'Inactive'}}</span>
+            </header>
+            <div class="dg-card-meta">
+                <span class="dg-code">{{item.code}}</span>
+                @if(item.hierarchy_rank){<span class="dg-rank"><span class="material-symbols-outlined" aria-hidden="true">military_tech</span>Rank {{item.hierarchy_rank}}</span>}
+                @else{<span class="dg-rank dg-muted">{{item.category || 'Unclassified'}}</span>}
+                @if(item.academic_level){<span class="dg-level">{{item.academic_level}}</span>}
             </div>
-            <div class="card-title-row">
-                <span class="card-icon material-symbols-outlined" aria-hidden="true">badge</span>
-                <h3>{{item.name}}</h3>
+            <p class="dg-card-desc" [class.dg-muted]="!item.description" [title]="item.description || ''">{{item.description || 'No description provided'}}</p>
+            <div class="dg-card-stat">
+                <span class="dg-stat-num">{{item.assigned_faculty}}</span>
+                <span class="dg-stat-label">{{item.assigned_faculty === 1 ? 'faculty member' : 'faculty members'}}</span>
+                @if(facultyShare(item) !== null){
+                <span class="dg-share" role="img" [attr.aria-label]="facultyShare(item) + '% of assigned faculty'">
+                    <span class="dg-share-bar" aria-hidden="true"><span [style.width.%]="facultyShare(item)"></span></span>{{facultyShare(item)}}%</span>}
             </div>
-            <p class="card-description">{{item.description || 'No description provided.'}}</p>
-            <div class="faculty-share">
-                <div><span>Faculty Share</span><strong>{{item.assigned_faculty}} faculty @if(facultyShare(item) !==
-                        null){<em>{{facultyShare(item)}}%</em>}</strong></div>
-                <div class="share-track" role="progressbar" aria-label="Share of assigned faculty"
-                    [attr.aria-valuenow]="facultyShare(item)" aria-valuemin="0" aria-valuemax="100"><span
-                        [style.width.%]="facultyShare(item) ?? 0"></span></div>
-            </div>
-            <div class="actions"><button class="card-inspect" (click)="show(item)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span>Inspect</button><button
-                    class="card-edit" (click)="open(item)"><span class="material-symbols-outlined" aria-hidden="true">edit</span>Edit</button><button
-                    [class.card-deactivate]="item.status==='active'" [class.card-activate]="item.status==='inactive'"
-                    (click)="confirm(item)">{{item.status==='active'?'Deactivate':'Activate'}}</button></div>
-        </article>}</div>}@else{<div class="hierarchy">
-        <div class="hierarchy-intro">
-            <div><strong>Institutional Academic Cadre &amp; Reporting Ladder</strong>
-                <p>Designations grouped by their configured hierarchy rank and faculty allocation.</p></div>
-            <span>Academic hierarchy</span>
+            <footer class="dg-card-actions">
+                <button type="button" class="dg-btn dg-btn-primary" (click)="show(item)" [attr.aria-label]="'View ' + item.name"><span class="material-symbols-outlined" aria-hidden="true">visibility</span>View</button>
+                <button type="button" class="dg-btn" (click)="open(item)" [attr.aria-label]="'Edit ' + item.name"><span class="material-symbols-outlined" aria-hidden="true">edit</span>Edit</button>
+                <button type="button" class="dg-btn" [class.dg-btn-danger]="item.status==='active'" [class.dg-btn-ok]="item.status==='inactive'" (click)="confirm(item)"
+                    [attr.aria-label]="(item.status==='active' ? 'Deactivate ' : 'Activate ') + item.name"><span class="material-symbols-outlined" aria-hidden="true">{{item.status==='active' ? 'block' : 'check_circle'}}</span>{{item.status==='active'?'Deactivate':'Activate'}}</button>
+            </footer>
+        </article>}</div>}@else{<div class="dg-tree">
+        <div class="dg-tree-intro">
+            <span class="material-symbols-outlined" aria-hidden="true">account_tree</span>
+            <div><strong>Designations by hierarchy rank</strong>
+                <p>Rank 1 is the highest position. Only configured ranks are shown. Reporting relationships are not recorded.</p></div>
+            <span class="dg-tree-count">{{ranked().length}} ranked · {{other().length}} not ranked</span>
         </div>
-        @for(group of hierarchyGroups(); track group.rank){<section class="hierarchy-tier">
-            <div class="tier-heading"><h3>Tier {{group.rank}} — Hierarchy Rank {{group.rank}}</h3><span>{{group.items.length}} designation(s)</span></div>
-            <div class="tier-cards">@for(item of group.items; track item.id){<article class="tier-card">
-                <div class="tier-card-main"><div class="tier-card-title"><span class="tier-code">{{item.code}}</span><strong>{{item.name}}</strong></div>
-                    <small>{{item.academic_level || 'Academic level not specified'}}</small></div>
-                <div class="tier-faculty"><strong>{{item.assigned_faculty}}</strong><small>Faculty</small></div>
-            </article>}</div>
-        </section>}
-        @if(other().length){<section class="hierarchy-tier"><div class="tier-heading"><h3>Other appointments</h3><span>{{other().length}} designation(s)</span></div>
-            <div class="tier-cards">@for(item of other(); track item.id){<article class="tier-card">
-                <div class="tier-card-main"><div class="tier-card-title"><span class="tier-code">{{item.code}}</span><strong>{{item.name}}</strong></div><small>{{item.academic_level || item.category}}</small></div>
-                <div class="tier-faculty"><strong>{{item.assigned_faculty}}</strong><small>Faculty</small></div>
-            </article>}</div></section>}
+        <ol class="dg-ranks">
+        @for(group of hierarchyGroups(); track group.rank){<li class="dg-rank-row">
+            <div class="dg-rank-label"><span class="dg-rank-badge">{{group.rank}}</span><span><strong>Rank {{group.rank}}</strong><small>{{group.items.length}} {{group.items.length === 1 ? 'designation' : 'designations'}}</small></span></div>
+            <ul class="dg-chips">@for(item of group.items; track item.id){<li class="dg-chip" [class.dg-off]="item.status==='inactive'">
+                <span class="dg-code">{{item.code}}</span>
+                <span class="dg-chip-text"><strong [title]="item.name">{{item.name}}</strong><small>{{item.academic_level || 'Level not specified'}}</small></span>
+                <span class="dg-chip-count" [attr.aria-label]="item.assigned_faculty + (item.assigned_faculty === 1 ? ' faculty member' : ' faculty members')"><span class="material-symbols-outlined" aria-hidden="true">group</span>{{item.assigned_faculty}}</span>
+            </li>}</ul>
+        </li>}
+        </ol>
+        @if(other().length){<section class="dg-unranked" aria-label="Designations without a configured rank">
+            <h3><span class="material-symbols-outlined" aria-hidden="true">help</span>Rank not configured<small>{{other().length}} {{other().length === 1 ? 'designation' : 'designations'}}</small></h3>
+            <ul class="dg-chips">@for(item of other(); track item.id){<li class="dg-chip" [class.dg-off]="item.status==='inactive'">
+                <span class="dg-code">{{item.code}}</span>
+                <span class="dg-chip-text"><strong [title]="item.name">{{item.name}}</strong><small>{{item.academic_level || item.category || 'Unclassified'}}</small></span>
+                <span class="dg-chip-count" [attr.aria-label]="item.assigned_faculty + (item.assigned_faculty === 1 ? ' faculty member' : ' faculty members')"><span class="material-symbols-outlined" aria-hidden="true">group</span>{{item.assigned_faculty}}</span>
+            </li>}</ul></section>}
     </div>}
     <footer class="pagination"><span>{{total()}} designation(s)</span>
         <div><button [disabled]="page()<=1 || loading()" (click)="changePage(-1)">Previous</button><span>Page {{page()}}

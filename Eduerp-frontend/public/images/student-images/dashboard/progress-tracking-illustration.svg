@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 150" fill="none">
+  <defs>
+    <linearGradient id="cl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#efe6fc"/><stop offset="1" stop-color="#d9c8f6"/></linearGradient>
+    <linearGradient id="sc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7f2ff"/><stop offset="1" stop-color="#dccbf7"/></linearGradient>
+    <filter id="sh" x="-20%" y="-20%" width="150%" height="160%"><feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#6d28d9" flood-opacity=".25"/></filter>
+  </defs>
+  <path d="M30 120a22 22 0 0 1 8-42 28 28 0 0 1 52-10 32 32 0 0 1 60 6 24 24 0 0 1 36 22 20 20 0 0 1-6 24z" fill="url(#cl)" transform="translate(14 4)"/>
+  <g stroke="#a97fe6" stroke-width="3" stroke-linecap="round"><path d="M176 30l6-10M190 44l12-2M164 22l0-10"/></g>
+  <g filter="url(#sh)">
+    <rect x="60" y="34" width="112" height="76" rx="8" fill="url(#sc)" stroke="#6d28d9" stroke-width="3"/>
+    <path d="M44 118h144l-8 10H52z" fill="#c9b0f0" stroke="#6d28d9" stroke-width="3" stroke-linejoin="round"/>
+    <path d="m116 52 26 12-26 12-26-12z" fill="#fff" stroke="#6d28d9" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M100 74v10c0 4 7 7 16 7s16-3 16-7V74" stroke="#6d28d9" stroke-width="3" stroke-linecap="round"/>
+    <path d="M142 64v16" stroke="#6d28d9" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>

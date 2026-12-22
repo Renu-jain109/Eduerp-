@@ -329,7 +329,7 @@ export class MySubjects implements OnInit {
   openSyllabus(sub: StudentSubject): void { this.syllabusSelectedId.set(sub.id); this.activeTab.set('syllabus'); this.selectedSubject.set(null); }
   openDetails(subject: StudentSubject): void { this.selectedSubject.set(subject); }
   closeDetails(): void { this.selectedSubject.set(null); }
-  openMaterials(sub: StudentSubject): void { this.router.navigate(['/student/study-materials'], { queryParams: { subject: sub.name } }); }
+  openMaterials(sub: StudentSubject): void { this.router.navigate(['/student/study-materials'], { queryParams: { subjectId: sub.id } }); }
   openAssignmentsPage(sub: StudentSubject): void { this.router.navigate(['/student/assignments'], { queryParams: { subject: sub.name } }); }
   navigateTo(path: string): void { this.router.navigate([path]); }
 }

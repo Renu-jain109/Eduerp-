@@ -1,11 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
 import { MentoringGuidance } from './mentoring-guidance';
 
 describe('Student Mentoring & Guidance', () => {
   it('shows the mentor, sessions and follow-ups, and an empty state without a mentor', () => {
-    TestBed.configureTestingModule({ imports: [MentoringGuidance], providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ imports: [MentoringGuidance], providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
     const fixture = TestBed.createComponent(MentoringGuidance);
     const http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();

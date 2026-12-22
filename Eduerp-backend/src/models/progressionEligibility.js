@@ -42,6 +42,10 @@ function evaluate(student, periods, policy, subjects, groups, selections, marks,
   const reasons = [];
   if (!source) reasons.push('Bind the current enrollment to a published curriculum.');
   if (!policy) reasons.push('Publish a progression policy for this program.');
+  // A binding to another program's curriculum is a data error: say so, instead of only "does not match".
+  if (source && source.curriculum_course_id != null && !same(source.curriculum_course_id, source.course_id)) {
+    reasons.push('This enrollment is bound to a curriculum of a different program. An administrator must correct the binding.');
+  }
   if (student.status !== 'active' || student.enrollment_status !== 'enrolled') reasons.push('The student is not actively enrolled.');
   if (source && (!source.curriculum_published || !term ||
       !['course_id','academic_year_id','semester_id','section_id','batch_id'].every(field => same(student[field], source[field])))) {

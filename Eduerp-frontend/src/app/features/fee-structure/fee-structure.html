@@ -96,8 +96,8 @@
                 <td data-label="Effective From" class="nowrap">{{ formatDate(row.effective_from) }}</td>
                 <td class="c-act" data-label="Actions">
                   <span class="fs-actions">
-                    <button type="button" class="fs-icon" title="View" [attr.aria-label]="'View ' + row.name" (click)="openView(row)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
-                    <button type="button" class="fs-icon" title="Edit" [attr.aria-label]="'Edit ' + row.name" [disabled]="!canEdit(row)" (click)="openStructure(row)"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
+                    <button type="button" class="fs-icon" title="View" [attr.aria-label]="'View ' + row.name" (click)="openView(row)" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="act-label">View</span></button>
+                    <button type="button" class="fs-icon" title="Edit" [attr.aria-label]="'Edit ' + row.name" [disabled]="!canEdit(row)" (click)="openStructure(row)" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">edit</span><span class="act-label">Edit</span></button>
                     <button type="button" class="fs-icon" title="More actions" aria-haspopup="menu" [attr.aria-expanded]="menu()?.row?.id === row.id" [attr.aria-label]="'More actions for ' + row.name" (click)="openMenu(row, $event)"><span class="material-symbols-outlined" aria-hidden="true">more_horiz</span></button>
                   </span>
                 </td>

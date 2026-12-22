@@ -142,6 +142,26 @@ test('a faculty member can notify only courses they teach, or their own departme
   assert.ok(seen.some((s) => /INSERT INTO activity_log/i.test(s.sql)), 'the write is audited');
 });
 
+test('publishing a draft re-checks that its courses are still taught by the author', async (t) => {
+  let targets = [{ course_id: 99, department_id: null }];
+  const { call, seen } = await boot(t, answers((sql) => {
+    if (sql.includes('FROM notices WHERE id = ? AND created_by = ? FOR UPDATE')) return [{ id: 41, title: 'Draft', status: 'draft', publish_date: '2099-01-01' }];
+    if (sql.startsWith('SELECT COUNT(*) AS n FROM notice_targets')) return [{ n: targets.length }];
+    if (sql.startsWith('SELECT course_id, department_id FROM notice_targets')) return targets;
+    return undefined;
+  }));
+  const publish = () => call('/notices/41/publish', { role: 'faculty', method: 'POST', body: {} });
+  let r = await publish();
+  assert.equal(r.status, 403, 'course 99 is no longer taught (only course 3 is allocated)');
+  assert.ok(!seen.some((s) => /UPDATE notices SET status = 'published'/.test(s.sql)));
+  targets = [{ course_id: null, department_id: 9 }];
+  assert.equal((await publish()).status, 403, 'another department');
+  targets = [{ course_id: 3, department_id: null }];
+  r = await publish();
+  assert.equal(r.status, 200);
+  assert.ok(seen.some((s) => /UPDATE notices SET status = 'published'/.test(s.sql)));
+});
+
 test('internal errors are not leaked', async (t) => {
   const { call } = await boot(t, answers((sql) => { if (sql.includes('AS total, COALESCE(SUM(')) throw new Error('secret table detail'); return undefined; }));
   const r = await call('/overview', { role: 'faculty' });

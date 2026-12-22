@@ -28,7 +28,9 @@ const sendFile = (res, file, inline) => {
 
 module.exports = {
   studentList: handler(async (req, res) => { res.set('Cache-Control','private, no-store'); res.json({ success:true, data:await model.studentList(req.auth.id) }); }),
-  studentDownload: handler(async (req, res) => sendFile(res, await model.studentFile(req.params.id, req.auth.id), false)),
+  studentDownload: handler(async (req, res) => sendFile(res, await model.studentFile(req.params.id, req.auth.id, 'download'), false)),
+  // Inline view under a sandbox CSP; the same visibility rule applies and the access is logged as a view.
+  studentPreview: handler(async (req, res) => sendFile(res, await model.studentFile(req.params.id, req.auth.id, 'view'), true)),
   options: handler(async (req, res) => res.json({ success: true, data: await model.options() })),
   summary: handler(async (req, res) => res.json({ success: true, data: await model.summary(req.query) })),
   list: handler(async (req, res) => res.json({ success: true, ...(await model.list(req.query)) })),

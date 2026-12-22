@@ -30,7 +30,11 @@ async function getStudentAttendance(req, res) {
         [req.auth.id, studentId]
       );
       if (!own.length) return res.status(403).json({ success: false, message: 'Forbidden.' });
-    } else if (!['admin', 'faculty'].includes(req.auth.role)) {
+    } else if (req.auth.role === 'faculty') {
+      // Faculty see only students they teach or mentor.
+      const { facultyCanSeeStudent } = require('../models/facultyStudentScope');
+      if (!(await facultyCanSeeStudent(req.auth.id, studentId))) return res.status(403).json({ success: false, message: 'Forbidden.' });
+    } else if (req.auth.role !== 'admin') {
       return res.status(403).json({ success: false, message: 'Forbidden.' });
     }
 

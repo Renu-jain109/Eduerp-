@@ -1,27 +1,83 @@
-<div class="sx-page">
-  <section class="sx-hero"><div>
-    <span class="sx-tag"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>FINANCE</span>
-    <h1>Payment History</h1><p>Receipts for fee payments recorded by the accounts office.</p>
-  </div></section>
-
-  <section class="sx-card">
-    @if (loading()) { <div class="sx-state">Loading payments...</div> }
-    @else if (error()) { <div class="sx-state" role="alert"><b>{{ error() }}</b><button type="button" class="sx-btn" (click)="load(page())">Retry</button></div> }
-    @else if (!rows().length) { <div class="sx-state">No payments have been recorded for you yet.</div> }
-    @else {
-      <h2>{{ total() }} payment(s)</h2>
-      <div class="sx-table-wrap"><table class="sx-table"><thead><tr><th>Receipt</th><th>Date</th><th>Amount</th><th>Mode</th><th>Reference</th><th>Status</th></tr></thead><tbody>
-        @for (p of rows(); track p.id) {
-          <tr><td><b>{{ p.receiptNo || '-' }}</b><small>{{ p.academicYear }}</small></td><td>{{ when(p.paidAt) }}</td><td>{{ inr(p.amount) }}</td><td>{{ label(p.paymentMode) }}</td><td>{{ p.referenceNo || '-' }}</td>
-            <td><span [class]="'sx-chip ' + (p.status === 'successful' ? 'ok' : p.status === 'refunded' ? 'warn' : 'bad')">{{ label(p.status) }}</span>
-              @if (p.refundedAt) { <small>Refunded {{ when(p.refundedAt) }}</small> }</td></tr>
-        }
-      </tbody></table></div>
-      <div class="sx-actions">
-        <button type="button" class="sx-btn light" [disabled]="page() <= 1" (click)="load(page() - 1)">Previous</button>
-        <span>Page {{ page() }} of {{ totalPages() }}</span>
-        <button type="button" class="sx-btn light" [disabled]="page() >= totalPages()" (click)="load(page() + 1)">Next</button>
-      </div>
-    }
+<div class="sx-page ph-page">
+  <section class="ph-hero" aria-labelledby="ph-hero-title">
+    <img class="ph-hero-art" src="images/student-images/payment-history-hero-banner.png" alt="" aria-hidden="true">
+    <div class="ph-hero-copy">
+      <span class="sx-tag"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>FINANCE</span>
+      <h1 id="ph-hero-title">Payment History</h1><p>Receipts for fee payments recorded by the accounts office.</p>
+    </div>
   </section>
+
+  @if (loading()) { <section class="sx-card sx-state">Loading payments...</section> }
+  @else if (error()) { <section class="sx-card sx-state" role="alert"><b>{{ error() }}</b><button type="button" class="sx-btn" (click)="load(page())">Retry</button></section> }
+  @else if (!rows().length) { <section class="sx-card sx-state">No payments have been recorded for you yet.</section> }
+  @else {
+    <section class="ph-kpis" aria-label="Payment summary">
+      <div class="ph-kpi"><span class="ph-ico"><span class="material-symbols-outlined" aria-hidden="true">database</span></span>
+        <div><small>Total paid</small><b>{{ totalPaid() === null ? '-' : inrShort(totalPaid()!) }}</b></div></div>
+      <div class="ph-kpi"><span class="ph-ico green"><span class="material-symbols-outlined" aria-hidden="true">request_quote</span></span>
+        <div><small>Payments recorded</small><b>{{ total() }}</b></div></div>
+      <div class="ph-kpi"><span class="ph-ico"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span></span>
+        <div><small>Latest payment</small><b>{{ date(latest()?.paidAt) }}</b></div></div>
+    </section>
+
+    <section class="ph-split">
+      <div class="sx-card ph-list" aria-labelledby="ph-title">
+        <div class="ph-title"><h2 id="ph-title">My Payments</h2><p>Your recorded payments for academic fees.</p></div>
+
+        <label class="ph-field-label" for="ph-year">Academic Year</label>
+        <div class="ph-select">
+          <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>
+          <select id="ph-year" [value]="year()" (change)="year.set($any($event.target).value)">
+            <option value="">All academic years</option>
+            @for (y of years(); track y) { <option [value]="y">{{ y }}</option> }
+          </select>
+          <span class="material-symbols-outlined ph-caret" aria-hidden="true">expand_more</span>
+        </div>
+
+        <div class="ph-search">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input type="search" placeholder="Search by receipt number..." aria-label="Search by receipt number" [value]="search()" (input)="search.set($any($event.target).value)" />
+        </div>
+
+        <div class="sx-table-wrap ph-table"><table class="sx-table"><caption class="ph-sr">Payments</caption>
+          <thead><tr><th scope="col">Receipt No.</th><th scope="col">Payment Date</th><th scope="col">Amount</th><th scope="col">Payment Mode</th><th scope="col">Status</th></tr></thead>
+          <tbody>
+            @for (p of visible(); track p.id) {
+              <tr [class.on]="selected()?.id === p.id" tabindex="0" (click)="select(p.id)" (keydown.enter)="select(p.id)" (keydown.space)="$event.preventDefault(); select(p.id)" [attr.aria-selected]="selected()?.id === p.id">
+                <td><b>{{ p.receiptNo || '-' }}</b></td><td>{{ date(p.paidAt) }}</td><td>{{ inr(p.amount) }}</td><td>{{ label(p.paymentMode) }}</td>
+                <td><span [class]="'sx-chip ph-chip ' + chip(p.status)"><i></i>{{ label(p.status) }}</span>
+                  @if (p.refundedAt) { <small>Refunded {{ when(p.refundedAt) }}</small> }</td></tr>
+            } @empty { <tr><td colspan="5" class="ph-none">No payments match your filters.</td></tr> }
+          </tbody></table></div>
+
+        @if (totalPages() > 1) {
+          <div class="ph-pager">
+            <button type="button" class="sx-btn light" [disabled]="page() <= 1" (click)="load(page() - 1)">Previous</button>
+            <span>Page {{ page() }} of {{ totalPages() }}</span>
+            <button type="button" class="sx-btn light" [disabled]="page() >= totalPages()" (click)="load(page() + 1)">Next</button>
+          </div>
+        }
+      </div>
+
+      <aside class="sx-card ph-detail" aria-labelledby="ph-detail-title">
+        <div class="ph-dhead"><span class="ph-ico"><span class="material-symbols-outlined" aria-hidden="true">description</span></span>
+          <div><h2 id="ph-detail-title">Payment Details</h2><p>Details of your selected payment.</p></div></div>
+        @if (selected(); as s) {
+          <dl class="ph-dl">
+            <div><dt><span class="material-symbols-outlined" aria-hidden="true">receipt</span>Receipt Number</dt><dd>{{ s.receiptNo || '-' }}</dd></div>
+            <div><dt><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Academic Year</dt><dd>{{ s.academicYear || '-' }}</dd></div>
+            <div><dt><span class="material-symbols-outlined" aria-hidden="true">schedule</span>Payment Date</dt><dd>{{ date(s.paidAt) }}</dd></div>
+            <div><dt><span class="material-symbols-outlined" aria-hidden="true">payments</span>Amount</dt><dd>{{ inr(s.amount) }}</dd></div>
+            <div><dt><span class="material-symbols-outlined" aria-hidden="true">account_balance_wallet</span>Payment Mode</dt><dd>{{ label(s.paymentMode) }}</dd></div>
+            @if (s.referenceNo) { <div><dt><span class="material-symbols-outlined" aria-hidden="true">tag</span>Reference</dt><dd>{{ s.referenceNo }}</dd></div> }
+            <div><dt><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Status</dt><dd><span [class]="'sx-chip ph-chip ' + chip(s.status)"><i></i>{{ label(s.status) }}</span></dd></div>
+          </dl>
+          <div class="ph-notice" role="note"><span class="material-symbols-outlined" aria-hidden="true">info</span>
+            <div><b>Receipt download unavailable</b><span>Receipt file is not available for download at this time.</span></div></div>
+        } @else { <p class="ph-muted">Select a payment to see its details.</p> }
+        <div class="ph-help"><span class="material-symbols-outlined" aria-hidden="true">headset_mic</span>
+          <p>For any discrepancies in your payment, please contact the Accounts Office during university working hours.</p></div>
+      </aside>
+    </section>
+  }
 </div>

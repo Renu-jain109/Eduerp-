@@ -8,7 +8,7 @@ import { RequestType, StudentMentoring, StudentRequest, StudentServicesService }
  * Student > Help & Support. No separate ticket table exists, so a support request is an Academic Request
  * (reuses /api/student-services/requests and the admin queue). The mentor contact comes from the mentoring API.
  */
-@Component({ selector: 'app-help-support', imports: [RouterLink], styleUrl: '../student-page.css', templateUrl: './help-support.html' })
+@Component({ selector: 'app-help-support', imports: [RouterLink], styleUrls: ['../student-page.css', './help-support.css'], templateUrl: './help-support.html' })
 export class HelpSupport implements OnInit {
   private readonly api = inject(StudentServicesService);
   private readonly dr = inject(DestroyRef);

@@ -63,8 +63,8 @@
         <td class="nowrap"><span class="badge {{ statusClass(displayStatus(n)) }}">{{ displayStatus(n) }}</span></td>
         <td class="nowrap"><span class="notice-reads"><span class="material-symbols-outlined">visibility</span>{{ n.read_count ?? '—' }}</span></td>
         <td class="nowrap"><div class="row-actions">
-          <button class="action view" type="button" (click)="openView(n)" title="View notice"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
-          <button class="action edit" type="button" (click)="openForm(n)" title="Edit notice"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
+          <button class="action view" type="button" (click)="openView(n)" title="View notice" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="act-label">View</span></button>
+          <button class="action edit" type="button" (click)="openForm(n)" title="Edit notice" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">edit</span><span class="act-label">Edit</span></button>
           <details class="notice-more"><summary class="action" title="More actions" aria-label="More notice actions"><span class="material-symbols-outlined" aria-hidden="true">more_horiz</span></summary><div class="notice-more-menu">
             @if (n.status === 'draft') { <button type="button" (click)="confirmStatus(n, 'published', statusDialog)"><span class="material-symbols-outlined">send</span>Publish</button> }
             @if (n.status === 'archived') { <button type="button" (click)="confirmStatus(n, 'restored', statusDialog)"><span class="material-symbols-outlined">restore</span>Restore to Draft</button> }

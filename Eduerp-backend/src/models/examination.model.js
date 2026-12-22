@@ -639,6 +639,11 @@ async function enterMarks(scheduleId, marksArray, auth) {
   try {
     await c.beginTransaction();
 
+    const [[ref]] = await c.execute('SELECT examination_id FROM examination_schedules WHERE id=?', [scheduleId]);
+    if (!ref) throw fail(404, 'Schedule not found.');
+    // Same lock order as publishResults (examination row first), so marks cannot change while results are published.
+    await c.execute('SELECT id FROM examinations WHERE id=? FOR UPDATE', [ref.examination_id]);
+
     const [[sched]] = await c.execute(
       `SELECT es.id,es.examination_id,es.max_marks,
         es.passing_marks,es.invigilator_id,e.status exam_status
@@ -704,10 +709,15 @@ async function enterMarks(scheduleId, marksArray, auth) {
       const isAbsent = entry.attendanceStatus === 'absent' ? 1 : 0;
 
       const [[existing]] = await c.execute(
-        `SELECT id FROM examination_marks
-         WHERE result_id=? AND schedule_id=?`,
+        `SELECT id,locked_at,approved_at FROM examination_marks
+         WHERE result_id=? AND schedule_id=? FOR UPDATE`,
         [result.id, scheduleId]
       );
+
+      // Approved marks change only through correctMark, which needs a reason and keeps a correction record.
+      if (existing && (existing.locked_at || existing.approved_at)) {
+        throw fail(409, `Marks for student ${entry.studentId} are approved and locked. Ask the administrator for a correction.`);
+      }
 
       if (existing) {
         await c.execute(
@@ -765,29 +775,42 @@ async function bulkEnterMarks(scheduleId, marksArray, auth) {
 async function approveMarks(scheduleId, auth) {
   if (auth.role !== 'admin') throw fail(403, 'Forbidden.');
 
-  const [[sched]] = await db.execute(
-    'SELECT id FROM examination_schedules WHERE id=?',
-    [scheduleId]
-  );
+  // Same lock order as enterMarks and publishResults: the examination row first, then marks.
+  // This serialises approval with marks entry, so an approval cannot interleave with a half-saved batch.
+  const c = await db.getConnection();
+  try {
+    await c.beginTransaction();
+    const [[sched]] = await c.execute(
+      'SELECT id,examination_id FROM examination_schedules WHERE id=?',
+      [scheduleId]
+    );
 
-  if (!sched) throw fail(404, 'Schedule not found.');
+    if (!sched) throw fail(404, 'Schedule not found.');
+    await c.execute('SELECT id FROM examinations WHERE id=? FOR UPDATE', [sched.examination_id]);
 
-  const [[pending]] = await db.execute(
-    `SELECT COUNT(*) n FROM examination_marks
-     WHERE schedule_id=? AND approved_at IS NULL`,
-    [scheduleId]
-  );
+    const [[pending]] = await c.execute(
+      `SELECT COUNT(*) n FROM examination_marks
+       WHERE schedule_id=? AND approved_at IS NULL`,
+      [scheduleId]
+    );
 
-  if (!Number(pending.n)) return { alreadyApproved: true };
+    if (!Number(pending.n)) { await c.commit(); return { alreadyApproved: true }; }
 
-  const [r] = await db.execute(
-    `UPDATE examination_marks
-     SET approved_by=?,approved_at=NOW(),locked_at=NOW()
-     WHERE schedule_id=? AND approved_at IS NULL`,
-    [auth.id, scheduleId]
-  );
+    const [r] = await c.execute(
+      `UPDATE examination_marks
+       SET approved_by=?,approved_at=NOW(),locked_at=NOW()
+       WHERE schedule_id=? AND approved_at IS NULL`,
+      [auth.id, scheduleId]
+    );
 
-  return { approved: r.affectedRows };
+    await c.commit();
+    return { approved: r.affectedRows };
+  } catch (e) {
+    await c.rollback();
+    throw e;
+  } finally {
+    c.release();
+  }
 }
 
 async function publishResults(examinationId, auth) {

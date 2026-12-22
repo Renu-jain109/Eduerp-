@@ -14,8 +14,8 @@ const fail = (status, message) => Object.assign(new Error(message), { status });
 const num = (v) => (v === null || v === undefined ? null : Number(v));
 
 /** The signed-in user's active, enrolled student record, or 403. */
-async function me(userId) {
-  const [[s]] = await db.execute(
+async function me(userId, executor = db) {
+  const [[s]] = await executor.execute(
     `SELECT st.id, st.course_id, st.semester_id, st.section_id, st.batch_id, st.academic_year_id, sm.semester_number, si.full_name
      FROM users u JOIN students st ON st.identity_id = u.identity_id JOIN institutional_identities si ON si.id = st.identity_id
      JOIN semesters sm ON sm.id = st.semester_id
@@ -71,22 +71,31 @@ async function listAssignments(userId) {
   return { data, context: ctx || null, summary: { total: data.length, pending: count('pending'), overdue: count('overdue'), submitted: count('submitted'), graded: count('graded') } };
 }
 
-async function getAssignment(userId, id) {
-  const s = await me(userId);
-  const [[row]] = await db.execute(`SELECT ${ASSIGNMENT_COLS} ${ASSIGNMENT_FROM} WHERE a.id = ? AND ${VISIBLE}`, [s.id, id, ...visibleArgs(s)]);
+async function getAssignment(userId, id, executor = db) {
+  const s = await me(userId, executor);
+  const [[row]] = await executor.execute(`SELECT ${ASSIGNMENT_COLS} ${ASSIGNMENT_FROM} WHERE a.id = ? AND ${VISIBLE}`, [s.id, id, ...visibleArgs(s)]);
   if (!row) throw fail(404, 'Assignment not found.');
   return shapeAssignment(row);
 }
 
 /** One submission per assignment (unique key). Late submissions are allowed and flagged; a closed assignment refuses. */
 async function submitAssignment(userId, id, remarks, actor) {
-  const s = await me(userId);
-  const a = await getAssignment(userId, id);
-  if (a.submission) throw fail(409, 'You have already submitted this assignment.');
-  if (!a.can_submit) throw fail(409, 'This assignment is closed for submissions.');
   const text = typeof remarks === 'string' ? remarks.trim() : '';
-  if (text.length < 1 || text.length > 2000) throw fail(400, 'Write your answer or a note of up to 2000 characters.');
-  await assignments.addSubmission(id, { student_id: s.id, remarks: text }, actor);
+  // Lock the assignment first (same order as faculty edit, status and delete), then re-read the student's
+  // enrollment and the visibility rule inside the same transaction, so a change in between cannot be bypassed.
+  const tx = await db.getConnection();
+  try {
+    await tx.beginTransaction();
+    const [locked] = await tx.execute('SELECT id FROM assignments WHERE id = ? FOR UPDATE', [id]);
+    if (!locked.length) throw fail(404, 'Assignment not found.');
+    const s = await me(userId, tx);
+    const a = await getAssignment(userId, id, tx);
+    if (a.submission) throw fail(409, 'You have already submitted this assignment.');
+    if (!a.can_submit) throw fail(409, 'This assignment is closed for submissions.');
+    if (text.length < 1 || text.length > 2000) throw fail(400, 'Write your answer or a note of up to 2000 characters.');
+    await assignments.addSubmission(id, { student_id: s.id, remarks: text }, actor, tx);
+    await tx.commit();
+  } catch (error) { await tx.rollback(); throw error; } finally { tx.release(); }
   return getAssignment(userId, id);
 }
 

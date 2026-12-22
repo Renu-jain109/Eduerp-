@@ -56,7 +56,9 @@ test('every endpoint is for administrators only', async (t) => {
   const { call, queries } = await boot(t, () => [[]]);
   for (const [method, p] of ENDPOINTS) {
     assert.equal((await call(p, { method })).status, 401, `${method} ${p} without a session`);
-    for (const role of ['faculty', 'student', 'parent']) assert.equal((await call(p, { role, method })).status, 403, `${method} ${p} as ${role}`);
+    for (const role of ['faculty', 'student']) assert.equal((await call(p, { role, method })).status, 403, `${method} ${p} as ${role}`);
+    // The parent role was removed from the product: its sessions are rejected as unauthenticated.
+    assert.equal((await call(p, { role: 'parent', method })).status, 401, `${method} ${p} as parent`);
   }
   assert.equal(queries.filter((q) => q.sql.includes('system_backup_runs')).length, 0, 'no backup table is read for a denied caller');
 });

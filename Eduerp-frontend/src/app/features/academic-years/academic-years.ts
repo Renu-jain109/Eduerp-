@@ -7,7 +7,7 @@ import { AcademicYear, AcademicYearInput, AcademicYearQuery } from '../../core/m
 import { AcademicYearService } from '../../core/services/academic-year.service';
 import { SuccessToastComponent, SuccessToastService } from '../../shared/success-toast';
 
-@Component({ selector: 'app-academic-years', imports: [ReactiveFormsModule, SuccessToastComponent], styleUrl: './academic-years.css', templateUrl: './academic-years.html' })
+@Component({ selector: 'app-academic-years', imports: [ReactiveFormsModule, SuccessToastComponent], host: { class: 'ay-page' }, styleUrl: './academic-years.css', templateUrl: './academic-years.html' })
 export class AcademicYears {
   readonly bulk = new BulkSelection();
   private readonly fb = inject(FormBuilder);
@@ -31,6 +31,7 @@ export class AcademicYears {
   readonly selected = signal<AcademicYear | null>(null);
   readonly viewOnly = signal(false);
   readonly page = signal(1);
+  readonly pageSize = 10;
   readonly total = signal<number | null>(null);
   readonly totalPages = signal(0);
   readonly search = signal('');
@@ -80,7 +81,7 @@ export class AcademicYears {
     this.bulk.clear();
     const request = ++this.loadRequest;
     this.loading.set(true); this.error.set('');
-    const query: AcademicYearQuery = { search: this.search().trim(), status: this.status() || undefined, page: this.page(), limit: 10, include_calendar: true, sortBy: this.sort(), sortOrder: 'desc' };
+    const query: AcademicYearQuery = { search: this.search().trim(), status: this.status() || undefined, page: this.page(), limit: this.pageSize, include_calendar: true, sortBy: this.sort(), sortOrder: 'desc' };
     this.service.list(query).subscribe({
       next: response => {
         if (request !== this.loadRequest) return;
@@ -114,6 +115,21 @@ export class AcademicYears {
   closeForm(): void { if (!this.saving()) this.yearDialog?.nativeElement.close(); }
   displayDate(value: string | null | undefined): string { const date = this.dateOnly(value); return date ? date.slice(8, 10) + '-' + date.slice(5, 7) + '-' + date.slice(0, 4) : 'Unavailable'; }
   listDate(value: string | null | undefined): string { const date = this.dateOnly(value); if (!date) return 'Unavailable'; const [year, month, day] = date.split('-').map(Number); return new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, day))); }
+  monthRange(year: AcademicYear): string {
+    const label = (value: string): string | null => {
+      const date = this.dateOnly(value); if (!date) return null;
+      const [y, m] = date.split('-').map(Number);
+      return new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
+    };
+    const from = label(year.start_date), to = label(year.end_date);
+    return from && to ? from + ' \u2013 ' + to : 'Dates unavailable';
+  }
+  rangeText(): string {
+    const total = this.total(); if (total === null) return 'Pagination unavailable';
+    if (total === 0) return 'No academic years';
+    const first = (this.page() - 1) * this.pageSize + 1;
+    return 'Showing ' + first + '\u2013' + Math.min(total, first + this.items().length - 1) + ' of ' + total + ' academic years';
+  }
   listDuration(year: AcademicYear): string { const days = this.calendarDays(year); if (days === null) return 'Duration unavailable'; const start = new Date(year.start_date + 'T00:00:00Z'); const afterEnd = new Date(Date.parse(year.end_date + 'T00:00:00Z') + 86400000); const months = (afterEnd.getUTCFullYear() - start.getUTCFullYear()) * 12 + afterEnd.getUTCMonth() - start.getUTCMonth(); return afterEnd.getUTCDate() === start.getUTCDate() && months > 0 ? months + (months === 1 ? ' month' : ' months') + ' (' + days + ' days)' : days + ' calendar days'; }
   calendarDays(year: AcademicYear): number | null { if (!this.datesSafe(year)) return null; const start = Date.parse(year.start_date + 'T00:00:00Z'), end = Date.parse(year.end_date + 'T00:00:00Z'); return Number.isFinite(start) && Number.isFinite(end) && end >= start ? Math.round((end - start) / 86400000) + 1 : null; }
   duration(year: AcademicYear): string { const days = this.calendarDays(year); return days === null ? 'Duration unavailable' : days + ' calendar days'; }
@@ -162,17 +178,17 @@ export class AcademicYears {
     this.service.restore(year.id).subscribe({
       next: response => {
         this.saving.set(false);
-        if (!response.success) { this.formError.set(response.message || 'Unable to restore academic year.'); return; }
+        if (!response.success) { this.formError.set(response.message || 'Unable to activate academic year.'); return; }
         this.restoreDialog?.nativeElement.close();
-        this.notifications.success('Academic year restored successfully.');
+        this.notifications.success('Academic year activated successfully.');
         this.load(); this.refreshSummary();
       },
-      error: (error: HttpErrorResponse) => { this.saving.set(false); this.formError.set(this.validationMessage(error, 'Unable to restore academic year.')); }
+      error: (error: HttpErrorResponse) => { this.saving.set(false); this.formError.set(this.validationMessage(error, 'Unable to activate academic year.')); }
     });
   }
   archive(): void {
     const year = this.selected(); if (!year || !this.serviceAvailable() || this.saving()) return;
-    this.saving.set(true); this.service.archive(year.id).subscribe({ next: response => { this.saving.set(false); if (!response.success) { this.formError.set(response.message || 'Unable to archive academic year.'); return; } this.archiveDialog?.nativeElement.close(); this.notifications.success('Academic year archived successfully.'); this.load(); this.refreshSummary(); }, error: (error: HttpErrorResponse) => { this.saving.set(false); this.formError.set(this.validationMessage(error, 'Unable to archive academic year.')); } });
+    this.saving.set(true); this.service.archive(year.id).subscribe({ next: response => { this.saving.set(false); if (!response.success) { this.formError.set(response.message || 'Unable to deactivate academic year.'); return; } this.archiveDialog?.nativeElement.close(); this.notifications.success('Academic year deactivated successfully.'); this.load(); this.refreshSummary(); }, error: (error: HttpErrorResponse) => { this.saving.set(false); this.formError.set(this.validationMessage(error, 'Unable to deactivate academic year.')); } });
   }
   private validationMessage(error: HttpErrorResponse, fallback: string): string {
     const details = Array.isArray(error.error?.errors) ? error.error.errors.map((entry: { message?: unknown; msg?: unknown }) => typeof entry.message === 'string' ? entry.message : typeof entry.msg === 'string' ? entry.msg : '').filter(Boolean).slice(0, 4) : [];

@@ -215,18 +215,18 @@
           <td data-label="Actions">
             <div class="actions subject-actions">
               <button type="button" title="View" [attr.aria-label]="'View ' + item.name"
-                (click)="open(item, true)"><span class="material-symbols-outlined"
-                  aria-hidden="true">visibility</span></button>
+                (click)="open(item, true)" data-act="basic"><span class="material-symbols-outlined"
+                  aria-hidden="true">visibility</span><span class="act-label">View</span></button>
               <button type="button" title="Edit" [attr.aria-label]="'Edit ' + item.name" [disabled]="bulk.busy()"
-                (click)="open(item)"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
+                (click)="open(item)" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">edit</span><span class="act-label">Edit</span></button>
+              <button type="button" class="status-action" data-act="status" [disabled]="bulk.busy()"
+                [attr.aria-label]="(item.status === 'active' ? 'Archive ' : 'Restore ') + item.name"
+                (click)="confirm(item, item.status === 'active' ? 'archive' : 'restore')">{{ item.status === 'active' ? 'Archive' : 'Restore' }}</button>
               <button type="button" title="More actions" [attr.aria-label]="'More actions for ' + item.name"
                 [disabled]="bulk.busy()" [attr.popovertarget]="'subject-actions-' + item.id"><span
                   class="material-symbols-outlined" aria-hidden="true">more_vert</span></button>
               <div class="subject-action-menu" popover [id]="'subject-actions-' + item.id" #menu>
                 <button type="button" (click)="menu.hidePopover(); openCurriculum(item)">Manage curriculum</button>
-                <button type="button"
-                  (click)="menu.hidePopover(); confirm(item, item.status === 'active' ? 'archive' : 'restore')">{{
-                  item.status === 'active' ? 'Archive' : 'Restore' }}</button>
               </div>
             </div>
           </td>
@@ -325,125 +325,34 @@
       </div>
     </section>
   } @else {<div class="directory-cards semester-views">@for(item of items();track item.id){<article class="subject-bento-card" [class.bento-selected]="bulk.selected(item.id)">
-
-      <div class="bento-header">
-
-        <div class="bento-top">
-          <div class="bento-icon">
-            <span class="material-symbols-outlined">
-              {{ item.subject_type === 'practical' ? 'science' : 'menu_book' }}
-            </span>
-          </div>
-
-          <span class="bento-status" [class.active]="item.status === 'active'">
-            {{ item.status === 'active' ? 'Active' : 'Inactive' }}
-          </span>
-
-          <input type="checkbox" [attr.aria-label]="'Select ' + item.name" [checked]="bulk.selected(item.id)"
-            [disabled]="bulk.busy()" (change)="bulk.toggle(item.id)">
-        </div>
-
-        <div class="bento-code">{{ item.code }}</div>
-        <h3>{{ item.name }}</h3>
-
-        <div class="bento-department">
-          <span class="material-symbols-outlined">account_balance</span>
-          {{ item.department_name || choiceName(departments(), item.department_id) }}
-        </div>
-
-        <span class="bento-watermark material-symbols-outlined" aria-hidden="true">auto_stories</span>
-
-      </div>
-
-      <div class="bento-body">
-
-        <div class="bento-metrics">
-
-          <div class="bento-metric">
-            <span class="material-symbols-outlined">layers</span>
-            <small>Credits</small>
-            <strong>{{ item.credits }}</strong>
-          </div>
-
-          <div class="bento-metric">
-            <span class="material-symbols-outlined">category</span>
-            <small>Subject Type</small>
-            <strong>{{ typeLabel(item.subject_type) }}</strong>
-          </div>
-
-        </div>
-
-        <div class="bento-description">
-          <small>SUBJECT OVERVIEW</small>
-          <p [title]="item.description || ''">
-            {{ item.description || 'No description provided.' }}
-          </p>
-        </div>
-
-        <div class="bento-curriculum">
-
-          <div class="bento-section-heading">
-            <span class="material-symbols-outlined">account_tree</span>
-            <strong>Curriculum Mapping</strong>
-          </div>
-
-          <div class="bento-mapping-row">
-            <span>Mapped Courses</span>
-            <strong>
-              {{ item.mappings ? mappedCourses(item).length : 'Unavailable' }}
-            </strong>
-          </div>
-
-          <div class="bento-mapping-row">
-            <span>Mapped Semesters</span>
-            <strong>
-              {{ item.mappings ? mappedSemesters(item).length : 'Unavailable' }}
-            </strong>
-          </div>
-
-          <div class="bento-mapping-row">
-            <span>Classification</span>
-            <strong>
-              {{ item.mappings ? (classifications(item).join(' / ') || 'Not mapped') : 'Unavailable' }}
-            </strong>
-          </div>
-
-        </div>
-
-        <button class="bento-curriculum-button" type="button" [disabled]="bulk.busy()" (click)="openCurriculum(item)">
-          <span class="material-symbols-outlined">account_tree</span>
-          Manage Curriculum
-          <span class="material-symbols-outlined">arrow_forward</span>
-        </button>
-
-      </div>
-
-      <div class="bento-footer">
-
-        <button type="button" (click)="open(item, true)">
-          <span class="material-symbols-outlined">visibility</span>
-          View
-        </button>
-
-        <button type="button" [disabled]="bulk.busy()" (click)="open(item)">
-          <span class="material-symbols-outlined">edit</span>
-          Edit
-        </button>
-
-        @if (item.status === 'active') {
-        <button type="button" class="bento-archive" [disabled]="bulk.busy()" (click)="confirm(item, 'archive')">
-          <span class="material-symbols-outlined">archive</span>
-          Archive
-        </button>
-        } @else {
-        <button type="button" class="bento-restore" [disabled]="bulk.busy()" (click)="confirm(item, 'restore')">
-          <span class="material-symbols-outlined">unarchive</span>
-          Restore
-        </button>
-        }
-
-      </div>
-
+<div class="sb-head">
+  <span class="sb-icon material-symbols-outlined" aria-hidden="true">{{ item.subject_type === 'practical' ? 'science' : 'menu_book' }}</span>
+  <div class="sb-title">
+    <span class="sb-code">{{ item.code }}</span>
+    <h3>{{ item.name }}</h3>
+    <p><span class="material-symbols-outlined" aria-hidden="true">account_balance</span>{{ item.mappings ? (mappedCourses(item)[0] || 'Not mapped to a course') : (item.department_name || choiceName(departments(), item.department_id)) }}@if (item.mappings && mappedSemesters(item).length) { <span class="sb-sep" aria-hidden="true">·</span>{{ mappedSemesters(item)[0] }} }</p>
+  </div>
+  <div class="sb-side">
+    <span class="bento-status sb-status" [class.active]="item.status === 'active'">{{ item.status === 'active' ? 'Active' : 'Inactive' }}</span>
+    <input type="checkbox" [attr.aria-label]="'Select ' + item.name" [checked]="bulk.selected(item.id)" [disabled]="bulk.busy()" (change)="bulk.toggle(item.id)">
+  </div>
+</div>
+<div class="sb-metrics">
+  <div><span class="material-symbols-outlined" aria-hidden="true">layers</span><small>Credits</small><strong>{{ item.credits ?? '—' }}</strong></div>
+  <div><span class="material-symbols-outlined" aria-hidden="true">category</span><small>Type</small><strong>{{ typeLabel(item.subject_type) }}</strong></div>
+  <div><span class="material-symbols-outlined" aria-hidden="true">account_tree</span><small>Mapping</small><strong>{{ item.mappings ? item.mappings.length : 'Unavailable' }}</strong></div>
+  <div class="sb-wide"><span class="material-symbols-outlined" aria-hidden="true">sell</span><small>Classification</small><strong>{{ item.mappings ? (classifications(item).join(' / ') || 'Not mapped') : 'Unavailable' }}</strong></div>
+</div>
+<div class="sb-actions">
+  <button type="button" (click)="open(item, true)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span>View</button>
+  <button type="button" [disabled]="bulk.busy()" (click)="open(item)"><span class="material-symbols-outlined" aria-hidden="true">edit</span>Edit</button>
+  @if (item.status === 'active') {
+  <button type="button" class="bento-archive" [disabled]="bulk.busy()" (click)="confirm(item, 'archive')"><span class="material-symbols-outlined" aria-hidden="true">archive</span>Archive</button>
+  } @else {
+  <button type="button" class="bento-restore" [disabled]="bulk.busy()" (click)="confirm(item, 'restore')"><span class="material-symbols-outlined" aria-hidden="true">unarchive</span>Restore</button>
+  }
+  <button type="button" class="sb-curriculum" [disabled]="bulk.busy()" (click)="openCurriculum(item)" [attr.aria-label]="'Manage curriculum for ' + item.name" title="Manage Curriculum"><span class="material-symbols-outlined" aria-hidden="true">account_tree</span></button>
+</div>
     </article>}
   </div>} }
   <div class="table-footer subject-pagination">

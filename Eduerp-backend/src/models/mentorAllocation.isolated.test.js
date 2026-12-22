@@ -3,19 +3,31 @@
 // It is skipped unless MENTOR_TEST_DB names an isolated database that already has migration 125 applied.
 // It refuses to run against the main database (eduerp_db) and removes every row it creates.
 //
-//   $env:MENTOR_TEST_DB = 'eduerp_demo_verify_tmp'
+// The database must live on a SEPARATE, disposable MySQL server: the server is chosen with MENTOR_TEST_HOST / MENTOR_TEST_PORT
+// (loopback only, never the application's server from .env). The application's DB_HOST/DB_PORT are not used.
+//
+//   $env:MENTOR_TEST_HOST = '127.0.0.1'; $env:MENTOR_TEST_PORT = '3399'; $env:MENTOR_TEST_USER = 'root'
+//   $env:MENTOR_TEST_DB = 'eduerp_iso_mentor'
 //   node --test src/models/mentorAllocation.isolated.test.js
 const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
+const { liveTarget } = require('../tests/support/disposableDb');
 
 const target = (process.env.MENTOR_TEST_DB || '').trim();
+const host = (process.env.MENTOR_TEST_HOST || '').trim();
+const port = Number(process.env.MENTOR_TEST_PORT);
 const MAIN_DB = 'eduerp_db';
+const live = liveTarget();
 let blocked = false;
 if (!target) blocked = 'Set MENTOR_TEST_DB to an isolated database that has migration 125 applied.';
-else if (target.toLowerCase() === MAIN_DB || target.toLowerCase() === String(process.env.DB_NAME || '').trim().toLowerCase()) {
-  blocked = `Refusing to run against "${target}". Use a separate database.`;
+else if (!/^eduerp_(test|qa|iso)_[a-z0-9_]{1,40}$/.test(target)) blocked = 'MENTOR_TEST_DB must match eduerp_test_*, eduerp_qa_* or eduerp_iso_*.';
+else if (target.toLowerCase() === MAIN_DB || target.toLowerCase() === live.name) blocked = `Refusing to run against "${target}". Use a separate database.`;
+else if (!['127.0.0.1', 'localhost', '::1'].includes(host)) blocked = 'Set MENTOR_TEST_HOST to a loopback address of the disposable server.';
+else if (!Number.isInteger(port) || port <= 0 || port === 3306 || port === live.port) blocked = 'Set MENTOR_TEST_PORT to the disposable server port (not the application server).';
+if (!blocked) {
+  // must happen before the pool is created; the application server settings from .env are replaced, never reused
+  Object.assign(process.env, { DB_HOST: host, DB_PORT: String(port), DB_USER: process.env.MENTOR_TEST_USER || 'root', DB_PASSWORD: process.env.MENTOR_TEST_PASSWORD ?? '', DB_NAME: target });
 }
-if (!blocked) process.env.DB_NAME = target; // must happen before the pool is created
 
 const db = require('../config/db');
 const ActivityLog = require('./activityLog.model');
