@@ -22,6 +22,12 @@
     box-shadow: 0 4px 12px #6d28d924
 }
 
+/* Hero text: serif title comes from the shared admin hero rule; eyebrow and subtitle use the sans faces. */
+.program-hero > div { position: relative; z-index: 1; max-width: min(52%, 560px); }
+.program-hero .eyebrow { font-family: 'Inter', system-ui, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: #6d28d9; }
+.program-hero h1 { margin: 6px 0 6px; overflow-wrap: anywhere; color: #171329; }
+.program-hero p { margin: 0; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; font-weight: 500; line-height: 1.5; color: #4b4560; }
+
 .course-hero-icon,
 .course-summary article > .course-metric-icon {
     display: grid;
@@ -57,8 +63,11 @@
     align-content: center;
     gap: 2px 16px;
     min-height: 82px;
-    padding: 12px 20px;
-    border-color: #e2dcf5;
+    padding: 14px 20px;
+    border-color: #e8e0f0;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 6px 20px rgba(36, 17, 63, .05);
 }
 
 .course-summary article > .course-metric-icon {
@@ -71,8 +80,23 @@
     color: #15803d;
 }
 
-.course-summary article > strong {
+/* Value uses the Admin Dashboard KPI face (Plus Jakarta Sans 800), not the hero serif.
+ * Repeated class: the global admin card rule in styles.css sets a serif value with higher specificity. */
+.course-summary.course-summary.course-summary.course-summary.course-summary.course-summary article > strong {
     grid-column: 2;
+    margin: 2px 0 0;
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    font-size: 26px;
+    font-weight: 800;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    color: #171329;
+}
+
+.course-summary article > span:not(.course-metric-icon) {
+    color: #6b6680;
+    font-size: 13px;
+    font-weight: 600;
 }
 
 .course-dialog {
@@ -329,33 +353,53 @@
 }
 
 .course-directory .panel-heading > div:first-child > p {
-    margin-block: 6px 0;
+    margin-block: 4px 0;
+    color: #6b6680;
+    font-size: 12.5px;
 }
+
+.course-directory .panel-heading h2 {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    font-size: 17px;
+    font-weight: 700;
+    color: #171329;
+}
+
+.program-directory .view-switch button { font-size: 12.5px; color: #3f3656; }
+.program-directory .view-switch button:focus-visible,
+.program-directory .course-filters :is(input, select, button):focus-visible,
+.program-directory .actions button:focus-visible,
+.curriculum-course button:focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; }
 
 .program-directory .course-list-table { min-width: 910px; }
 .program-directory .course-list-table th {
     padding: 12px 18px;
     background: #faf8fd;
-    color: #5b328c;
+    color: #5b4d72;
+    font-size: 11.5px;
     font-weight: 700;
-    letter-spacing: .04em;
+    letter-spacing: .05em;
     white-space: nowrap;
 }
 
 .program-directory .course-list-table td {
-    padding: 14px 18px;
+    padding: 13px 18px;
     border-top-color: #ece7f4;
     vertical-align: middle;
+    color: #171329;
+    font-size: 13px;
 }
 
-.course-list-table th:nth-child(2) { width: 27%; }
-.course-list-table th:nth-child(3) { width: 22%; }
+.program-directory .course-list-table td > strong { font-size: 13.5px; font-weight: 700; color: #171329; overflow-wrap: anywhere; }
+
+.course-list-table th:nth-child(3) { width: 27%; }
+.course-list-table th:nth-child(4) { width: 22%; }
 .course-list-table th:last-child { text-align: end; }
 .course-list-table td > small {
     display: block;
-    margin-top: 4px;
-    color: #796b91;
-    font-size: 11px;
+    margin-top: 3px;
+    color: #6b6680;
+    font-size: 12px;
 }
 
 .course-list-code,
@@ -404,25 +448,29 @@
 .course-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
-    padding: 18px 14px;
+    gap: 16px;
+    padding: 18px 20px;
 }
 
 .course-grid-card {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    padding: 14px;
-    border: 1px solid #e9e0f5;
-    border-radius: 13px;
-    background: #fff;
+    padding: 16px 18px;
+    border: 1px solid #e8e0f0;
+    border-radius: 16px;
+    background: linear-gradient(160deg, #fff 70%, #faf6ff);
+    box-shadow: 0 4px 16px rgba(36, 17, 63, .045);
+    transition: box-shadow .18s, border-color .18s;
 }
 
-.course-grid-header { display: flex; align-items: center; gap: 8px; }
+.course-grid-card:hover { border-color: #d8c8f2; box-shadow: 0 8px 22px rgba(109, 40, 217, .09); }
+
+.course-grid-header { display: flex; align-items: center; gap: 10px; }
 .course-grid-header .badge { margin-inline-start: auto; }
-.course-grid-header .bulk-check { display: flex; align-items: center; }
-.course-grid-card h3 { margin: 10px 0 4px; color: #18132d; font-size: 14px; overflow-wrap: anywhere; }
-.course-grid-card p { margin: 0 0 10px; color: #635578; overflow-wrap: anywhere; }
+.course-grid-header .bulk-check { display: flex; align-items: center; padding-inline-end: 2px; }
+.course-grid-card h3 { margin: 12px 0 4px; color: #171329; font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 15px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.course-grid-card p { margin: 0 0 12px; color: #6b6680; font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
 .course-grid-separator { margin-inline: 7px; color: #7c3aed; font-weight: 700; }
 .course-grid-metrics {
     display: flex;
@@ -432,13 +480,14 @@
     margin-top: auto;
     padding-block: 10px;
     border-block: 1px solid #eee8f6;
-    color: #756587;
+    color: #3f3656;
     font-family: inherit;
-    font-size: 12px;
+    font-size: 12.5px;
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
 }
 
-.course-grid-card .actions { margin-top: 10px; flex-wrap: wrap; }
+.course-grid-card .actions { margin-top: 12px; flex-wrap: wrap; }
 
 .program-directory.curriculum-directory .view-switch {
     gap: 7px;
@@ -473,39 +522,41 @@
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 8px 12px;
-    padding: 12px 16px;
-    border-bottom: 1px solid #e9e0f5;
+    padding: 11px 18px;
+    border-bottom: 1px solid #ece4f6;
     background: #f8f4fd;
 }
-.curriculum-group-heading h3 { margin: 0; color: #18132d; font-size: 14px; }
+.curriculum-group-heading h3 { margin: 0; color: #171329; font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
 .curriculum-group-heading > span {
-    padding: 3px 9px;
+    padding: 4px 10px;
     border: 1px solid #e4d5fa;
     border-radius: 999px;
-    background: #f2eaff;
-    color: #6d28d9;
-    font-size: 11px;
-    font-weight: 700;
+    background: #fff;
+    color: #5b21b6;
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
 }
 .curriculum-course {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     align-items: center;
-    gap: 10px;
-    padding: 11px 16px;
+    gap: 12px;
+    padding: 10px 18px;
 }
 .curriculum-course + .curriculum-course { border-top: 1px solid #eee8f6; }
-.curriculum-course-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; overflow-wrap: anywhere; }
-.curriculum-course-name strong { color: #18132d; font-size: 13px; }
-.curriculum-course-name span, .curriculum-course-metrics { color: #756587; font-size: 11px; }
+.curriculum-course-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; overflow-wrap: anywhere; }
+.curriculum-course-name strong { color: #171329; font-size: 13.5px; font-weight: 700; }
+.curriculum-course-name span { color: #6b6680; font-size: 12px; }
+.curriculum-course-metrics { color: #3f3656; font-size: 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .curriculum-course button {
     min-height: 30px;
-    padding: 4px 11px;
+    padding: 4px 12px;
     border: 1px solid #e4d5fa;
-    border-radius: 7px;
+    border-radius: 8px;
     background: #f2eaff;
     color: #6d28d9;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
 }
 .curriculum-course button:hover { background: #e9dcff; }
@@ -680,3 +731,48 @@
 .program-directory .toolbar button.primary:hover {
     filter: brightness(.95)
 }
+
+/* Hover effects (Courses & Programs only) */
+.course-summary article { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.course-summary article:hover { transform: translateY(-2px); border-color: #d8c8f2; box-shadow: 0 10px 24px rgba(109, 40, 217, .10); }
+.program-hero button.primary { transition: transform .18s ease, box-shadow .18s ease, filter .18s ease; }
+.program-hero button.primary:hover { transform: translateY(-1px); box-shadow: 0 8px 18px rgba(109, 40, 217, .28); }
+.program-directory .course-list-table tbody tr { transition: background-color .15s ease; }
+.program-directory .course-list-table tbody tr:hover { background: #faf6ff; }
+.course-grid-card:hover { transform: translateY(-2px); }
+.course-grid-card { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.curriculum-group { transition: box-shadow .18s ease, border-color .18s ease; }
+.curriculum-group:hover { border-color: #d8c8f2; box-shadow: 0 6px 18px rgba(109, 40, 217, .07); }
+.curriculum-course { transition: background-color .15s ease; }
+.curriculum-course:hover { background: #faf6ff; }
+.program-directory .actions button { transition: background-color .15s ease, border-color .15s ease, color .15s ease, transform .15s ease; }
+.program-directory .actions button:not(:disabled):hover { transform: translateY(-1px); border-color: #c4b0ee; background: #f1eaff; color: #5b21b6; }
+.program-directory :is(.course-list-table, .course-grid-card) .actions .course-list-status-action:not(:disabled):hover { border-color: #eab308; background: #fef3c7; color: #92400e; }
+.program-directory .actions button.restore:not(:disabled):hover { border-color: #86efac; background: #dcfce7; color: #166534; }
+.program-directory .view-switch button { transition: background-color .15s ease, color .15s ease; }
+.program-directory .course-filters :is(input, select):hover { border-color: #b9a3e8; }
+.program-directory .course-filters button.primary:not(:disabled):hover { filter: brightness(.94); box-shadow: 0 4px 12px rgba(109, 40, 217, .22); }
+.curriculum-course button { transition: background-color .15s ease, border-color .15s ease; }
+.curriculum-course button:hover { border-color: #c4b0ee; }
+
+@media (prefers-reduced-motion: reduce) {
+    .course-summary article, .course-grid-card, .program-hero button.primary, .program-directory .actions button { transition: none; }
+    .course-summary article:hover, .course-grid-card:hover, .program-hero button.primary:hover, .program-directory .actions button:not(:disabled):hover { transform: none; }
+}
+
+/* Table header + serial number (reference style) */
+:host table.erp-serial-table.erp-serial-table > thead > tr > th { background: linear-gradient(90deg, #2a1150, #3b1878); color: #fff; border-color: transparent; font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: .02em; text-transform: none; }
+:host table.erp-serial-table.erp-serial-table > thead > tr > th :is(button, span) { color: #fff; }
+:host table.erp-serial-table.erp-serial-table > thead > tr > th:first-child { border-top-left-radius: 12px; }
+:host table.erp-serial-table.erp-serial-table > thead > tr > th:last-child { border-top-right-radius: 12px; }
+:host table.erp-serial-table.erp-serial-table > thead > tr > th.serial-heading { width: 56px; text-align: center; }
+:host table.erp-serial-table.erp-serial-table > tbody > tr > td.serial-cell { width: 56px; text-align: center; }
+:host table.erp-serial-table.erp-serial-table > tbody > tr > td.serial-cell > span { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 6px; border: 1px solid #e4d5fa; border-radius: 8px; background: #f2eaff; color: #4c1d95; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+:host table.erp-serial-table col.col-serial { width: 56px; }
+
+/* Table header like Semesters: deep purple, white uppercase text; icons keep their icon font. */
+:host .table-scroll table.erp-serial-table.erp-serial-table > thead > tr > th { padding-top: 14px; padding-bottom: 14px; background: #3b1a7a; border-color: #3b1a7a; color: #fff; font: 700 12px/1.3 'Inter', system-ui, sans-serif; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
+:host .table-scroll table.erp-serial-table.erp-serial-table > thead > tr > th :is(button, span, a, label, strong):not(.material-symbols-outlined) { background: transparent; border-color: transparent; color: #fff; font: inherit; letter-spacing: inherit; text-transform: inherit; }
+:host .table-scroll table.erp-serial-table.erp-serial-table > thead > tr > th .material-symbols-outlined { color: #fff; font-family: 'Material Symbols Outlined'; font-size: 16px; font-weight: 400; letter-spacing: normal; text-transform: none; vertical-align: middle; }
+:host .table-scroll table.erp-serial-table.erp-serial-table > thead > tr > th:first-child { border-top-left-radius: 12px; }
+:host .table-scroll table.erp-serial-table.erp-serial-table > thead > tr > th:last-child { border-top-right-radius: 12px; }

@@ -1,14 +1,15 @@
-import { Component, computed, effect, ElementRef, HostListener, inject, signal, viewChild, DestroyRef } from '@angular/core';
+import { afterNextRender, Component, computed, effect, ElementRef, HostListener, inject, signal, untracked, viewChild, DestroyRef } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { DOCUMENT, DatePipe, NgTemplateOutlet, TitleCasePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { Observable, Subject, catchError, distinctUntilChanged, filter, map, of, startWith, switchMap, timer } from 'rxjs';
+import { Observable, Subject, Subscription, catchError, distinctUntilChanged, filter, map, of, startWith, switchMap, timer } from 'rxjs';
 import { API_BASE_URL } from '../../core/api-config';
 import { AcademicYearService } from '../../core/services/academic-year.service';
 import { DashboardService, DashboardYear } from '../../core/services/dashboard.service';
 import { AuthService, Role } from '../../core/services/auth.service';
 import { PermissionService } from '../../core/services/permission.service';
+import { AdminSidebarStateService } from '../../core/services/admin-sidebar-state.service';
 import { TimetableEntry, TimetableService } from '../../core/services/timetable.service';
 import { authGuard } from '../../core/guards/auth.guard';
 
@@ -172,8 +173,7 @@ export const navigation: Record<Role, NavSection[]> = {
     {
       label: 'COMMUNICATION', items: [
         { label: 'Notices & Announcements', icon: 'campaign', path: '/student/notices', available: true },
-        { label: 'Messages', icon: 'forum', path: '/student/messages', available: true },
-        { label: 'Notifications', icon: 'notifications', path: '/student/notifications', available: true }
+        { label: 'Messages', icon: 'forum', path: '/student/messages', available: true }
       ]
     }
   ],
@@ -204,21 +204,65 @@ export class DashboardLayout {
   onResize(): void {
     this.mobile.set(window.innerWidth <= 800);
     if (!this.mobile()) this.mobileOpen.set(false);
+    this.flyout.set(null);
+    this.tooltip.set(null);
   }
 
   readonly expandedGroups = signal<Set<string>>(new Set(['OVERVIEW']));
 
+  /* ---------- Admin sidebar state ----------
+   * Every admin route creates a new DashboardLayout, so the open categories, collapsed state and
+   * scroll offset are kept in AdminSidebarStateService (memory + localStorage) instead of resetting
+   * to the "Overview open" default on each navigation. Faculty and student keep the old behaviour. */
+  private readonly sidebarState = inject(AdminSidebarStateService);
+  private sidebarOwner: number | null = null;
+  /** True only on an admin's first visit (no saved state): the current page's category is opened once. */
+  private autoOpenActive = false;
+  private pendingScroll = 0;
+  private readonly navList = viewChild<ElementRef<HTMLElement>>('navList');
+  readonly currentPath = signal(this.router.url.split(/[?#]/)[0]);
+  /** Collapsed desktop Admin sidebar: categories open a flyout instead of expanding the sidebar. */
+  readonly railMode = computed(() => this.role() === 'admin' && this.collapsed() && !this.mobile());
+  readonly flyout = signal<{ label: string; top: number; left: number } | null>(null);
+  readonly tooltip = signal<{ text: string; top: number; left: number } | null>(null);
+  private flyoutTrigger: HTMLElement | null = null;
+
   constructor() {
+    const initialUser = this.auth.user();
+    if (initialUser?.role === 'admin') this.applyAdminSidebar(initialUser.id);
+    // Restore the menu scroll before the first paint, so the sidebar does not jump.
+    afterNextRender(() => {
+      const list = this.navList()?.nativeElement;
+      if (list && this.role() === 'admin' && this.pendingScroll > 0) list.scrollTop = this.pendingScroll;
+    });
+    // Apply the saved state when an admin signs in, and save every later change for that admin.
+    effect(() => {
+      const user = this.auth.user();
+      const collapsed = this.collapsed();
+      const groups = this.expandedGroups();
+      untracked(() => {
+        if (user?.role !== 'admin') { this.sidebarOwner = null; return; }
+        if (this.sidebarOwner !== user.id) { this.applyAdminSidebar(user.id); return; }
+        this.sidebarState.save(user.id, { collapsed, groups: [...groups] });
+      });
+    });
     // Load the signed-in user's effective permissions, and reload them on every navigation so matrix edits show up quickly.
+    effect(() => { const id = this.auth.user()?.id ?? null; untracked(() => this.switchNotificationOwner(id)); });
     effect(() => { const user = this.auth.user(); if (user && (user.role === 'admin' || user.role === 'faculty')) this.permissions.refresh(user.id); else this.permissions.clear(); });
     this.router.events.pipe(filter(event => event instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       const user = this.auth.user();
       if (user && (user.role === 'admin' || user.role === 'faculty')) this.permissions.refresh(user.id, true);
       this.profileOpen.set(false);
       const currentUrl = this.router.url.split('?')[0];
+      this.currentPath.set(currentUrl.split('#')[0]);
+      this.flyout.set(null);
+      this.tooltip.set(null);
       let section: NavSection | undefined;
 
       if (this.role() === 'admin') {
+        // Admin: never reopen categories on navigation; the user's open/closed choice is kept.
+        if (!this.autoOpenActive) return;
+        this.autoOpenActive = false;
         section = navigation.admin.find(group => group.items.some(item => item.path === currentUrl));
       } else if (this.role() === 'student') {
         section = navigation.student.find(group => group.items.some(item => item.path === currentUrl));
@@ -229,6 +273,104 @@ export class DashboardLayout {
       if (section) this.expandedGroups.update(current => new Set([...current, section!.label]));
     });
   }
+
+  private applyAdminSidebar(userId: number): void {
+    this.sidebarOwner = userId;
+    const saved = this.sidebarState.load(userId);
+    if (saved) {
+      this.autoOpenActive = false;
+      this.collapsed.set(saved.collapsed);
+      this.expandedGroups.set(new Set(saved.groups));
+      this.pendingScroll = saved.scroll;
+    } else {
+      // First visit: Overview plus the category of the current page.
+      this.autoOpenActive = true;
+      const current = navigation.admin.find(group => group.items.some(item => item.path === this.currentPath()));
+      this.expandedGroups.set(new Set(['OVERVIEW', ...(current ? [current.label] : [])]));
+      this.pendingScroll = 0;
+    }
+  }
+
+  onNavScroll(): void {
+    const list = this.navList()?.nativeElement;
+    if (this.flyout()) this.flyout.set(null);
+    if (this.tooltip()) this.tooltip.set(null);
+    if (list && this.sidebarOwner !== null && this.role() === 'admin') this.sidebarState.save(this.sidebarOwner, { scroll: list.scrollTop }, false);
+  }
+
+  @HostListener('window:pagehide')
+  saveSidebarNow(): void {
+    if (this.sidebarOwner !== null) this.sidebarState.flush(this.sidebarOwner);
+  }
+
+  /** True when the current page belongs to this category (shown subtly, without opening it). */
+  sectionActive(section: NavSection): boolean {
+    const path = this.currentPath();
+    return section.items.some(item => item.path === path);
+  }
+
+  /** Readable category name, e.g. "FEES & FINANCE" becomes "Fees & Finance". */
+  sectionTitle(label: string): string {
+    return label.toLowerCase().replace(/(^|[\s&/-])([a-z])/g, (_, gap: string, letter: string) => gap + letter.toUpperCase());
+  }
+
+  sectionClick(section: NavSection, event: Event): void {
+    if (this.railMode()) {
+      const trigger = event.currentTarget as HTMLElement | null;
+      if (this.flyout()?.label === section.label) { this.closeFlyout(false); return; }
+      if (trigger) this.openFlyout(section, trigger);
+      return;
+    }
+    if (!this.searchTerm()) this.toggleGroup(section);
+  }
+
+  readonly flyoutSection = computed(() => {
+    const open = this.flyout();
+    return open && this.railMode() ? this.visibleSections().find(section => section.label === open.label) ?? null : null;
+  });
+
+  private openFlyout(section: NavSection, trigger: HTMLElement): void {
+    const rect = trigger.getBoundingClientRect();
+    const items = this.visibleSections().find(s => s.label === section.label)?.items.length ?? 0;
+    const estimate = 58 + items * 40;
+    const top = Math.max(8, Math.min(rect.top - 6, window.innerHeight - estimate - 12));
+    this.tooltip.set(null);
+    this.flyoutTrigger = trigger;
+    this.flyout.set({ label: section.label, top, left: Math.round(rect.right + 10) });
+    requestAnimationFrame(() => this.document.querySelector<HTMLElement>('.nav-flyout .flyout-item:not(:disabled)')?.focus());
+  }
+
+  closeFlyout(returnFocus: boolean): void {
+    if (!this.flyout()) return;
+    this.flyout.set(null);
+    if (returnFocus) this.flyoutTrigger?.focus();
+    this.flyoutTrigger = null;
+  }
+
+  flyoutKey(event: KeyboardEvent): void {
+    const items = [...this.document.querySelectorAll<HTMLElement>('.nav-flyout .flyout-item:not(:disabled)')];
+    const index = items.indexOf(this.document.activeElement as HTMLElement);
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); this.closeFlyout(true); return; }
+    if (!items.length || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+      : event.key === 'ArrowDown' ? (index + 1) % items.length : (index <= 0 ? items.length - 1 : index - 1);
+    items[next].focus();
+  }
+
+  flyoutFocusOut(event: FocusEvent): void {
+    const next = event.relatedTarget as Node | null;
+    if (next && (this.document.querySelector('.nav-flyout')?.contains(next) || this.flyoutTrigger?.contains(next))) return;
+    if (next) this.closeFlyout(false);
+  }
+
+  showTip(section: NavSection, target: EventTarget | null): void {
+    if (!this.railMode() || this.flyout()?.label === section.label || !(target instanceof HTMLElement)) return;
+    const rect = target.getBoundingClientRect();
+    this.tooltip.set({ text: this.sectionTitle(section.label), top: Math.round(rect.top + rect.height / 2), left: Math.round(rect.right + 10) });
+  }
+
+  hideTip(): void { this.tooltip.set(null); }
 
   isGroupOpen(section: NavSection): boolean {
     return this.expandedGroups().has(section.label);
@@ -280,10 +422,27 @@ export class DashboardLayout {
   readonly navbarNotificationError = signal('');
   private navbarNotificationLoaded = false;
 
+  private navbarNotificationOwner: number | null = null;
+  private navbarNotificationRequest?: Subscription;
+
+  /** The bell belongs to the signed-in user: on a different account the old list and count are dropped and the new account's feed is requested. */
+  private switchNotificationOwner(userId: number | null): void {
+    if (userId === this.navbarNotificationOwner) return;
+    this.navbarNotificationOwner = userId;
+    this.navbarNotificationRequest?.unsubscribe();
+    this.navbarNotificationItems.set([]);
+    this.navbarNotificationUnread.set(0);
+    this.navbarNotificationError.set('');
+    this.navbarNotificationLoading.set(false);
+    this.navbarNotificationLoaded = false;
+    this.navbarNotificationsOpen.set(false);
+    if (userId !== null) this.loadNavbarNotifications();
+  }
+
   loadNavbarNotifications(): void {
     if (this.navbarNotificationLoading()) return;
     this.navbarNotificationLoading.set(true);
-    this.http.get<{ success: boolean; data: NotificationItem[]; total: number; unread_count: number }>(`${API_BASE_URL}/notifications`, {
+    this.navbarNotificationRequest = this.http.get<{ success: boolean; data: NotificationItem[]; total: number; unread_count: number }>(`${API_BASE_URL}/notifications`, {
       params: { page: 1, limit: 6 }, withCredentials: true,
     }).subscribe({
       next: r => {
@@ -595,6 +754,9 @@ export class DashboardLayout {
     if (!(target instanceof Element) || !target.closest('.global-search')) {
       this.globalSearchOpen.set(false);
     }
+    if (this.flyout() && !(target instanceof Element && target.closest('.nav-flyout, .section-toggle'))) {
+      this.closeFlyout(false);
+    }
   }
 
   dismissAdminProfile(event: Event, trigger: HTMLButtonElement): void {
@@ -626,7 +788,7 @@ export class DashboardLayout {
 
   isMobile(): boolean { return this.mobile(); }
 
-  toggleSidebar(): void { if (this.isMobile()) this.mobileOpen.update(v => !v); else this.collapsed.update(v => !v); }
+  toggleSidebar(): void { this.flyout.set(null); this.tooltip.set(null); if (this.isMobile()) this.mobileOpen.update(v => !v); else this.collapsed.update(v => !v); }
 
   logout(): void {
     if (this.loggingOut()) return;

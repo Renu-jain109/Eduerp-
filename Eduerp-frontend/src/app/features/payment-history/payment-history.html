@@ -125,8 +125,8 @@
                 </td>
                 <td data-label="Actions">
                   <div class="row-actions">
-                    <button type="button" class="icon-btn" (click)="openDetail(r)" [attr.aria-label]="'View ' + (r.receiptNo || 'payment') + ' details'" title="View"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
-                    <button *appCan="'payment_history:edit'" type="button" class="icon-btn" (click)="openEdit(r)" [attr.aria-label]="'Edit ' + (r.receiptNo || 'payment')" title="Edit reference or remarks"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
+                    <button type="button" class="icon-btn" (click)="openDetail(r)" [attr.aria-label]="'View ' + (r.receiptNo || 'payment') + ' details'" title="View" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="act-label">View</span></button>
+                    <button *appCan="'payment_history:edit'" type="button" class="icon-btn" (click)="openEdit(r)" [attr.aria-label]="'Edit ' + (r.receiptNo || 'payment')" title="Edit reference or remarks" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">edit</span><span class="act-label">Edit</span></button>
                     @if (r.status === 'successful') {
                       <button *appCan="'payment_history:approve'" type="button" class="icon-btn" (click)="openRefund(r)" [attr.aria-label]="'Refund ' + r.receiptNo" title="Refund"><span class="material-symbols-outlined" aria-hidden="true">undo</span></button>
                     }

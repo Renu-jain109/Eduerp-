@@ -1,46 +1,155 @@
-<div class="sx-page">
-  <section class="sx-hero"><div>
-    <span class="sx-tag"><span class="material-symbols-outlined" aria-hidden="true">diversity_3</span>STUDENT SERVICES</span>
-    <h1>Mentoring &amp; Guidance</h1><p>Your mentor, your mentoring sessions and the follow-ups agreed with you.</p>
-  </div></section>
+<div class="sx-page mg-page">
+  <section class="mg-hero" aria-labelledby="mg-title">
+    <img class="mg-hero-art" src="images/student-images/student-mentoring-hero-banner.png" alt="" aria-hidden="true">
+    <div class="mg-hero-copy">
+      <span class="mg-eyebrow">STUDENT SERVICES</span>
+      <h1 id="mg-title">Mentoring &amp; Guidance</h1>
+      <p>Your mentor, sessions and agreed follow-ups in one place.</p>
+    </div>
+  </section>
 
   @if (loading()) { <div class="sx-card sx-state">Loading mentoring details...</div> }
   @else if (error()) { <div class="sx-card sx-state" role="alert"><b>{{ error() }}</b><button type="button" class="sx-btn" (click)="load()">Retry</button></div> }
   @else if (data(); as d) {
-    <section class="sx-card">
-      <h2>My Mentor</h2>
+    <!-- Mentor and next session -->
+    <section class="mg-card mg-mentor" aria-label="My mentor">
       @if (d.mentor; as m) {
-        <p><b>{{ m.name }}</b> <span [class]="'sx-chip ' + (m.status === 'active' ? 'ok' : 'warn')">{{ label(m.status) }}</span><br />
-          <small>{{ m.designation || 'Faculty' }}{{ m.department ? ' | ' + m.department : '' }}{{ m.allocated_on ? ' | Since ' + m.allocated_on : '' }}</small></p>
-      } @else { <div class="sx-state">No mentor has been assigned to you yet.</div> }
+        <div class="mg-who">
+          <span class="mg-avatar" aria-hidden="true">{{ initials() }}</span>
+          <div class="mg-who-copy">
+            <span class="mg-pill"><span class="material-symbols-outlined" aria-hidden="true">school</span>Your Mentor</span>
+            <h2>{{ m.name }}</h2>
+            <p>{{ m.designation || 'Faculty' }}{{ m.department ? ', ' + m.department : '' }}</p>
+            <div class="mg-tags">
+              <span [class]="'mg-chip ' + (m.status === 'active' ? 'ok' : 'warn')">{{ label(m.status) }}</span>
+              @if (m.allocated_on) { <span class="mg-tag"><span class="material-symbols-outlined" aria-hidden="true">event</span>Since {{ date(m.allocated_on, false) }}</span> }
+            </div>
+            <a class="mg-link" routerLink="/student/messages"><span class="material-symbols-outlined" aria-hidden="true">mail</span>View messages<span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
+          </div>
+        </div>
+      } @else { <div class="sx-state mg-nomentor">No mentor has been assigned to you yet.</div> }
+
+      <div class="mg-next">
+        <span class="mg-ico"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span></span>
+        <div class="mg-next-copy">
+          <small>Next Session</small>
+          @if (next(); as n) {
+            <b>{{ sessionTitle(n) }}</b>
+            <span class="mg-meta"><span class="material-symbols-outlined" aria-hidden="true">calendar_today</span>{{ date(n.session_date) }}
+              @if (time(n)) { <i>&bull;</i><span class="material-symbols-outlined" aria-hidden="true">schedule</span>{{ time(n) }} }</span>
+            <span class="mg-meta"><span class="material-symbols-outlined" aria-hidden="true">location_on</span>{{ label(n.mode) }}</span>
+          } @else { <b>No session scheduled</b><span class="mg-meta">Your mentor will schedule the next session.</span> }
+        </div>
+        @if (next(); as n) { <span [class]="'mg-chip ' + chip(n.status)"><span class="material-symbols-outlined" aria-hidden="true">check</span>{{ label(n.status) }}</span> }
+      </div>
     </section>
 
-    <section class="sx-kpis">
-      <div class="sx-kpi"><small>Active Cases</small><b>{{ d.summary.active_cases }}</b></div>
-      <div class="sx-kpi"><small>Upcoming Sessions</small><b>{{ d.summary.upcoming_sessions }}</b></div>
-      <div class="sx-kpi"><small>Open Follow-ups</small><b>{{ d.summary.open_actions }}</b></div>
-      <div class="sx-kpi"><small>Next Follow-up</small><b>{{ d.summary.next_follow_up || '-' }}</b></div>
+    <!-- Summary strip -->
+    <section class="mg-card mg-strip" aria-label="Mentoring summary">
+      <div class="mg-stat"><span class="mg-ico"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span></span>
+        <div><b>Sessions</b><span>{{ sessions().length }} total ({{ upcoming().length }} upcoming &bull; {{ pastCount() }} past)</span></div></div>
+      <div class="mg-stat"><span class="mg-ico"><span class="material-symbols-outlined" aria-hidden="true">check_box</span></span>
+        <div><b>Follow-ups</b><span>{{ d.plans.length }} agreed{{ d.summary.open_actions ? ' (' + d.summary.open_actions + ' open)' : '' }}</span></div></div>
+      <div class="mg-stat"><span class="mg-ico"><span class="material-symbols-outlined" aria-hidden="true">event_upcoming</span></span>
+        <div><b>Upcoming Session</b><span>{{ next() ? date(next()!.session_date) + (startTime(next()!) ? ', ' + startTime(next()!) : '') : 'None scheduled' }}</span></div></div>
+      <svg class="mg-books" viewBox="0 0 150 70" aria-hidden="true" focusable="false">
+        <ellipse cx="70" cy="64" rx="64" ry="5" fill="#7c3aed" fill-opacity=".12"/>
+        <rect x="14" y="44" width="96" height="16" rx="3" fill="#c4b5fd"/><rect x="14" y="44" width="96" height="5" rx="2.5" fill="#ede6fe"/>
+        <rect x="20" y="28" width="90" height="16" rx="3" fill="#7c3aed"/><rect x="20" y="28" width="90" height="4" rx="2" fill="#a78bfa"/>
+        <rect x="26" y="14" width="80" height="14" rx="3" fill="#8b5cf6"/><rect x="26" y="14" width="80" height="4" rx="2" fill="#c4b5fd"/>
+        <path d="M60 18l8-3 8 3-8 3z" fill="#fff" fill-opacity=".85"/>
+        <path d="M128 60h14l-2-14h-10z" fill="#ede6fe" stroke="#c4b5fd"/>
+        <path d="M135 46c-1-10-8-14-12-16 6 0 11 4 12 12 1-8 6-14 13-15-5 3-10 9-11 19z" fill="#34d399"/>
+      </svg>
     </section>
 
-    <section class="sx-card">
-      <h2>Sessions</h2>
-      @if (!d.sessions.length) { <div class="sx-state">No mentoring sessions yet.</div> }
-      @else {
-        <div class="sx-table-wrap"><table class="sx-table"><thead><tr><th>Date</th><th>Time</th><th>Topic</th><th>Mode</th><th>Status</th></tr></thead><tbody>
-          @for (s of d.sessions; track s.id) { <tr><td>{{ s.session_date }}</td><td>{{ s.session_time || '-' }}{{ s.duration_minutes ? ' (' + s.duration_minutes + ' min)' : '' }}</td><td>{{ caseTitle(s.case_id) }}</td><td>{{ label(s.mode) }}</td><td><span [class]="'sx-chip ' + chip(s.status)">{{ label(s.status) }}</span></td></tr> }
-        </tbody></table></div>
+    <!-- Workspace -->
+    <section class="mg-card mg-work">
+      <div class="mg-bar">
+        <div class="mg-tabs" role="tablist" aria-label="Mentoring">
+          <button type="button" role="tab" [attr.aria-selected]="tab() === 'sessions'" [class.on]="tab() === 'sessions'" (click)="tab.set('sessions')"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Sessions</button>
+          <button type="button" role="tab" [attr.aria-selected]="tab() === 'followups'" [class.on]="tab() === 'followups'" (click)="tab.set('followups')"><span class="material-symbols-outlined" aria-hidden="true">check_box</span>Follow-ups</button>
+        </div>
+        @if (tab() === 'sessions') {
+          <div class="mg-tools">
+            <label class="mg-search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+              <input type="search" placeholder="Search sessions by title" aria-label="Search sessions by title" [value]="search()" (input)="search.set($any($event.target).value)" /></label>
+            <label class="mg-filter"><span class="material-symbols-outlined" aria-hidden="true">filter_alt</span>
+              <select aria-label="Filter sessions by status" [value]="statusFilter()" (change)="statusFilter.set($any($event.target).value)">
+                <option value="">Filter</option>@for (s of statuses(); track s) { <option [value]="s">{{ label(s) }}</option> }
+              </select></label>
+          </div>
+        }
+      </div>
+
+      @if (tab() === 'sessions') {
+        <div class="mg-cols">
+          <div class="mg-sessions">
+            <h3>Mentoring Sessions</h3>
+            @if (!d.sessions.length) { <div class="sx-state">No mentoring sessions yet.</div> }
+            @else if (!visibleSessions().length) { <div class="sx-state">No sessions match your search.</div> }
+            @else {
+              <ol class="mg-timeline">
+                @for (s of visibleSessions(); track s.id; let first = $first) {
+                  <li [class.lead]="first">
+                    <div class="mg-session" [class.on]="openId() === s.id">
+                      <span class="mg-ico sm"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span></span>
+                      <div class="mg-s-copy"><b>{{ sessionTitle(s) }}</b>
+                        <span class="mg-meta"><span class="material-symbols-outlined" aria-hidden="true">calendar_today</span>{{ date(s.session_date) }}
+                          @if (time(s)) { <span class="material-symbols-outlined" aria-hidden="true">schedule</span>{{ time(s) }} }
+                          <span class="material-symbols-outlined" aria-hidden="true">location_on</span>{{ label(s.mode) }}</span></div>
+                      <span [class]="'mg-chip ' + chip(s.status)"><span class="material-symbols-outlined" aria-hidden="true">check</span>{{ label(s.status) }}</span>
+                      <button type="button" class="mg-btn" [attr.aria-expanded]="openId() === s.id" (click)="toggle(s.id)">View details<span class="material-symbols-outlined" aria-hidden="true">{{ openId() === s.id ? 'expand_less' : 'chevron_right' }}</span></button>
+                      @if (openId() === s.id) {
+                        <dl class="mg-more">
+                          <div><dt>Topic</dt><dd>{{ sessionTitle(s) }}</dd></div>
+                          @if (caseCategory(s.case_id)) { <div><dt>Category</dt><dd>{{ caseCategory(s.case_id) }}</dd></div> }
+                          <div><dt>Duration</dt><dd>{{ s.duration_minutes ? s.duration_minutes + ' minutes' : '-' }}</dd></div>
+                          <div><dt>Mode</dt><dd>{{ label(s.mode) }}</dd></div>
+                        </dl>
+                      }
+                    </div>
+                  </li>
+                }
+              </ol>
+            }
+          </div>
+
+          <aside class="mg-follow" aria-labelledby="mg-follow-title">
+            <h3 id="mg-follow-title"><span class="mg-ico sm"><span class="material-symbols-outlined" aria-hidden="true">check_box</span></span>Agreed Follow-ups</h3>
+            @if (!d.plans.length) { <div class="sx-state">No follow-up actions have been agreed yet.</div> }
+            @else {
+              <ul class="mg-plans">@for (p of d.plans; track p.id) {
+                <li><span class="mg-ico sm"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span></span>
+                  <div><b>{{ p.title }}</b>@if (p.due_date) { <span class="mg-meta"><span class="material-symbols-outlined" aria-hidden="true">calendar_today</span>By {{ date(p.due_date) }}</span> }</div>
+                  <span [class]="'mg-chip ' + planChip(p)">{{ planLabel(p) }}</span></li>
+              }</ul>
+            }
+          </aside>
+        </div>
+      } @else {
+        <div class="mg-fulllist">
+          <h3>Agreed Follow-ups</h3>
+          @if (!d.plans.length) { <div class="sx-state">No follow-up actions have been agreed yet.</div> }
+          @else {
+            <ul class="mg-plans">@for (p of d.plans; track p.id) {
+              <li><span class="mg-ico sm"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span></span>
+                <div><b>{{ p.title }}</b>
+                  <span class="mg-meta">@if (caseTitle(p.case_id)) { <span class="material-symbols-outlined" aria-hidden="true">folder</span>{{ caseTitle(p.case_id) }} }
+                    @if (p.due_date) { <span class="material-symbols-outlined" aria-hidden="true">calendar_today</span>By {{ date(p.due_date) }} }</span>
+                  @if (p.details) { <p>{{ p.details }}</p> }</div>
+                <span [class]="'mg-chip ' + planChip(p)">{{ planLabel(p) }}</span></li>
+            }</ul>
+          }
+        </div>
       }
     </section>
 
-    <section class="sx-card">
-      <h2>Follow-ups</h2>
-      @if (!d.plans.length) { <div class="sx-state">No follow-up actions have been agreed yet.</div> }
-      @else {
-        <ul class="sx-list">@for (p of d.plans; track p.id) {
-          <li><b>{{ p.title }}</b> <span [class]="'sx-chip ' + (p.overdue ? 'bad' : chip(p.status))">{{ p.overdue ? 'Overdue' : label(p.status) }}</span><br />
-            <small>{{ caseTitle(p.case_id) }}{{ p.due_date ? ' | Due ' + p.due_date : '' }}</small>@if (p.details) {<br />{{ p.details }}}</li>
-        }</ul>
-      }
+    <!-- Help -->
+    <section class="mg-card mg-help">
+      <span class="mg-help-ico"><span class="material-symbols-outlined" aria-hidden="true">chat</span></span>
+      <div class="mg-help-copy"><h2>Need guidance?</h2><p>Have a question for your mentor or want to share an update? Send a message to stay connected.</p></div>
+      <a class="mg-help-btn" routerLink="/student/messages"><span class="material-symbols-outlined" aria-hidden="true">mail</span>View messages<span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
     </section>
   }
 </div>

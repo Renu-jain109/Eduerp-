@@ -139,6 +139,10 @@ async function checkEligibilityHandler(req, res) {
       if (!rows.length) {
         return res.status(403).json({ success: false, message: 'Forbidden.' });
       }
+    } else if (req.auth.role === 'faculty') {
+      // Faculty may check only students they teach or mentor.
+      const { facultyCanSeeStudent } = require('../models/facultyStudentScope');
+      if (!(await facultyCanSeeStudent(req.auth.id, studentId))) return res.status(403).json({ success: false, message: 'Forbidden.' });
     }
 
     const result = await checkEligibility(studentId, subjectId, academicYearId);

@@ -18,20 +18,24 @@ test('real schema supports timetable publication and linked attendance', { skip:
   await control.query('CREATE DATABASE ' + schema);
   await control.query('USE ' + schema);
 
+  // Table structures are copied from EDUERP_TIMETABLE_SCHEMA_SOURCE, a database on THIS disposable server (for example a
+  // restored backup or the QA seed copy). The application database from .env is never opened by this test.
+  const source = String(process.env.EDUERP_TIMETABLE_SCHEMA_SOURCE || '').trim();
+  if (!/^[A-Za-z0-9_]{1,64}$/.test(source)) return t.skip('Set EDUERP_TIMETABLE_SCHEMA_SOURCE to a database on the disposable server that holds the application schema.');
   const configPath = require.resolve('../config/db');
-  const baseline = require(configPath);
   const tables = ['roles', 'institutional_identities', 'users', 'auth_sessions', 'departments', 'designations',
     'courses', 'academic_years', 'faculty', 'semesters', 'sections', 'batches', 'students', 'subjects',
     'course_subjects', 'subject_allocations', 'attendance_sessions', 'attendance_records', 'timetable_entries',
     'activity_log', 'curriculum_versions', 'curriculum_elective_groups', 'curriculum_version_subjects',
     'student_enrollment_periods', 'student_elective_selections'];
   await control.query('SET FOREIGN_KEY_CHECKS=0');
-  try {
-    for (const table of tables) {
-      const [[definition]] = await baseline.query('SHOW CREATE TABLE ' + table);
-      await control.query(definition['Create Table'].replace(/ AUTO_INCREMENT=\d+/g, ''));
-    }
-  } finally { await baseline.end(); }
+  // A migrated source references timetable_periods (migration 107) from timetable_entries, so copy it too when present.
+  const [[hasPeriods]] = await control.query("SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema=? AND table_name='timetable_periods'", [source]);
+  if (Number(hasPeriods.n)) tables.splice(tables.indexOf('timetable_entries'), 0, 'timetable_periods');
+  for (const table of tables) {
+    const [[definition]] = await control.query('SHOW CREATE TABLE `' + source + '`.`' + table + '`');
+    await control.query(definition['Create Table'].replace(/ AUTO_INCREMENT=\d+/g, ''));
+  }
   await control.query('SET FOREIGN_KEY_CHECKS=1');
   await control.query(`
     INSERT INTO roles (id,name) VALUES (1,'admin'),(2,'student'),(3,'faculty');
@@ -52,17 +56,25 @@ test('real schema supports timetable publication and linked attendance', { skip:
     INSERT INTO curriculum_version_subjects (curriculum_id,mapping_id,classification,credits,subject_type,subject_code,subject_name,semester_name,semester_number,syllabus) VALUES (1,1,'core',3,'theory','S','Subject','Semester 1',1,JSON_ARRAY());
     INSERT INTO student_enrollment_periods (id,student_id,curriculum_id,course_id,academic_year_id,semester_id,section_id,opened_by) VALUES (1,1,1,1,1,1,1,1);
   `);
-  for (const migration of ['106_timetable_publication.sql', '107_timetable_periods.sql', '108_attendance_timetable_link.sql']) {
-    await control.query(readFileSync(join(__dirname, '../../database/migrations', migration), 'utf8').replace(/^\uFEFF/, ''));
+  // A source copied from a current database already carries migrations 106-108 (they are not re-runnable); an older
+  // source does not, and then they are applied here. Either way the legacy row must end up published.
+  const [[migrated]] = await control.query("SELECT COUNT(*) n FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='timetable_entries' AND column_name='publication_status'");
+  if (!Number(migrated.n)) {
+    for (const migration of ['106_timetable_publication.sql', '107_timetable_periods.sql', '108_attendance_timetable_link.sql']) {
+      await control.query(readFileSync(join(__dirname, '../../database/migrations', migration), 'utf8').replace(/^\uFEFF/, ''));
+    }
   }
   const [[legacy]] = await control.query('SELECT publication_status FROM timetable_entries WHERE id=50');
   assert.equal(legacy.publication_status, 'published');
 
   const pool = mysql.createPool({ host: '127.0.0.1', port, user: 'root', database: schema, connectionLimit: 5 });
   t.after(() => pool.end());
-  require.cache[configPath].exports = pool;
+  require.cache[configPath] = { id: configPath, filename: configPath, loaded: true, exports: pool };
   const timetable = require('./timetable.model');
   const attendance = require('./attendance.model');
+  // The fixture lives in 2030. Faculty may not mark attendance for a future date (attendance.model), so "today" is pinned
+  // to the end of the fixture year instead of moving the fixture dates every year.
+  t.mock.method(require('./attendanceRules'), 'today', () => '2030-12-31');
   const admin = { id: 1, name: 'Admin', role: 'admin' };
   const faculty = { id: 3, name: 'Teacher', role: 'faculty' };
   const input = { allocation_id: 1, weekday: 1, start_time: '09:00', end_time: '10:00', room: 'A', session_type: 'theory', effective_from: '2030-01-01', effective_to: '2030-12-31', publication_status: 'draft' };

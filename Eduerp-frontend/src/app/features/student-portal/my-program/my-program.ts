@@ -9,6 +9,7 @@ import {
   ProgramSemesterItem
 } from '../../../core/services/student-portal.service';
 import { ResultsService } from '../../../core/services/results.service';
+import { AcademicYearService } from '../../../core/services/academic-year.service';
 
 type ProgramData = MyProgramResponse['data'];
 
@@ -32,6 +33,7 @@ export class MyProgram {
   private readonly portalService = inject(StudentPortalService);
   private readonly resultsService = inject(ResultsService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly yearState = inject(AcademicYearService);
 
   readonly state = signal<ProgramState>({ loading: true, error: null, data: null });
   /** Published results, used only to fill CGPA / earned credits when the program record has none. */
@@ -180,6 +182,8 @@ export class MyProgram {
         next: (res) => {
           const currentSemId = res.data?.enrollment?.current_semester_id ?? null;
           this.state.set({ loading: false, error: null, data: res.data });
+          // Header shows the student's own enrolment year. Academic Calendar keeps its own scope.
+          if (res.data?.enrollment?.academic_year_name) this.yearState.ownYearName.set(res.data.enrollment.academic_year_name);
           if (currentSemId !== null) {
             this.selectedSemesterId.set(currentSemId);
           } else if (res.data?.semesters?.length) {

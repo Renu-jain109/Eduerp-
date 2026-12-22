@@ -21,6 +21,8 @@ async function boot(t, answer = () => []) {
     if (/^\s*(INSERT|UPDATE|DELETE)/i.test(sql)) return [{ affectedRows: 1, insertId: 1 }];
     return [answer(sql, args)];
   });
+  // Fail closed if a test reaches a transaction that was not explicitly mocked.
+  t.mock.method(db, 'getConnection', async () => { throw new Error('Unexpected database connection'); });
   const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
@@ -122,6 +124,57 @@ test('overview and mentees come from the session user and derive risk from real 
 test('a mentee that is not allocated to the faculty member is 404', async (t) => {
   const { call } = await boot(t, answers());
   assert.equal((await call('/mentees/999', { role: 'faculty' })).status, 404);
+});
+
+test('mentee views scope case metadata and derived indicators to the allocated mentor', async (t) => {
+  const mentoring = require('../models/studentMentoring.model');
+  t.mock.method(mentoring, 'detail', async (id) => {
+    assert.equal(id, 102);
+    return { id, title: 'Owned case', description: 'Owned details', plans: [{ id: 12 }] };
+  });
+  const { call, seen } = await boot(t, answers((sql, args) => {
+    if (sql.includes('FROM mentor_allocations ma') && sql.includes('AS attended')) {
+      // Model a left join against a foreign case, an owned case, and no case.
+      const scoped = /LEFT JOIN mentoring_cases mc ON mc\.student_id\s*=\s*s\.id\s+AND\s+mc\.mentor_id\s*=\s*ma\.faculty_id\s+AND\s+mc\.status\s*=\s*'active'/i.test(sql);
+      const rows = [
+        { ...menteeRow, id: 11, full_name: 'Foreign case', attended: 10, marked: 10, cgpa: '8', case_id: 101, case_mentor_id: 8, next_follow_up: '2000-01-01', overdue_plans: 2 },
+        { ...menteeRow, id: 12, full_name: 'Owned case', attended: 10, marked: 10, cgpa: '8', case_id: 102, case_mentor_id: 7, next_follow_up: '2000-01-01', overdue_plans: 1 },
+        { ...menteeRow, id: 13, full_name: 'No case', attended: 10, marked: 10, cgpa: '8' },
+      ];
+      return rows.map(row => scoped && row.case_mentor_id !== null && row.case_mentor_id !== args[0]
+        ? { ...row, case_id: null, case_mentor_id: null, next_follow_up: null, overdue_plans: 0 } : row);
+    }
+    if (sql.includes("FROM mentoring_cases WHERE student_id = ? AND mentor_id = ?")) return args[0] === 12 ? [{ id: 102 }] : [];
+    return undefined;
+  }));
+  const get = async (path) => {
+    const response = await call(path, { role: 'faculty' });
+    assert.equal(response.status, 200, path);
+    return (await response.json()).data;
+  };
+  const list = (await get('/mentees?limit=10')).data;
+  const foreign = list.find(row => row.id === 11);
+  const owned = list.find(row => row.id === 12);
+  assert.deepEqual([foreign.case_id, foreign.case_mentor_id, foreign.next_follow_up, foreign.overdue_plans, foreign.case_is_mine], [null, null, null, 0, false]);
+  assert.equal(foreign.risk, 'low');
+  assert.deepEqual(foreign.reasons, []);
+  assert.deepEqual([owned.case_id, owned.case_mentor_id, owned.next_follow_up, owned.overdue_plans, owned.case_is_mine], [102, 7, '2000-01-01', 1, true]);
+  assert.equal(owned.risk, 'medium');
+  assert.ok(list.some(row => row.id === 13 && row.case_id === null));
+  assert.deepEqual((await get('/mentees?group=with_case')).data.map(row => row.id), [12]);
+  assert.deepEqual((await get('/mentees?group=without_case')).data.map(row => row.id).sort(), [11, 13]);
+  assert.deepEqual((await get('/mentees?group=follow_up_due')).data.map(row => row.id), [12]);
+  const insights = await get('/risk-insights');
+  assert.deepEqual(insights.students.map(row => row.id), [12]);
+  const foreignDetail = await get('/mentees/11');
+  assert.equal(foreignDetail.active_case, null);
+  assert.equal(foreignDetail.next_follow_up_date, null);
+  assert.deepEqual(foreignDetail.alerts, []);
+  const ownedDetail = await get('/mentees/12');
+  assert.equal(ownedDetail.active_case.id, 102);
+  assert.equal(ownedDetail.next_follow_up_date, '2000-01-01');
+  assert.deepEqual(ownedDetail.plans, [{ id: 12 }]);
+  assert.ok(seen.some(row => row.sql.includes('FROM mentor_allocations ma') && row.args[0] === 7));
 });
 
 test('writes are limited to the faculty member\'s own mentees, cases, sessions and plans', async (t) => {

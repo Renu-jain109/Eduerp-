@@ -93,7 +93,7 @@
       <div class="ma-state"><span class="material-symbols-outlined" aria-hidden="true">person_search</span>
         <div><strong>No allocations found</strong><p>Change the filters, or use Allocate Mentor to assign a mentor.</p></div></div>
     } @else {
-      <div class="ma-table-wrap" [class.busy]="allocations.loading()" tabindex="0" role="region" aria-label="Mentor allocations">
+      <div class="ma-table-wrap ma-allocation-table" [class.busy]="allocations.loading()" tabindex="0" role="region" aria-label="Mentor allocations">
         <table class="ma-table">
           <thead>
             <tr>
@@ -110,7 +110,7 @@
                     <span class="ma-person-text"><strong>{{ row.student_name }}</strong><small>{{ row.student_email || '—' }}</small></span></span>
                 </td>
                 <td data-label="Enrollment ID" class="ma-mono">{{ row.enrollment_id }}</td>
-                <td data-label="Program &amp; Semester">{{ program(row) }}</td>
+                <td data-label="Program &amp; Semester" class="c-prog"><span class="ma-prog"><strong>{{ row.course_name || program(row) }}</strong>@if (row.semester_name) { <span class="ma-sem">{{ row.semester_name }}</span> }</span></td>
                 <td data-label="Mentor">
                   <span class="ma-person"><span class="ma-avatar mentor">{{ initials(row.faculty_name) }}</span>
                     <span class="ma-person-text"><strong>{{ row.faculty_name }}</strong><small>{{ row.faculty_code }}</small></span></span>
@@ -119,9 +119,9 @@
                 <td data-label="Status"><span class="ma-status" [class]="'ma-status ' + row.status"><i></i>{{ statusLabel[row.status] }}</span></td>
                 <td class="c-act" data-label="Actions">
                   <span class="ma-actions">
-                    <button type="button" class="ma-icon" title="View" [attr.aria-label]="'View ' + row.student_name" (click)="openView(row)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
-                    <button type="button" class="ma-icon" title="Edit" [attr.aria-label]="'Edit ' + row.student_name" [disabled]="row.status === 'ended'" (click)="openEdit(row)"><span class="material-symbols-outlined" aria-hidden="true">edit_square</span></button>
-                    <button type="button" class="ma-icon danger" title="End allocation" [attr.aria-label]="'End allocation for ' + row.student_name" [disabled]="row.status === 'ended'" (click)="askEnd(row)"><span class="material-symbols-outlined" aria-hidden="true">delete</span></button>
+                    <button type="button" class="ma-icon" title="View" [attr.aria-label]="'View ' + row.student_name" (click)="openView(row)" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="act-label">View</span></button>
+                    <button type="button" class="ma-icon" title="Edit" [attr.aria-label]="'Edit ' + row.student_name" [disabled]="row.status === 'ended'" (click)="openEdit(row)" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">edit_square</span><span class="act-label">Edit</span></button>
+                    <button type="button" class="ma-icon danger" title="End allocation" [attr.aria-label]="'End allocation for ' + row.student_name" [disabled]="row.status === 'ended'" (click)="askEnd(row)" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">delete</span><span class="act-label">Remove</span></button>
                   </span>
                 </td>
               </tr>
@@ -206,7 +206,7 @@
                 <td data-label="Student"><span class="ma-person"><span class="ma-avatar">{{ initials(student.full_name) }}</span>
                   <span class="ma-person-text"><strong>{{ student.full_name }}</strong><small>{{ student.email || '—' }}</small></span></span></td>
                 <td data-label="Enrollment ID" class="ma-mono">{{ student.enrollment_id }}</td>
-                <td data-label="Program &amp; Semester">{{ program({ course_name: student.course_name, semester_name: student.semester_name }) }}</td>
+                <td data-label="Program &amp; Semester" class="c-prog"><span class="ma-prog"><strong>{{ student.course_name || '—' }}</strong>@if (student.semester_name) { <span class="ma-sem">{{ student.semester_name }}</span> }</span></td>
                 <td data-label="Department">{{ student.department_name }}</td>
                 <td class="c-act" data-label="Actions"><button type="button" class="ma-btn ma-btn-line small" (click)="openAllocate({ students: [student] })"><span class="material-symbols-outlined" aria-hidden="true">person_add</span> Allocate</button></td>
               </tr>
@@ -332,7 +332,7 @@
                 <td data-label="Event"><span class="ma-event" [class]="'ma-event ' + event.action">{{ actionLabel[event.action] }}</span></td>
                 <td data-label="Mentor">
                   @if (event.previous_faculty_name) { <span class="ma-from">{{ event.previous_faculty_name }}</span> <span class="material-symbols-outlined ma-arrow" aria-hidden="true">arrow_forward</span> }
-                  <strong>{{ event.faculty_name }}</strong> <small class="ma-code">{{ event.faculty_code }}</small>
+                  <span class="ma-name-id"><strong>{{ event.faculty_name }}</strong><small class="ma-code">{{ event.faculty_code }}</small></span>
                 </td>
                 <td data-label="By">{{ event.performer_name }}</td>
                 <td data-label="Note">{{ event.note || '—' }}</td>
@@ -354,7 +354,7 @@
 }
 
 <!-- ============ Allocate dialog ============ -->
-<dialog #allocateDialog class="ma-dlg wide" aria-labelledby="ma-alloc-title" (cancel)="saving() && $event.preventDefault()">
+<dialog #allocateDialog class="ma-dlg wide ma-allocate-dialog" aria-labelledby="ma-alloc-title" (cancel)="saving() && $event.preventDefault()">
   <header class="ma-dlg-head">
     <span class="ma-dlg-icon"><span class="material-symbols-outlined" aria-hidden="true">person_add</span></span>
     <div><h2 id="ma-alloc-title">Allocate Mentor</h2><p>Choose a mentor, then pick the students they will guide.</p></div>
@@ -362,7 +362,7 @@
   </header>
   <div class="ma-dlg-body">
     <div class="ma-form-grid">
-      <label class="span2">Mentor <em>*</em>
+      <label class="span2"><span class="ma-label">Mentor <em aria-hidden="true">*</em></span>
         <select [(ngModel)]="allocMentor">
           <option value="">Select a mentor</option>
           @for (mentor of options()?.mentors ?? []; track mentor.id) { <option [ngValue]="mentor.id" [disabled]="mentorFull(mentor)">{{ mentorLabel(mentor) }}{{ mentorFull(mentor) ? ' (full)' : '' }}</option> }
@@ -437,7 +437,7 @@
   </header>
   <div class="ma-dlg-body">
     <div class="ma-form-grid one">
-      <label>Mentor <em>*</em>
+      <label><span class="ma-label">Mentor <em aria-hidden="true">*</em></span>
         <select [(ngModel)]="editMentor">
           @if (editMentorUnavailable() && editRow(); as current) { <option [ngValue]="current.faculty_id">{{ current.faculty_name }} ({{ current.faculty_code }}) &middot; no longer available</option> }
           @for (mentor of options()?.mentors ?? []; track mentor.id) { <option [ngValue]="mentor.id" [disabled]="mentorFull(mentor, editRow()?.faculty_id)">{{ mentorLabel(mentor) }}{{ mentorFull(mentor, editRow()?.faculty_id) ? ' (full)' : '' }}</option> }

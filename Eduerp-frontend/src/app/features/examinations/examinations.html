@@ -41,11 +41,12 @@
       <strong>{{ongoingCount}}</strong>
     </span>
   </button>
-  <button type="button" class="summary-card candidates-card" aria-pressed="false" disabled>
+  <button type="button" class="summary-card candidates-card" aria-pressed="false" disabled title="The examination list does not return a candidate count">
     <span class="metric-icon material-symbols-outlined">groups</span>
     <span class="summary-copy">
       <span class="summary-label">Total Candidates</span>
-      <strong>—</strong>
+      <strong class="candidates-na">Not available</strong>
+      <small class="candidates-note">The examination list does not return a candidate count</small>
     </span>
   </button>
   <button type="button" class="summary-card completed-card" [class.selected]="summaryFilter()==='completed'" [attr.aria-pressed]="summaryFilter()==='completed'" (click)="filterSummary('completed')">
@@ -79,7 +80,7 @@
 <section class="directory" role="tabpanel" aria-label="Examination directory">
   <form class="toolbar" [formGroup]="filters" (ngSubmit)="search()">
     <div class="toolbar-main-row">
-      <div class="search-wrap">
+      <div class="search-wrap search-with-icon">
         <span class="material-symbols-outlined">search</span>
         <input type="search" formControlName="search" class="toolbar-search" placeholder="Search by examination name or code…" aria-label="Search examinations" />
       </div>
@@ -190,7 +191,7 @@
             </td>
             <td class="col-program">
               <span class="program-name">{{e.course_name}}</span>
-              <small>{{e.semester_name}}</small>
+              <small class="sem-chip">{{e.semester_name}}</small>
             </td>
             <td class="col-schedule">
               <span class="sched-cell">
@@ -201,11 +202,11 @@
             <td>
               <span class="status-pill" [attr.data-status]="e.status"><span class="status-dot"></span>{{e.status}}</span>
             </td>
-            <td class="col-candidates"><span class="cand-cell"><span class="material-symbols-outlined">groups</span> —</span></td>
+            <td class="col-candidates"><span class="cand-cell" title="Candidate counts are not recorded per examination yet"><span class="material-symbols-outlined">groups</span><span class="cand-na">Not available</span></span></td>
             <td class="col-actions">
               <div class="row-actions">
-                <button type="button" class="icon-btn" (click)="details(e, detailsDialog)" title="View details" aria-label="View details"><span class="material-symbols-outlined">visibility</span></button>
-                <button type="button" class="icon-btn" (click)="open(editor, e)" title="Edit examination" aria-label="Edit examination" [disabled]="e.status!=='draft' && e.status!=='scheduled'"><span class="material-symbols-outlined">edit</span></button>
+                <button type="button" class="icon-btn" (click)="details(e, detailsDialog)" title="View details" aria-label="View details" data-act="basic"><span class="material-symbols-outlined">visibility</span><span class="act-label">View</span></button>
+                <button type="button" class="icon-btn" (click)="open(editor, e)" title="Edit examination" aria-label="Edit examination" [disabled]="e.status!=='draft' && e.status!=='scheduled'" data-act="basic"><span class="material-symbols-outlined">edit</span><span class="act-label">Edit</span></button>
                 <span class="menu-wrap">
                   <button type="button" class="icon-btn" title="More actions" [attr.aria-label]="'More actions for ' + e.title" [attr.aria-expanded]="menuFor()===e.id" (click)="toggleMenu(e.id)"><span class="material-symbols-outlined">more_vert</span></button>
                   @if(menuFor()===e.id){
@@ -225,28 +226,63 @@
       </table>
     </div>
   } @else {
-    <div class="exam-grid" [class.schedule-list]="view()==='schedule'">
+    @if(view()==='grid'){
+    <div class="exam-grid">
       @for(e of records(); track e.id){
-      <article class="exam-card">
-        <small>{{e.code}} · {{e.status}}</small>
-        <h3>{{e.title}}</h3>
-        <p>{{e.course_name}} · {{e.semester_name}} · {{e.academic_year_name}}</p>
-        <p>{{e.exam_type}} · {{e.schedule_count}} subject schedules</p>
-        <div>
-          <button class="secondary" type="button" (click)="details(e, detailsDialog)">View details</button>
+      <article class="exam-card" [attr.data-status]="e.status">
+        <header class="exam-card-head">
+          <span class="exam-type-icon material-symbols-outlined" aria-hidden="true">{{examTypeIcon(e.exam_type)}}</span>
+          <div class="exam-card-title">
+            <h3>{{e.title}}</h3>
+            <span class="exam-code">{{e.code}}</span>
+          </div>
+          <span class="status-pill" [attr.data-status]="e.status"><span class="status-dot"></span>{{statusLabel(e.status)}}</span>
+        </header>
+        <dl class="exam-facts">
+          <div class="fact-wide"><dt>Programme</dt><dd>{{e.course_name}}</dd></div>
+          <div><dt>Semester</dt><dd>{{e.semester_name}}</dd></div>
+          <div><dt>Exam type</dt><dd>{{typeLabel(e.exam_type)}}</dd></div>
+          <div><dt>Academic year</dt><dd>{{e.academic_year_name}}</dd></div>
+          <div><dt>Schedule</dt><dd>{{e.schedule_count}} {{e.schedule_count === 1 ? 'subject' : 'subjects'}}</dd></div>
+        </dl>
+        <footer class="exam-card-actions">
+          <button class="secondary" type="button" (click)="details(e, detailsDialog)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span> View</button>
           @if(e.status==='draft' || e.status==='scheduled'){
-            <button class="secondary" type="button" (click)="open(editor, e)">Edit</button>
-            <button class="secondary" type="button" (click)="cancel(e)">Cancel</button>
+            <button class="secondary" type="button" (click)="open(editor, e)"><span class="material-symbols-outlined" aria-hidden="true">edit</span> Edit</button>
+            <button class="secondary danger-text" type="button" (click)="cancel(e)">Cancel exam</button>
           }
-        </div>
+        </footer>
       </article>
       }
     </div>
+  } @else {
+    <ul class="exam-rows" aria-label="Examination schedule">
+      @for(e of records(); track e.id){
+      <li class="exam-row" [attr.data-status]="e.status">
+        <span class="exam-type-icon material-symbols-outlined" aria-hidden="true">{{examTypeIcon(e.exam_type)}}</span>
+        <div class="row-main">
+          <strong>{{e.title}}</strong>
+          <span class="row-sub"><span class="exam-code">{{e.code}}</span><span class="row-type">{{typeLabel(e.exam_type)}}</span></span>
+        </div>
+        <div class="row-prog"><span class="row-label">Programme</span><strong>{{e.course_name}}</strong><small>{{e.semester_name}} · {{e.academic_year_name}}</small></div>
+        <div class="row-when"><span class="row-label">First exam</span><strong>{{formatDate(e.first_date)}}</strong><small>{{e.schedule_count}} {{e.schedule_count === 1 ? 'subject' : 'subjects'}}</small></div>
+        <span class="status-pill" [attr.data-status]="e.status"><span class="status-dot"></span>{{statusLabel(e.status)}}</span>
+        <div class="row-buttons">
+          <button class="secondary" type="button" (click)="details(e, detailsDialog)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span> View</button>
+          @if(e.status==='draft' || e.status==='scheduled'){
+            <button class="secondary" type="button" (click)="open(editor, e)"><span class="material-symbols-outlined" aria-hidden="true">edit</span> Edit</button>
+            <button class="secondary danger-text" type="button" (click)="cancel(e)">Cancel exam</button>
+          }
+        </div>
+      </li>
+      }
+    </ul>
+    }
   }
 
   <!-- Pagination -->
   <footer class="pagination-footer">
-    <span class="pagination-info">Showing {{rangeStart}}–{{rangeEnd}} of {{total()}} examinations</span>
+    <span class="pagination-info">Showing {{rangeStart}}–{{rangeEnd}} of {{total()}} examinations matching the filters</span>
     <div class="pagination-controls">
       <button type="button" class="page-btn" [disabled]="page()<=1" (click)="changePage(page()-1)">&lsaquo; Previous</button>
       @for(p of pageNumbers; track $index){
@@ -268,7 +304,7 @@
     <span class="dialog-icon material-symbols-outlined">{{step() === 1 ? 'school' : 'calendar_month'}}</span>
     <div>
       <h2 id="editor-title">{{step() === 1 ? (editing() ? 'Edit Examination' : 'Create Examination') : 'Manage Subject Schedules'}}</h2>
-      <p>{{step() === 1 ? 'Set up a new academic examination' : 'Configure examination papers and timings'}}</p>
+      <p>{{step() === 1 ? (editing() ? 'Update the details of this examination' : 'Set up an academic examination') : 'Configure examination papers and timings'}}</p>
     </div>
     <button type="button" class="close" (click)="editor.close(); load()" aria-label="Close" [disabled]="saving()">&times;</button>
   </div>
@@ -284,12 +320,12 @@
         <span class="material-symbols-outlined">school</span>
         <span class="material-symbols-outlined">menu_book</span>
       </div>
-      <h3>Examination Setup</h3>
-      <p>Create an examination and configure its basic academic details. You can add subject schedules in the next step.</p>
+      <h3>{{editing() ? 'Edit Examination' : 'Examination Setup'}}</h3>
+      <p>{{editing() ? 'Review and update the examination details. You can change the subject schedules in the next step.' : 'Set the basic academic details of the examination. You can add subject schedules in the next step.'}}</p>
       <ul>
-        <li>Define exam details</li>
-        <li>Set academic context</li>
-        <li>Add subject schedules</li>
+        <li>{{editing() ? 'Review exam details' : 'Define exam details'}}</li>
+        <li>{{editing() ? 'Check academic context' : 'Set academic context'}}</li>
+        <li>{{editing() ? 'Update subject schedules' : 'Add subject schedules'}}</li>
       </ul>
     </aside>
     <form class="setup-form" [formGroup]="form" (ngSubmit)="continueSetup()">
@@ -297,7 +333,7 @@
       <div class="form-grid">
         <label class="span-two">Examination Title <em>*</em><input formControlName="title" placeholder="e.g., End Semester Examination 2026"></label>
         <label>Exam Code <em>*</em><input formControlName="code" placeholder="e.g., EXM-2026-001"></label>
-        <label>Course / Programme <em>*</em><select formControlName="course_id" (change)="courseChanged()"><option value="">Select course</option>@for(x of courses();track x.id){<option [value]="x.id">{{x.name}}</option>}</select></label>
+        <label class="span-two">Course / Programme <em>*</em><select formControlName="course_id" (change)="courseChanged()" [title]="courseName()"><option value="">Select course</option>@for(x of courses();track x.id){<option [value]="x.id">{{x.name}}</option>}</select></label>
         <label>Semester <em>*</em><select formControlName="semester_id" (change)="semesterChanged()"><option value="">Select semester</option>@for(x of semesters();track x.id){<option [value]="x.id">{{x.name}}</option>}</select></label>
         <label>Academic Year <em>*</em><select formControlName="academic_year_id"><option value="">Select year</option>@for(x of years();track x.id){<option [value]="x.id">{{x.name}}</option>}</select></label>
         <label>Exam Type <em>*</em><select formControlName="exam_type"><option value="mid_semester">Mid Semester</option><option value="end_semester">End Semester</option><option value="practical">Practical / Lab</option><option value="supplementary">Supplementary</option></select></label>
@@ -319,7 +355,7 @@
         <p>{{courseName()}} · {{semesterName()}} · Academic Year: {{yearName()}}</p>
         <span>Exam Code: {{form.controls.code.value}}</span>
       </div>
-      <strong>{{form.controls.status.value === 'draft' ? '📝 Draft' : '✅ Scheduled'}}</strong>
+      <strong class="exam-pill">{{form.controls.status.value === 'draft' ? 'Draft' : 'Scheduled'}}</strong>
     </section>
     <section class="schedule-panel">
       <h3><span class="material-symbols-outlined">menu_book</span> {{scheduleEditing() === null ? 'Add Subject Schedule' : 'Edit Subject Schedule'}}</h3>
@@ -365,7 +401,7 @@
                 <td>{{item.controls.passing_marks.value}}</td>
                 <td>{{facultyName(item.controls.invigilator_id.value)}}</td>
                 <td>
-                  <button type="button" class="table-action" (click)="editSchedule(i)" aria-label="Edit subject"><span class="material-symbols-outlined">edit</span></button>
+                  <button type="button" class="table-action" (click)="editSchedule(i)" aria-label="Edit subject" data-act="basic"><span class="material-symbols-outlined">edit</span><span class="act-label">Edit</span></button>
                   <button type="button" class="table-action remove" (click)="removeSchedule(i)" [disabled]="form.controls.status.value !== 'draft' && !!item.controls.id.value" aria-label="Remove subject"><span class="material-symbols-outlined">delete</span></button>
                 </td>
               </tr>
@@ -386,25 +422,52 @@
 </dialog>
 
 <!-- Details Dialog -->
-<dialog #detailsDialog aria-labelledby="details-title">
+<dialog #detailsDialog class="exam-view" aria-labelledby="details-title">
   <div class="dialog-header">
+    <span class="dialog-icon material-symbols-outlined" aria-hidden="true">assignment</span>
     <div>
       <h2 id="details-title">{{selected()?.title}}</h2>
-      <p>{{selected()?.code}} · {{selected()?.status}}</p>
+      <p>Examination details and subject schedule</p>
     </div>
-    <button class="close" type="button" (click)="detailsDialog.close()" aria-label="Close">×</button>
+    <button class="close" type="button" (click)="detailsDialog.close()" aria-label="Close">&times;</button>
   </div>
   <div class="details-body">
     @if(selected(); as e){
-      <p>{{e.course_name}} · {{e.semester_name}} · {{e.academic_year_name}}</p>
+      <section class="exv-summary" aria-label="Examination summary">
+        <div class="exv-top"><span class="exv-code">{{e.code}}</span><span class="exv-status" [attr.data-status]="e.status">{{e.status}}</span></div>
+        <dl class="exv-facts">
+          <div><dt>Programme</dt><dd>{{e.course_name || 'Not recorded'}}</dd></div>
+          <div><dt>Semester</dt><dd>{{e.semester_name || 'Not recorded'}}</dd></div>
+          <div><dt>Academic year</dt><dd>{{e.academic_year_name || 'Not recorded'}}</dd></div>
+          <div><dt>Exam type</dt><dd>{{e.exam_type}}</dd></div>
+        </dl>
+      </section>
+      <h3 class="exv-heading"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Subject schedule<small>{{(e.schedules?.length ?? 0)}} {{(e.schedules?.length ?? 0) === 1 ? 'subject' : 'subjects'}}</small></h3>
       @for(s of e.schedules; track s.id){
-        <article class="schedule-detail">
-          <strong>{{s.subject_name}} ({{s.subject_code}})</strong>
-          <p>{{s.exam_date}} · {{s.start_time}}–{{s.end_time}} · {{s.room || 'Room not assigned'}}</p>
-          <p>Invigilator: {{s.invigilator_name || 'Unassigned'}} · Marks: {{s.passing_marks}} / {{s.max_marks}}</p>
+        <article class="schedule-detail exv-row">
+          <header><strong>{{s.subject_name}}</strong><span class="exv-code">{{s.subject_code}}</span></header>
+          <dl class="exv-grid">
+            <div><dt>Date</dt><dd>{{s.exam_date}}</dd></div>
+            <div><dt>Time</dt><dd>{{s.start_time}} &ndash; {{s.end_time}}</dd></div>
+            <div><dt>Room</dt><dd [class.exv-missing]="!s.room">{{s.room || 'Not assigned'}}</dd></div>
+            <div><dt>Invigilator</dt><dd [class.exv-missing]="!s.invigilator_name">{{s.invigilator_name || 'Unassigned'}}</dd></div>
+            <div><dt>Pass marks</dt><dd>{{s.passing_marks}}</dd></div>
+            <div><dt>Max marks</dt><dd>{{s.max_marks}}</dd></div>
+          </dl>
         </article>
+      } @empty { <p class="exv-empty">No subject schedules have been added yet.</p> }
+      @if(cards().length){ <h3 class="exv-heading"><span class="material-symbols-outlined" aria-hidden="true">badge</span>Admit cards<small>{{cards().length}}</small></h3> }
+      @for(card of cards(); track card.id){
+        <div class="card-row">
+          <span><strong>{{card.full_name}}</strong> &middot; {{card.student_id}} &middot; {{card.admit_card_number}}</span><span class="exv-status" [attr.data-status]="card.status">{{card.status}}</span>
+          @if(card.status==='issued'){
+            <button class="secondary" type="button" (click)="printCard(card)">Print</button>
+            <button class="secondary" type="button" (click)="revoke(card)">Revoke</button>
+          }
+        </div>
       }
-      <div class="dialog-actions">
+      @if(formError()){<p class="error" role="alert">{{formError()}}</p>}
+      <div class="dialog-actions exv-actions">
         @if(e.status==='draft' || e.status==='scheduled'){
           <button class="secondary" type="button" (click)="detailsDialog.close(); open(editor, e)">Edit schedule</button>
         }
@@ -419,16 +482,6 @@
           <button class="primary" type="button" [disabled]="saving()" (click)="issue()">Generate admit cards</button>
         }
       </div>
-      @for(card of cards(); track card.id){
-        <div class="card-row">
-          {{card.full_name}} · {{card.student_id}} · {{card.admit_card_number}} · {{card.status}}
-          @if(card.status==='issued'){
-            <button class="secondary" type="button" (click)="printCard(card)">Print</button>
-            <button class="secondary" type="button" (click)="revoke(card)">Revoke</button>
-          }
-        </div>
-      }
-      @if(formError()){<p class="error" role="alert">{{formError()}}</p>}
     }
   </div>
 </dialog>

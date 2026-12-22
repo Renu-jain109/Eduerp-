@@ -1,4 +1,4 @@
-﻿import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AcademicYears } from './academic-years';
@@ -174,7 +174,7 @@ describe('AcademicYears', () => {
     directory().flush(page([{ ...inactive, status: 'active' }], 1)); summary();
     await fixture.whenStable();
     expect(dialog.close).toHaveBeenCalled();
-    expect(TestBed.inject(SuccessToastService).success).toHaveBeenCalledExactlyOnceWith('Academic year restored successfully.');
+    expect(TestBed.inject(SuccessToastService).success).toHaveBeenCalledExactlyOnceWith('Academic year activated successfully.');
     expect(fixture.componentInstance.items()[0].is_current).toBe(false);
   });
   it('displays restore failures and keeps the dialog open', () => {
@@ -241,7 +241,7 @@ describe('AcademicYears', () => {
     request.flush({ success: true, message: 'Academic year archived.' });
     directory().flush(page([], 0)); summary();
     await fixture.whenStable();
-    expect(TestBed.inject(SuccessToastService).success).toHaveBeenCalledExactlyOnceWith('Academic year archived successfully.');
+    expect(TestBed.inject(SuccessToastService).success).toHaveBeenCalledExactlyOnceWith('Academic year deactivated successfully.');
     expect(fixture.nativeElement.textContent).toContain('No academic years found');
   });
   it('keeps the newest filtered result when an earlier request finishes late', () => {
@@ -271,7 +271,7 @@ describe('AcademicYears', () => {
     directory().flush(page([row], 25)); summary(); fixture.detectChanges();
     const footer = fixture.nativeElement.querySelector('.table-footer') as HTMLElement;
     const buttons = footer.querySelectorAll('button');
-    expect(footer.textContent).toContain('25 matching');
+    expect(footer.textContent).toContain('of 25 academic years');
     expect(footer.textContent).toContain('Page 1 of 3');
     expect(buttons[0].disabled).toBe(true);
     buttons[1].click();

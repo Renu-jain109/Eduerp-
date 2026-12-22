@@ -1,4 +1,4 @@
-﻿const jwt = require('jsonwebtoken');
+const jwt = require('jsonwebtoken');
 const db = require('../config/db');
 const crypto = require('node:crypto');
 const { recordAuthentication } = require('../models/activityLog.model');
@@ -10,7 +10,9 @@ function secret() {
   if (!value || Buffer.byteLength(value) < 32) throw new Error('JWT_SECRET must contain at least 32 bytes');
   return value;
 }
-function options() { return { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/' }; }
+// httpOnly always; secure and sameSite come from the environment (src/config/security.js), strict and secure-in-production by default.
+const security = require('../config/security');
+function options() { return security.sessionCookieOptions(); }
 async function create(user, res) {
   if (!['admin', 'faculty', 'student'].includes(user.role)) return false;
   const id = crypto.randomBytes(32).toString('hex');

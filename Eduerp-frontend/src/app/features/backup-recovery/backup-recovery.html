@@ -73,7 +73,7 @@
         <td class="nowrap">{{ fmtDuration(b.duration_seconds) }}</td>
         <td><span class="status st-{{ statusClass(b) }}"><i></i>{{ statusLabel(b) }}</span></td>
         <td class="c-act"><span class="acts">
-          <button type="button" class="icon" (click)="openDetails(b)" aria-label="View details" title="View details"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+          <button type="button" class="icon" (click)="openDetails(b)" aria-label="View details" title="View details" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="act-label">View</span></button>
           <button type="button" class="icon" (click)="download(b)" [disabled]="!b.file_available" aria-label="Download backup" title="Download backup"><span class="material-symbols-outlined" aria-hidden="true">download</span></button>
           @if (b.status === 'failed') {<button type="button" class="icon" (click)="retry(b)" [disabled]="creating()" aria-label="Retry failed backup" title="Retry failed backup"><span class="material-symbols-outlined" aria-hidden="true">replay</span></button>}
         </span></td>

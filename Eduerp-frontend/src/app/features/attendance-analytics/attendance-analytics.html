@@ -195,7 +195,7 @@
                   @if (spark(r)) { <svg class="aa-spark {{ r.trend_direction }}" viewBox="0 0 60 24" role="img" [attr.aria-label]="'Trend ' + (r.trend_direction || 'flat')"><polyline [attr.points]="spark(r)"/></svg> } @else { <span class="aa-muted">-</span> }
                 </td>
                 <td class="r act" data-label="Actions">
-                  <button type="button" class="aa-icon" (click)="openDetail('department', r)" [attr.aria-label]="'View ' + r.name + ' details'"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+                  <button type="button" class="aa-icon" (click)="openDetail('department', r)" [attr.aria-label]="'View ' + r.name + ' details'" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="act-label">View</span></button>
                   <button type="button" class="aa-icon" (click)="showTrendFor(r)" [attr.aria-label]="'Show trend for ' + r.name"><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span></button>
                   <button type="button" class="aa-icon" (click)="openMenu(r, $event)" [attr.aria-label]="'More actions for ' + r.name" aria-haspopup="menu"><span class="material-symbols-outlined" aria-hidden="true">more_horiz</span></button>
                 </td>
@@ -243,7 +243,7 @@
                 <td class="c" [attr.data-label]="'Below ' + minimum() + '%'"><span class="aa-pill count" [class.zero]="!r.below_minimum">{{ r.below_minimum }}</span></td>
                 <td class="r" data-label="Late Check-ins">{{ num(r.late_checkins) }}</td>
                 <td class="c" data-label="Trend">@if (spark(r)) { <svg class="aa-spark {{ r.trend_direction }}" viewBox="0 0 60 24" role="img" [attr.aria-label]="'Trend ' + (r.trend_direction || 'flat')"><polyline [attr.points]="spark(r)"/></svg> } @else { <span class="aa-muted">-</span> }</td>
-                <td class="r act" data-label="Actions"><button type="button" class="aa-icon" (click)="openDetail('program', r)" [attr.aria-label]="'View ' + r.code + ' details'"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button></td>
+                <td class="r act" data-label="Actions"><button type="button" class="aa-icon" (click)="openDetail('program', r)" [attr.aria-label]="'View ' + r.code + ' details'" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="act-label">View</span></button></td>
               </tr>
             }</tbody>
           </table>

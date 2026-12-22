@@ -21,6 +21,7 @@
 <section class="summary" aria-label="Student summary" [attr.aria-busy]="summaryLoading()">
   <article>
     <span>Total Students</span>
+    <small class="summary-scope">All academic years</small>
     <strong>
       @if (summaryLoading() && totalStudents() === null) { <span class="summary-skeleton" role="status" aria-label="Loading"></span> }
       @else { {{ totalStudents() !== null ? totalStudents() : 'Unavailable' }} }
@@ -202,18 +203,26 @@
   <ng-template #studentActions let-student let-surface="surface" let-labeled="labeled">
     <div class="row-actions">
       <button class="action view" [class.profile-action]="labeled" type="button" (click)="openView(student)" [attr.aria-label]="'View ' + student.full_name" title="View student">
-        <span class="material-symbols-outlined" aria-hidden="true">visibility</span>@if (labeled) { <span>View Profile</span> }
+        <span class="material-symbols-outlined" aria-hidden="true">visibility</span>@if (labeled) { <span>View Profile</span> } @else { <span class="act-label">View</span> }
       </button>
-      <button class="action edit" type="button" [disabled]="!serviceAvailable()" (click)="openForm(student)" [attr.aria-label]="'Edit ' + student.full_name" title="Edit student"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
+      @if (canEditStudent()) {<button class="action edit" type="button" [disabled]="!serviceAvailable()" (click)="openForm(student)" [attr.aria-label]="'Edit ' + student.full_name" title="Edit student"><span class="material-symbols-outlined" aria-hidden="true">edit</span><span class="act-label">Edit</span></button>}
+      @if (surface === 'list' && canArchiveStudent()) {
+        @if (student.status === 'active') {
+          <button class="action status-action" data-act="status" type="button" [disabled]="!serviceAvailable()" (click)="confirmArchive(student)" [attr.aria-label]="'Archive ' + student.full_name">Archive</button>
+        } @else {
+          <button class="action status-action" data-act="status" type="button" [disabled]="!serviceAvailable() || saving()" (click)="confirmRestore(student)" [attr.aria-label]="'Restore ' + student.full_name">Restore</button>
+        }
+      }
       <button class="action" type="button" [attr.popovertarget]="'student-actions-' + surface + '-' + student.id"
         [attr.aria-label]="'More actions for ' + student.full_name" title="More actions"><span class="material-symbols-outlined" aria-hidden="true">more_vert</span></button>
       <div class="row-menu" popover [id]="'student-actions-' + surface + '-' + student.id" #rowMenu>
         <button type="button" (click)="rowMenu.hidePopover(); openView(student); selectProfileTab('Account & Access')">Manage account</button>
-        <button type="button" (click)="rowMenu.hidePopover(); openView(student); selectProfileTab('Parent & Guardian')">Parent &amp; guardian</button>
-        @if (student.status === 'active') {
-          <button type="button" [disabled]="!serviceAvailable()" (click)="rowMenu.hidePopover(); confirmArchive(student)">Archive student</button>
-        } @else {
-          <button type="button" [disabled]="!serviceAvailable() || saving()" (click)="rowMenu.hidePopover(); confirmRestore(student)">Restore student</button>
+        @if (surface !== 'list' && canArchiveStudent()) {
+          @if (student.status === 'active') {
+            <button type="button" [disabled]="!serviceAvailable()" (click)="rowMenu.hidePopover(); confirmArchive(student)">Archive student</button>
+          } @else {
+            <button type="button" [disabled]="!serviceAvailable() || saving()" (click)="rowMenu.hidePopover(); confirmRestore(student)">Restore student</button>
+          }
         }
       </div>
     </div>
@@ -223,52 +232,80 @@
     <div class="directory-card-header">
       <label class="directory-select-all"><ng-container *ngTemplateOutlet="selectDirectoryPage"></ng-container> Select page</label>
     </div>
-    <div class="student-card-grid" [class.detailed-grid]="detailed">
+    <div class="sc-grid" [class.sc-grid-profile]="detailed">
       @for (student of items(); track student.id) {
-        <article class="student-card" [class.detailed-student-card]="detailed" [class.row-selected]="directorySelection.selected(student.id)">
-          <div class="student-card-banner">
-            <header class="student-card-header">
-              <ng-container *ngTemplateOutlet="studentIdentity; context: { $implicit: student, secondary: student.enrollment_number || student.student_id }"></ng-container>
-              <span class="check-column"><ng-container *ngTemplateOutlet="selectStudent; context: { $implicit: student }"></ng-container></span>
-            </header>
+        <article class="sc-card" [class.sc-profile]="detailed" [class.sc-selected]="directorySelection.selected(student.id)"
+          [attr.aria-label]="student.full_name">
+          <header class="sc-head">
+            <span class="sc-avatar" aria-hidden="true">{{ initials(student.full_name) }}</span>
+            <div class="sc-id">
+              <strong class="sc-name" [title]="student.full_name">{{ student.full_name }}</strong>
+              <span class="sc-enrol">{{ student.enrollment_number || student.student_id }}</span>
+            </div>
+            <span class="sc-check"><ng-container *ngTemplateOutlet="selectStudent; context: { $implicit: student }"></ng-container></span>
             @if (detailed) {
-              <div class="student-card-status">
+              <div class="sc-badges">
                 <ng-container *ngTemplateOutlet="enrollmentBadge; context: { $implicit: student }"></ng-container>
                 <ng-container *ngTemplateOutlet="studentAccountBadge; context: { $implicit: student }"></ng-container>
               </div>
             }
-          </div>
+          </header>
+
           @if (detailed) {
-            <section class="student-card-section" aria-label="Contact information">
-              <h3><span class="material-symbols-outlined" aria-hidden="true">contact_mail</span> Contact</h3>
-              <dl class="student-card-contact">
-                <div><dt>Email</dt><dd>{{ student.email || '—' }}</dd></div>
-                <div><dt>Mobile</dt><dd>{{ student.mobile || '—' }}</dd></div>
+            <section class="sc-section" aria-label="Contact information">
+              <h3><span class="material-symbols-outlined" aria-hidden="true">contact_mail</span>Contact</h3>
+              <dl class="sc-rows">
+                <div><dt>Email</dt><dd class="sc-email" [class.sc-missing]="!student.email" [title]="student.email || ''">{{ student.email || 'Not recorded' }}</dd></div>
+                <div><dt>Mobile</dt><dd [class.sc-missing]="!student.mobile">{{ student.mobile || 'Not recorded' }}</dd></div>
               </dl>
             </section>
-            <section class="student-card-section student-card-academics" aria-label="Academic information">
-              <h3><span class="material-symbols-outlined" aria-hidden="true">school</span> Academics</h3>
-              <dl class="student-card-details">
-                <div><dt>Program</dt><dd>{{ student.course_name || '—' }}</dd></div>
-                <div><dt>Semester</dt><dd>{{ student.semester_name || '—' }}</dd></div>
-                <div><dt>Department</dt><dd>{{ student.department_name || '—' }}</dd></div>
-                <div><dt>Academic Year</dt><dd>{{ student.academic_year_name || '—' }}</dd></div>
-                <div><dt>Section</dt><dd>{{ student.section_name || '—' }}</dd></div>
-                <div><dt>Batch</dt><dd>{{ student.batch_name || '—' }}</dd></div>
+            <section class="sc-section" aria-label="Academic information">
+              <h3><span class="material-symbols-outlined" aria-hidden="true">school</span>Academics</h3>
+              <dl class="sc-pairs">
+                <div class="sc-wide"><dt>Program</dt><dd [class.sc-missing]="!student.course_name">{{ student.course_name || 'Not assigned' }}</dd></div>
+                <div class="sc-wide"><dt>Department</dt><dd [class.sc-missing]="!student.department_name">{{ student.department_name || 'Not assigned' }}</dd></div>
+                <div><dt>Semester</dt><dd [class.sc-missing]="!student.semester_name">{{ student.semester_name || 'Not assigned' }}</dd></div>
+                <div><dt>Academic year</dt><dd [class.sc-missing]="!student.academic_year_name">{{ student.academic_year_name || 'Not assigned' }}</dd></div>
+                <div><dt>Section</dt><dd [class.sc-missing]="!student.section_name">{{ student.section_name || 'Not assigned' }}</dd></div>
+                <div><dt>Batch</dt><dd [class.sc-missing]="!student.batch_name">{{ student.batch_name || 'Not assigned' }}</dd></div>
               </dl>
             </section>
           } @else {
-            <dl class="student-card-details student-grid-academics">
-              <div class="student-grid-program"><dt><span class="material-symbols-outlined" aria-hidden="true">school</span> Program</dt><dd>{{ student.course_name || '—' }}</dd></div>
-              <div><dt>Semester</dt><dd>{{ student.semester_name || '—' }}</dd></div>
-              <div><dt>Batch</dt><dd>{{ student.batch_name || '—' }}</dd></div>
-            </dl>
+            <div class="sc-body">
+              <p class="sc-program"><span class="material-symbols-outlined" aria-hidden="true">school</span>
+                <span [class.sc-missing]="!student.course_name">{{ student.course_name || 'Program not assigned' }}</span></p>
+              <dl class="sc-facts">
+                <div><dt>Semester</dt><dd [class.sc-missing]="!student.semester_name">{{ student.semester_name || 'Not assigned' }}</dd></div>
+                <div><dt>Batch</dt><dd [class.sc-missing]="!student.batch_name">{{ student.batch_name || 'Not assigned' }}</dd></div>
+              </dl>
+            </div>
           }
-          <footer class="student-card-footer">
-            @if (!detailed) {
-              <ng-container *ngTemplateOutlet="enrollmentBadge; context: { $implicit: student }"></ng-container>
-            }
-            <ng-container *ngTemplateOutlet="studentActions; context: { $implicit: student, surface: 'card', labeled: detailed }"></ng-container>
+
+          <footer class="sc-foot">
+            @if (!detailed) { <ng-container *ngTemplateOutlet="enrollmentBadge; context: { $implicit: student }"></ng-container> }
+            <div class="sc-actions">
+              <button type="button" class="sc-btn sc-btn-primary" (click)="openView(student)" [attr.aria-label]="'View ' + student.full_name" [title]="detailed ? 'View profile' : 'View student'">
+                <span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="sc-btn-text">{{ detailed ? 'View Profile' : 'View' }}</span>
+              </button>
+              @if (canEditStudent()) {
+                <button type="button" class="sc-btn" [disabled]="!serviceAvailable()" (click)="openForm(student)" [attr.aria-label]="'Edit ' + student.full_name" title="Edit student">
+                  <span class="material-symbols-outlined" aria-hidden="true">edit</span><span class="sc-btn-text">Edit</span>
+                </button>
+              }
+              <button type="button" class="sc-btn sc-btn-icon" [attr.popovertarget]="'sc-menu-' + student.id" [attr.aria-label]="'More actions for ' + student.full_name" title="More actions">
+                <span class="material-symbols-outlined" aria-hidden="true">more_vert</span>
+              </button>
+              <div class="row-menu" popover [id]="'sc-menu-' + student.id" #cardMenu>
+                <button type="button" (click)="cardMenu.hidePopover(); openView(student); selectProfileTab('Account & Access')">Manage account</button>
+                @if (canArchiveStudent()) {
+                  @if (student.status === 'active') {
+                    <button type="button" [disabled]="!serviceAvailable()" (click)="cardMenu.hidePopover(); confirmArchive(student)">Archive student</button>
+                  } @else {
+                    <button type="button" [disabled]="!serviceAvailable() || saving()" (click)="cardMenu.hidePopover(); confirmRestore(student)">Restore student</button>
+                  }
+                }
+              </div>
+            </div>
           </footer>
         </article>
       }
@@ -286,23 +323,23 @@
       <table class="directory-table">
         <thead><tr>
           <th scope="col" class="check-column"><ng-container *ngTemplateOutlet="selectDirectoryPage"></ng-container></th>
-          <th scope="col">Student Name</th><th scope="col">Enrollment No.</th><th scope="col">Program</th><th scope="col">Semester</th>
+          <th scope="col" class="col-student">Student Name</th><th scope="col">Enrollment No.</th><th scope="col" class="col-program">Program</th><th scope="col">Semester</th>
           <th scope="col">Section</th><th scope="col">Batch</th><th scope="col">Enrollment Status</th><th scope="col">Account Status</th>
-          <th scope="col" class="actions-heading">Actions</th>
+          <th scope="col" class="actions-heading col-actions">Actions</th>
         </tr></thead>
         <tbody>
           @for (student of items(); track student.id) {
             <tr class="student-row" [class.row-selected]="directorySelection.selected(student.id)">
               <td class="check-column"><ng-container *ngTemplateOutlet="selectStudent; context: { $implicit: student }"></ng-container></td>
-              <td class="student-name"><ng-container *ngTemplateOutlet="studentIdentity; context: { $implicit: student, secondary: student.email }"></ng-container></td>
+              <td class="student-name col-student"><ng-container *ngTemplateOutlet="studentIdentity; context: { $implicit: student, secondary: student.email }"></ng-container></td>
               <td class="student-id-cell">{{ student.enrollment_number || student.student_id }}</td>
-              <td [attr.title]="student.course_name">{{ student.course_name || '—' }}</td>
+              <td class="col-program" [attr.title]="student.course_name">{{ student.course_name || '—' }}</td>
               <td [attr.title]="student.semester_name">{{ student.semester_name || '—' }}</td>
               <td [attr.title]="student.section_name">{{ student.section_name || '—' }}</td>
               <td [attr.title]="student.batch_name">{{ student.batch_name || '—' }}</td>
               <td><ng-container *ngTemplateOutlet="enrollmentBadge; context: { $implicit: student }"></ng-container></td>
               <td><ng-container *ngTemplateOutlet="studentAccountBadge; context: { $implicit: student }"></ng-container></td>
-              <td><ng-container *ngTemplateOutlet="studentActions; context: { $implicit: student, surface: 'list' }"></ng-container></td>
+              <td class="col-actions"><ng-container *ngTemplateOutlet="studentActions; context: { $implicit: student, surface: 'list' }"></ng-container></td>
             </tr>
           }
         </tbody>
@@ -313,7 +350,7 @@
     <ng-container *ngTemplateOutlet="studentCards; context: { detailed: directoryView() === 'card' }"></ng-container>
   }
   <div class="table-footer">
-    <span>{{ directoryRange() }}</span>
+    <span>{{ directoryRange() }}@if (filterAcademicYear()) { <small class="range-scope"> · selected academic year only</small> }</span>
     <nav class="pagination" aria-label="Student directory pages">
       <button type="button" [disabled]="!serviceAvailable() || loading() || page() <= 1" (click)="changePage(-1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span> Previous</button>
       @for (number of directoryPages(); track number; let index = $index) {
@@ -365,12 +402,12 @@
       </div>
     }
     @if (requestError() && !viewedRequest()) { <p class="error request-error" role="alert">{{ requestError() }}</p> }
-    <div class="request-table admission-request-table">
+    <div class="request-table admission-request-table" tabindex="0" role="region" aria-label="Admission requests, scroll sideways on small screens">
       <table aria-label="Admission requests">
         <thead><tr>
-          <th scope="col">#</th><th scope="col">Applicant</th><th scope="col">Program</th>
+          <th scope="col">#</th><th scope="col" class="col-applicant">Applicant</th><th scope="col" class="col-program">Program</th>
           <th scope="col">Academic Year</th><th scope="col">Submission Date</th>
-          <th scope="col">Status</th><th scope="col">Actions</th>
+          <th scope="col">Status</th><th scope="col" class="col-req-actions">Actions</th>
         </tr></thead>
         <tbody>
           @if (requestLoading()) {
@@ -391,7 +428,7 @@
                     </div>
                   </div>
                 </td>
-                <td data-label="Program" class="request-program">{{ request.course_name }}</td>
+                <td data-label="Program" class="request-program col-program">{{ request.course_name }}</td>
                 <td data-label="Academic year">{{ request.academic_year }}</td>
                 <td data-label="Submitted">
                   <span class="request-date">{{ request.submitted_at | date:'mediumDate' }}</span>
@@ -401,20 +438,19 @@
                   <span class="request-chip" [attr.data-status]="request.status">{{ requestStatusLabel(request.status) }}</span>
                   @if (request.student_number) { <span class="request-student-id">{{ request.student_number }}</span> }
                 </td>
-                <td class="request-actions-cell">
+                <td class="request-actions-cell col-req-actions">
                   <div class="request-actions">
                     <button class="utility-button request-view-button" type="button" [disabled]="reviewingRequest() !== null"
-                            (click)="openRequestDetails(request)" [attr.aria-label]="'View application for ' + request.full_name" title="View application">
-                      <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
-                    </button>
-                    @if (request.status !== 'approved' && request.status !== 'rejected') {
+                            (click)="openRequestDetails(request)" [attr.aria-label]="'View application for ' + request.full_name" title="View application" data-act="basic">
+                      <span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="act-label">View</span></button>
+                    @if (canReviewRequest() && request.status !== 'approved' && request.status !== 'rejected') {
                       <button class="utility-button request-approve-button" type="button" [disabled]="reviewingRequest() !== null"
-                              (click)="reviewAdmissionRequest(request, true)">
-                        <span class="material-symbols-outlined" aria-hidden="true">check</span> Approve
+                              [attr.aria-label]="'Approve application for ' + request.full_name" data-act="basic" (click)="reviewAdmissionRequest(request, true)">
+                        <span class="material-symbols-outlined" aria-hidden="true">check</span><span class="act-label">Approve</span>
                       </button>
                       <button class="utility-button request-reject-button" type="button" [disabled]="reviewingRequest() !== null"
-                              (click)="openRequestDetails(request, true)">
-                        <span class="material-symbols-outlined" aria-hidden="true">close</span> Reject
+                              [attr.aria-label]="'Reject application for ' + request.full_name" data-act="basic" (click)="openRequestDetails(request, true)">
+                        <span class="material-symbols-outlined" aria-hidden="true">close</span><span class="act-label">Reject</span>
                       </button>
                     }
                   </div>
@@ -570,7 +606,7 @@
             <a class="utility-button" routerLink="/admin/document-management" [queryParams]="{ application: request.id }" target="_blank">Review documents</a>
           }
           <button class="utility-button" type="button" [disabled]="reviewingRequest() !== null" (click)="closeRequestDetails()">Close</button>
-          @if (request.status !== 'approved' && request.status !== 'rejected') {
+          @if (canReviewRequest() && request.status !== 'approved' && request.status !== 'rejected') {
             <button class="utility-button request-reject-button" type="button" [disabled]="reviewingRequest() !== null"
                     (click)="openRequestDetails(request, true)">Reject</button>
             <button class="primary" type="button" [disabled]="reviewingRequest() !== null"
@@ -594,12 +630,19 @@
         <label class="file-drop" (dragover)="$event.preventDefault()" (drop)="$event.preventDefault(); selectImportFile($event.dataTransfer?.files?.[0])">
           <span class="material-symbols-outlined" aria-hidden="true">cloud_upload</span>
           <strong>{{ importFile()?.name || 'Drop a CSV file or browse' }}</strong><small>CSV · Up to 100 rows and 10 MB</small>
+          @if (importFile(); as file) { <small class="import-file-size">{{ (file.size / 1024).toFixed(1) }} KB selected</small> }
           <input type="file" accept=".csv,text/csv" [disabled]="importSubmitting()" (change)="selectImportFile($any($event.target).files?.[0]); $any($event.target).value = ''">
         </label>
         <div class="workspace-card-actions">
           <button class="utility-button" type="button" (click)="downloadImportTemplate()"><span class="material-symbols-outlined" aria-hidden="true">download</span> Download Template</button>
-          <button class="primary" type="button" [disabled]="!importFile() || importChecking() || importSubmitting() || !!importResult()" (click)="validateImportFile()">{{ importChecking() ? 'Validating…' : 'Validate File' }}</button>
+          <button class="primary" type="button" aria-describedby="import-hint" [disabled]="!importFile() || importChecking() || importSubmitting() || !!importResult()" (click)="validateImportFile()">{{ importChecking() ? 'Validating…' : 'Validate File' }}</button>
         </div>
+        <p class="import-hint" id="import-hint" aria-live="polite">
+          @if (!importFile()) { <span class="material-symbols-outlined" aria-hidden="true">info</span> Choose a CSV file to enable Validate File. }
+          @else if (importChecking()) { <span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span> Checking the file on the server… }
+          @else if (importResult()) { <span class="material-symbols-outlined" aria-hidden="true">task_alt</span> This file was imported. Choose a new file to validate again. }
+          @else { <span class="material-symbols-outlined" aria-hidden="true">check_circle</span> Ready to validate. Nothing is imported yet. }
+        </p>
         @if (importError()) { <p class="error" role="alert">{{ importError() }}</p> }
       </section>
       <section class="workspace-card">
@@ -675,6 +718,7 @@
       </section>
       <section class="workspace-card">
         <h3>Academic Year Comparison</h3>
+        <p class="report-note">Up to 6 academic years, ending with the selected year. Admissions count by admission date. Enrollment counts students enrolled in that year. The Program filter applies to both. Years with 0 are kept.</p>
         @if (reportDetailsLoading()) { <p role="status">Loading academic year comparison…</p> }
         @else if (yearlyReport().length) {
           <div class="request-table"><table><thead><tr><th>Academic Year</th><th>Admissions</th><th>Enrollment</th></tr></thead><tbody>
@@ -717,16 +761,16 @@
     @if (auditError()) { <p class="error" role="alert">{{ auditError() }}</p> }
     @if (auditLoading()) { <p role="status">Loading student activity…</p> }
     @if (!auditLoading() && auditPage(); as audit) {
-      <div class="table-scroll"><table aria-label="Student audit log"><thead><tr><th>#</th><th>Performed By</th><th>Action Type</th><th>Affected Student</th><th>Date &amp; Time</th><th>Change Details</th><th>Action</th></tr></thead><tbody>
+      <div class="table-scroll audit-table-scroll" tabindex="0" role="region" aria-label="Student audit log, scroll sideways on small screens"><table aria-label="Student audit log"><thead><tr><th>#</th><th>Performed By</th><th>Action Type</th><th>Affected Student</th><th>Date &amp; Time</th><th>Change Details</th><th>Action</th></tr></thead><tbody>
         @for (entry of audit.data; track entry.id; let index = $index) {
-          <tr><td>{{ (audit.pagination.page - 1) * audit.pagination.limit + index + 1 }}</td><td>{{ entry.performer_name }}</td><td><span class="badge">{{ entry.action }}</span></td><td>{{ entry.entity_label || '—' }}</td><td>{{ entry.created_at }}</td><td>{{ entry.description }}</td><td><button type="button" class="utility-button" (click)="auditDetails.set(entry)">View Details</button></td></tr>
+          <tr><td>{{ (audit.pagination.page - 1) * audit.pagination.limit + index + 1 }}</td><td>{{ entry.performer_name }}</td><td><span class="badge">{{ entry.action }}</span></td><td>{{ entry.entity_label || '—' }}</td><td class="audit-time"><time [attr.datetime]="entry.created_at" [title]="entry.created_at">{{ entry.created_at | date:'d MMM y' }}<small>{{ entry.created_at | date:'h:mm a' }}</small></time></td><td class="audit-detail">{{ entry.description }}</td><td><button type="button" class="utility-button" (click)="auditDetails.set(entry)">View Details</button></td></tr>
         } @empty { <tr><td colspan="7"><div class="erp-empty-state">No matching student activity.</div></td></tr> }
       </tbody></table></div>
       <div class="table-footer"><span>{{ audit.pagination.total }} matching activities</span><div class="pagination"><button type="button" [disabled]="audit.pagination.page <= 1" (click)="loadAudit(audit.pagination.page - 1)">Previous</button><span>Page {{ audit.pagination.page }} of {{ audit.pagination.totalPages || 1 }}</span><button type="button" [disabled]="audit.pagination.page >= audit.pagination.totalPages" (click)="loadAudit(audit.pagination.page + 1)">Next</button></div></div>
     }
     @if (auditDetails(); as entry) {
       <section class="workspace-card audit-details" aria-label="Activity details">
-        <h3>Activity Details</h3><p>{{ entry.performer_name }} · {{ entry.created_at }}</p><p>{{ entry.description }}</p>
+        <h3>Activity Details</h3><p>{{ entry.performer_name }} · <time [attr.datetime]="entry.created_at">{{ entry.created_at | date:'d MMM y, h:mm:ss a' }}</time> <small>(recorded as {{ entry.created_at }})</small></p><p>{{ entry.description }}</p>
         <button class="utility-button" type="button" (click)="auditDetails.set(null)">Close Details</button>
       </section>
     }
@@ -966,20 +1010,20 @@
           </div>
           <div class="detail-item detail-item-wide">
             <dt>Email</dt>
-            <dd class="detail-email">{{ viewing()!.email || '—' }}</dd>
+            <dd class="detail-email">{{ viewing()!.email || 'Not recorded' }}</dd>
           </div>
           <div class="detail-item">
             <dt>Mobile</dt>
-            <dd>{{ viewing()!.mobile || '—' }}</dd>
+            <dd>{{ viewing()!.mobile || 'Not recorded' }}</dd>
           </div>
-          <div class="detail-item"><dt>Enrollment number</dt><dd>{{ viewing()!.enrollment_number || viewing()!.student_id }}</dd></div>
+          <div class="detail-item"><dt>Enrollment number</dt><dd class="mono">{{ viewing()!.enrollment_number || viewing()!.student_id }}</dd></div>
           @if (profileTab() === 'Personal Information' && viewing()!.personal_details_available) {
-            <div class="detail-item"><dt>Date of birth</dt><dd>{{ viewing()!.date_of_birth || '—' }}</dd></div>
-            <div class="detail-item"><dt>Gender</dt><dd>{{ viewing()!.gender || '—' }}</dd></div>
-            <div class="detail-item"><dt>Emergency contact name</dt><dd>{{ viewing()!.emergency_contact_name || '—' }}</dd></div>
-            <div class="detail-item"><dt>Emergency contact phone</dt><dd>{{ viewing()!.emergency_contact_mobile || '—' }}</dd></div>
-            <div class="detail-item"><dt>Current address</dt><dd>{{ viewing()!.current_address || '—' }}</dd></div>
-            <div class="detail-item"><dt>Permanent address</dt><dd>{{ viewing()!.permanent_address || '—' }}</dd></div>
+            <div class="detail-item"><dt>Date of birth</dt><dd>{{ viewing()!.date_of_birth ? (viewing()!.date_of_birth | date:'d MMM y') : 'Not recorded' }}</dd></div>
+            <div class="detail-item"><dt>Gender</dt><dd>{{ viewing()!.gender || 'Not recorded' }}</dd></div>
+            <div class="detail-item"><dt>Emergency contact name</dt><dd>{{ viewing()!.emergency_contact_name || 'Not recorded' }}</dd></div>
+            <div class="detail-item"><dt>Emergency contact phone</dt><dd>{{ viewing()!.emergency_contact_mobile || 'Not recorded' }}</dd></div>
+            <div class="detail-item"><dt>Current address</dt><dd>{{ viewing()!.current_address || 'Not recorded' }}</dd></div>
+            <div class="detail-item"><dt>Permanent address</dt><dd>{{ viewing()!.permanent_address || 'Not recorded' }}</dd></div>
           }
         </dl>
       </section>
@@ -991,27 +1035,27 @@
         <dl class="detail-grid">
           <div class="detail-item">
             <dt>Department</dt>
-            <dd>{{ viewing()!.department_name }}</dd>
+            <dd [class.profile-missing]="!viewing()!.department_name">{{ viewing()!.department_name || 'Not assigned' }}</dd>
           </div>
           <div class="detail-item">
             <dt>Course</dt>
-            <dd>{{ viewing()!.course_name }}</dd>
+            <dd [class.profile-missing]="!viewing()!.course_name">{{ viewing()!.course_name || 'Not assigned' }}</dd>
           </div>
           <div class="detail-item">
             <dt>Academic Year</dt>
-            <dd>{{ viewing()!.academic_year_name }}</dd>
+            <dd [class.profile-missing]="!viewing()!.academic_year_name">{{ viewing()!.academic_year_name || 'Not assigned' }}</dd>
           </div>
           <div class="detail-item">
             <dt>Semester</dt>
-            <dd>{{ viewing()!.semester_name }}</dd>
+            <dd [class.profile-missing]="!viewing()!.semester_name">{{ viewing()!.semester_name || 'Not assigned' }}</dd>
           </div>
           <div class="detail-item">
             <dt>Section</dt>
-            <dd>{{ viewing()!.section_name || '—' }}</dd>
+            <dd><span [class.profile-missing]="!viewing()!.section_name">{{ viewing()!.section_name || 'Not assigned' }}</span></dd>
           </div>
           <div class="detail-item">
             <dt>Batch</dt>
-            <dd>{{ viewing()!.batch_name || '—' }}</dd>
+            <dd><span [class.profile-missing]="!viewing()!.batch_name">{{ viewing()!.batch_name || 'Not assigned' }}</span></dd>
           </div>
         </dl>
       </section>
@@ -1044,22 +1088,16 @@
         <div class="profile-section-actions"><a class="utility-button" routerLink="/admin/academic-progression" (click)="closeView()"><span class="material-symbols-outlined" aria-hidden="true">open_in_new</span> Open Academic Progression</a></div>
         </section>
       }
-      @if (profileTab() === 'Parent & Guardian') {
-        <section class="detail-section">
-        <h3 class="detail-section-title"><span class="material-symbols-outlined" aria-hidden="true">family_restroom</span> Parent &amp; Guardian</h3>
-        @if (viewing()!.guardian_name; as guardian) {
-          <h4 class="profile-subtitle">Guardian contact</h4>
-          <dl class="detail-grid profile-subcard">
-            <div class="detail-item"><dt>Name</dt><dd><strong>{{ guardian }}</strong></dd></div>
-            <div class="detail-item"><dt>Relationship</dt><dd>{{ viewing()!.guardian_relationship || '—' }}</dd></div>
-            <div class="detail-item"><dt>Mobile</dt><dd>{{ viewing()!.guardian_mobile || '—' }}</dd></div>
-            <div class="detail-item"><dt>Email</dt><dd class="detail-email">{{ viewing()!.guardian_email || '—' }}</dd></div>
-          </dl>
-        }
-        </section>
-      }
       @if (profileTab() === 'Documents') {
-        @if (incompleteProfileFields()) { <p class="profile-feedback profile-feedback-warning">This student profile is missing information required for new admissions.</p> }
+        @if (missingProfileFields().length) {
+          <div class="profile-feedback profile-feedback-warning profile-missing-list" role="note">
+            <span class="material-symbols-outlined" aria-hidden="true">info</span>
+            <div><strong>Profile incomplete for new admissions.</strong> Missing:
+              <ul>@for (field of missingProfileFields(); track field) { <li>{{ field }}</li> }</ul>
+              @if (canEditStudent()) { <button type="button" class="utility-button" (click)="closeView(); openForm(viewing()!)">Complete in Edit Student</button> }
+            </div>
+          </div>
+        }
         <app-document-directory [owner]="{ type: 'student', id: viewing()!.id }" [manage]="true" />
       }
       @if (profileTab() === 'Account & Access') {
@@ -1067,7 +1105,7 @@
         <h3 class="detail-section-title"><span class="material-symbols-outlined" aria-hidden="true">manage_accounts</span> Account &amp; Access</h3>
         <dl class="detail-grid">
           <div class="detail-item"><dt>Account status</dt><dd><ng-container *ngTemplateOutlet="studentAccountBadge; context: { $implicit: viewing()! }"></ng-container></dd></div>
-          <div class="detail-item"><dt>Login email</dt><dd class="detail-email">{{ viewing()!.email || '—' }}</dd></div>
+          <div class="detail-item"><dt>Login email</dt><dd class="detail-email">{{ viewing()!.email || 'Not recorded' }}</dd></div>
           <div class="detail-item detail-item-wide"><dt>Details</dt><dd><strong>{{ accountLabel(viewing()!) }}</strong></dd></div>
         </dl>
         @if (viewing()!.status === 'active') {
@@ -1226,7 +1264,7 @@
     <footer class="student-profile-footer">
       <button type="button" class="utility-button" (click)="printProfile()"><span class="material-symbols-outlined" aria-hidden="true">print</span> Print Profile</button>
       <button type="button" class="utility-button" (click)="closeView()">Close</button>
-      <button type="button" class="primary" [disabled]="!serviceAvailable()" (click)="closeView(); openForm(student)"><span class="material-symbols-outlined" aria-hidden="true">edit</span> Edit Student</button>
+      @if (canEditStudent()) {<button type="button" class="primary" [disabled]="!serviceAvailable()" (click)="closeView(); openForm(student)"><span class="material-symbols-outlined" aria-hidden="true">edit</span> Edit Student</button>}
     </footer>
   }
 </dialog>

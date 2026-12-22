@@ -1,13 +1,83 @@
-<section>
-  <h1>Notices &amp; Announcements</h1>
-  @if (error()) { <p role="alert">{{ error() }}</p> }
-  @if (loading()) { <p role="status">Loading notices…</p> }
-  @else {
-    @for (notice of notices(); track notice.id) {
-      <article><h2>{{ notice.title }}</h2><p>{{ notice.description }}</p>
-        <p>{{ notice.publish_date }} · {{ notice.priority }} @if (readTracking()) { · {{ notice.read_at ? 'Read' : 'Unread' }} }</p>
-        @if (readTracking() && !notice.read_at) { <button type="button" (click)="markRead(notice.id)">Mark as read</button> }
-      </article>
-    } @empty { <p>No announcements are available.</p> }
-  }
-</section>
+<div class="sx-page nt-page">
+  <section class="nt-hero" aria-labelledby="nt-title">
+    <img class="nt-hero-art" src="images/student-images/notices-and-announcements-hero-banner.png" alt="" aria-hidden="true">
+    <div class="nt-hero-copy">
+      <span class="sx-tag"><span class="material-symbols-outlined" aria-hidden="true">campaign</span>COMMUNICATION</span>
+      <h1 id="nt-title">Notices &amp; Announcements</h1>
+      <p>Stay informed about what matters on campus.</p>
+    </div>
+  </section>
+
+  @if (error()) { <p class="sx-note bad" role="alert">{{ error() }}</p> }
+
+  <section class="nt-split">
+    <div class="nt-main">
+      <div class="nt-tools">
+        <label class="nt-search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input type="search" placeholder="Search notices by title, keyword or department..." aria-label="Search notices" [value]="search()" (input)="search.set($any($event.target).value)" /></label>
+        <label class="nt-sel"><span class="material-symbols-outlined" aria-hidden="true">stacks</span>
+          <select aria-label="Filter by priority" [value]="priority()" (change)="setPriority($any($event.target).value)">
+            <option value="">All Priorities</option><option value="urgent">Urgent</option><option value="important">Important</option><option value="normal">Normal</option>
+          </select></label>
+        <label class="nt-sel"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>
+          <select aria-label="Filter by date" [value]="range()" (change)="setRange($any($event.target).value)">
+            <option value="">All Dates</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="365">Last 12 months</option>
+          </select></label>
+      </div>
+
+      <h2 class="nt-h2"><span class="material-symbols-outlined" aria-hidden="true">stacks</span>Latest Notices ({{ visible().length }})</h2>
+
+      @if (loading()) { <div class="nt-card sx-state" role="status">Loading notices...</div> }
+      @else {
+        <div class="nt-list">
+          @for (n of visible(); track n.id) {
+            <article class="nt-card nt-notice" [class.hot]="n.priority !== 'normal'" [class.unread]="readTracking() && !n.read_at">
+              <span class="nt-ico"><span class="material-symbols-outlined" aria-hidden="true">{{ icon(n.priority) }}</span></span>
+              <div class="nt-body">
+                @if (n.priority !== 'normal') { <span class="nt-flag" [class.urgent]="n.priority === 'urgent'"><span class="material-symbols-outlined" aria-hidden="true">push_pin</span>{{ label(n.priority) }}</span> }
+                <h3>{{ n.title }}@if (readTracking() && !n.read_at) { <i class="nt-dot" title="Unread"><span class="nt-sr">Unread</span></i> }</h3>
+                <p class="nt-meta">
+                  @if (n.creator_name) { <span><span class="material-symbols-outlined" aria-hidden="true">account_balance</span>{{ n.creator_name }}</span> }
+                  <span><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>{{ date(n.publish_date) }}</span>
+                  <span><span class="material-symbols-outlined" aria-hidden="true">stacks</span><em>{{ audience(n.audience) }}</em></span>
+                </p>
+                <p class="nt-desc" [class.full]="expanded() === n.id">{{ n.description }}</p>
+                @if (expanded() === n.id && n.expires_at) { <p class="nt-exp"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span>Valid until {{ date(n.expires_at) }}</p> }
+              </div>
+              <div class="nt-acts">
+                <button type="button" class="nt-read" [attr.aria-expanded]="expanded() === n.id" (click)="toggle(n)">{{ expanded() === n.id ? 'Show less' : 'Read notice' }}<span class="material-symbols-outlined" aria-hidden="true">{{ expanded() === n.id ? 'expand_less' : 'arrow_forward' }}</span></button>
+                @if (readTracking() && !n.read_at) { <button type="button" class="nt-mark" (click)="markRead(n.id)">Mark as read</button> }
+              </div>
+            </article>
+          } @empty {
+            <div class="nt-card nt-empty"><span class="material-symbols-outlined" aria-hidden="true">notifications_off</span>
+              <b>{{ notices().length ? 'No notices match your filters.' : 'No announcements are available.' }}</b></div>
+          }
+        </div>
+      }
+    </div>
+
+    <aside class="nt-side">
+      <section class="nt-card nt-panel" aria-labelledby="nt-up-title">
+        <h2 id="nt-up-title"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Closing Soon</h2>
+        @if (closing().length) {
+          <ol class="nt-timeline">@for (c of closing(); track c.id) {
+            <li><b>{{ c.title }}</b><span class="nt-meta"><span><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Until {{ date(c.expires_at) }}</span>
+              <em class="nt-tag">{{ label(c.priority) }}</em></span></li>
+          }</ol>
+        } @else { <p class="nt-muted">No notices close in the next 30 days.</p> }
+      </section>
+
+      <section class="nt-card nt-panel" aria-labelledby="nt-cat-title">
+        <h2 id="nt-cat-title"><span class="material-symbols-outlined" aria-hidden="true">stacks</span>Notice Priorities</h2>
+        <ul class="nt-cats">
+          @for (p of priorityCounts(); track p.id) {
+            <li><button type="button" [class.on]="priority() === p.id" [attr.aria-pressed]="priority() === p.id" (click)="filterPriority(p.id)">
+              <span class="material-symbols-outlined" aria-hidden="true">{{ icon(p.id) }}</span>{{ label(p.id) }}<b>{{ p.count }}</b></button></li>
+          }
+          @if (readTracking()) { <li class="nt-unread"><span class="material-symbols-outlined" aria-hidden="true">mark_email_unread</span>Unread<b>{{ unreadCount() }}</b></li> }
+        </ul>
+      </section>
+    </aside>
+  </section>
+</div>

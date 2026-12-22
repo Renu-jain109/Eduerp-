@@ -2067,3 +2067,391 @@ dialog.section-edit-dialog .batch-view-header { min-height: 68px; gap: 12px; pad
 .cohort-hero .hero-actions .export-button:hover {
   background: #ede3fc;
 }
+
+/* Table header + serial number (reference style) */
+:host table.erp-serial-table.erp-serial-table > thead > tr > th { background: linear-gradient(90deg, #2a1150, #3b1878); color: #fff; border-color: transparent; font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: .02em; text-transform: none; }
+:host table.erp-serial-table.erp-serial-table > thead > tr > th :is(button, span) { color: #fff; }
+:host table.erp-serial-table.erp-serial-table > thead > tr > th:first-child { border-top-left-radius: 12px; }
+:host table.erp-serial-table.erp-serial-table > thead > tr > th:last-child { border-top-right-radius: 12px; }
+:host table.erp-serial-table.erp-serial-table > thead > tr > th.serial-heading { width: 56px; text-align: center; }
+:host table.erp-serial-table.erp-serial-table > tbody > tr > td.serial-cell { width: 56px; text-align: center; }
+:host table.erp-serial-table.erp-serial-table > tbody > tr > td.serial-cell > span { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 6px; border: 1px solid #e4d5fa; border-radius: 8px; background: #f2eaff; color: #4c1d95; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+:host table.erp-serial-table col.col-serial { width: 56px; }
+
+/* Table header like Semesters: deep purple, white uppercase text; icons keep their icon font. */
+:host .table-scroll table.erp-serial-table.erp-serial-table > thead > tr > th { padding-top: 14px; padding-bottom: 14px; background: #3b1a7a; border-color: #3b1a7a; color: #fff; font: 700 12px/1.3 'Inter', system-ui, sans-serif; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
+:host .table-scroll table.erp-serial-table.erp-serial-table > thead > tr > th :is(button, span, a, label, strong):not(.material-symbols-outlined) { background: transparent; border-color: transparent; color: #fff; font: inherit; letter-spacing: inherit; text-transform: inherit; }
+:host .table-scroll table.erp-serial-table.erp-serial-table > thead > tr > th .material-symbols-outlined { color: #fff; font-family: 'Material Symbols Outlined'; font-size: 16px; font-weight: 400; letter-spacing: normal; text-transform: none; vertical-align: middle; }
+:host .table-scroll table.erp-serial-table.erp-serial-table > thead > tr > th:first-child { border-top-left-radius: 12px; }
+:host .table-scroll table.erp-serial-table.erp-serial-table > thead > tr > th:last-child { border-top-right-radius: 12px; }
+
+/* ===== Sections & Batches directory: final layer for Matrix Table, Cohort Split-Tree and Bento Grid =====
+ * Follows the Semesters look. Plus Jakarta Sans for headings and names, Inter for body text. */
+:host { --sb-h: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; --sb-b: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; --sb-ink: #171329; --sb-mute: #6b6680; --sb-line: #e8e0f0; --sb-pri: #6d28d9; --sb-deep: #3b1a7a; }
+
+/* Heading and view switch */
+:host section[aria-labelledby="directory-title"] { overflow: hidden; border: 1px solid var(--sb-line); border-radius: 18px; box-shadow: 0 6px 24px rgba(44, 20, 75, .07); font-family: var(--sb-b); }
+:host section[aria-labelledby="directory-title"] > .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 14px 20px 12px; border-bottom: 1px solid #f0ebf7; }
+:host section[aria-labelledby="directory-title"] > .panel-heading h2 { margin: 0; font: 700 17px/1.3 var(--sb-h); color: var(--sb-ink); }
+:host section[aria-labelledby="directory-title"] > .panel-heading p { margin: 3px 0 0; font: 400 12.5px/1.45 var(--sb-b); color: var(--sb-mute); }
+:host .batch-directory-controls .view-switch { display: inline-flex; gap: 4px; padding: 4px; background: #f7f3fe; border: 1px solid var(--sb-line); border-radius: 11px; }
+:host .batch-directory-controls .view-switch button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 13px; border: 0; border-radius: 8px; background: transparent; color: #3b3554; font: 600 12.5px/1 var(--sb-b); box-shadow: none; }
+:host .batch-directory-controls .view-switch button:hover { background: #ede4ff; color: #4c1d95; }
+:host .batch-directory-controls .view-switch button[aria-pressed="true"] { background: var(--sb-pri); color: #fff; box-shadow: 0 3px 10px rgba(109, 40, 217, .28); }
+:host .batch-directory-controls .view-switch button[aria-pressed="true"] .material-symbols-outlined { color: #fff; }
+
+/* Filters */
+:host .cohort-filters { padding: 14px 20px 18px; }
+:host .cohort-filters :is(input, select) { height: 40px; min-height: 40px; border: 1px solid #ddd3f1; border-radius: 10px; background: #fff; font: 500 13px var(--sb-b); color: var(--sb-ink); }
+:host .cohort-filters label { font: 600 12px/1.2 var(--sb-b); color: #4b4566; }
+:host .cohort-filters .primary { height: 40px; padding: 0 16px; border-radius: 10px; background: var(--sb-pri); border-color: var(--sb-pri); color: #fff; font: 600 13px/1 var(--sb-b); }
+:host .cohort-filters .clear-filters { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border: 1px solid #ddd3f1; border-radius: 10px; background: #fff; color: #5b21b6; font: 600 13px/1 var(--sb-b); }
+:host section[aria-labelledby="directory-title"] :is(button, input, select):focus-visible { outline: 2px solid #8b5cf6; outline-offset: 2px; }
+
+/* Shared: status badge and action buttons */
+:host section[aria-labelledby="directory-title"] .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font: 600 12px/1.3 var(--sb-b); }
+:host section[aria-labelledby="directory-title"] :is(.record-actions, .tree-actions, .batch-matrix-actions) button { min-width: 34px; height: 34px; border: 1px solid var(--sb-line); border-radius: 9px; background: #fff; color: #4c1d95; transition: background-color .15s ease, border-color .15s ease; }
+:host section[aria-labelledby="directory-title"] :is(.record-actions, .tree-actions, .batch-matrix-actions) button:hover { background: #f5f0ff; border-color: #c9b5f3; }
+
+/* Matrix Table: one border, rows easy to scan (header comes from the shared Semesters-style rule) */
+:host .table-scroll.batch-matrix { margin: 0 20px; padding: 0; border: 1px solid var(--sb-line); border-radius: 14px; overflow-x: auto; }
+:host .table-scroll.batch-matrix > table.erp-serial-table { border: 0; border-radius: 0; box-shadow: none; }
+:host .table-scroll.batch-matrix > table.erp-serial-table > tbody > tr > td { padding: 12px 14px; border-top: 1px solid #f0ebf7; vertical-align: middle; font: 400 13px/1.45 var(--sb-b); color: #3b3554; }
+:host .table-scroll.batch-matrix > table.erp-serial-table > tbody > tr { transition: background-color .15s ease; }
+:host .table-scroll.batch-matrix > table.erp-serial-table > tbody > tr:hover > td { background: #faf7ff; }
+:host .table-scroll.batch-matrix :is(.batch-matrix-identity, .section-matrix-stack) strong { font: 650 14px/1.35 var(--sb-h); color: var(--sb-ink); }
+:host .table-scroll.batch-matrix :is(.batch-code, .section-matrix-code, .batch-capacity, .section-matrix-term) { font: 500 12px/1.4 var(--sb-b); color: var(--sb-mute); }
+:host .table-scroll.batch-matrix .linked-count { display: inline-grid; place-items: center; min-width: 30px; padding: 3px 8px; border-radius: 999px; background: #efe8fd; color: #5b21b6; font: 700 12px var(--sb-b); }
+
+/* Bento Grid: cards fill the row, hover lift */
+:host .bento-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; padding: 4px 20px 18px; }
+:host .bento-grid .cohort-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px 18px; background: #fff; border: 1px solid var(--sb-line); border-radius: 16px; box-shadow: 0 2px 10px rgba(36, 17, 63, .05); transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+:host .bento-grid .cohort-card:is(:hover, :focus-within) { transform: translateY(-3px); border-color: #c9b5f3; box-shadow: 0 12px 28px rgba(76, 29, 149, .14); }
+:host .bento-grid .batch-bento-header { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; margin: -4px -6px 0; border-radius: 12px; background: #f7f2ff; }
+:host .bento-grid .batch-bento-emblem { display: grid; place-items: center; width: 42px; height: 42px; flex: none; border-radius: 12px; background: #ede4ff; color: var(--sb-pri); font-size: 22px; }
+:host .bento-grid .batch-bento-title { flex: 1; min-width: 0; }
+:host .bento-grid .batch-bento-title :is(h3, strong) { margin: 0; font: 700 16px/1.3 var(--sb-h); color: var(--sb-ink); overflow-wrap: anywhere; }
+:host .bento-grid .batch-bento-title :is(p, small, span) { font: 500 12px/1.4 var(--sb-b); color: var(--sb-mute); }
+:host .bento-grid .batch-bento-body { font: 500 12.5px/1.5 var(--sb-b); color: #3b3554; }
+:host .bento-grid .batch-bento-body strong { color: var(--sb-ink); font-weight: 700; }
+:host .bento-grid .record-actions { margin-top: auto; padding-top: 12px; border-top: 1px solid #f0ebf7; }
+
+/* Cohort Split-Tree: lavender program rows, clean section rows, hover */
+:host .cohort-tree { display: grid; gap: 10px; padding: 4px 20px 18px; }
+:host .cohort-tree .tree-node { border: 1px solid var(--sb-line); border-radius: 14px; background: #fff; overflow: hidden; transition: border-color .18s ease, box-shadow .18s ease; }
+:host .cohort-tree .tree-node:is(:hover, :focus-within) { border-color: #c9b5f3; box-shadow: 0 8px 22px rgba(76, 29, 149, .1); }
+:host .cohort-tree .tree-parent { background: #f3edfd; }
+:host .cohort-tree .tree-identity strong { font: 700 14.5px/1.35 var(--sb-h); color: var(--sb-ink); }
+:host .cohort-tree :is(.tree-section-code, .tree-metadata) { font: 500 12px/1.4 var(--sb-b); color: var(--sb-mute); }
+:host .cohort-tree .tree-section-icon { color: var(--sb-pri); }
+:host .cohort-tree .tree-counter { font: 600 12px var(--sb-b); color: #3b3554; }
+:host .cohort-tree .branch-toggle { border: 1px solid var(--sb-line); border-radius: 8px; background: #fff; color: #4c1d95; }
+:host .cohort-tree .branch-state.branch-empty { margin: 8px 14px 12px; padding: 16px; border: 1px dashed #d6c7f5; border-radius: 12px; background: #fbf9ff; text-align: center; font: 500 12.5px var(--sb-b); color: var(--sb-mute); }
+:host .cohort-tree .tree-batch { transition: background-color .15s ease; }
+:host .cohort-tree .tree-batch:hover { background: #faf7ff; }
+
+/* Summary cards: hover lift */
+:host :is(.summary, .stats, .stat-grid, .summary-grid) > article { transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+:host :is(.summary, .stats, .stat-grid, .summary-grid) > article:hover { transform: translateY(-3px); border-color: #c9b5f3; box-shadow: 0 12px 28px rgba(76, 29, 149, .14); }
+
+/* Footer */
+:host section[aria-labelledby="directory-title"] .table-footer { padding: 12px 20px 16px; font: 500 12.5px var(--sb-b); color: var(--sb-mute); }
+
+@media (max-width: 760px) {
+  :host section[aria-labelledby="directory-title"] > .panel-heading { flex-direction: column; align-items: stretch; }
+  :host .batch-directory-controls .view-switch { width: 100%; }
+  :host .batch-directory-controls .view-switch button { flex: 1; justify-content: center; padding: 6px; }
+  :host .cohort-filters { padding: 12px 14px 14px; }
+  :host :is(.table-scroll.batch-matrix) { margin: 0 14px; }
+  :host :is(.bento-grid, .cohort-tree) { padding: 4px 14px 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :host :is(.cohort-card, .tree-node, .tree-batch), :host :is(.summary, .stats, .stat-grid, .summary-grid) > article { transition: none; }
+  :host .bento-grid .cohort-card:hover, :host :is(.summary, .stats, .stat-grid, .summary-grid) > article:hover { transform: none; }
+}
+
+/* ===== Reference layout: filters row first (with the view switch), then a "<View> View" bar, then content ===== */
+:host section[aria-labelledby="directory-title"] { display: flex; flex-direction: column; }
+:host section[aria-labelledby="directory-title"] > .cohort-filters { order: -1; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; padding: 16px 20px 12px; }
+:host .cohort-filters > .search-row { display: flex; align-items: flex-end; gap: 8px; flex: 1 1 300px; min-width: 0; }
+:host .cohort-filters > .search-row .search { flex: 1; min-width: 0; }
+:host .cohort-filters > .toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; flex: 3 1 640px; margin: 0; padding: 0; }
+:host .cohort-filters > .toolbar > label { display: grid; gap: 5px; flex: 1 1 140px; min-width: 0; }
+:host .cohort-filters > .toolbar > .toolbar-secondary { display: contents; }
+:host .cohort-filters .toolbar-secondary > label { display: grid; gap: 5px; flex: 1 1 140px; min-width: 0; }
+:host .cohort-filters .batch-directory-controls { flex: none; }
+:host .cohort-filters .batch-directory-controls .view-switch button { min-height: 32px; }
+
+/* View bar */
+:host .sb-view-bar.panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 20px 12px; padding: 12px 16px; background: #faf7ff; border: 1px solid var(--sb-line); border-radius: 14px; }
+:host .sb-view-bar .directory-title-group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+:host .sb-view-bar .sb-view-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: #ede4ff; color: var(--sb-pri); font-size: 20px; }
+:host .sb-view-bar h2 { margin: 0; font: 700 17px/1.3 var(--sb-h); color: var(--sb-ink); }
+:host .sb-view-bar .sb-view-chip { padding: 4px 10px; border: 1px solid #e3d8fb; border-radius: 999px; background: #fff; font: 500 12px/1.3 var(--sb-b); color: #4b4566; }
+:host .sb-view-bar .sb-count-chip { padding: 5px 12px; border: 1px solid var(--sb-line); border-radius: 999px; background: #fff; font: 600 12px/1.3 var(--sb-b); color: #3b3554; }
+
+/* Matrix rows like the reference: icon tile, inline course line, coordinator icon, chip for linked batches */
+:host .section-matrix :is(.serial-heading, .serial-cell) { display: none; }
+:host .sb-section-cell { display: flex; align-items: center; gap: 12px; min-width: 0; }
+:host .sb-row-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 10px; background: #ede4ff; color: var(--sb-pri); font-size: 20px; }
+:host .sb-course-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+:host .sb-course-line small { display: inline-flex; align-items: center; gap: 5px; font: 500 12.5px/1.4 var(--sb-b); color: #3b3554; }
+:host .sb-course-line small + small { padding-left: 12px; border-left: 1px solid #ddd3f1; }
+:host .sb-course-line .sb-course-name { font-weight: 600; color: var(--sb-ink); }
+:host .sb-course-line .material-symbols-outlined, :host .sb-coordinator .material-symbols-outlined { font-size: 17px; color: var(--sb-pri); }
+:host .sb-coordinator { display: inline-flex; align-items: center; gap: 6px; font: 500 13px var(--sb-b); color: #3b3554; }
+:host .section-matrix .matrix-relation { display: inline-grid; place-items: center; min-width: 30px; padding: 3px 8px; border-radius: 999px; background: #efe8fd; color: #5b21b6; font: 700 12px var(--sb-b); }
+:host .section-matrix .section-matrix-count { font: 700 14px var(--sb-h); color: var(--sb-ink); }
+:host .section-matrix td .section-matrix-stack small { font: 500 12px var(--sb-b); color: var(--sb-mute); }
+
+/* Bento cards like the reference: two-column body with a divider, footer buttons */
+:host .bento-grid .batch-bento-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+:host .bento-grid .batch-bento-body > :last-child { padding-left: 12px; border-left: 1px solid #eee6fb; }
+:host .bento-grid .batch-bento-body :is(span, small) { display: flex; align-items: center; gap: 6px; }
+:host .bento-grid .batch-bento-body .material-symbols-outlined { font-size: 17px; color: var(--sb-pri); }
+:host .bento-grid .sb-bento-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: auto; }
+:host .bento-grid .sb-bento-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; border: 1px solid var(--sb-line); border-radius: 10px; background: #f7f2ff; color: #4c1d95; font: 600 13px var(--sb-b); transition: background-color .15s ease; }
+:host .bento-grid .sb-bento-actions button:hover { background: #ede4ff; }
+:host .bento-grid .sb-bento-actions .sb-bento-more { background: var(--sb-pri); border-color: var(--sb-pri); color: #fff; }
+:host .bento-grid .sb-bento-actions .sb-bento-more:hover { background: #5b21b6; }
+:host .bento-grid .sb-bento-actions .material-symbols-outlined { font-size: 17px; }
+
+@media (max-width: 760px) {
+  :host .sb-view-bar.panel-heading { margin: 0 14px 12px; }
+  :host .cohort-filters .batch-directory-controls { flex: 1 1 100%; }
+  :host .bento-grid .batch-bento-body { grid-template-columns: 1fr; }
+  :host .bento-grid .batch-bento-body > :last-child { padding-left: 0; border-left: 0; }
+}
+
+/* ===== Filters: row 1 = search, view tabs, Clear Filters; row 2 = the five dropdowns in equal columns ===== */
+:host section[aria-labelledby="directory-title"] > .cohort-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 10px; padding: 16px 20px 14px; background: #fff; border: 0; }
+:host .cohort-filters > .toolbar:not(.batch-filters-closed), :host .cohort-filters > .toolbar > .toolbar-secondary { display: contents; }
+:host .cohort-filters > .search-row { order: 1; flex: 1 1 320px; }
+:host .cohort-filters .batch-directory-controls { order: 2; flex: none; }
+:host .cohort-filters .clear-filters { order: 3; flex: none; }
+:host .cohort-filters > .toolbar label, :host .cohort-filters .toolbar-secondary > label { order: 4; display: grid; gap: 5px; flex: 1 1 calc(20% - 8px); min-width: 150px; margin: 0; }
+:host .cohort-filters .batch-directory-controls .view-switch { height: 40px; box-sizing: border-box; padding: 3px; }
+:host .cohort-filters .batch-directory-controls .view-switch button { min-height: 32px; height: 32px; }
+:host .cohort-filters .clear-filters { height: 40px; }
+
+/* View bar: no stray purple line, lighter */
+:host .sb-view-bar h2 { padding-left: 0; border-left: 0; }
+:host .sb-view-bar.panel-heading { margin: 0 20px 14px; padding: 10px 14px; background: #faf7ff; }
+
+/* ===== Cohort Split-Tree: one clean row per section ===== */
+:host .cohort-tree .tree-node { background: #fff; }
+:host .cohort-tree .tree-parent { display: grid; grid-template-columns: 34px 40px minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 12px 16px; background: #fff; }
+:host .cohort-tree .tree-node.tree-expanded > .tree-parent { background: #faf7ff; border-bottom: 1px solid #eee6fb; }
+:host .cohort-tree .branch-toggle { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; }
+:host .cohort-tree .branch-toggle .material-symbols-outlined { font-size: 20px; transition: transform .18s ease; }
+:host .cohort-tree .branch-toggle[aria-expanded="true"] .material-symbols-outlined { transform: rotate(90deg); }
+:host .cohort-tree .tree-section-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: #ede4ff; color: var(--sb-pri); font-size: 21px; }
+:host .cohort-tree .tree-identity { min-width: 0; }
+:host .cohort-tree .tree-identity h3 { display: inline; margin: 0; font: 700 15px/1.35 var(--sb-h); color: var(--sb-ink); }
+:host .cohort-tree .tree-section-code { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 6px; background: #f3effc; font: 600 11.5px/1.4 var(--sb-b); color: #5b21b6; }
+:host .cohort-tree .tree-metadata { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; }
+:host .cohort-tree .tree-metadata > span { display: inline-flex; align-items: center; gap: 5px; font: 500 12.5px/1.4 var(--sb-b); color: #4b4566; }
+:host .cohort-tree .tree-metadata .material-symbols-outlined { font-size: 16px; color: var(--sb-pri); }
+:host .cohort-tree .tree-counters { display: flex; align-items: center; gap: 12px; }
+:host .cohort-tree .tree-enrollment { display: grid; gap: 1px; min-width: 110px; text-align: center; }
+:host .cohort-tree .tree-enrollment small { font: 500 11.5px var(--sb-b); color: var(--sb-mute); }
+:host .cohort-tree .tree-enrollment strong { font: 700 16px/1.2 var(--sb-h); color: var(--sb-ink); }
+:host .cohort-tree .tree-counter { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid #eee6fb; border-radius: 12px; background: #faf7ff; }
+:host .cohort-tree .tree-counter > .material-symbols-outlined { font-size: 18px; color: var(--sb-pri); }
+:host .cohort-tree .tree-counter > span { display: grid; line-height: 1.2; }
+:host .cohort-tree .tree-counter strong { font: 700 15px var(--sb-h); color: var(--sb-ink); }
+:host .cohort-tree .tree-counter small { font: 500 11px var(--sb-b); color: var(--sb-mute); }
+:host .cohort-tree .tree-actions { display: flex; align-items: center; gap: 8px; }
+:host .cohort-tree .tree-menu > summary { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--sb-line); border-radius: 9px; background: #fff; color: #4c1d95; cursor: pointer; list-style: none; }
+:host .cohort-tree .tree-menu > summary::-webkit-details-marker { display: none; }
+
+/* Branch (linked batches) */
+:host .cohort-tree .tree-branch-content { padding: 10px 16px 14px 64px; }
+:host .cohort-tree .tree-branch-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0 10px; background: transparent; border: 0; font: 700 13px var(--sb-h); color: #3b1a7a; }
+:host .cohort-tree .add-batch { height: 32px; padding: 0 12px; border: 1px solid #ddd3f1; border-radius: 9px; background: #fff; color: #5b21b6; font: 600 12.5px var(--sb-b); }
+:host .cohort-tree .branch-state.branch-empty { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; padding: 14px; }
+
+@media (max-width: 1100px) {
+  :host .cohort-tree .tree-parent { grid-template-columns: 34px 40px minmax(0, 1fr) auto; }
+  :host .cohort-tree .tree-counters { grid-column: 3 / -1; justify-content: flex-start; }
+}
+@media (max-width: 760px) {
+  :host .cohort-filters > .toolbar label, :host .cohort-filters .toolbar-secondary > label { flex: 1 1 calc(50% - 6px); min-width: 0; }
+  :host .cohort-filters .batch-directory-controls, :host .cohort-filters .clear-filters { flex: 1 1 100%; }
+  :host .cohort-tree .tree-parent { grid-template-columns: 34px minmax(0, 1fr) auto; }
+  :host .cohort-tree .tree-section-icon { display: none; }
+  :host .cohort-tree .tree-counters { grid-column: 1 / -1; }
+  :host .cohort-tree .tree-branch-content { padding: 10px 14px 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :host .cohort-tree .branch-toggle .material-symbols-outlined { transition: none; }
+}
+
+/* ===== Filters like the other Admin modules: one row = search + Search, dropdowns, Clear Filters. View tabs sit in the heading. ===== */
+:host section.cohort-directory.cohort-directory[aria-labelledby="directory-title"] > .cohort-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 10px; padding: 14px 20px 16px; }
+:host section.cohort-directory.cohort-directory > .cohort-filters > .search-row { order: 1; display: flex; align-items: center; gap: 8px; flex: 2 1 300px; min-width: 0; margin: 0; }
+:host section.cohort-directory.cohort-directory > .cohort-filters > .search-row .search { flex: 1 1 auto; min-width: 0; }
+:host section.cohort-directory.cohort-directory > .cohort-filters > .search-row :is(input, button, select) { height: 40px; }
+:host section.cohort-directory.cohort-directory > .cohort-filters > .toolbar:not(.batch-filters-closed) { display: contents; }
+:host section.cohort-directory.cohort-directory > .cohort-filters > .toolbar > label,
+:host section.cohort-directory.cohort-directory > .cohort-filters .toolbar-secondary > label { order: 2; display: grid; gap: 5px; flex: 1 1 140px; min-width: 130px; margin: 0; font-size: 12.5px; font-weight: 600; color: #5f5874; }
+:host section.cohort-directory.cohort-directory > .cohort-filters > .toolbar select { height: 40px; width: 100%; font-size: 13px; }
+:host section.cohort-directory.cohort-directory > .cohort-filters .clear-filters { order: 3; flex: none; height: 40px; }
+/* Heading: title left, view tabs + count right */
+:host .sb-view-bar.panel-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+:host .sb-view-bar > .directory-title-group { flex: 1 1 auto; min-width: 0; }
+:host .sb-view-bar .batch-directory-controls { flex: none; }
+:host .sb-view-bar .batch-directory-controls .view-switch { display: inline-flex; gap: 4px; height: 40px; box-sizing: border-box; padding: 3px; border: 1px solid #e4d9fb; border-radius: 10px; background: #fff; }
+:host .sb-view-bar .batch-directory-controls .view-switch button { min-height: 32px; height: 32px; }
+@media (max-width: 640px) {
+  :host section.cohort-directory.cohort-directory > .cohort-filters > .search-row { flex-basis: 100%; }
+  :host section.cohort-directory.cohort-directory > .cohort-filters > .toolbar > label { flex-basis: calc(50% - 5px); min-width: 0; }
+  :host .sb-view-bar .batch-directory-controls { flex-basis: 100%; overflow-x: auto; }
+}
+
+/* ===== Batches tab (Matrix): quick filters on row 1, extra filters hidden until "More filters" is pressed ===== */
+:host .cohort-filters > .toolbar.batch-filters-closed { display: none; }
+:host .cohort-filters > .search-row { display: flex; align-items: flex-end; gap: 8px; flex: 1 1 520px; }
+:host .cohort-filters > .search-row .search { flex: 1 1 260px; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 1px solid #ddd3f1; border-radius: 10px; background: #fff; box-sizing: border-box; }
+:host .cohort-filters > .search-row .search input { flex: 1; height: 38px; min-height: 0; padding: 0; border: 0; background: transparent; }
+:host .cohort-filters > .search-row .search input:focus { outline: 0; }
+:host .cohort-filters > .search-row .search:focus-within { border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139, 92, 246, .15); }
+:host .cohort-filters > .search-row .search > .material-symbols-outlined { font-size: 19px; color: #8a849c; }
+:host .cohort-filters .batch-search-submit { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; }
+:host .cohort-filters .batch-quick-filter { display: grid; gap: 5px; flex: 0 1 170px; margin: 0; padding: 0; border: 0; background: transparent; font: 600 12px/1.2 var(--sb-b); color: #4b4566; }
+:host .cohort-filters .batch-filter-toggle { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid #ddd3f1; border-radius: 10px; background: #fff; color: #4c1d95; }
+:host .cohort-filters .batch-filter-toggle[aria-expanded="true"] { background: #ede4ff; border-color: #c9b5f3; }
+:host .cohort-filters > .batch-directory-controls { order: 2; align-self: flex-end; }
+/* The view bar no longer holds the view switch; keep only title and count. */
+:host .sb-view-bar .batch-directory-controls { display: none; }
+@media (max-width: 760px) {
+  :host .cohort-filters > .search-row { flex-wrap: wrap; }
+  :host .cohort-filters .batch-quick-filter { flex: 1 1 calc(50% - 30px); }
+}
+
+/* ===== Filter layout fix (stronger scope): row 1 = search + view tabs, row 2 = a tidy grid of dropdowns + Clear Filters ===== */
+:host section[aria-labelledby="directory-title"] > .cohort-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 10px; }
+:host section[aria-labelledby="directory-title"] > .cohort-filters > .search-row { order: 1; display: flex; align-items: flex-end; gap: 8px; flex: 1 1 520px; min-width: 0; }
+:host section[aria-labelledby="directory-title"] > .cohort-filters > .batch-directory-controls { order: 2; flex: none; align-self: flex-end; }
+:host section[aria-labelledby="directory-title"] > .cohort-filters > .toolbar:not(.batch-filters-closed) { order: 3; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); align-items: end; gap: 10px; flex: 1 1 100%; margin: 0; padding: 0; }
+:host section[aria-labelledby="directory-title"] > .cohort-filters > .toolbar > .toolbar-secondary { display: contents; }
+:host section[aria-labelledby="directory-title"] > .cohort-filters > .toolbar label { display: grid; gap: 5px; min-width: 0; max-width: none; margin: 0; flex: none; order: 0; }
+:host section[aria-labelledby="directory-title"] > .cohort-filters > .toolbar .clear-filters { order: 0; justify-content: center; width: 100%; }
+:host section[aria-labelledby="directory-title"] > .cohort-filters > .toolbar.batch-filters-closed { display: none; }
+
+/* Search box: icon sits inside on the left, text starts after it */
+:host section[aria-labelledby="directory-title"] > .cohort-filters .search { position: relative; display: flex; align-items: center; gap: 8px; flex: 1 1 260px; height: 40px; padding: 0 12px; box-sizing: border-box; border: 1px solid #ddd3f1; border-radius: 10px; background: #fff; }
+:host section[aria-labelledby="directory-title"] > .cohort-filters .search > .material-symbols-outlined { position: static; inset: auto; transform: none; flex: none; font-size: 19px; color: #8a849c; pointer-events: none; }
+:host section[aria-labelledby="directory-title"] > .cohort-filters .search input { flex: 1; min-width: 0; height: 38px; min-height: 0; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; text-indent: 0; }
+
+/* Batches matrix quick filters line up with the search box */
+:host section[aria-labelledby="directory-title"] > .cohort-filters .batch-quick-filter { flex: 0 1 180px; }
+:host section[aria-labelledby="directory-title"] > .cohort-filters :is(.search, .batch-search-submit, .batch-filter-toggle) { align-self: flex-end; }
+:host section[aria-labelledby="directory-title"] > .cohort-filters .batch-search-submit { height: 40px; min-width: 44px; }
+
+@media (max-width: 760px) {
+  :host section[aria-labelledby="directory-title"] > .cohort-filters > .toolbar:not(.batch-filters-closed) { grid-template-columns: 1fr 1fr; }
+  :host section[aria-labelledby="directory-title"] > .cohort-filters > .batch-directory-controls { flex: 1 1 100%; }
+}
+
+/* ===== Directory header, search row and filter grid (sbx-*). Final layer, both tabs, all views ===== */
+:host .table-panel.cohort-directory .sbx-head {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px;
+  margin: 0; padding: 18px 20px 14px; border: 0; border-bottom: 1px solid var(--sb-line);
+  background: #fff; min-height: 0;
+}
+:host .table-panel.cohort-directory .sbx-title { min-width: 0; }
+:host .table-panel.cohort-directory .sbx-title h2 {
+  margin: 0; padding: 0; border: 0; font: 700 19px/1.3 var(--sb-h); color: var(--sb-ink); letter-spacing: 0;
+}
+:host .table-panel.cohort-directory .sbx-title p { margin: 4px 0 0; font: 400 13px/1.45 var(--sb-b); color: var(--sb-mute); }
+:host .table-panel.cohort-directory .sbx-head-right { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-left: auto; }
+:host .table-panel.cohort-directory .sbx-count {
+  padding: 5px 11px; border-radius: 999px; background: #f4effc; color: var(--sb-deep);
+  font: 600 12px/1.3 var(--sb-b); white-space: nowrap;
+}
+:host .table-panel.cohort-directory .sbx-views {
+  display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--sb-line); border-radius: 10px; background: #faf7ff;
+}
+:host .table-panel.cohort-directory .sbx-views button {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; min-height: 34px; padding: 0 12px; margin: 0;
+  border: 0; border-radius: 7px; background: transparent; color: #4b4560; box-shadow: none;
+  font: 600 13px/1 var(--sb-b); white-space: nowrap; cursor: pointer; transition: background .15s, color .15s;
+}
+:host .table-panel.cohort-directory .sbx-views button .material-symbols-outlined { font-size: 18px; color: inherit; }
+:host .table-panel.cohort-directory .sbx-views button:hover:not([aria-pressed='true']):not(:disabled) { background: #efe7fb; color: var(--sb-pri); }
+:host .table-panel.cohort-directory .sbx-views button[aria-pressed='true'] { background: var(--sb-pri); color: #fff; }
+
+:host .table-panel.cohort-directory .sbx-filters {
+  display: grid; gap: 14px; margin: 0; padding: 16px 20px 18px; border: 0; border-bottom: 1px solid var(--sb-line); background: #fff;
+}
+:host .table-panel.cohort-directory .sbx-search-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+:host .table-panel.cohort-directory .sbx-search {
+  position: relative; flex: 1 1 auto; min-width: 0; display: block; margin: 0;
+}
+:host .table-panel.cohort-directory .sbx-search .material-symbols-outlined {
+  position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 20px; color: #8b84a0; pointer-events: none;
+}
+:host .table-panel.cohort-directory .sbx-search input {
+  width: 100%; height: 42px; min-height: 42px; margin: 0; padding: 0 14px 0 40px; box-sizing: border-box;
+  border: 1px solid #ddd2ee; border-radius: 10px; background: #fff; color: var(--sb-ink); font: 400 14px/1 var(--sb-b);
+}
+:host .table-panel.cohort-directory .sbx-search-btn,
+:host .table-panel.cohort-directory .sbx-clear {
+  flex: none; width: auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 42px; min-height: 42px; margin: 0; padding: 0 16px; border-radius: 10px; box-shadow: none;
+  font: 600 14px/1 var(--sb-b); white-space: nowrap; cursor: pointer;
+}
+:host .table-panel.cohort-directory .sbx-search-btn { border: 1px solid var(--sb-pri); background: var(--sb-pri); color: #fff; }
+:host .table-panel.cohort-directory .sbx-search-btn:hover:not(:disabled) { background: #5b21b6; border-color: #5b21b6; }
+:host .table-panel.cohort-directory .sbx-clear { border: 1px solid #d8c9f1; background: #fff; color: var(--sb-pri); }
+:host .table-panel.cohort-directory .sbx-clear:hover:not(:disabled) { background: #f6f0ff; border-color: var(--sb-pri); }
+:host .table-panel.cohort-directory .sbx-search-btn .material-symbols-outlined,
+:host .table-panel.cohort-directory .sbx-clear .material-symbols-outlined { font-size: 18px; color: inherit; }
+
+:host .table-panel.cohort-directory .sbx-grid {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 14px; align-items: end; margin: 0; padding: 0;
+}
+:host .table-panel.cohort-directory .sbx-grid.sbx-grid-batches { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+:host .table-panel.cohort-directory .sbx-grid label {
+  display: flex; flex-direction: column; gap: 6px; min-width: 0; width: auto; margin: 0; padding: 0;
+  border: 0; background: none; color: #4b4560; font: 600 13px/1.2 var(--sb-b);
+}
+:host .table-panel.cohort-directory .sbx-grid .sbx-label { display: block; font: inherit; color: inherit; }
+:host .table-panel.cohort-directory .sbx-grid select {
+  width: 100%; min-width: 0; height: 40px; min-height: 40px; margin: 0; padding: 0 34px 0 12px; box-sizing: border-box;
+  border: 1px solid #ddd2ee; border-radius: 10px; background-color: #fff; color: var(--sb-ink);
+  font: 400 14px/1 var(--sb-b); text-overflow: ellipsis;
+}
+:host .table-panel.cohort-directory .sbx-search input:focus-visible,
+:host .table-panel.cohort-directory .sbx-grid select:focus-visible {
+  outline: none; border-color: var(--sb-pri); box-shadow: 0 0 0 3px rgba(109, 40, 217, .16);
+}
+:host .table-panel.cohort-directory .sbx-views button:focus-visible,
+:host .table-panel.cohort-directory .sbx-search-btn:focus-visible,
+:host .table-panel.cohort-directory .sbx-clear:focus-visible { outline: 2px solid var(--sb-pri); outline-offset: 2px; }
+:host .table-panel.cohort-directory .sbx-filters :disabled { opacity: .6; cursor: not-allowed; }
+
+@media (max-width: 1180px) {
+  :host .table-panel.cohort-directory .sbx-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  :host .table-panel.cohort-directory .sbx-head { padding: 14px; align-items: stretch; }
+  :host .table-panel.cohort-directory .sbx-head-right { width: 100%; margin: 0; }
+  :host .table-panel.cohort-directory .sbx-views { display: flex; width: 100%; box-sizing: border-box; }
+  :host .table-panel.cohort-directory .sbx-views button { flex: 1 1 0; min-width: 0; justify-content: center; padding: 0 6px; font-size: 12px; }
+  :host .table-panel.cohort-directory .sbx-filters { padding: 14px; }
+  :host .table-panel.cohort-directory .sbx-search-row { flex-wrap: wrap; }
+  :host .table-panel.cohort-directory .sbx-search { flex-basis: 100%; }
+  :host .table-panel.cohort-directory .sbx-search-btn,
+  :host .table-panel.cohort-directory .sbx-clear { flex: 1 1 0; }
+  :host .table-panel.cohort-directory .sbx-grid,
+  :host .table-panel.cohort-directory .sbx-grid.sbx-grid-batches { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  :host .table-panel.cohort-directory .sbx-grid label:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (max-width: 420px) {
+  :host .table-panel.cohort-directory .sbx-views button .material-symbols-outlined { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :host .table-panel.cohort-directory .sbx-views button { transition: none; }
+}

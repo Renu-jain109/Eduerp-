@@ -145,7 +145,7 @@ describe('MySubjects: page', () => {
     expect(page.querySelector('.detail-arrow')?.textContent).toContain('View subject');
     expect(page.querySelector('.detail-arrow')?.getAttribute('aria-label')).toContain('Subject One');
     c.openMaterials(c.state().subjects[0]);
-    expect(nav).toHaveBeenCalledWith(['/student/study-materials'], { queryParams: { subject: 'Subject One' } });
+    expect(nav).toHaveBeenCalledWith(['/student/study-materials'], { queryParams: { subjectId: c.state().subjects[0].id } });
     c.openAssignmentsPage(c.state().subjects[0]);
     expect(nav).toHaveBeenCalledWith(['/student/assignments'], { queryParams: { subject: 'Subject One' } });
     c.openSyllabus(c.state().subjects[1]);

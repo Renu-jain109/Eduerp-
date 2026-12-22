@@ -70,6 +70,7 @@ test('assignments are limited to published work of own section and own submissio
 test('submit: 404 for an assignment that is not visible, 409 when already submitted, 400 for empty text, 201 records own student id', async (t) => {
   let visible = null;
   const { call, writes } = await boot(t, (sql) => {
+    if (sql.startsWith('SELECT id FROM assignments WHERE id = ? FOR UPDATE')) return [{ id: 2 }];
     if (sql.includes('WHERE a.id = ?') && sql.includes('FROM assignments a JOIN subjects')) return visible ? [visible] : [];
     if (sql.includes('FROM assignments a') && sql.includes('WHERE a.id = ?')) return [{ id: 2, status: 'published', code: 'ASS-1002', title: 'Trees', max_marks: 10 }];
     return undefined;
@@ -79,6 +80,24 @@ test('submit: 404 for an assignment that is not visible, 409 when already submit
   assert.equal((await call('/assignments/2/submit', { ...S, method: 'POST', body: { remarks: 'done' } })).status, 409);
   visible = { id: 2, status: 'published', past_due: 0, submission_id: null };
   assert.equal((await call('/assignments/2/submit', { ...S, method: 'POST', body: { remarks: '   ' } })).status, 400);
+  assert.equal(writes.length, 0);
+});
+
+test('submit re-reads enrollment and visibility after locking the assignment, and refuses if it is no longer visible', async (t) => {
+  const order = [];
+  let stillVisible = true;
+  const { call, writes } = await boot(t, (sql) => {
+    if (sql.startsWith('SELECT id FROM assignments WHERE id = ? FOR UPDATE')) { order.push('lock'); return [{ id: 2 }]; }
+    if (sql.includes('WHERE a.id = ?') && sql.includes('FROM assignments a JOIN subjects')) {
+      order.push('visible');
+      return stillVisible ? [{ id: 2, status: 'published', past_due: 0, submission_id: null }] : [];
+    }
+    if (sql.includes('FROM assignments a') && sql.includes('WHERE a.id = ?')) return [{ id: 2, status: 'published', code: 'ASS-1002', title: 'Trees', max_marks: 10 }];
+    return undefined;
+  });
+  stillVisible = false; // e.g. the student's section or the faculty allocation changed just before the submit
+  assert.equal((await call('/assignments/2/submit', { ...S, method: 'POST', body: { remarks: 'done' } })).status, 404);
+  assert.deepEqual(order, ['lock', 'visible'], 'visibility is checked only after the assignment row is locked');
   assert.equal(writes.length, 0);
 });
 

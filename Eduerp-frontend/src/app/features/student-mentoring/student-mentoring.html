@@ -100,8 +100,8 @@
           <td data-label="Next Follow-up" class="nowrap"><span class="dur"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>{{ fmtDate(r.next_follow_up) }}</span></td>
           <td data-label="Status"><span class="status st-{{ r.effective_status }}"><span class="material-symbols-outlined" aria-hidden="true">{{ statusIcon(r.effective_status) }}</span>{{ statusLabel(r.effective_status) }}</span></td>
           <td class="c-act"><span class="actions">
-            <button type="button" class="icon-btn" (click)="openView(r)" [attr.aria-label]="'View ' + r.code" title="View"><span class="material-symbols-outlined">visibility</span></button>
-            <button type="button" class="icon-btn" (click)="openCase(r)" [disabled]="r.status !== 'active'" [attr.aria-label]="'Edit ' + r.code" title="Edit"><span class="material-symbols-outlined">edit</span></button>
+            <button type="button" class="icon-btn" (click)="openView(r)" [attr.aria-label]="'View ' + r.code" title="View" data-act="basic"><span class="material-symbols-outlined">visibility</span><span class="act-label">View</span></button>
+            <button type="button" class="icon-btn" (click)="openCase(r)" [disabled]="r.status !== 'active'" [attr.aria-label]="'Edit ' + r.code" title="Edit" data-act="basic"><span class="material-symbols-outlined">edit</span><span class="act-label">Edit</span></button>
             <button type="button" class="icon-btn" (click)="openSession(r)" [disabled]="r.status !== 'active'" [attr.aria-label]="'Record session for ' + r.code" title="Record session"><span class="material-symbols-outlined">chat</span></button>
           </span></td>
         </tr>

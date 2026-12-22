@@ -258,3 +258,117 @@ dialog.ma-dlg::backdrop { background: rgba(30, 16, 60, .55); }
   .ma-hero { background: linear-gradient(90deg, rgba(248, 244, 255, .94), rgba(248, 244, 255, .78)), url('/images/admin-images/mentor-allocation-hero-banner.png') 70% center / cover no-repeat, #efe6ff; }
   .ma-hero-text { max-width: 100%; }
 }
+
+/* ======================================================================
+   UI polish 2026-12-22: Designations-style inner spacing, readable columns,
+   separated program/semester, name + ID spacing, clearer popups.
+   ====================================================================== */
+:host { font-family: var(--font-family, 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif); }
+
+/* Tables sit inside the card with even gaps; scrolling stays in the table box */
+.ma-table-wrap { margin: 14px 20px 0; overflow-x: auto; border: 1px solid #ece4f7; border-top: 1px solid #ece4f7; border-radius: 12px; background: #fff; -webkit-overflow-scrolling: touch; }
+.ma-foot { padding-inline: 20px; }
+.ma-table { min-width: 1040px; }
+.ma-table td { padding: 12px 14px; font-size: 13.5px; color: #17132c; }
+.ma-table th { padding: 12px 14px; }
+.ma-table td[data-label='Student'], .ma-table td[data-label='Mentor'] { min-width: 230px; }
+.ma-table td[data-label='Enrollment ID'], .ma-table td[data-label='Faculty ID'], .ma-table td[data-label='Allocation Date'] { white-space: nowrap; }
+.ma-table td[data-label='Department'], .ma-table td[data-label='Designation'] { min-width: 150px; }
+.ma-person { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ma-person-text { display: grid; gap: 2px; min-width: 0; }
+.ma-person-text strong { font-size: 14px; font-weight: 600; line-height: 1.35; color: #17132c; word-break: normal; overflow-wrap: break-word; hyphens: none; }
+.ma-person-text small { max-width: 240px; overflow: hidden; color: #64748b; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Program and semester on separate lines */
+.c-prog { min-width: 220px; }
+.ma-prog { display: grid; gap: 5px; }
+.ma-prog strong { color: #17132c; font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+.ma-sem { width: fit-content; padding: 2px 9px; border-radius: 999px; background: #f1e8fd; color: #5b1fb8; font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+/* History: name and faculty ID clearly separated */
+.ma-name-id { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.ma-name-id .ma-code { padding: 1px 7px; border-radius: 6px; background: #f1f5f9; color: #475569; font-size: 11.5px; font-weight: 700; }
+.ma-table td[data-label='When'] { white-space: nowrap; color: #475569; }
+.ma-table td[data-label='Note'] { min-width: 200px; color: #475569; }
+
+/* Actions aligned */
+.ma-actions { display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.ma-table .c-act { width: 1%; white-space: nowrap; }
+
+/* Summary cards and filters */
+.ma-stats article, .ma-stat { border-radius: 14px; }
+.ma-field select, .ma-search input { font-size: 13.5px; }
+
+/* Popups */
+dialog.ma-dlg { font-family: var(--font-family, 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif); }
+.ma-dlg-head { min-height: 0; }
+.ma-dlg-head h2 { font-size: 19px; font-weight: 700; color: #fff; margin: 0; }
+.ma-dlg-body { padding: 22px 22px 18px; scroll-padding-top: 16px; }
+.ma-dlg-body > :first-child { margin-top: 0; }
+.ma-label { display: inline-flex; align-items: baseline; gap: 3px; color: #334155; font-size: 12.5px; font-weight: 700; }
+.ma-label em { color: #dc2626; font-style: normal; }
+.ma-form-grid label { gap: 6px; font-size: 12.5px; }
+.ma-form-grid select:invalid, .ma-form-grid select.ng-invalid.ng-touched { border-color: #fca5a5; }
+.ma-form-grid select:disabled, .ma-form-grid input:disabled { background: #f6f3fb; color: #94a3b8; cursor: not-allowed; }
+.ma-picker { margin-top: 18px; padding: 14px; border: 1px solid #ece4f7; border-radius: 14px; background: #fcfaff; }
+.ma-picker-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.ma-picker-bar .ma-search { flex: 1 1 240px; }
+.ma-picker-bar select { flex: 0 1 200px; }
+/* One scroll area: the dialog body scrolls; the student list grows with the screen instead of nesting a short box. */
+.ma-picker-list { max-height: min(320px, 38dvh); }
+.ma-picker-list li label { padding: 10px 12px; }
+.ma-picker-list li label:has(input:checked) { background: #f3ecff; box-shadow: inset 3px 0 0 #6d28d9; }
+.ma-picker-list li label:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+.ma-picked { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.ma-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 999px; background: #ede4ff; color: #5b21b6; font-size: 12.5px; font-weight: 600; }
+.ma-chip button { display: grid; width: 20px; height: 20px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: #fff; color: #5b21b6; cursor: pointer; }
+.ma-picker-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; color: #5b5675; font-size: 12.5px; font-weight: 600; }
+.ma-form-error { margin-top: 12px; padding: 10px 12px; border: 1px solid #fecdd3; border-left: 3px solid #e11d48; border-radius: 10px; background: #fff1f2; color: #9f1239; }
+.ma-hint { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #fff7e6; color: #92400e; }
+.ma-dlg-foot { background: #fff; }
+.ma-dlg-foot .ma-btn { min-height: 40px; min-width: 96px; }
+
+@media (max-width: 900px) {
+  .ma-table-wrap { margin-inline: 14px; }
+  .ma-foot { padding-inline: 14px; }
+}
+@media (max-width: 600px) {
+  .ma-table-wrap { margin-inline: 12px; }
+  .ma-foot { padding-inline: 12px; }
+  .ma-dlg-body { padding: 18px 16px 14px; }
+  .ma-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .ma-picker-bar select, .ma-picker-bar .ma-btn { flex: 1 1 100%; }
+  .ma-dlg-foot .ma-btn { flex: 1 1 auto; }
+  .ma-person-text small { max-width: 180px; }
+}
+@media (max-width: 760px) {
+  /* Phones keep the existing stacked row cards; no forced table width. */
+  .ma-table { min-width: 0; }
+  .ma-table td[data-label='Student'], .ma-table td[data-label='Mentor'], .c-prog, .ma-table td[data-label='Note'] { min-width: 0; }
+  .ma-table .c-act { width: auto; }
+}
+
+/* Allocation actions need room for both their icons and labels. */
+.ma-allocation-table { min-width: 0; }
+.ma-allocation-table .ma-table { min-width: 1050px; }
+.ma-allocation-table .ma-table td[data-label='Student'],
+.ma-allocation-table .ma-table td[data-label='Mentor'] { min-width: 170px; }
+.ma-allocation-table .c-prog { min-width: 170px; }
+.ma-allocation-table .ma-icon { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: auto; padding: 0 8px; font: inherit; font-size: 12px; white-space: nowrap; }
+
+/* The dialog body is the single scrolling area, leaving its header and footer visible. */
+dialog.ma-allocate-dialog { box-sizing: border-box; max-width: calc(100vw - 24px); }
+.ma-allocate-dialog .ma-picker-list { max-height: none; overflow: visible; }
+.ma-allocate-dialog .ma-picker-list .ma-person-text { flex: 1; }
+.ma-allocate-dialog .ma-picker-list .ma-person-text small { max-width: none; overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  .ma-allocation-table .ma-table { display: table; width: 100%; }
+  .ma-allocation-table .ma-table thead { position: static; display: table-header-group; width: auto; height: auto; overflow: visible; clip: auto; }
+  .ma-allocation-table .ma-table tbody { display: table-row-group; width: auto; }
+  .ma-allocation-table .ma-table tbody tr { display: table-row; position: static; width: auto; margin: 0; padding: 0; border: 0; border-radius: 0; }
+  .ma-allocation-table .ma-table td { display: table-cell; width: auto; padding: 12px 14px; border-bottom: 1px solid #f0ebff; text-align: left; }
+  .ma-allocation-table .ma-table td::before { content: none; }
+  .ma-allocation-table .ma-table .c-check { position: static; width: 44px; padding-right: 0; }
+  .ma-allocation-table .ma-table .c-act { text-align: right; }
+}

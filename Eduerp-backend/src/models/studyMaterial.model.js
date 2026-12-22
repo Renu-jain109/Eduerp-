@@ -38,13 +38,14 @@ const STUDENT_SCOPE = `m.status='published' AND EXISTS (
 )`;
 
 async function studentList(userId) {
-  const [rows] = await db.execute(`SELECT m.id,m.title,m.description,m.material_type,m.published_at,m.semester_number,m.subject_id,s.name subject_name,f.original_filename,f.mime_type,f.size_bytes FROM study_materials m JOIN subjects s ON s.id=m.subject_id JOIN study_material_files f ON f.material_id=m.id WHERE ${STUDENT_SCOPE} ORDER BY m.published_at DESC,m.id DESC LIMIT 100`, [userId]);
+  const [rows] = await db.execute(`SELECT m.id,m.title,m.description,m.material_type,m.published_at,m.semester_number,m.subject_id,s.code subject_code,s.name subject_name,f.original_filename,f.mime_type,f.size_bytes FROM study_materials m JOIN subjects s ON s.id=m.subject_id JOIN study_material_files f ON f.material_id=m.id WHERE ${STUDENT_SCOPE} ORDER BY m.published_at DESC,m.id DESC LIMIT 100`, [userId]);
   return rows;
 }
-async function studentFile(id, userId) {
+async function studentFile(id, userId, action = 'download') {
+  if (!['view', 'download'].includes(action)) throw fail(400, 'Invalid file action.');
   const [rows] = await db.execute(`SELECT f.original_filename,f.mime_type,f.contents FROM study_materials m JOIN study_material_files f ON f.material_id=m.id WHERE m.id=? AND ${STUDENT_SCOPE}`, [id,userId]);
   if (!rows.length) throw fail(404, 'Material not found.');
-  await db.execute('INSERT INTO study_material_access (material_id,user_id,action) VALUES (?,?,?)', [id,userId,'download']);
+  await db.execute('INSERT INTO study_material_access (material_id,user_id,action) VALUES (?,?,?)', [id,userId,action]);
   return rows[0];
 }
 
@@ -226,11 +227,11 @@ function inspectFile(filename, mime, body) {
   return { name, mime, body };
 }
 
-async function saveFile(id, filename, mime, body) {
-  await get(id);
+async function saveFile(id, filename, mime, body, executor = db) {
+  await get(id, executor);
   const f = inspectFile(filename, mime, body);
   const sha = crypto.createHash('sha256').update(f.body).digest('hex');
-  await db.execute(`INSERT INTO study_material_files (material_id, original_filename, mime_type, size_bytes, sha256, contents)
+  await executor.execute(`INSERT INTO study_material_files (material_id, original_filename, mime_type, size_bytes, sha256, contents)
     VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE original_filename = VALUES(original_filename), mime_type = VALUES(mime_type),
     size_bytes = VALUES(size_bytes), sha256 = VALUES(sha256), contents = VALUES(contents)`, [id, f.name, f.mime, f.body.length, sha, f.body]);
   return id;

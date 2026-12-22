@@ -294,7 +294,7 @@
               </td>
               <td class="c-act" data-label="Actions">
                 <span class="ar-actions">
-                  <button type="button" class="ar-icon" title="View" [attr.aria-label]="'View ' + row.request_number" (click)="openView(row)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+                  <button type="button" class="ar-icon" title="View" [attr.aria-label]="'View ' + row.request_number" (click)="openView(row)" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="act-label">View</span></button>
                   <button type="button" class="ar-icon yes" title="Approve" [attr.aria-label]="'Approve ' + row.request_number" [disabled]="!isOpen(row)" (click)="startDecision('approve', row)"><span class="material-symbols-outlined" aria-hidden="true">check</span></button>
                   <button type="button" class="ar-icon no" title="Reject" [attr.aria-label]="'Reject ' + row.request_number" [disabled]="!isOpen(row)" (click)="startDecision('reject', row)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
                 </span>

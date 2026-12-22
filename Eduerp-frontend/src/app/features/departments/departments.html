@@ -78,9 +78,9 @@
       </select></label><button class="reset-button" type="button" (click)="clearFilters()"><span
         class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span> Clear Filters</button></div>
   @if(directoryView() === 'list'){<div class="table-scroll">
-    <table>
+    <table class="erp-serial-table">
       <colgroup>
-        <col class="dept-col-code">
+        <col class="col-serial"><col class="dept-col-code">
         <col class="dept-col-name">
         <col class="dept-col-courses">
         <col class="dept-col-status">
@@ -88,7 +88,7 @@
       </colgroup>
       <thead>
         <tr>
-          <th>Code</th>
+          <th class="serial-heading" scope="col">#</th><th>Code</th>
           <th>Name</th>
           <th>Courses</th>
           <th>Status</th>
@@ -96,19 +96,18 @@
         </tr>
       </thead>
       <tbody>@if(loading()){<tr>
-          <td colspan="5" class="empty">Loading records...</td>
+          <td colspan="6" class="empty">Loading records...</td>
         </tr>}@else if(error()){<tr>
-          <td colspan="5" class="empty">Records are unavailable.</td>
+          <td colspan="6" class="empty">Records are unavailable.</td>
         </tr>}@else if(!items().length){<tr>
-          <td colspan="5">
+          <td colspan="6">
             <div class="erp-empty-state"><span class="erp-empty-icon material-symbols-outlined"
                 aria-hidden="true">add_box</span><strong>No departments found</strong>
               <p>Create a record or change your filters.</p><button type="button" class="erp-empty-button"
                 (click)="open()">+ Add Department</button>
             </div>
           </td>
-        </tr>}@else{@for(item of items();track item.id){<tr class="record-row">
-          <td data-label="Code"><span class="dept-code-pill">{{item.code}}</span></td>
+        </tr>}@else{@for(item of items();track item.id){<tr class="record-row"><td class="serial-cell" data-label="No."><span>{{ (page() - 1) * 10 + $index + 1 }}</span></td>          <td data-label="Code"><span class="dept-code-pill">{{item.code}}</span></td>
           <td data-label="Name"><strong>{{item.name}}</strong><small class="dept-hod">{{item.hod_name || 'HOD not
               assigned'}}</small></td>
           <td data-label="Courses">
@@ -122,9 +121,9 @@
           </td>
           <td data-label="Actions">
             <div class="actions"><button type="button" title="View" [attr.aria-label]="'View '+item.name"
-                (click)="open(item,true)"><span class="material-symbols-outlined">visibility</span></button><button *appCan="'departments:edit'"
-                type="button" class="edit" title="Edit" [attr.aria-label]="'Edit '+item.name" (click)="open(item)"><span
-                  class="material-symbols-outlined">edit</span></button>@if(item.status === 'active'){<button *appCan="'departments:edit'"
+                (click)="open(item,true)" data-act="basic"><span class="material-symbols-outlined">visibility</span><span class="act-label">View</span></button><button *appCan="'departments:edit'"
+                type="button" class="edit" title="Edit" [attr.aria-label]="'Edit '+item.name" (click)="open(item)" data-act="basic"><span
+                  class="material-symbols-outlined">edit</span><span class="act-label">Edit</span></button>@if(item.status === 'active'){<button *appCan="'departments:edit'"
                 type="button" class="archive" title="Deactivate" [attr.aria-label]="'Deactivate '+item.name"
                 (click)="confirm(item,'archive')">Deactivate</button>}@else{<button type="button" class="restore"
                 title="Activate" [attr.aria-label]="'Activate '+item.name"
@@ -145,10 +144,10 @@
         <div><strong>{{item.name}}</strong><small>HOD: {{item.hod_name || 'Not assigned'}}</small></div><span
           class="badge" [class.active]="item.status === 'active'">{{item.status}}</span>
       </div>
-      <div class="wide-stats"><span>Faculty<strong>{{recordInfo()[item.id]?.faculty ?? 'Unavailable'}}
-            Members</strong></span><span>Students<strong>{{recordInfo()[item.id]?.students ?? 'Unavailable'}}
-            Enrolled</strong></span><span>Courses Offered<strong>{{item.course_count ?? 'Unavailable'}}
-            Programs</strong></span></div>
+      <div class="wide-stats"><span>Faculty<strong>{{countLabel(recordInfo()[item.id]?.faculty, 'Member',
+            'Members')}}</strong></span><span>Students<strong>{{countLabel(recordInfo()[item.id]?.students, 'Enrolled',
+            'Enrolled')}}</strong></span><span>Courses Offered<strong>{{countLabel(item.course_count, 'Program',
+            'Programs')}}</strong></span></div>
       <div class="wide-related"><span>Courses:</span>
         <div class="course-chips">@if(recordInfo()[item.id]?.courses; as courses){@for(course of courses;track
           course.id){<span>{{course.code || course.name}}</span>}@if(!courses.length){<small>No
@@ -165,7 +164,7 @@
       <div class="grid-record-top"><span class="dept-code-pill">{{item.code}}</span><span class="badge"
           [class.active]="item.status === 'active'">{{item.status}}</span></div>
       <div class="grid-record-content"><strong>{{item.name}}</strong>
-        <p>{{item.description || 'No description provided.'}}</p>
+        <p [attr.title]="item.description || null">{{item.description || 'No description provided.'}}</p>
         <div class="course-chips">@if(recordInfo()[item.id]?.courses; as courses){@for(course of courses;track
           course.id){<span>{{course.code || course.name}}</span>}@if(!courses.length){<small>No courses
             offered</small>}@if((item.course_count ?? 0) > courses.length){<button type="button"

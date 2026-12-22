@@ -793,3 +793,199 @@ dialog.attendance-editor { width: min(820px, calc(100vw - 32px)); max-width: 820
   .attendance-editor .editor-actions p { flex-basis: 100%; }
   .attendance-editor .editor-actions button { flex: 1; }
 }
+
+/* Attendance workspaces */
+.tab-bar { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; margin-bottom: 16px; border: 1px solid #e9e1f5; border-radius: 15px; background: #fff; box-shadow: 0 3px 14px #39216b0a; }
+.tab-btn { min-height: 42px; padding: 10px 14px; border: 0; border-radius: 10px; color: #5b526d; background: transparent; font-weight: 600; white-space: nowrap; }
+.tab-btn.active { color: #fff; background: #6d28d9; box-shadow: 0 4px 12px #6d28d930; }
+.tab-btn:focus-visible, button:focus-visible { outline: 2px solid #8b5cf6; outline-offset: 2px; }
+.panel { min-width: 0; border: 1px solid #e9e1f5; border-radius: 16px; box-shadow: 0 4px 18px #39216b0a; }
+.dir-toolbar, .workspace-filters, .report-filters { gap: 14px; background: #faf8ff; }
+.dir-toolbar { padding: 20px 20px 8px; }
+.dir-toolbar-2 { padding: 4px 20px 16px; color: #6b6480; font-size: 12px; }
+.dir-table-wrap { margin: 0 20px; overflow-x: auto; }
+.dir-footer { padding: 16px 20px 20px; gap: 12px; flex-wrap: wrap; }
+.workspace-heading, .report-header { padding: 20px; }
+.workspace-heading h2, .report-header h2 { color: #26183f; font-size: 18px; }
+.workspace-heading p, .report-header p { color: #716882; font-size: 12px; line-height: 1.5; }
+.workspace-table, .correction-history { border: 1px solid #eae3f4; border-radius: 12px; overflow-x: auto; }
+.workspace-table th, .correction-history th, .report-table th { white-space: nowrap; }
+.workspace-table td, .correction-history td { color: #403750; line-height: 1.5; }
+.workspace-actions { flex-wrap: nowrap; white-space: nowrap; }
+.panel td .action-correct { color: #fff; background: #6d28d9; border-color: #6d28d9; }
+.panel td .action-correct:hover { background: #5b21b6; }
+.workspace-empty, .erp-empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 32px 20px; text-align: center; color: #746b83; }
+.workspace-empty .material-symbols-outlined, .erp-empty-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: #f1eaff; color: #7c3aed; font-size: 25px; }
+.workspace-empty strong, .erp-empty-state strong { color: #342449; font-size: 14px; }
+.workspace-empty p, .erp-empty-state p { margin: 0; font-size: 12px; line-height: 1.5; }
+.correction-history { padding: 18px; background: #fcfaff; }
+.correction-history h3 { margin: 0 0 14px; color: #342449; font-size: 14px; }
+.report-date-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-column: span 2; gap: 12px; min-width: 0; }
+.report-guidance { margin: 0; padding: 12px 20px; color: #66567f; background: #f6f1ff; font-size: 12px; }
+.report-visuals { padding: 20px; }
+.report-table { margin: 0 20px 20px; }
+.attendance-editor .correction-reason { margin-top: 18px; }
+.attendance-editor .overflow-x-auto, dialog .overflow-x-auto { max-width: 100%; overflow-x: auto; }
+.attendance-editor table { min-width: 520px; }
+@media (max-width: 768px) {
+  .tab-bar { flex-wrap: nowrap; overflow-x: auto; }
+  .tab-btn { flex: 0 0 auto; }
+  .dir-toolbar { padding: 16px 16px 8px; }
+  .dir-toolbar-2 { padding: 4px 16px 16px; }
+  .dir-table-wrap { margin: 0 16px; }
+  .dir-footer { padding: 16px; }
+  .report-visuals { padding: 16px; }
+  .report-table { margin: 0 16px 16px; }
+}
+@media (max-width: 480px) { .report-date-pair { grid-column: auto; grid-template-columns: 1fr; } }
+
+/* Mark and update attendance share one editor and a single scrolling body. */
+dialog.attendance-editor[open] { display: flex; flex-direction: column; width: min(820px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: hidden; border: 0; background: #f8f6fc; }
+.attendance-editor::backdrop { background: #1d1239a6; backdrop-filter: blur(3px); }
+.attendance-editor .editor-header { flex: none; align-items: center; padding: 22px 28px; border: 0; background: linear-gradient(115deg, #301252 0%, #5b21a0 58%, #7c3aed 100%); }
+.attendance-editor .editor-header-icon { width: 48px; height: 48px; border: 1px solid #ffffff42; border-radius: 14px; color: #fff; background: #ffffff24; }
+.attendance-editor .editor-eyebrow { color: #e2cfff; }
+.attendance-editor .editor-header h2 { color: #fff; }
+.attendance-editor .editor-header p { color: #eee4ff; line-height: 1.45; }
+.attendance-editor .editor-header > .editor-close { align-self: flex-start; color: #fff; border-color: #ffffff50; background: #ffffff20; }
+.attendance-editor .editor-header > .editor-close:hover { background: #ffffff38; }
+.attendance-editor form { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; margin: 0; padding: 0; overflow: hidden; }
+.attendance-editor .editor-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 22px 28px; }
+.attendance-editor .editor-section { min-width: 0; padding: 20px; border: 1px solid #e8dff3; border-radius: 15px; background: #fff; box-shadow: 0 3px 12px #34205008; }
+.attendance-editor .editor-section + .editor-section { margin-top: 16px; }
+.attendance-editor .editor-section-title h3 { color: #2e1c45; font-size: 15px; }
+.attendance-editor .editor-section-title p { color: #766b85; font-size: 12px; }
+.attendance-editor .editor-section-icon { color: #6d28d9; background: #f0e9ff; }
+.attendance-editor .editor-required { padding: 4px 8px; border-radius: 6px; color: #7042a5; background: #f5efff; font-weight: 700; }
+.attendance-editor fieldset.editor-fields { margin-top: 18px; gap: 16px 18px; }
+.attendance-editor form label { color: #51445f; font-weight: 650; }
+.attendance-editor form input, .attendance-editor form select { border-color: #ded6e9; background: #fcfbfe; color: #2e2440; }
+.attendance-editor form input:disabled, .attendance-editor form select:disabled { color: #766f80; background: #f4f1f7; opacity: 1; }
+.attendance-editor .correction-reason { margin-top: 16px; }
+.attendance-editor .register-section { margin-top: 16px; }
+.attendance-editor .roster-heading { margin: 0 0 16px; padding: 0; border: 0; }
+.attendance-editor .roster-heading .secondary { padding: 0 14px; border: 1px solid #d9c6f5; border-radius: 10px; background: #f8f3ff; color: #6227aa; font-weight: 700; }
+.attendance-editor .roster-heading .secondary:hover:not(:disabled) { background: #eee3ff; }
+.attendance-editor .register-section .overflow-x-auto { border: 1px solid #eae3f2; border-radius: 11px; }
+.attendance-editor form table { width: 100%; min-width: 520px; border: 0; border-collapse: collapse; }
+.attendance-editor form table th { padding: 12px 14px; background: #f5f0fc; color: #624e79; font-size: 11px; text-align: left; }
+.attendance-editor form table td { padding: 10px 14px; border-top: 1px solid #f0ebf5; color: #372d45; font-size: 12px; }
+.attendance-editor form table td:last-child { width: 190px; }
+.attendance-editor form table select { min-height: 40px; }
+.attendance-editor .editor-body > .error { margin: 14px 0 0; padding: 11px 14px; border: 1px solid #fecaca; border-radius: 10px; color: #b91c1c; background: #fff5f5; font-size: 12px; }
+.attendance-editor .editor-actions { flex: none; margin: 0; padding: 15px 28px; border-top: 1px solid #e9e1f1; background: #fff; }
+.attendance-editor .editor-actions p { color: #756b81; }
+.attendance-editor .editor-actions button { min-height: 42px; padding: 0 18px; border-radius: 10px; font-weight: 700; }
+.attendance-editor .editor-actions .secondary { color: #5b397f; border: 1px solid #ded1ec; background: #fff; }
+.attendance-editor .editor-actions .primary { color: #fff; background: linear-gradient(110deg, #7134c6, #57229b); border: 0; box-shadow: 0 5px 12px #6d28d92b; }
+@media (max-width: 600px) {
+  dialog.attendance-editor[open] { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); }
+  .attendance-editor .editor-header { padding: 18px; }
+  .attendance-editor .editor-body { padding: 16px; }
+  .attendance-editor .editor-section { padding: 16px; }
+  .attendance-editor fieldset.editor-fields { grid-template-columns: 1fr; }
+  .attendance-editor .editor-actions { margin: 0; padding: 12px 16px; }
+  .attendance-editor .editor-actions p { flex-basis: 100%; }
+  .attendance-editor .editor-actions button { flex: 1; }
+}
+
+/* Compact, grouped academic and session details. */
+.attendance-editor .editor-header { padding: 16px 24px; }
+.attendance-editor .editor-header-icon { width: 42px; height: 42px; font-size: 23px; }
+.attendance-editor .editor-header h2 { font-size: 20px; }
+.attendance-editor .editor-body { padding: 16px 24px; }
+.attendance-editor .editor-section { padding: 14px 16px; border-color: #e6dcf3; background: #f9f6fe; box-shadow: none; }
+.attendance-editor .editor-section + .editor-section, .attendance-editor .register-section { margin-top: 12px; }
+.attendance-editor .editor-section-title { gap: 9px; }
+.attendance-editor .editor-section-title h3 { margin: 0; font-size: 13px; }
+.attendance-editor .editor-section-icon { width: 30px; height: 30px; border-radius: 9px; font-size: 18px; }
+.attendance-editor fieldset.editor-fields { margin-top: 12px; gap: 11px 16px; }
+.attendance-editor form label { gap: 5px; font-size: 12px; }
+.attendance-editor form input, .attendance-editor form select { min-height: 40px; padding: 8px 11px; background-color: #fff; }
+.attendance-editor .scheduled-class { grid-column: 1 / -1; }
+.attendance-editor .correction-reason { margin-top: 10px; }
+.attendance-editor .register-section { background: #fff; }
+.attendance-editor .roster-heading { margin-bottom: 12px; }
+.attendance-editor .editor-register-empty { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 12px 16px; border: 1px dashed #d9c9ef; border-radius: 12px; color: #6d28d9; background: #fbf9fe; }
+.attendance-editor .editor-register-empty > span { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: #eee6fb; font-size: 20px; }
+.attendance-editor .editor-register-empty strong { display: block; color: #3f2b52; font-size: 12px; }
+.attendance-editor .editor-register-empty p { margin-top: 2px; color: #776b84; font-size: 11px; line-height: 1.4; }
+.attendance-editor .editor-actions { padding: 12px 24px; }
+@media (max-width: 600px) {
+  .attendance-editor .editor-header { padding: 14px 16px; }
+  .attendance-editor .editor-body { padding: 12px; }
+  .attendance-editor .editor-section { padding: 13px; }
+  .attendance-editor .scheduled-class { grid-column: auto; }
+  .attendance-editor .editor-actions { padding: 10px 16px; }
+}
+
+/* Academic workspace: context side by side, register spanning the full width. */
+dialog.attendance-editor[open] { width: min(1000px, calc(100vw - 32px)); max-width: 1000px; background: #fff; }
+.attendance-editor .editor-body { padding: 20px 26px; background: #fff; }
+.attendance-editor .editor-context { display: grid; grid-template-columns: 1fr 1fr; min-width: 0; border: 1px solid #e5dcef; border-radius: 16px; overflow: hidden; background: #fff; }
+.attendance-editor .editor-context .editor-section { min-width: 0; margin: 0; padding: 18px 20px 20px; border: 0; border-radius: 0; background: #fff; }
+.attendance-editor .editor-context .session-section { border-left: 1px solid #e9e1f1; background: #faf8fd; }
+.attendance-editor .editor-context .editor-section-title { align-items: flex-start; gap: 11px; }
+.attendance-editor .editor-context .editor-section-icon { width: 36px; height: 36px; border-radius: 11px; font-size: 20px; }
+.attendance-editor .editor-section-kicker { display: block; margin-bottom: 3px; color: #8054ab; font-size: 10px; font-weight: 800; letter-spacing: .09em; }
+.attendance-editor .editor-context .editor-section-title h3 { color: #2f1c42; font-size: 15px; line-height: 1.25; }
+.attendance-editor .editor-context .editor-section-title p { margin: 3px 0 0; color: #71677c; font-size: 12px; }
+.attendance-editor .editor-context fieldset.editor-fields { margin-top: 17px; gap: 13px 12px; }
+.attendance-editor .editor-context label, .attendance-editor .correction-reason { color: #51445f; font-size: 12px; line-height: 1.35; }
+.attendance-editor .editor-full-value { display: block; min-width: 0; color: #5e4179; font-size: 12px; font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; }
+.attendance-editor .editor-context select, .attendance-editor .editor-context input { min-width: 0; width: 100%; min-height: 42px; font-size: 13px; }
+.attendance-editor .editor-fields-note { margin: 9px 0 0; color: #786a86; font-size: 11px; }
+.attendance-editor .correction-section { display: grid; grid-template-columns: minmax(190px, 0.8fr) minmax(0, 1.2fr); align-items: center; gap: 16px; margin-top: 16px; padding: 15px 18px; border: 1px solid #dfcbed; border-left: 4px solid #8b5bc3; background: #faf6ff; }
+.attendance-editor .correction-section .editor-section-title { align-items: flex-start; }
+.attendance-editor .correction-section .editor-section-title p { margin-top: 4px; }
+.attendance-editor .correction-section .correction-reason { margin: 0; }
+.attendance-editor .register-section { margin-top: 16px; padding: 0; border: 1px solid #e5dcef; overflow: hidden; }
+.attendance-editor .register-section .roster-heading { margin: 0; padding: 16px 18px; background: #f8f5fc; }
+.attendance-editor .register-section .editor-section-title h3 { font-size: 15px; }
+.attendance-editor .register-section .editor-section-title p { margin-top: 4px; }
+.attendance-editor .register-section > p { padding: 20px; }
+.attendance-editor .register-section .overflow-x-auto { border: 0; border-radius: 0; }
+.attendance-editor form table th { background: #fff; color: #786986; font-size: 11px; letter-spacing: .03em; }
+.attendance-editor form table td { font-size: 13px; overflow-wrap: anywhere; }
+.attendance-editor .editor-register-empty { margin-top: 16px; padding: 18px; border: 1px dashed #cdb9e7; background: linear-gradient(110deg, #f8f4ff, #fdfcff); }
+.attendance-editor .editor-register-empty > span { width: 42px; height: 42px; font-size: 23px; }
+.attendance-editor .editor-register-empty strong { font-size: 14px; }
+.attendance-editor .editor-register-empty p { font-size: 12px; }
+.attendance-editor .editor-body > .error { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .attendance-editor .editor-context { grid-template-columns: 1fr; }
+  .attendance-editor .editor-context .session-section { border-left: 0; border-top: 1px solid #e9e1f1; }
+  .attendance-editor .correction-section { grid-template-columns: 1fr; gap: 12px; }
+}
+@media (max-width: 600px) {
+  dialog.attendance-editor[open] { width: calc(100vw - 20px); }
+  .attendance-editor .editor-body { padding: 14px; }
+  .attendance-editor .editor-context .editor-section { padding: 16px; }
+  .attendance-editor .register-section .roster-heading { padding: 14px; }
+}
+
+/* Attendance page sizing at tablet and phone widths. */
+:host { min-width: 0; }
+.summary-grid, .panel, .tab-bar, .report-visuals, .report-filters { min-width: 0; max-width: 100%; }
+.card-body, .card-row, .report-filters label, .workspace-filters label { min-width: 0; }
+.card-row { flex-wrap: wrap; }
+.dir-table-wrap, .workspace-table, .correction-history .overflow-x-auto, .report-table .overflow-x-auto { max-width: 100%; overflow-x: auto; }
+.report-table { min-width: 0; }
+.pag-btns { flex-wrap: wrap; }
+@media (max-width: 768px) {
+  .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tab-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
+  .tab-btn { min-width: 0; justify-content: flex-start; white-space: normal; text-align: left; line-height: 1.3; }
+  .tab-btn .material-symbols-outlined { flex: none; }
+  .dir-toolbar { align-items: stretch; }
+  .dir-search-label, .dir-field { width: 100%; min-width: 0; flex: auto; }
+  .dir-search-label input, .workspace-filters select, .report-filters select, .report-filters input { width: 100%; min-width: 0; }
+  .dir-footer { align-items: flex-start; }
+  .col-last-updated { display: table-cell; }
+}
+@media (max-width: 360px) {
+  .summary-grid, .tab-bar { grid-template-columns: minmax(0, 1fr); }
+  .report-header > button { width: 100%; }
+}
+/* Size cards from the available content width, including when the sidebar is open. */
+.summary-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }

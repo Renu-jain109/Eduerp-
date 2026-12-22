@@ -87,3 +87,97 @@ dialog::backdrop { background: #0f172a66; }
   th, td { padding: 10px 12px; }
   .hide-sm { display: none; }
 }
+
+/* ======================================================================
+   Examination tab workspaces polish (2026-12-22): Schedule, Question Papers, Eligibility,
+   Admit Cards, Reports and Audit Log share this sheet.
+   ====================================================================== */
+:host { font-family: var(--font-family, 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif); }
+.workspace { border-color: #e6dcf5; border-radius: 16px; box-shadow: 0 6px 22px #2a124a10; }
+.workspace-heading { padding: 18px 20px; border-bottom: 1px solid #efe8f9; background: linear-gradient(180deg, #fbf8ff, #fff); }
+.workspace-heading h2 { color: #17132c; font-size: 20px; font-weight: 600; line-height: 1.25; }
+.workspace-heading p { margin-top: 3px; color: #5b5675; font-size: 13px; }
+.toolbar { gap: 12px 14px; padding: 14px 20px; border-block: 0; border-bottom: 1px solid #f1ebfa; background: #fcfaff; }
+.field { gap: 5px; color: #5b5675; font-size: 12px; }
+.field select, .field input, .field textarea { min-height: 42px; padding: 9px 12px; border-color: #e6dcf5; border-radius: 11px; color: #17132c; font-size: 13.5px; text-overflow: ellipsis; }
+.field select:focus, .field input:focus { border-color: #a78bfa; outline: 0; box-shadow: 0 0 0 3px #ede4ff; }
+.field.wide { flex: 2 1 320px; }
+.search .material-symbols-outlined { bottom: 12px; }
+.primary, .secondary, .danger-btn { min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: 13px; }
+.primary { background: linear-gradient(115deg, #7c3aed, #5b21b6); border-color: #6d28d9; }
+.secondary { border-color: #d8c4f6; background: #f6f0ff; color: #5b21b6; }
+
+/* Selected exam summary: long names wrap, never cut off */
+.context { gap: 8px 12px; padding: 14px 20px; border-bottom: 1px solid #ede7fb; background: #f7f3ff; font-size: 13px; line-height: 1.5; }
+.context > * { min-width: 0; overflow-wrap: break-word; word-break: normal; }
+.context strong { font-size: 14px; font-weight: 600; }
+.notice { margin: 14px 20px; padding: 11px 14px; border-radius: 11px; font-size: 13px; line-height: 1.5; }
+.error { margin: 14px 20px; padding: 11px 14px; border-radius: 11px; font-size: 13px; }
+
+/* Stats */
+.stats { gap: 12px; padding: 16px 20px; }
+.stat { padding: 13px 15px; border-radius: 14px; }
+.stat strong { font-size: 20px; }
+.stat small { font-size: 12px; }
+
+/* Tables: contained scroll, inner margin, readable text */
+.table-scroll { margin: 16px 20px 0; overflow-x: auto; border: 1px solid #ece4f7; border-radius: 12px; background: #fff; -webkit-overflow-scrolling: touch; }
+.table-scroll > table { min-width: 760px; font-size: 13.5px; }
+th { padding: 12px 14px; background: #3b1a7a; color: #fff; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+td { padding: 13px 14px; color: #17132c; }
+td strong { font-size: 14px; font-weight: 600; line-height: 1.35; overflow-wrap: break-word; word-break: normal; }
+td small { font-size: 12.5px; color: #6b6680; }
+tbody tr:hover td { background: #faf7ff; }
+tbody tr:last-child td { border-bottom: 0; }
+.row-actions { flex-wrap: nowrap; align-items: center; gap: 8px; }
+.icon-btn { width: 34px; height: 34px; border-radius: 9px; }
+.pill { padding: 4px 11px; font-size: 12px; }
+
+/* Empty / unavailable states */
+.state { margin: 16px 20px; padding: 34px 20px; border: 1px dashed #d9c8f2; border-radius: 14px; background: #faf7fe; }
+.state > .material-symbols-outlined, .state .state-icon { display: grid; width: 52px; height: 52px; place-items: center; border-radius: 15px; background: #ece0fc; color: #6d28d9; font-size: 27px; }
+.state strong { color: #17132c; font-size: 15.5px; font-weight: 600; }
+.state p { max-width: 460px; font-size: 13.5px; line-height: 1.55; color: #5b5675; }
+.state.unavailable { border-style: solid; background: linear-gradient(180deg, #faf7fe, #fff); }
+
+/* Pagination */
+.pagination { padding: 14px 20px; font-size: 13px; }
+.page-btn { min-width: 36px; height: 36px; border-radius: 9px; border-color: #e6dcf5; }
+.page-btn.active, .page-btn[aria-current='page'] { border-color: #6d28d9; background: #6d28d9; color: #fff; }
+
+/* Report sections */
+.section-title { display: flex; align-items: center; gap: 8px; margin: 18px 20px 4px; color: #17132c; font-size: 16px; font-weight: 600; }
+
+/* Dialogs (eligibility override, admit-card revoke / issue) */
+dialog { border: 0; border-radius: 20px; box-shadow: 0 24px 70px #2e106566; overflow: hidden; }
+dialog[open] { display: flex; flex-direction: column; }
+dialog::backdrop { background: rgba(30, 16, 60, .55); }
+.dialog-header { align-items: center; padding: 18px 22px; border-bottom: 0; background: linear-gradient(115deg, #281148, #6220b2); }
+.dialog-header h2 { color: #fff; font-size: 18px; font-weight: 600; }
+.dialog-header p { color: #eadff8; font-size: 13px; }
+.close { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 10px; background: #ffffff24; color: #fff; }
+.dialog-body { min-height: 0; overflow-y: auto; padding: 20px 22px; }
+.dialog-actions { padding: 14px 22px 18px; border-top: 1px solid #efe8f9; background: #fff; }
+.dialog-actions button { min-height: 40px; min-width: 96px; }
+
+@media (max-width: 720px) {
+  .workspace-heading, .toolbar, .context, .stats, .pagination { padding-inline: 14px; }
+  .table-scroll { margin-inline: 12px; }
+  .state { margin-inline: 12px; }
+  .field { flex: 1 1 100%; }
+  .heading-actions, .heading-actions > * { width: 100%; }
+}
+
+/* ===== Final polish: shared picker (Schedule, Eligibility, Admit Cards, Reports) ===== */
+.toolbar { gap: 12px 14px; padding-inline: 20px; }
+.field.search .search-box { position: relative; display: block; }
+.field.search .search-box .material-symbols-outlined { position: absolute; left: 12px; top: 50%; bottom: auto; transform: translateY(-50%); color: #8b84a0; font-size: 20px; pointer-events: none; }
+.field.search .search-box input { padding-left: 40px; }
+.field select { text-overflow: ellipsis; }
+.pick-full { display: block; margin-top: 2px; color: #4b4560; font-size: 12px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+/* Reports: empty states stay informative but take less room */
+.state { gap: 4px; padding: 20px 16px; }
+.state > .material-symbols-outlined { font-size: 30px; }
+.state p { font-size: 12.5px; line-height: 1.45; }
+.section-title { margin-bottom: 8px; }
+@media (max-width: 720px) { .toolbar { padding-inline: 12px; } .field, .field.wide { flex-basis: 100%; } }

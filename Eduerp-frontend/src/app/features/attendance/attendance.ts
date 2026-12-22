@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { Component, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -16,7 +17,7 @@ import { TimetableEntry, TimetableService } from '../../core/services/timetable.
 
 interface DirRow { student_id: number; enrollment_id: string; full_name: string; percentage: number; total_classes: number; attended: number; }
 interface MarkRow { id: number; student_id: string; full_name: string; status: AttendanceStatus | ''; }
-@Component({ selector: 'app-attendance', imports: [ReactiveFormsModule, SuccessToastComponent], templateUrl: './attendance.html', styleUrl: './attendance.css' })
+@Component({ selector: 'app-attendance', imports: [ReactiveFormsModule, SuccessToastComponent, DatePipe], templateUrl: './attendance.html', styleUrl: './attendance.css' })
 export class Attendance {
   private readonly yearContext = inject(AcademicYearService);
   private readonly service = inject(AttendanceService); private readonly academic = inject(StudentService); private readonly toast = inject(SuccessToastService); private readonly fb = inject(FormBuilder);

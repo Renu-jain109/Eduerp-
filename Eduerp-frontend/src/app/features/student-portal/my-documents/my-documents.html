@@ -1,27 +1,119 @@
-<div class="sx-page">
-  <section class="sx-hero"><div>
-    <span class="sx-tag"><span class="material-symbols-outlined" aria-hidden="true">folder</span>STUDENT SERVICES</span>
-    <h1>My Documents</h1><p>Documents on your student record that the administration has verified.</p>
-  </div></section>
+<div class="sx-page md-page">
+  <section class="md-hero" aria-labelledby="md-title">
+    <img class="md-hero-art" src="images/student-images/my-documents-hero-banner.png" alt="" aria-hidden="true">
+    <div class="md-hero-copy">
+      <span class="sx-tag"><span class="material-symbols-outlined" aria-hidden="true">folder</span>STUDENT SERVICES</span>
+      <h1 id="md-title">My Documents</h1>
+      <p>Documents on your student record that the administration has verified.</p>
+    </div>
+  </section>
 
   @if (toast()) { <p class="sx-note bad" role="alert">{{ toast() }}</p> }
 
-  <section class="sx-card">
-    <div class="sx-actions" style="justify-content:flex-start">
-      <input class="sx-search" type="search" placeholder="Search by file name" [value]="search()" (input)="search.set($any($event.target).value)" (keyup.enter)="load()" />
-      <button type="button" class="sx-btn light" (click)="load()">Search</button>
+  <section class="md-kpis" aria-label="Document summary">
+    <div class="md-kpi"><span class="md-ico"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span></span>
+      <div><small>Verified Documents</small><b>{{ loading() ? '-' : verifiedCount() }}</b></div><span class="material-symbols-outlined md-deco" aria-hidden="true">task</span></div>
+    <div class="md-kpi"><span class="md-ico"><span class="material-symbols-outlined" aria-hidden="true">stacks</span></span>
+      <div><small>Document Types</small><b>{{ loading() ? '-' : categories().length }}</b></div><span class="material-symbols-outlined md-deco" aria-hidden="true">folder_open</span></div>
+    <div class="md-kpi"><span class="md-ico"><span class="material-symbols-outlined" aria-hidden="true">schedule</span></span>
+      <div><small>Recently Added</small><b>{{ loading() ? '-' : recentCount() }}</b><span class="md-hint">Last 30 days</span></div><span class="material-symbols-outlined md-deco" aria-hidden="true">calendar_month</span></div>
+  </section>
+
+  <section class="md-split">
+    <div class="md-card md-lib" aria-labelledby="md-lib-title">
+      <div class="md-head"><span class="md-ico"><span class="material-symbols-outlined" aria-hidden="true">description</span></span>
+        <div><h2 id="md-lib-title">My Document Library</h2><p>Browse and access your verified academic documents.</p></div></div>
+
+      <div class="md-tools">
+        <label class="md-search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input type="search" placeholder="Search documents..." aria-label="Search documents" [value]="search()" (input)="search.set($any($event.target).value)" (keyup.enter)="load()" /></label>
+        <label class="md-sel"><small>Document Type</small>
+          <select [value]="category()" (change)="category.set($any($event.target).value)">
+            <option value="">All Types</option>@for (c of categories(); track c.id) { <option [value]="c.id">{{ label(c.id) }}</option> }
+          </select></label>
+        <label class="md-sel"><small>Sort By</small>
+          <select [value]="sortBy()" (change)="setSort($any($event.target).value)">
+            <option value="newest">Date Added (Newest)</option><option value="oldest">Date Added (Oldest)</option>
+            <option value="name">Name (A-Z)</option><option value="size">Size (Largest)</option>
+          </select></label>
+        <div class="md-views" role="group" aria-label="Layout">
+          <button type="button" aria-label="Grid view" [attr.aria-pressed]="view() === 'grid'" [class.on]="view() === 'grid'" (click)="view.set('grid')"><span class="material-symbols-outlined" aria-hidden="true">grid_view</span></button>
+          <button type="button" aria-label="List view" [attr.aria-pressed]="view() === 'list'" [class.on]="view() === 'list'" (click)="view.set('list')"><span class="material-symbols-outlined" aria-hidden="true">view_list</span></button>
+        </div>
+      </div>
+
+      @if (rows().length) {
+        <div class="md-chips" role="group" aria-label="Filter by document type">
+          <button type="button" [class.on]="!category()" [attr.aria-pressed]="!category()" (click)="category.set('')">All Documents ({{ rows().length }})</button>
+          @for (c of categories(); track c.id) {
+            <button type="button" [class.on]="category() === c.id" [attr.aria-pressed]="category() === c.id" (click)="category.set(c.id)">{{ label(c.id) }} ({{ c.count }})</button>
+          }
+        </div>
+      }
+
+      @if (loading()) { <div class="sx-state">Loading your documents...</div> }
+      @else if (error()) { <div class="sx-state" role="alert"><b>{{ error() }}</b><button type="button" class="sx-btn" (click)="load()">Retry</button></div> }
+      @else if (!rows().length) { <div class="sx-state">No verified documents are on your record yet. Ask the administration office if one is missing.</div> }
+      @else if (!visible().length) { <div class="sx-state">No documents match your search.</div> }
+      @else {
+        <ul class="md-list" [class.grid]="view() === 'grid'">
+          @for (d of visible(); track d.id) {
+            <li class="md-doc" [class.on]="selected()?.id === d.id" (click)="select(d)">
+              <span class="md-file" aria-hidden="true"><span class="material-symbols-outlined">{{ kind(d) === 'PDF' ? 'picture_as_pdf' : 'draft' }}</span><i>{{ kind(d) }}</i></span>
+              <div class="md-doc-copy">
+                <button type="button" class="md-name" (click)="select(d)" [attr.aria-pressed]="selected()?.id === d.id">{{ d.original_filename }}</button>
+                <span class="md-tag">{{ label(d.category) }}</span>
+                <span class="md-meta"><span><span class="material-symbols-outlined" aria-hidden="true">draft</span>{{ size(d.byte_size) }}</span>
+                  <span><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>{{ date(d.uploaded_at) }}</span>
+                  <span class="md-ok"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span>{{ d.status === 'verified' ? 'Verified' : d.status }}</span></span>
+              </div>
+              <div class="md-acts" (click)="$event.stopPropagation()">
+                <button type="button" class="md-btn" [disabled]="busy() === d.id" (click)="open(d, 'preview')"><span class="material-symbols-outlined" aria-hidden="true">visibility</span>View</button>
+                <button type="button" class="md-btn primary" [disabled]="busy() === d.id" (click)="open(d, 'download')"><span class="material-symbols-outlined" aria-hidden="true">download</span>Download</button>
+              </div>
+            </li>
+          }
+        </ul>
+      }
     </div>
-    @if (loading()) { <div class="sx-state">Loading your documents...</div> }
-    @else if (error()) { <div class="sx-state" role="alert"><b>{{ error() }}</b><button type="button" class="sx-btn" (click)="load()">Retry</button></div> }
-    @else if (!rows().length) { <div class="sx-state">No verified documents are on your record yet. Ask the administration office if one is missing.</div> }
-    @else {
-      <div class="sx-table-wrap"><table class="sx-table"><thead><tr><th>Document</th><th>Type</th><th>Size</th><th>Uploaded</th><th></th></tr></thead><tbody>
-        @for (d of rows(); track d.id) {
-          <tr><td><b>{{ d.original_filename }}</b></td><td>{{ label(d.category) }}</td><td>{{ size(d.byte_size) }}</td><td>{{ d.uploaded_at.slice(0, 10) }}</td>
-            <td><button type="button" class="sx-btn light" [disabled]="busy() === d.id" (click)="open(d, 'preview')">View</button>
-              <button type="button" class="sx-btn light" [disabled]="busy() === d.id" (click)="open(d, 'download')">Download</button></td></tr>
-        }
-      </tbody></table></div>
-    }
+
+    <aside class="md-card md-detail" aria-labelledby="md-detail-title">
+      <div class="md-head"><span class="md-ico"><span class="material-symbols-outlined" aria-hidden="true">info</span></span>
+        <div><h2 id="md-detail-title">Document Details</h2><p>Details of the selected document.</p></div></div>
+      @if (selected(); as s) {
+        <div class="md-preview">
+          <span class="md-badge">{{ kind(s) }}</span>
+          <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+            <defs><linearGradient id="md-pg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#f1eafe"/></linearGradient>
+              <filter id="md-psh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#4c1d95" flood-opacity=".22"/></filter></defs>
+            <g filter="url(#md-psh)"><rect x="42" y="16" width="116" height="160" rx="6" fill="url(#md-pg)" stroke="#d9cbfb"/>
+              <rect x="49" y="23" width="102" height="146" rx="3" fill="none" stroke="#c4b5fd" stroke-dasharray="2 3"/></g>
+            <path d="M88 40l12-6 12 6-12 6z" fill="#6d28d9"/><path d="M93 44v6c4 3 10 3 14 0v-6" fill="none" stroke="#6d28d9" stroke-width="2"/>
+            <g fill="#c4b5fd"><rect x="62" y="80" width="76" height="4" rx="2"/><rect x="62" y="92" width="76" height="3" rx="1.5" fill="#ddd2fb"/><rect x="62" y="100" width="76" height="3" rx="1.5" fill="#ddd2fb"/>
+              <rect x="62" y="108" width="76" height="3" rx="1.5" fill="#ddd2fb"/><rect x="62" y="116" width="54" height="3" rx="1.5" fill="#ddd2fb"/><rect x="62" y="132" width="40" height="3" rx="1.5"/></g>
+            <circle cx="128" cy="146" r="13" fill="#fff" stroke="#7c3aed" stroke-width="2.5"/><path d="M122 146l4.5 4.5 8-9" fill="none" stroke="#7c3aed" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="md-ptitle">{{ label(s.category) }}</span>
+        </div>
+        <dl class="md-dl">
+          <div><dt><span class="material-symbols-outlined" aria-hidden="true">description</span>Name</dt><dd>{{ s.original_filename }}</dd></div>
+          <div><dt><span class="material-symbols-outlined" aria-hidden="true">stacks</span>Type</dt><dd>{{ label(s.category) }}</dd></div>
+          <div><dt><span class="material-symbols-outlined" aria-hidden="true">database</span>Size</dt><dd>{{ size(s.byte_size) }}</dd></div>
+          <div><dt><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Uploaded Date</dt><dd>{{ date(s.uploaded_at) }}</dd></div>
+          <div><dt><span class="material-symbols-outlined" aria-hidden="true">verified_user</span>Verified Status</dt><dd><span class="md-ok chip"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>{{ s.status === 'verified' ? 'Verified' : s.status }}</span></dd></div>
+        </dl>
+        <div class="md-dacts">
+          <button type="button" class="md-btn lg" [disabled]="busy() === s.id" (click)="open(s, 'preview')"><span class="material-symbols-outlined" aria-hidden="true">visibility</span>View</button>
+          <button type="button" class="md-btn lg primary" [disabled]="busy() === s.id" (click)="open(s, 'download')"><span class="material-symbols-outlined" aria-hidden="true">download</span>Download</button>
+        </div>
+      } @else { <p class="md-muted">{{ loading() ? 'Loading...' : 'Select a document to see its details.' }}</p> }
+    </aside>
+  </section>
+
+  <section class="md-card md-about">
+    <span class="material-symbols-outlined md-about-art" aria-hidden="true">verified_user</span>
+    <div class="md-about-copy"><h2><span class="material-symbols-outlined" aria-hidden="true">info</span>About your verified documents</h2>
+      <p>Verified documents are official academic records shared by the administration (for example, marksheets and certificates) and are available here for your reference.</p></div>
+    <a class="md-help" routerLink="/student/academic-requests"><span class="material-symbols-outlined" aria-hidden="true">headset_mic</span>Help &amp; Support<span class="material-symbols-outlined" aria-hidden="true">open_in_new</span></a>
   </section>
 </div>

@@ -173,6 +173,31 @@ export class AcademicProgression {
     return rows.length ? Math.round(100 * rows.filter(row => row.eligibility.eligible).length / rows.length) : 0;
   }
 
+  /** Screen-reader text for the credits cell. A null value means the server did not evaluate it, never zero. */
+  protected creditsLabel(row: ProgressionStudent): string {
+    const earned = row.eligibility.earned_credits;
+    const required = row.eligibility.required_credits;
+    return `Earned credits ${earned ?? 'not evaluated'}, required ${required ?? 'unavailable'}`;
+  }
+
+  /** Eligibility text from the server's own result; reasons come from the API and are never invented here. */
+  protected eligibilityLabel(row: ProgressionStudent): string {
+    if (row.enrollment_status === 'graduated') return 'Graduated';
+    if (row.eligibility.eligible) return 'Eligible';
+    if (row.eligibility.backlogs) return 'Backlog (' + row.eligibility.backlogs + ')';
+    return 'Blocked';
+  }
+
+  protected reasonCount(row: ProgressionStudent): string {
+    const n = row.eligibility.reasons?.length ?? 0;
+    return n ? n + (n === 1 ? ' issue' : ' issues') : 'No reason returned';
+  }
+
+  protected stepState(index: number): 'complete' | 'current' | 'upcoming' {
+    const step = this.workflowStep();
+    return step > index + 1 ? 'complete' : step === index + 1 ? 'current' : 'upcoming';
+  }
+
   protected nextSemester(row: ProgressionStudent): string {
     if (row.enrollment_status === 'graduated') return '—';
     if (row.eligibility.action === 'graduate') return 'Graduation';

@@ -94,8 +94,8 @@
           <td data-label="Receipt No."><span class="receipt-chip">{{ r.receipt_no || 'No receipt' }}</span></td>
           <td data-label="Status"><span class="status pay-{{ r.effective_status }}"><span class="dot"></span>{{ paymentLabel(r.effective_status) }}</span></td>
           <td class="c-act"><span class="actions">
-            <button type="button" class="icon-btn" (click)="openView(r)" [attr.aria-label]="'View ' + r.receipt_no" title="View receipt"><span class="material-symbols-outlined">visibility</span></button>
-            <button type="button" class="icon-btn" (click)="openEdit(r)" [disabled]="r.status !== 'received' || r.reconciled" [attr.aria-label]="'Edit ' + r.receipt_no" title="Edit reference or note"><span class="material-symbols-outlined">edit</span></button>
+            <button type="button" class="icon-btn" (click)="openView(r)" [attr.aria-label]="'View ' + r.receipt_no" title="View receipt" data-act="basic"><span class="material-symbols-outlined">visibility</span><span class="act-label">View</span></button>
+            <button type="button" class="icon-btn" (click)="openEdit(r)" [disabled]="r.status !== 'received' || r.reconciled" [attr.aria-label]="'Edit ' + r.receipt_no" title="Edit reference or note" data-act="basic"><span class="material-symbols-outlined">edit</span><span class="act-label">Edit</span></button>
             <span class="more"><button type="button" class="icon-btn" (click)="toggleMenu($event, r.id)" [attr.aria-expanded]="menuFor() === r.id" aria-haspopup="menu" [attr.aria-label]="'More actions for ' + r.receipt_no"><span class="material-symbols-outlined">more_vert</span></button>
               @if (menuFor() === r.id) {<span class="menu" role="menu">
                 <button type="button" role="menuitem" (click)="openView(r)"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>View receipt</button>
@@ -142,7 +142,7 @@
           <td data-label="Status"><span class="status due-{{ d.state }}"><span class="dot"></span>{{ dueLabel(d.state) }}@if (d.days_overdue) { · {{ d.days_overdue }}d }</span></td>
           <td class="c-act"><span class="actions">
             @if (d.status === 'open' && d.balance > 0) {<button type="button" class="btn solid" (click)="openCollect(d)"><span class="material-symbols-outlined" aria-hidden="true">payments</span>Collect</button>}
-            <button type="button" class="icon-btn" (click)="openDue(d)" [disabled]="d.status !== 'open'" [attr.aria-label]="'Edit ' + d.title" title="Edit due"><span class="material-symbols-outlined">edit</span></button>
+            <button type="button" class="icon-btn" (click)="openDue(d)" [disabled]="d.status !== 'open'" [attr.aria-label]="'Edit ' + d.title" title="Edit due" data-act="basic"><span class="material-symbols-outlined">edit</span><span class="act-label">Edit</span></button>
             <span class="more"><button type="button" class="icon-btn" (click)="toggleMenu($event, d.id)" [attr.aria-expanded]="menuFor() === d.id" aria-haspopup="menu" [attr.aria-label]="'More actions for ' + d.title"><span class="material-symbols-outlined">more_vert</span></button>
               @if (menuFor() === d.id) {<span class="menu" role="menu">
                 <button type="button" role="menuitem" class="warn" [disabled]="d.status !== 'open' || d.amount_paid > 0" (click)="askCancelDue(d)"><span class="material-symbols-outlined" aria-hidden="true">cancel</span>Cancel due</button>

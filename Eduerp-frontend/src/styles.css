@@ -305,3 +305,644 @@ body {
   .editorial-hero.editorial-hero.editorial-hero .editorial-hero-copy { width: 88%; }
   .editorial-hero.editorial-hero.editorial-hero .editorial-hero-copy h1 { font-size: 24px; }
 }
+
+/* Admin hero headings: same face and weight as the Admin Dashboard "Welcome" heading
+ * (Playfair Display 700, already loaded in index.html; Georgia/serif fallback).
+ * Admin only: the Faculty shell also carries .admin-shell, so .faculty-shell and .student-shell are excluded.
+ * Only face, weight, size, line height and wrapping change; each banner keeps its own heading colour.
+ * Not hero headings, left out: the curriculum editor's form heading (#editor-title) and the\n * Admin Dashboard's small page title above its banner (.page-heading h1). */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(h1:not([id="editor-title"]):not(.page-heading h1), .ua-hero-title) {
+  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  font-weight: 700;
+  font-size: clamp(28px, 2.4vw, 34px);
+  line-height: 1.15;
+  letter-spacing: 0;
+  font-synthesis: none;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+@media (max-width: 900px) {
+  .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(h1:not([id="editor-title"]):not(.page-heading h1), .ua-hero-title) { font-size: 28px; }
+}
+@media (max-width: 600px) {
+  .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(h1:not([id="editor-title"]):not(.page-heading h1), .ua-hero-title) { font-size: 26px; }
+}
+@media (max-width: 420px) {
+  .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(h1:not([id="editor-title"]):not(.page-heading h1), .ua-hero-title) { font-size: 24px; }
+}
+
+
+/* ===== Admin hero banners and summary cards, Academic Years reference layout =====
+ * Admin only (Faculty also carries .admin-shell, so .faculty-shell/.student-shell are excluded).
+ * Hero: the outermost hero/page-header that holds the page heading. The heading's side icon is hidden, the text block
+ * takes the first row, and the hero's own action buttons move to the row under the subtitle. Images, actions and
+ * bindings are unchanged. Academic Years (.ay-page) has its own component rules and is left out.
+ * Cards: each module's summary strip gets a white card, a lavender icon tile, a thin divider, the label, a serif value
+ * and the supporting line, in that order. Markup and values are unchanged. */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *) {
+  flex-wrap: wrap;
+  align-content: center;
+  row-gap: 16px;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *) > :has(h1, .ua-hero-title) {
+  flex: 0 0 100%;
+  max-width: 100%;
+  grid-column: 1 / -1;
+  order: 1;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *) :is(h1, .ua-hero-title) ~ p {
+  max-width: 460px;
+}
+@media (max-width: 700px) {
+  .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *) :is(h1, .ua-hero-title) ~ p { max-width: 100%; }
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *) :is([class*="hero-icon"], .student-heading-icon, .header-icon) {
+  display: none;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *) > :is(button, a, [class*="actions"], [class*="cta"]):not(:has(h1, .ua-hero-title)) {
+  order: 2;
+  position: static;
+  inset: auto;
+  transform: none;
+  flex: 0 0 auto;
+  align-self: flex-start;
+  justify-self: start;
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .academic-summary, .ua-stats, .sa-stats, .ar-stats, .fs-stats, .aa-stats, .activity-metrics, .document-metrics, .detail-stats, .metrics, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) {
+  position: relative;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  grid-auto-rows: auto;
+  column-gap: 21px;
+  row-gap: 0;
+  align-items: center;
+  align-content: center;
+  text-align: left;
+  min-height: 0;
+  padding: 18px;
+  background: #fff;
+  border: 1px solid #e8e0f0;
+  border-radius: 16px;
+  box-shadow: 0 2px 10px rgba(36, 17, 63, .06);
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .academic-summary, .ua-stats, .sa-stats, .ar-stats, .fs-stats, .aa-stats, .activity-metrics, .document-metrics, .detail-stats, .metrics, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card)::before {
+  content: '';
+  position: absolute;
+  inset: 18px auto 18px calc(18px + 48px + 10px);
+  width: 1px;
+  height: auto;
+  background: #e8e0f0;
+  border-radius: 0;
+  opacity: 1;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .academic-summary, .ua-stats, .sa-stats, .ar-stats, .fs-stats, .aa-stats, .activity-metrics, .document-metrics, .detail-stats, .metrics, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) > * {
+  grid-column: 2;
+  order: 1;
+  min-width: 0;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .academic-summary, .ua-stats, .sa-stats, .ar-stats, .fs-stats, .aa-stats, .activity-metrics, .document-metrics, .detail-stats, .metrics, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) > :is([class*="icon"], .ico, .material-symbols-outlined) {
+  grid-column: 1;
+  grid-row: 1 / span 4;
+  order: 0;
+  position: static;
+  inset: auto;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  border-radius: 13px;
+  background: #eee7ff;
+  color: #6d28d9;
+  font-size: 24px;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .academic-summary, .ua-stats, .sa-stats, .ar-stats, .fs-stats, .aa-stats, .activity-metrics, .document-metrics, .detail-stats, .metrics, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) > :is([class*="icon"], .ico) .material-symbols-outlined {
+  color: #6d28d9;
+  font-size: 24px;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .academic-summary, .ua-stats, .sa-stats, .ar-stats, .fs-stats, .aa-stats, .activity-metrics, .document-metrics, .detail-stats, .metrics, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) :is(strong, .card-value, [class*="value"]) {
+  order: 2;
+  display: block;
+  margin: 4px 0 3px;
+  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0;
+  font-variant-numeric: lining-nums;
+  color: #24113f;
+  overflow-wrap: break-word;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .academic-summary, .ua-stats, .sa-stats, .ar-stats, .fs-stats, .aa-stats, .activity-metrics, .document-metrics, .detail-stats, .metrics, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) :is(h3, h4, .card-label, [class*="label"]),
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .academic-summary, .ua-stats, .sa-stats, .ar-stats, .fs-stats, .aa-stats, .activity-metrics, .document-metrics, .detail-stats, .metrics, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) > span:not([class*="icon"]):not(.ico):not(.material-symbols-outlined):first-of-type,
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .academic-summary, .ua-stats, .sa-stats, .ar-stats, .fs-stats, .aa-stats, .activity-metrics, .document-metrics, .detail-stats, .metrics, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) > div:not([class*="icon"]):not(.ico) > span:first-child:not(.material-symbols-outlined) {
+  margin: 0;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #6b6680;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .academic-summary, .ua-stats, .sa-stats, .ar-stats, .fs-stats, .aa-stats, .activity-metrics, .document-metrics, .detail-stats, .metrics, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) :is(small, p) {
+  order: 3;
+  margin: 0;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: #6b6680;
+}
+@media (max-width: 600px) {
+  .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .academic-summary, .ua-stats, .sa-stats, .ar-stats, .fs-stats, .aa-stats, .activity-metrics, .document-metrics, .detail-stats, .metrics, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) {
+    padding: 16px;
+  }
+  .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .academic-summary, .ua-stats, .sa-stats, .ar-stats, .fs-stats, .aa-stats, .activity-metrics, .document-metrics, .detail-stats, .metrics, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card)::before {
+    inset: 16px auto 16px calc(16px + 48px + 10px);
+  }
+  .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .academic-summary, .ua-stats, .sa-stats, .ar-stats, .fs-stats, .aa-stats, .activity-metrics, .document-metrics, .detail-stats, .metrics, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) :is(strong, .card-value, [class*="value"]) {
+    font-size: 24px;
+  }
+}
+/* Admin summary cards: text wrapper order (label, value, supporting line) */
+@media (max-width: 768px) {
+  .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-attendance .summary-grid:not(dialog *):not(.dashboard *):not(.ay-page *) > div.summary-card {
+    grid-template-columns: 38px minmax(0, 1fr);
+    column-gap: 12px;
+    padding: 12px;
+  }
+  .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-attendance .summary-grid:not(dialog *):not(.dashboard *):not(.ay-page *) > div.summary-card::before { content: none; }
+  .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-attendance .summary-grid:not(dialog *):not(.dashboard *):not(.ay-page *) > div.summary-card > .card-icon { width: 38px; height: 38px; font-size: 21px; }
+  .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-attendance .summary-grid:not(dialog *):not(.dashboard *):not(.ay-page *) > div.summary-card .card-label { overflow-wrap: anywhere; }
+  .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-attendance .summary-grid:not(dialog *):not(.dashboard *):not(.ay-page *) > div.summary-card .card-value { font-size: 21px; overflow-wrap: normal; }
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .academic-summary, .ua-stats, .sa-stats, .ar-stats, .fs-stats, .aa-stats, .activity-metrics, .document-metrics, .detail-stats, .metrics, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) > div:not([class*="icon"]):not(.ico) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .academic-summary, .ua-stats, .sa-stats, .ar-stats, .fs-stats, .aa-stats, .activity-metrics, .document-metrics, .detail-stats, .metrics, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) > div:not([class*="icon"]):not(.ico) > span:not([class*="value"]):not([class*="icon"]):not(.muted) {
+  order: 1;
+  margin: 0;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #6b6680;
+}
+/* Admin hero: text wrapper width. The heading's wrapper fills the first row, so the subtitle limit is measured
+ * against the banner, not a narrow wrapper; a fixed banner aspect ratio (Timetable) gives way to the extra row. */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *) > :has(h1, .ua-hero-title) > :has(h1, .ua-hero-title) {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+  margin-right: 0;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *) > :has(h1, .ua-hero-title) {
+  margin-right: 0;
+}
+/* Admin cards: a line placed before the value is its label */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .academic-summary, .ua-stats, .sa-stats, .ar-stats, .fs-stats, .aa-stats, .activity-metrics, .document-metrics, .detail-stats, .metrics, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) :is(small, p, span):not([class*="icon"]):has(+ :is(strong, .card-value, [class*="value"])) {
+  order: 1;
+  margin: 0;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #6b6680;
+}
+/* Admin hero: buttons in the second row sit together on the left */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *) {
+  justify-content: flex-start;
+  column-gap: 12px;
+}
+/* Admin hero typography (user spec): eyebrow, heading, subtitle. */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *) :has(+ :is(h1, .ua-hero-title)) {
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #6d28d9;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *) :is(h1, .ua-hero-title) {
+  font-size: clamp(30px, 2.5vw, 36px);
+  color: #171329;
+  -webkit-text-fill-color: currentColor;
+  background: none;
+  text-shadow: none;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *) :is(h1, .ua-hero-title) ~ p {
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: #64748b;
+}
+@media (max-width: 900px) { .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *) :is(h1, .ua-hero-title) { font-size: 28px; } }
+@media (max-width: 600px) { .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *) :is(h1, .ua-hero-title) { font-size: 26px; } }
+@media (max-width: 420px) { .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *) :is(h1, .ua-hero-title) { font-size: 24px; } }
+/* Courses banner had a fixed height; let it grow for the button row. */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *).course-header {
+  height: auto;
+  min-height: 170px;
+}
+/* Semesters artwork starts close to the text; keep its subtitle clear of it. */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *).semester-header :is(h1, .ua-hero-title) ~ p {
+  max-width: 330px;
+}
+@media (max-width: 700px) {
+  .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *).semester-header :is(h1, .ua-hero-title) ~ p { max-width: 100%; }
+}
+/* Admin hero: no white edge. The banners drew a pale 1px border, and where the artwork falls a pixel short of the
+ * edge the white base colour showed as a thin line; several artworks also carry a white edge of their own. The border goes,
+ * the base colour matches the lavender, and the outer 2px are clipped so no white edge can show. */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *) {
+  border: 0;
+  outline: 0;
+  background-color: #f2eaff;
+  background-origin: border-box;
+  clip-path: inset(2px round 18px);
+}
+/* Academic Years banner: same edge clip. */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content .ay-page > .page-header {
+  border: 0;
+  clip-path: inset(2px round 18px);
+}
+/* Admin cards: headings used as labels go first */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .academic-summary, .ua-stats, .sa-stats, .ar-stats, .fs-stats, .aa-stats, .activity-metrics, .document-metrics, .detail-stats, .metrics, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) :is(h3, h4, .card-label, [class*="label"]) {
+  order: 1;
+}
+/* Admin cards: an h2 used as the value (Audit Logs) */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .academic-summary, .ua-stats, .sa-stats, .ar-stats, .fs-stats, .aa-stats, .activity-metrics, .document-metrics, .detail-stats, .metrics, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) > div:not([class*="icon"]):not(.ico) > h2 {
+  order: 2;
+  margin: 4px 0 3px;
+  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: lining-nums;
+  color: #24113f;
+}
+/* Admin hero: compact text stack. Moving the buttons under the subtitle made the banners taller, which showed the
+ * pale margins at the top and bottom of the banner artwork. A tighter stack keeps each banner near its original height. */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *) {
+  padding-top: 18px;
+  padding-bottom: 18px;
+  row-gap: 12px;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *) :has(+ :is(h1, .ua-hero-title)) {
+  margin: 0 0 4px;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *) :is(h1, .ua-hero-title) {
+  margin: 0;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *) :is(h1, .ua-hero-title) ~ p {
+  margin: 6px 0 0;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(header, div, section):is([class*="hero"], .page-header):has(h1, .ua-hero-title):not(:is([class*="hero"], .page-header) *):not(.ay-page *) > :has(h1, .ua-hero-title) {
+  margin-top: 0;
+  margin-bottom: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+/* Admin hero artwork: cover the pale top margin built into three banner images (measured gap 4-6px). */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-designations header.hero { background-size: 110%; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content .timetable-page header.hero { aspect-ratio: auto; height: auto; min-height: 178px; background-size: cover; background-position: 85% center; background-repeat: no-repeat; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content .timetable-page header.hero .secondary { background: #fff; border: 1px solid #c9b5f3; color: #4c1d95; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-academic-calendar header.hero { background-position: 50% 58%; }
+/* Faculty summary cards: each icon keeps its own soft tint so the five metrics are easy to tell apart.
+   admin-directory.css centres the icon with translateY(-50%); the shared grid layout makes it static, so that shift is removed here. */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-faculty .faculty-summary > article { padding: 16px 18px; align-items: center; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-faculty .faculty-summary > article > .directory-metric-icon { position: static; inset: auto; transform: none; align-self: center; justify-self: start; margin: 0; width: 48px; height: 48px; border: 1px solid #e4d6f7; border-radius: 14px; background: linear-gradient(145deg, #f5eeff, #e9dcfd); color: #6d28d9; font-family: 'Material Symbols Outlined'; font-size: 24px; line-height: 1; font-variation-settings: 'FILL' 0, 'wght' 500; box-shadow: 0 4px 10px #6d28d91a; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-faculty .faculty-summary > article.card-green > .directory-metric-icon { border-color: #bbf0cf; background: linear-gradient(145deg, #effcf3, #d9f6e3); color: #15803d; box-shadow: 0 4px 10px #16a34a1a; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-faculty .faculty-summary > article.card-blue > .directory-metric-icon { border-color: #c7dbfb; background: linear-gradient(145deg, #f0f6ff, #dde9fd); color: #1d4ed8; box-shadow: 0 4px 10px #1d4ed81a; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-faculty .faculty-summary > article.card-orange > .directory-metric-icon { border-color: #f9dfa4; background: linear-gradient(145deg, #fffaed, #fdefc9); color: #b45309; box-shadow: 0 4px 10px #d977061a; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-faculty .faculty-summary > article.card-red > .directory-metric-icon { border-color: #fbcaca; background: linear-gradient(145deg, #fff4f4, #fde2e2); color: #b91c1c; box-shadow: 0 4px 10px #dc26261a; }
+/* Academic Calendar: Deactivate (red) and Activate (green) stand apart from View and Edit. */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-academic-calendar td.c-act .actions > button.state-off { border-color: #fecaca; background: #fff7f7; color: #b91c1c; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-academic-calendar td.c-act .actions > button.state-off:hover:not(:disabled) { border-color: #f87171; background: #fee2e2; color: #991b1b; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-academic-calendar td.c-act .actions > button.state-on { border-color: #bbf7d0; background: #f3fdf6; color: #15803d; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-academic-calendar td.c-act .actions > button.state-on:hover:not(:disabled) { border-color: #4ade80; background: #dcfce7; color: #166534; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content header.course-header { background-size: 106%; }
+/* Faculty Responsibilities and Student Mentoring banners: the artwork is wider than the banner (887x128, 1232x195),
+ * so "contain" left empty bands above and below it. "cover" fills the banner and keeps the people on the right. */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(app-faculty-responsibilities, app-student-mentoring) header.fr-hero {
+  background-size: 100% 100%, cover;
+  background-position: center, right center;
+  background-repeat: no-repeat;
+  /* Darken the artwork a little; the text fade layer stays light. */
+  background-color: #d6c4f2;
+  background-blend-mode: normal, multiply;
+}
+/* Faculty Responsibilities: overscan the artwork to fill the banner and crop its pale image edge. */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-faculty-responsibilities header.fr-hero {
+  aspect-ratio: auto;
+  height: auto;
+  min-height: 240px;
+  max-width: 100%;
+  box-sizing: border-box;
+  position: relative;
+  isolation: isolate;
+  background: #f4ebfc;
+  background-blend-mode: normal;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-faculty-responsibilities header.fr-hero::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  z-index: -1;
+  background: linear-gradient(90deg, #f4ebfc 0%, #f4ebfce8 28%, transparent 65%), url('/images/admin-images/faculty-responsibilites-hero-banner.png') right center / cover no-repeat;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-faculty-responsibilities header.fr-hero :is(h1, h1 ~ p) {
+  max-width: 44%;
+}
+@media (max-width: 760px) {
+  .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-faculty-responsibilities header.fr-hero::before { background-image: linear-gradient(90deg, #f4ebfcf2, #f4ebfcc9), url('/images/admin-images/faculty-responsibilites-hero-banner.png'); }
+  .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-faculty-responsibilities header.fr-hero :is(h1, h1 ~ p) { max-width: 100%; }
+}
+
+/* Analytics & Reports and System & Security modules: even summary cards (same height, tidy label, value and note). */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(app-student-performance, app-attendance-analytics, app-examination-reports, app-fee-reports, app-faculty-reports, app-admission-reports, app-system-settings, app-audit-logs, app-session-management, app-backup-recovery, app-roles-permissions) :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .aa-stats, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) { min-height: 112px; padding: 18px 20px; align-content: center; box-sizing: border-box; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(app-student-performance, app-attendance-analytics, app-examination-reports, app-fee-reports, app-faculty-reports, app-admission-reports, app-system-settings, app-audit-logs, app-session-management, app-backup-recovery, app-roles-permissions) :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .aa-stats, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) :is(h2, h3, h4, [class*="label"]) { margin: 0; font: 600 13px/1.35 Inter, system-ui, sans-serif; color: #6b6680; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(app-student-performance, app-attendance-analytics, app-examination-reports, app-fee-reports, app-faculty-reports, app-admission-reports, app-system-settings, app-audit-logs, app-session-management, app-backup-recovery, app-roles-permissions) :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .aa-stats, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) strong { margin: 6px 0 2px; font-size: 26px; line-height: 1.15; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(app-student-performance, app-attendance-analytics, app-examination-reports, app-fee-reports, app-faculty-reports, app-admission-reports, app-system-settings, app-audit-logs, app-session-management, app-backup-recovery, app-roles-permissions) :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .aa-stats, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) small { margin: 0; font: 400 12px/1.4 Inter, system-ui, sans-serif; color: #6b6680; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(app-student-performance, app-attendance-analytics, app-examination-reports, app-fee-reports, app-faculty-reports, app-admission-reports, app-system-settings, app-audit-logs, app-session-management, app-backup-recovery, app-roles-permissions) :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .aa-stats, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card).skeleton { min-height: 112px; }
+/* Supporting lines (.muted) go last in grey; a unit inside the value (e.g. Hrs/week) stays small. */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(app-student-performance, app-attendance-analytics, app-examination-reports, app-fee-reports, app-faculty-reports, app-admission-reports, app-system-settings, app-audit-logs, app-session-management, app-backup-recovery, app-roles-permissions) :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .aa-stats, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) > div > :is(.stat-label, [class*="label"]) { order: 1; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(app-student-performance, app-attendance-analytics, app-examination-reports, app-fee-reports, app-faculty-reports, app-admission-reports, app-system-settings, app-audit-logs, app-session-management, app-backup-recovery, app-roles-permissions) :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .aa-stats, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) > div > strong { order: 2; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(app-student-performance, app-attendance-analytics, app-examination-reports, app-fee-reports, app-faculty-reports, app-admission-reports, app-system-settings, app-audit-logs, app-session-management, app-backup-recovery, app-roles-permissions) :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .aa-stats, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) > div > :is(.muted, small, [class*="note"]) { order: 3; margin: 0; font: 400 12px/1.4 Inter, system-ui, sans-serif; color: #6b6680; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(app-student-performance, app-attendance-analytics, app-examination-reports, app-fee-reports, app-faculty-reports, app-admission-reports, app-system-settings, app-audit-logs, app-session-management, app-backup-recovery, app-roles-permissions) :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .aa-stats, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) strong small { display: inline; margin-left: 4px; font: 500 13px/1 Inter, system-ui, sans-serif; color: #6b6680; -webkit-line-clamp: unset; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(app-student-performance, app-attendance-analytics, app-examination-reports, app-fee-reports, app-faculty-reports, app-admission-reports, app-system-settings, app-audit-logs, app-session-management, app-backup-recovery, app-roles-permissions) :is(.summary, .stats, .kpis, .stat-grid, .summary-grid, .aa-stats, .summaries):not(dialog *):not(.dashboard *):not(.ay-page *) > :is(article, div.summary-card, button.summary-card) > div { display: flex; flex-direction: column; }
+
+/* Admin tables: one header and cell size across modules (several used 10px headers).
+ * Only size, weight and header colour change; widths, sorting and actions are untouched. The Dashboard is left out. */
+/* Admin table headers: deep purple with white uppercase text (Semesters reference), on every Admin table except the Dashboard. */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :not(.dashboard *) > table > thead > tr > th,
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :not(.dashboard *) > table > tr > th {
+  padding-top: 14px;
+  padding-bottom: 14px;
+  background: #3b1a7a;
+  border-color: #3b1a7a;
+  color: #fff;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 1;
+}
+/* Sort buttons, icons and labels inside a header stay white and readable. */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :not(.dashboard *) > table > thead > tr > th :is(button, span, a, label, small, strong, .material-symbols-outlined) {
+  background: transparent;
+  border-color: transparent;
+  color: inherit;
+  letter-spacing: inherit;
+}
+/* Text keeps the header font; icons keep the icon font (otherwise "swap_vert" shows as text). */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :not(.dashboard *) > table > thead > tr > th :is(button, span, a, label, small, strong):not(.material-symbols-outlined) {
+  font: inherit;
+  text-transform: inherit;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :not(.dashboard *) > table > thead > tr > th .material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  vertical-align: middle;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :not(.dashboard *) > table > thead > tr > th button:hover { color: #e9ddff; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :not(.dashboard *) > table > thead > tr > th input[type="checkbox"] { accent-color: #c4b5fd; }
+/* Rounded top corners where the table sits in a rounded box. */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :not(.dashboard *) > table > thead > tr > th:first-child { border-top-left-radius: 12px; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :not(.dashboard *) > table > thead > tr > th:last-child { border-top-right-radius: 12px; }
+/* Soft row hover on every Admin table. */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :not(.dashboard *) > table > tbody > tr:hover > td { background: #faf7ff; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :not(.dashboard *):not(app-departments *):not(app-semesters *) > table tbody td { font-size: 13px; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(.ua-kicker, .document-sort) { font-size: 11px; }
+
+/* Timetable hero on phones: the artwork sits as a strip under the text instead of behind it. */
+@media (max-width: 700px) {
+  .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content .timetable-page header.hero { min-height: 0; padding-bottom: 64px; background: #f0defc url('/images/admin-images/timetable.png') center bottom / 100% auto no-repeat; }
+}
+
+/* Admin tables: the first and last columns never touch the card edge (all modules, Dashboard excluded). */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content table:not(.dashboard *):not(dialog *) > :is(thead, tbody, tfoot) > tr > :is(th, td):first-child { padding-left: max(18px, 1em); }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content table:not(.dashboard *):not(dialog *) > :is(thead, tbody, tfoot) > tr > :is(th, td):last-child { padding-right: max(18px, 1em); }
+@media (max-width: 760px) {
+  .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content table:not(.dashboard *):not(dialog *) > :is(thead, tbody, tfoot) > tr > :is(th, td):first-child { padding-left: 12px; }
+  .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content table:not(.dashboard *):not(dialog *) > :is(thead, tbody, tfoot) > tr > :is(th, td):last-child { padding-right: 12px; }
+}
+/* Admin tables and row actions (2026-12-21, v3).
+   Cause of the short purple header: several modules use `table-layout: fixed` with width 100%, so the table box
+   stayed as wide as its container while the wider Actions content spilled past it; the header cells end at the
+   table box. With automatic layout the table itself grows to its content, the container scrolls, and the header
+   cells span every column. Menus inside the Actions column keep their own styles. */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(div, section, article):has(> table):not(.dashboard *) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #c9b4ef transparent;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(div, section, article):has(> table):not(.dashboard *) > table {
+  table-layout: auto;
+  width: 100%;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(td:last-child, td[data-label='Actions']):has(> * > button[data-act], > button[data-act]) {
+  width: 1%;
+  white-space: nowrap;
+}
+/* The row's own action group (not dropdown menus) */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(td:last-child, td[data-label='Actions']) > :is(div, span):has(> button[data-act]) {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(td:last-child, td[data-label='Actions']) > :is(div, span) > :is(button, .kebab-wrap > button, .menu-wrap > button, .more > button) {
+  flex: none;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(td:last-child, td[data-label='Actions']) :is(div, span):has(> button[data-act]) > button,
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(td:last-child, td[data-label='Actions']) :is(div, span):has(> button[data-act]) > :is(.kebab-wrap, .menu-wrap, .more) > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  min-width: 34px;
+  height: 34px;
+  min-height: 34px;
+  margin: 0;
+  padding: 0 11px;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #fff;
+  color: #334155;
+  font-family: var(--font-family, 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  box-shadow: none;
+  cursor: pointer;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(td:last-child, td[data-label='Actions']) :is(div, span):has(> button[data-act]) > button:not([data-act]):has(> .material-symbols-outlined:only-child),
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(td:last-child, td[data-label='Actions']) :is(div, span):has(> button[data-act]) > :is(.kebab-wrap, .menu-wrap, .more) > button {
+  width: 34px;
+  padding: 0;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(td:last-child, td[data-label='Actions']) button[data-act] span:not(.material-symbols-outlined) {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  color: inherit;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(td:last-child, td[data-label='Actions']) :is(div, span):has(> button[data-act]) button .material-symbols-outlined {
+  width: auto;
+  font-size: 17px;
+  line-height: 1;
+  color: inherit;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(td:last-child, td[data-label='Actions']) :is(div, span):has(> button[data-act]) > button:hover:not(:disabled) {
+  border-color: #d8c4f6;
+  background: #faf5ff;
+  color: #5b21b6;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(td:last-child, td[data-label='Actions']) :is(div, span):has(> button[data-act]) > button:disabled { opacity: .45; cursor: not-allowed; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(td:last-child, td[data-label='Actions']) :is(div, span):has(> button[data-act]) > button:focus-visible { outline: 2px solid #8b5cf6; outline-offset: 2px; }
+/* Status actions (Deactivate / Activate, Archive / Restore): lavender purple, text only */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(td:last-child, td[data-label='Actions']) :is(div, span):has(> button[data-act]) > button:is([data-act='status'], [class*='archive'], [class*='restore'], [class*='status-action'], .sa-btn-status) {
+  border-color: #e9d5ff;
+  background: #f3e8ff;
+  color: #6d28d9;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(td:last-child, td[data-label='Actions']) :is(div, span):has(> button[data-act]) > button:is([data-act='status'], [class*='archive'], [class*='restore'], [class*='status-action'], .sa-btn-status):hover:not(:disabled) {
+  border-color: #d8b4fe;
+  background: #ede0fe;
+  color: #5b21b6;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(td:last-child, td[data-label='Actions']) :is(div, span):has(> button[data-act]) > button:is([data-act='status'], [class*='archive'], [class*='restore'], [class*='status-action']) .material-symbols-outlined { display: none; }
+/* Real delete actions keep their red wording and colour. */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(td:last-child, td[data-label='Actions']) :is(div, span):has(> button[data-act]) > button:is(.danger, [class*='delete']) { border-color: #fecaca; background: #fff; color: #dc2626; }
+/* While a row dropdown (not a popover) is open, the scroll box must not clip it. */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(div, section, article):has(> table):not(.dashboard *):has(:is(.kebab-menu, .row-menu, .menu)[role='menu']:not([popover])),
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(div, section, article):has(> table):not(.dashboard *):has(.kebab-menu) {
+  overflow: visible;
+}
+
+/* ======================================================================
+   Admin tab navigation (2026-12-22): every existing module tab bar looks like
+   Faculty Management. White rounded bar, filled purple active tab.
+   Dialog tabs are left alone.
+   ====================================================================== */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is([role='tablist'], .directory-section-bar):not(dialog *):not(.dialog-tabs):not(.dashboard *) {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+  margin-block: 16px 14px;
+  padding: 6px;
+  overflow-x: auto;
+  border: 1px solid #e6dcf5;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 2px 10px #2a124a0d;
+  scrollbar-width: none;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is([role='tablist'], .directory-section-bar):not(dialog *):not(.dialog-tabs):not(.dashboard *)::-webkit-scrollbar { display: none; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is([role='tablist'], .directory-section-bar):not(dialog *):not(.dialog-tabs):not(.dashboard *) > :is(button, a) {
+  position: relative;
+  display: inline-flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  margin: 0;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+  color: #4a3d63;
+  font-family: var(--font-family, 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is([role='tablist'], .directory-section-bar):not(dialog *):not(.dialog-tabs):not(.dashboard *) > :is(button, a)::after { content: none; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is([role='tablist'], .directory-section-bar):not(dialog *):not(.dialog-tabs):not(.dashboard *) > :is(button, a) .material-symbols-outlined { font-size: 18px; color: inherit; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is([role='tablist'], .directory-section-bar):not(dialog *):not(.dialog-tabs):not(.dashboard *) > :is(button, a):hover:not(:is(.active, .selected, [aria-selected='true'], [aria-pressed='true'], [aria-current='page'])) {
+  background: #f7f3fe;
+  color: #6d28d9;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is([role='tablist'], .directory-section-bar):not(dialog *):not(.dialog-tabs):not(.dashboard *) > :is(button, a):is(.active, .selected, [aria-selected='true'], [aria-pressed='true'], [aria-current='page']) {
+  background: linear-gradient(115deg, #7c3aed, #5b21b6);
+  color: #fff;
+  box-shadow: 0 4px 12px #6d28d93d;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is([role='tablist'], .directory-section-bar):not(dialog *):not(.dialog-tabs):not(.dashboard *) > :is(button, a):focus-visible { outline: 2px solid #8b5cf6; outline-offset: 2px; }
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is([role='tablist'], .directory-section-bar):not(dialog *):not(.dialog-tabs):not(.dashboard *) > :is(button, a) :is(.badge, .tab-badge, .count, [class*='badge'], [class*='count']) {
+  min-width: 22px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #ede4ff;
+  color: #5b21b6;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is([role='tablist'], .directory-section-bar):not(dialog *):not(.dialog-tabs):not(.dashboard *) > :is(button, a):is(.active, .selected, [aria-selected='true'], [aria-pressed='true'], [aria-current='page']) :is(.badge, .tab-badge, .count, [class*='badge'], [class*='count']) {
+  background: #ffffff33;
+  color: #fff;
+}
+@media (max-width: 700px) {
+  .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is([role='tablist'], .directory-section-bar):not(dialog *):not(.dialog-tabs):not(.dashboard *) > :is(button, a) { flex: 0 0 auto; padding: 0 13px; }
+}
+
+/* ======================================================================
+   Admin content spacing (2026-12-22, Designations reference): tables inside a
+   module card keep an even inner margin, so they never touch the card edges
+   and row actions sit inside the right edge. Scrolling stays inside the table box.
+   ====================================================================== */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(section, .workspace-card, .table-panel, .academic-panel, .directory-panel, .panel, [class$='-panel']):not(dialog *):not(.dashboard *) > :is(.table-scroll, .academic-table, .request-table, .audit-table-scroll, [role='region']):has(> table) {
+  width: auto;
+  max-width: calc(100% - 40px);
+  margin-inline: 20px;
+  overflow-x: auto;
+  border: 1px solid #ece4f7;
+  border-radius: 12px;
+  background: #fff;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(section, .workspace-card, .table-panel, .academic-panel, .directory-panel, .panel, [class$='-panel']):not(dialog *):not(.dashboard *) > :is(.table-footer, .academic-footer, .pagination, footer[class*='footer']) {
+  padding-inline: 20px;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(section, .workspace-card, .table-panel, .academic-panel, .directory-panel, .panel, [class$='-panel']):not(dialog *):not(.dashboard *) > :is(.table-scroll, .academic-table, .request-table, .audit-table-scroll, [role='region']):has(> table) + :is(.table-footer, .academic-footer, footer) { margin-top: 14px; }
+@media (max-width: 600px) {
+  .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(section, .workspace-card, .table-panel, .academic-panel, .directory-panel, .panel, [class$='-panel']):not(dialog *):not(.dashboard *) > :is(.table-scroll, .academic-table, .request-table, .audit-table-scroll, [role='region']):has(> table) { max-width: calc(100% - 24px); margin-inline: 12px; }
+  .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(section, .workspace-card, .table-panel, .academic-panel, .directory-panel, .panel, [class$='-panel']):not(dialog *):not(.dashboard *) > :is(.table-footer, .academic-footer, .pagination, footer[class*='footer']) { padding-inline: 12px; }
+}

@@ -136,30 +136,30 @@ function checkDates(due, publish) {
   }
 }
 
-async function create(d, actor) {
-  await checkRefs(d);
+async function create(d, actor, conn = db) {
+  await checkRefs(d, conn);
   const due = dt(d.due_at), publish = dt(clean(d.publish_at));
   checkDates(due, publish);
   const status = d.action === 'publish' ? 'published' : 'draft';
-  const [res] = await db.execute(`INSERT INTO assignments
+  const [res] = await conn.execute(`INSERT INTO assignments
     (title, description, subject_id, course_id, semester_number, academic_year_id, faculty_id, due_at, publish_at, max_marks, status, created_by, updated_by)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   [d.title.trim(), clean(d.description?.trim()), d.subject_id, clean(d.course_id), clean(d.semester_number), clean(d.academic_year_id), clean(d.faculty_id),
     due, publish, d.max_marks ?? 100, status, actor.id, actor.id]);
-  const a = await get(res.insertId);
-  await log(a, 'created', status === 'published' ? (publish ? `Scheduled for ${publish.slice(0, 16)}` : 'Published') : 'Saved as draft', actor);
+  const a = await get(res.insertId, conn);
+  await log(a, 'created', status === 'published' ? (publish ? `Scheduled for ${publish.slice(0, 16)}` : 'Published') : 'Saved as draft', actor, conn);
   return res.insertId;
 }
 
-async function update(id, d, actor) {
-  const cur = await get(id);
+async function update(id, d, actor, conn = db) {
+  const cur = await get(id, conn);
   if (cur.status === 'closed') throw fail(409, 'A closed assignment cannot be edited. Reopen it first.');
   await checkRefs({
     ...d, course_id: d.course_id === undefined ? cur.course_id : d.course_id,
     semester_number: d.semester_number === undefined ? cur.semester_number : d.semester_number,
-  });
+  }, conn);
   if (d.max_marks !== undefined && cur.submissions > 0) {
-    const [[m]] = await db.execute('SELECT MAX(marks) AS top FROM assignment_submissions WHERE assignment_id = ?', [id]);
+    const [[m]] = await conn.execute('SELECT MAX(marks) AS top FROM assignment_submissions WHERE assignment_id = ?', [id]);
     if (m.top !== null && Number(d.max_marks) < Number(m.top)) throw fail(409, 'Maximum marks cannot be below a mark already given.');
   }
   const due = d.due_at !== undefined ? dt(d.due_at) : cur.due_at;
@@ -169,12 +169,12 @@ async function update(id, d, actor) {
   const map = { title: (v) => v.trim(), description: (v) => clean(v?.trim()), subject_id: (v) => v, course_id: clean, semester_number: clean,
     academic_year_id: clean, faculty_id: clean, max_marks: (v) => v };
   for (const [k, fn] of Object.entries(map)) if (d[k] !== undefined) { sets.push(`${k} = ?`); params.push(fn(d[k])); }
-  await db.execute(`UPDATE assignments SET ${sets.join(', ')} WHERE id = ?`, [...params, id]);
-  await log(cur, 'updated', 'Details changed', actor);
+  await conn.execute(`UPDATE assignments SET ${sets.join(', ')} WHERE id = ?`, [...params, id]);
+  await log(cur, 'updated', 'Details changed', actor, conn);
   return id;
 }
 
-async function setStatus(id, name, actor) {
+async function setStatus(id, name, actor, facultyUserId = null) {
   const cur = await get(id);
   const rules = {
     publish: { from: ['draft'], to: 'published', label: 'published', event: 'published' },
@@ -187,16 +187,42 @@ async function setStatus(id, name, actor) {
   if (!r.from.includes(cur.status)) throw fail(409, `A ${cur.status} assignment cannot be ${r.label}.`);
   if (name === 'unpublish' && cur.submissions > 0) throw fail(409, 'This assignment already has submissions. Close it instead.');
   if (name === 'publish' && Date.parse(cur.due_at.replace(' ', 'T')) < Date.now() - 1000) throw fail(409, 'Move the due date to the future before publishing.');
-  await db.execute('UPDATE assignments SET status = ?, updated_by = ? WHERE id = ?', [r.to, actor.id, id]);
-  await log(cur, r.event, null, actor);
+  if (facultyUserId != null) {
+    const conn = await db.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [rows] = await conn.execute(`SELECT assignments.id, DATE_FORMAT(assignments.due_at, '%Y-%m-%d %H:%i') AS due_at FROM assignments
+    JOIN subject_allocations al ON al.faculty_id=assignments.faculty_id
+    JOIN course_subjects cs ON cs.id=al.course_subject_id
+    JOIN semesters sm ON sm.id=cs.semester_id JOIN sections sec ON sec.id=al.section_id
+    JOIN faculty f ON f.id=al.faculty_id JOIN users u ON u.identity_id=f.identity_id
+    WHERE assignments.id=? AND assignments.status=? AND u.id=? AND f.status='active' AND f.employment_status='active'
+      AND al.status='active' AND cs.subject_id=assignments.subject_id AND cs.course_id=assignments.course_id
+      AND sm.semester_number=assignments.semester_number AND sec.academic_year_id=assignments.academic_year_id FOR UPDATE`, [id, cur.status, facultyUserId]);
+      if (!rows.length) throw fail(409, 'The assignment or its allocation is no longer available.');
+      if (name === 'publish' && Date.parse(rows[0].due_at.replace(' ', 'T')) < Date.now() - 1000) throw fail(409, 'Move the due date to the future before publishing.');
+      if (name === 'unpublish') {
+        const [submissions] = await conn.execute('SELECT id FROM assignment_submissions WHERE assignment_id = ? FOR UPDATE', [id]);
+        if (submissions.length) throw fail(409, 'This assignment already has submissions. Close it instead.');
+      }
+      const [updated] = await conn.execute('UPDATE assignments SET status = ?, updated_by = ? WHERE id = ? AND status = ?', [r.to, actor.id, id, cur.status]);
+      if (!updated.affectedRows) throw fail(409, 'The assignment or its allocation is no longer available.');
+      await log(cur, r.event, null, actor, conn);
+      await conn.commit();
+    } catch (error) { await conn.rollback(); throw error; } finally { conn.release(); }
+  } else {
+    const [updated] = await db.execute('UPDATE assignments SET status = ?, updated_by = ? WHERE id = ? AND status = ?', [r.to, actor.id, id, cur.status]);
+    if (!updated.affectedRows) throw fail(409, 'The assignment or its allocation is no longer available.');
+  }
+  if (facultyUserId == null) await log(cur, r.event, null, actor);
   return id;
 }
 
-async function remove(id, actor) {
-  const cur = await get(id);
+async function remove(id, actor, conn = db) {
+  const cur = await get(id, conn);
   if (cur.submissions > 0) throw fail(409, 'This assignment has submissions. Close it instead of deleting it.');
-  await db.execute('DELETE FROM assignments WHERE id = ?', [id]);
-  await log({ ...cur, id: null }, 'deleted', null, actor);
+  await conn.execute('DELETE FROM assignments WHERE id = ?', [id]);
+  await log({ ...cur, id: null }, 'deleted', null, actor, conn);
 }
 
 // ---- submissions ----
@@ -232,8 +258,8 @@ async function listSubmissions(o = {}) {
   return { data: rows.map(subShape), pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) } };
 }
 
-async function getSubmission(id) {
-  const [rows] = await db.execute(`${SUB_SELECT} WHERE sb.id = ?`, [id]);
+async function getSubmission(id, conn = db) {
+  const [rows] = await conn.execute(`${SUB_SELECT} WHERE sb.id = ?`, [id]);
   if (!rows.length) throw fail(404, 'Submission not found.');
   return subShape(rows[0]);
 }
@@ -252,19 +278,31 @@ async function eligibleStudents(o = {}) {
   return rows;
 }
 
-async function addSubmission(assignmentId, d, actor) {
-  const a = await get(assignmentId);
+async function addSubmission(assignmentId, d, actor, conn = db) {
+  // Serialize student/admin submissions with faculty status, edit and delete operations.
+  if (conn === db) {
+    const tx = await db.getConnection();
+    try {
+      await tx.beginTransaction();
+      const [locked] = await tx.execute('SELECT id FROM assignments WHERE id = ? FOR UPDATE', [assignmentId]);
+      if (!locked.length) throw fail(404, 'Assignment not found.');
+      const result = await addSubmission(assignmentId, d, actor, tx);
+      await tx.commit();
+      return result;
+    } catch (error) { await tx.rollback(); throw error; } finally { tx.release(); }
+  }
+  const a = await get(assignmentId, conn);
   if (a.status !== 'published') throw fail(409, 'Submissions can only be recorded for a published assignment.');
-  const [st] = await db.execute(`SELECT st.id FROM students st WHERE st.id = ? AND st.status = 'active' AND st.enrollment_status = 'enrolled'`, [d.student_id]);
+  const [st] = await conn.execute(`SELECT st.id FROM students st WHERE st.id = ? AND st.status = 'active' AND st.enrollment_status = 'enrolled'`, [d.student_id]);
   if (!st.length) throw fail(400, 'Select an enrolled student.');
   const at = d.submitted_at ? dt(d.submitted_at) : null;
   if (at && Number.isNaN(Date.parse(at.replace(' ', 'T')))) throw fail(400, 'Enter a valid submission date.');
   if (at && Date.parse(at.replace(' ', 'T')) > Date.now() + 60000) throw fail(400, 'The submission date cannot be in the future.');
   try {
-    const [res] = await db.execute(`INSERT INTO assignment_submissions (assignment_id, student_id, submitted_at, remarks, recorded_by)
+    const [res] = await conn.execute(`INSERT INTO assignment_submissions (assignment_id, student_id, submitted_at, remarks, recorded_by)
       VALUES (?, ?, COALESCE(?, NOW()), ?, ?)`, [assignmentId, d.student_id, at, clean(d.remarks?.trim()), actor.id]);
-    const sub = await getSubmission(res.insertId);
-    await log(a, 'submission_recorded', `${sub.student_name} (${sub.student_code})`, actor);
+    const sub = await getSubmission(res.insertId, conn);
+    await log(a, 'submission_recorded', `${sub.student_name} (${sub.student_code})`, actor, conn);
     return res.insertId;
   } catch (e) {
     if (e.code === 'ER_DUP_ENTRY') throw fail(409, 'This student already has a submission for this assignment.');
@@ -272,22 +310,22 @@ async function addSubmission(assignmentId, d, actor) {
   }
 }
 
-async function evaluate(id, d, actor) {
-  const sub = await getSubmission(id);
+async function evaluate(id, d, actor, conn = db) {
+  const sub = await getSubmission(id, conn);
   const marks = Number(d.marks);
   if (!Number.isFinite(marks) || marks < 0) throw fail(400, 'Enter marks of 0 or more.');
   if (marks > sub.max_marks) throw fail(400, `Marks cannot be more than ${sub.max_marks}.`);
-  await db.execute(`UPDATE assignment_submissions SET status = 'reviewed', marks = ?, feedback = ?, reviewed_by = ?, reviewed_at = NOW() WHERE id = ?`,
+  await conn.execute(`UPDATE assignment_submissions SET status = 'reviewed', marks = ?, feedback = ?, reviewed_by = ?, reviewed_at = NOW() WHERE id = ?`,
     [marks, clean(d.feedback?.trim()), actor.id, id]);
-  await log({ id: sub.assignment_id, code: sub.assignment_code, title: sub.assignment_title }, 'evaluated', `${sub.student_name}: ${marks}/${sub.max_marks}`, actor);
+  await log({ id: sub.assignment_id, code: sub.assignment_code, title: sub.assignment_title }, 'evaluated', `${sub.student_name}: ${marks}/${sub.max_marks}`, actor, conn);
   return id;
 }
 
-async function reopenSubmission(id, actor) {
-  const sub = await getSubmission(id);
+async function reopenSubmission(id, actor, conn = db) {
+  const sub = await getSubmission(id, conn);
   if (sub.status !== 'reviewed') throw fail(409, 'Only a reviewed submission can be sent back for review.');
-  await db.execute(`UPDATE assignment_submissions SET status = 'submitted', reviewed_by = NULL, reviewed_at = NULL WHERE id = ?`, [id]);
-  await log({ id: sub.assignment_id, code: sub.assignment_code, title: sub.assignment_title }, 'review_reopened', sub.student_name, actor);
+  await conn.execute(`UPDATE assignment_submissions SET status = 'submitted', reviewed_by = NULL, reviewed_at = NULL WHERE id = ?`, [id]);
+  await log({ id: sub.assignment_id, code: sub.assignment_code, title: sub.assignment_title }, 'review_reopened', sub.student_name, actor, conn);
   return id;
 }
 

@@ -46,6 +46,20 @@ export const GROUP_BY_ADMIN_PATH: Record<string, string> = {
   '/admin/academic-requests': 'academic_requests',
   '/admin/messages': 'messages',
   '/admin/admission-reports': 'admission_reports',
+  // Faculty Portal pages, same groups the backend middleware uses for the matching /api/faculty-* routes.
+  '/faculty/my-subjects': 'syllabus',
+  '/faculty/academic-calendar': 'academic_calendar',
+  '/faculty/attendance': 'attendance',
+  '/faculty/examinations': 'examinations',
+  '/faculty/assignments': 'assignments',
+  '/faculty/study-materials': 'study_materials',
+  '/faculty/internal-assessments': 'internal_assessment',
+  '/faculty/results-grades': 'results',
+  '/faculty/student-mentoring': 'mentoring',
+  '/faculty/academic-requests': 'academic_requests',
+  '/faculty/student-performance': 'student_performance',
+  '/faculty/notices-announcements': 'notices',
+  '/faculty/messages': 'messages',
 };
 
 export type PermissionAction = 'view' | 'create' | 'edit' | 'delete' | 'approve' | 'publish' | 'export';

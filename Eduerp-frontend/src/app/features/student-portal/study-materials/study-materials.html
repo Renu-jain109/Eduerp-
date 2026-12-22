@@ -32,7 +32,7 @@
       @if (subjects().length) {
         <div class="sm-chips">
           <button type="button" [class.on]="!subjectFilter()" (click)="subjectFilter.set('')">All Subjects</button>
-          @for (s of subjects(); track s) { <button type="button" [class.on]="subjectFilter() === s" (click)="subjectFilter.set(s)">{{ s }}</button> }
+          @for (s of subjects(); track s.key) { <button type="button" [class.on]="subjectFilter() === s.key" (click)="subjectFilter.set(s.key)">{{ s.label }}</button> }
         </div>
       } @else {
         <p class="sm-hint">Subjects appear here once materials are published.</p>
@@ -86,6 +86,7 @@
         </div>
       } @else {
         @if (error()) { <p class="sm-note err" role="alert">{{ error() }}</p> }
+      @if (filterNotice()) { <p class="sm-note" role="status">{{ filterNotice() }}</p> }
         <div [class.sm-list]="view() === 'list'" [class.sm-cards]="view() === 'grid'">
           @for (r of filtered(); track r.id) {
             <article class="sm-row">
@@ -96,6 +97,11 @@
                 @if (r.description) { <small class="sm-desc">{{ r.description }}</small> }
               </div>
               <span class="sm-pill">{{ typeLabel(r.material_type) }}</span>
+              @if (canPreview(r)) {
+              <button type="button" class="sm-btn" [disabled]="downloading() !== null" (click)="preview(r.id)" [attr.aria-label]="'Preview ' + r.title">
+                <span class="material-symbols-outlined" aria-hidden="true">visibility</span>Preview
+              </button>
+              }
               <button type="button" class="sm-btn" [disabled]="downloading() !== null" (click)="download(r.id, r.original_filename)">
                 <span class="material-symbols-outlined" aria-hidden="true">download</span>{{ downloading() === r.id ? 'Downloading…' : 'Download' }}
               </button>

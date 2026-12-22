@@ -80,7 +80,7 @@ export class RolesPermissions implements OnInit {
   readonly pages = computed(() => Array.from({ length: this.pagination().totalPages }, (_, i) => i + 1));
   readonly rangeText = computed(() => {
     const p = this.pagination();
-    return p.total ? `Showing ${(p.page - 1) * p.limit + 1} â€“ ${Math.min(p.total, p.page * p.limit)} of ${p.total} roles` : 'No roles to show';
+    return p.total ? `Showing ${(p.page - 1) * p.limit + 1} – ${Math.min(p.total, p.page * p.limit)} of ${p.total} roles` : 'No roles to show';
   });
   readonly groupedDraft = computed(() => {
     const out: { category: string; rows: DraftRow[] }[] = [];

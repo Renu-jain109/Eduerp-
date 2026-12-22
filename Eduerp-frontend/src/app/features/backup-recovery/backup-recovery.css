@@ -1,4 +1,4 @@
-:host{--br-violet:linear-gradient(135deg,#7c3aed,#5b21b6);display:block;color:#211443;font-family:'Poppins',sans-serif;font-size:14px}
+:host{--br-violet:linear-gradient(135deg,#7c3aed,#5b21b6);display:block;color:#211443;font-family:var(--font-family,'Inter',sans-serif);font-size:14px}
 *,*::before,*::after{box-sizing:border-box}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .material-symbols-outlined{font-size:20px;line-height:1}

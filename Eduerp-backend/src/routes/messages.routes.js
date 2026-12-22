@@ -21,6 +21,17 @@ const replyLimit = rateLimit({
   message: { success: false, message: 'Too many replies. Try again later.' },
 });
 
+// A student may start up to 20 conversations in 15 minutes; replies keep their own limit. No daily cap.
+const studentComposeLimit = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 20, keyGenerator: (req) => String(req.auth.id), standardHeaders: 'draft-8', legacyHeaders: false,
+  message: { success: false, message: 'You have started many conversations in a short time. Try again in a few minutes.' },
+});
+const attachLimit = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: (req) => (req.auth.role === 'admin' ? 120 : 30), keyGenerator: (req) => String(req.auth.id), standardHeaders: 'draft-8', legacyHeaders: false,
+  message: { success: false, message: 'Too many file uploads. Try again later.' },
+});
+const rawFile = require('express').raw({ type: ['application/pdf', 'image/jpeg', 'image/png'], limit: messages.ATTACHMENT_MAX_BYTES, inflate: false });
+
 const bad = (res, message) => res.status(400).json({ success: false, message });
 const ok = (res, body = {}, status = 200) => res.status(status).json({ success: true, ...body });
 const wrap = (fn) => async (req, res, next) => { try { res.set('Cache-Control', 'private, no-store'); await fn(req, res); } catch (e) { next(e); } };
@@ -77,11 +88,28 @@ router.get('/', wrap(async (req, res) => {
   const f = filtersOf(req, res);
   if (f) ok(res, await messages.list(req.auth, f));
 }));
-router.post('/', authorize('admin'), writeLimit, wrap(async (req, res) => {
+// Students may start a conversation only with people listed by /student-recipients; the model re-checks every send.
+router.get('/student-recipients', authorize('student'), wrap(async (req, res) => ok(res, { data: await messages.studentRecipients(req.auth) })));
+router.get('/attachments/config', wrap(async (req, res) => ok(res, { data: await messages.attachmentConfig() })));
+router.post('/:id/attachments', attachLimit, rawFile, wrap(async (req, res) => {
+  if (!idOf(req)) return bad(res, 'Invalid message.');
+  const mime = (req.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+  ok(res, { data: await messages.uploadAttachment(req.auth, idOf(req), req.query.filename, mime, req.body) }, 201);
+}));
+router.post('/', authorize('admin', 'student'), (req, res, next) => (req.auth.role === 'admin' ? writeLimit : studentComposeLimit)(req, res, next), wrap(async (req, res) => {
   const key = keyOf(req, res);
   if (key === false) return;
-  const data = await messages.create(req.auth, req.body, { key });
+  const data = req.auth.role === 'admin' ? await messages.create(req.auth, req.body, { key }) : await messages.createAsStudent(req.auth, req.body, { key });
   ok(res, { data }, data.duplicate ? 200 : 201);
+}));
+router.get('/:id/attachments/:fileId', wrap(async (req, res) => {
+  const fileId = ID.test(req.params.fileId) ? Number(req.params.fileId) : null;
+  if (!idOf(req) || !fileId) return bad(res, 'Invalid file.');
+  const f = await messages.downloadAttachment(req.auth, idOf(req), fileId);
+  const safe = f.name.replace(/[^\w.\- ]+/g, '_');
+  res.set({ 'Content-Type': f.mime_type, 'Content-Length': String(f.contents.length), 'X-Content-Type-Options': 'nosniff',
+    'Content-Disposition': `attachment; filename="${safe}"; filename*=UTF-8''${encodeURIComponent(f.name)}`, 'Content-Security-Policy': "default-src 'none'; sandbox" });
+  res.send(f.contents);
 }));
 
 router.get('/:id', wrap(async (req, res) => {
@@ -128,6 +156,7 @@ router.post('/:id/read', wrap(async (req, res) => {
 }));
 
 router.use((e, req, res, next) => {
+  if (e.type === 'entity.too.large') return res.status(413).json({ success: false, message: 'Each file can be at most 5 MB.' });
   if (e.status) return res.status(e.status).json({ success: false, message: e.message });
   if (e.code === 'ER_NO_SUCH_TABLE' || e.code === 'ER_BAD_FIELD_ERROR') {
     return res.status(503).json({ success: false, message: 'Messages is temporarily unavailable. Please try again later or contact the administrator.' });

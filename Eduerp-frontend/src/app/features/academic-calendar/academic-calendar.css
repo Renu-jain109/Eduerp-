@@ -1,4 +1,4 @@
-:host{display:block;color:#0f172a;font-family:'Poppins',sans-serif}
+:host{display:block;color:#0f172a;font-family:var(--font-family,'Inter',sans-serif)}
 *,*::before,*::after{box-sizing:border-box}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .material-symbols-outlined{font-size:20px;line-height:1}
@@ -139,15 +139,214 @@ tbody tr:hover{background:#faf7ff}
 @media(max-width:700px){
   .panel{padding:14px}.view-toggle{width:100%}.view-toggle button{flex:1;justify-content:center;padding:0 8px}
   .filters{grid-template-columns:1fr 1fr}.filters .clear{grid-column:1/-1}
-  table,thead,tbody,tr,td{display:block}thead{position:absolute;left:-9999px}
-  tbody tr{margin-bottom:12px;padding:10px 12px;border:1px solid #e4d9fb;border-radius:12px;background:#fff}
-  td{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;border:0;white-space:normal;text-align:right}
-  td:before{content:attr(data-label);color:#64748b;font-size:11px;font-weight:600;text-transform:uppercase}
-  td.c-act{justify-content:flex-end}td.c-act:before{content:none}td.c-num{display:none}
-  .cell{min-height:58px;align-items:center;padding:4px 2px}.chip,.more{display:none}.dots{display:flex}
-  .tl-card{flex-wrap:wrap}.tl-date{width:48px;height:48px}.tl-card .actions{margin-left:auto}
+  .tl-card .actions{margin-left:auto}
   .dlg-body{grid-template-columns:1fr}
 }
 @media(max-width:480px){.summary{grid-template-columns:1fr 1fr;gap:10px}.summary article{padding:10px;gap:10px}.ico{width:36px;height:36px;font-size:20px}.summary strong{font-size:22px}.filters{grid-template-columns:1fr}.pager{justify-content:center}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
+
+/* ===== Final layer: shared type scale, List, Calendar and Timeline (Admin Academic Calendar) ===== */
+:host{--ac-sans:var(--font-family,'Plus Jakarta Sans','Inter',system-ui,sans-serif);--ac-ink:#1b103b;--ac-mute:#5b5670;--ac-line:#e4d9fb;--ac-pri:#6d28d9;--ac-deep:#3b1a7a}
+.panel,.panel button,.panel input,.panel select,.dlg{font-family:var(--ac-sans)}
+.panel-title h2{font-size:21px;font-weight:700;line-height:1.3;color:var(--ac-ink)}
+.panel-title p{font-size:13px;color:var(--ac-mute)}
+.view-toggle{gap:4px;padding:4px;border:1px solid var(--ac-line);border-radius:12px;background:#faf7ff}
+.view-toggle button{height:36px;border:0;border-radius:9px;background:transparent;color:#4b4560;font-size:13px}
+.view-toggle button:hover:not(.selected){background:#efe7fb;color:var(--ac-pri)}
+.view-toggle button.selected{background:var(--ac-pri);color:#fff;box-shadow:0 4px 10px rgba(109,40,217,.25)}
+.filters{grid-template-columns:minmax(220px,1.6fr) repeat(3,minmax(140px,1fr)) auto}
+.field{gap:6px;font-size:13px;font-weight:600;color:#4b4560}
+.filters select,.search input{font-size:14px;font-weight:500}
+.search{height:42px}.filters select{height:42px}
+.clear{height:42px;font-size:13px;background:#fff;border-color:#d8c9f1}
+
+/* List */
+.table-wrap{overflow-x:auto;border:1px solid var(--ac-line);border-radius:12px;-webkit-overflow-scrolling:touch}
+.table-wrap:focus-visible{outline:3px solid #c4b5fd;outline-offset:2px}
+.table-wrap table{min-width:880px;font-size:13.5px}
+.table-wrap th{padding:13px 14px;background:var(--ac-deep);color:#fff;font-size:12px;font-weight:700;letter-spacing:.05em;border-radius:0}
+.table-wrap td{padding:12px 14px;color:#334155;vertical-align:middle}
+.table-wrap tbody tr:last-child td{border-bottom:0}
+.title-cell strong{font-size:14px;font-weight:700;color:var(--ac-ink);white-space:normal;max-width:320px}
+.tag,.status{font-size:12.5px}
+.pager{font-size:13px}
+
+/* Calendar */
+.cal-bar{flex-wrap:wrap;margin-bottom:12px}
+.cal-bar h3{font-size:20px;font-weight:700;color:var(--ac-ink)}
+.cal-nav{gap:6px}
+.nav-btn,.today{display:inline-flex;align-items:center;gap:4px;height:38px;padding:0 12px;border:1px solid #d8c9f1;border-radius:10px;background:#fff;color:#4c1d95;font-size:13px;font-weight:600}
+.nav-btn .material-symbols-outlined,.today .material-symbols-outlined{font-size:19px}
+.nav-btn:hover,.today:hover{background:#f4edfd;border-color:var(--ac-pri)}
+.today.is-today{background:var(--ac-pri);border-color:var(--ac-pri);color:#fff}
+.legend{gap:8px 16px;margin:0 0 12px;padding:0;list-style:none;font-size:13px;color:#4b4560}
+.legend li{display:inline-flex;align-items:center;gap:7px}
+.sw{display:grid;place-items:center;width:22px;height:22px;border-radius:6px}
+.sw .material-symbols-outlined{font-size:14px}
+.sw.t-Academic,.chip.t-Academic{background:#ede9fe;color:#5b21b6}
+.sw.t-Examination,.chip.t-Examination{background:#f3e8ff;color:#7e22ce}
+.sw.t-Event,.chip.t-Event{background:#e0e7ff;color:#3730a3}
+.sw.t-Holiday,.chip.t-Holiday{background:#fef3c7;color:#92400e}
+.grid-scroll{overflow-x:auto}
+.grid{min-width:560px}
+.wd-row{display:contents}
+.wd{padding:9px 6px;background:var(--ac-deep);color:#fff;font-size:12px;letter-spacing:.04em}
+.cell{gap:3px;min-height:96px;padding:6px 5px}
+.cell.today{background:#faf5ff;box-shadow:inset 0 0 0 2px #a78bfa}
+.num{font-size:13px}
+.chip{display:flex;align-items:center;gap:4px;min-height:22px;padding:2px 6px;border-left:3px solid currentColor;font-size:12px;line-height:1.3}
+.chip .material-symbols-outlined{flex:none;font-size:14px}
+.chip-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip.from-prev{border-top-left-radius:0;border-bottom-left-radius:0;border-left-style:dotted}
+.chip.to-next{border-top-right-radius:0;border-bottom-right-radius:0}
+.chip:focus-visible,.more:focus-visible,.day-btn:focus-visible{outline:2px solid var(--ac-pri);outline-offset:1px}
+.more{align-self:flex-start;padding:2px 6px;border:0;border-radius:6px;background:transparent;color:var(--ac-pri);font-size:12px;font-weight:700;text-decoration:underline;text-underline-offset:2px}
+.more:hover{background:#f4edfd}
+.day-btn{display:none;align-items:center;gap:3px;padding:2px 4px;border:0;border-radius:6px;background:transparent;color:var(--ac-pri);font-size:11px;font-weight:700}
+.day-btn .dots{display:flex}
+.cal-empty{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 0 0;padding:12px;border-radius:10px;background:#faf7ff;color:var(--ac-mute);font-size:13px}
+
+/* Timeline */
+.tl{gap:20px}
+.tl-group h3{gap:8px;margin:0 0 10px;font-size:17px;font-weight:700;color:var(--ac-deep)}
+.tl-group h3 small{margin-left:4px;padding:2px 9px;border-radius:999px;background:#f4effc;color:var(--ac-pri);font-size:12px;font-weight:600}
+.tl-days{position:relative;display:grid;gap:14px;margin:0;padding:0 0 0 30px;list-style:none}
+.tl-days::before{content:"";position:absolute;left:9px;top:8px;bottom:8px;width:2px;border-radius:2px;background:#ddd0f6}
+.tl-day{position:relative}
+.tl-day .tl-node{position:absolute;left:-26px;top:6px;width:12px;height:12px;border:3px solid #fff;border-radius:50%;background:var(--ac-pri);box-shadow:0 0 0 2px #c4b5fd}
+.tl-day h4{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:14px;font-weight:700;color:#3a2c55}
+.tl-daynum{display:grid;place-items:center;min-width:28px;height:24px;padding:0 6px;border-radius:7px;background:#f1e9fd;color:var(--ac-pri);font-size:13px}
+.tl-cards{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.tl-card{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--ac-line);border-left:4px solid #8b5cf6;border-radius:12px;background:#fff;transition:box-shadow .2s,transform .2s}
+.tl-card.t-Holiday{border-left-color:#f59e0b}.tl-card.t-Event{border-left-color:#4f46e5}.tl-card.t-Examination{border-left-color:#a855f7}
+.tl-card:hover{box-shadow:0 8px 18px rgba(109,40,217,.12);transform:translateY(-1px)}
+.tl-body{flex:1;min-width:0}
+.tl-body>strong{display:block;font-size:15px;font-weight:700;line-height:1.35;color:var(--ac-ink);overflow-wrap:anywhere}
+.tl-body p{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:4px 0 0;font-size:13px;color:var(--ac-mute)}
+.tl-body p .material-symbols-outlined{font-size:16px;color:#8b7aa8}
+.tl-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.actions{flex:none}
+
+/* Day list dialog */
+.day-list{display:grid;gap:8px;margin:0;padding:18px 24px;list-style:none;max-height:60vh;overflow:auto}
+.day-list li{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--ac-line);border-radius:12px;background:#fff}
+.day-list .day-empty{justify-content:center;color:var(--ac-mute);font-size:13px}
+
+.spin{animation:ac-spin 1s linear infinite}
+@keyframes ac-spin{to{transform:rotate(360deg)}}
+
+@media(max-width:1100px){.filters{grid-template-columns:1fr 1fr 1fr}}
+@media(max-width:700px){
+  .filters{grid-template-columns:1fr 1fr}
+  .grid{min-width:0}
+  .cell{min-height:56px;align-items:center;padding:4px 2px}
+  .chip,.more{display:none}
+  .day-btn{display:inline-flex}
+  .nav-txt{display:none}
+  .cal-bar h3{font-size:18px}
+  .tl-card{flex-wrap:wrap;align-items:flex-start}
+  .tl-card .actions{width:100%;justify-content:flex-end}
+  .day-list{padding:14px}
+  .day-list li{flex-wrap:wrap}
+  .day-list .actions{width:100%;justify-content:flex-end}
+}
+@media(max-width:480px){.filters{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}.tl-card:hover{transform:none}}
+
+/* ===== Redesign layer 2: compact timeline, tighter calendar, labelled status actions ===== */
+/* Actions (List, Timeline, day list) */
+.actions{display:inline-flex;align-items:center;flex-wrap:nowrap;gap:6px}
+.act{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 10px;border:1px solid #e2d8f3;border-radius:9px;background:#fff;color:#3a2c55;font-size:13px;font-weight:600;white-space:nowrap;transition:background-color .15s,border-color .15s}
+.act .material-symbols-outlined{font-size:17px}
+.act:hover{background:#f4edfd;border-color:#c9b4ef;color:var(--ac-pri)}
+.act.state-off{border-color:#fecaca;background:#fff7f7;color:#b91c1c}
+.act.state-off:hover{background:#fee2e2;border-color:#f87171;color:#991b1b}
+.act.state-on{border-color:#bbf7d0;background:#f3fdf6;color:#15803d}
+.act.state-on:hover{background:#dcfce7;border-color:#4ade80;color:#166534}
+.dialog-actions button.state-off{border-color:#fecaca;color:#b91c1c}
+.dialog-actions button.state-on{border-color:#bbf7d0;color:#15803d}
+.s-Inactive{background:#f1f5f9;color:#475569;border:1px dashed #94a3b8}
+.row-inactive .title-cell strong,.row-inactive .tl-main>strong{color:#64748b}
+
+/* List */
+.table-wrap{background:#fff}
+.table-wrap table{min-width:960px;border-collapse:separate;border-spacing:0}
+.table-wrap thead tr{background:var(--ac-deep)}
+.table-wrap thead th{position:sticky;top:0;background:var(--ac-deep);color:#fff}
+.table-wrap td{padding:12px 16px;border-bottom:1px solid #f0eafa}
+.table-wrap th{padding:13px 16px}
+.table-wrap td.c-num{color:#8a7fa3;font-weight:600}
+.title-stack{display:grid;gap:2px;min-width:0}
+.title-stack small{color:var(--ac-mute);font-size:12.5px}
+.table-wrap tbody tr:nth-child(even){background:#fcfaff}
+.table-wrap tbody tr:hover{background:#f7f2ff}
+
+/* Calendar: tighter rows, clearer controls */
+.cal-title{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.cal-count{color:var(--ac-mute);font-size:13px}
+.nav-btn,.today{height:38px;padding:0 14px;border-radius:10px;box-shadow:0 1px 2px rgba(59,26,122,.06)}
+.cell{min-height:84px;gap:2px;padding:5px 5px 6px}
+.cell.other{background:#fbfaff}
+.cell:not(.has-events):not(.today){min-height:84px}
+.num{display:inline-flex;align-items:center;gap:4px;width:auto;min-width:24px;height:24px;padding:0 6px;border-radius:999px}
+.num small{font-size:10.5px;font-weight:700}
+.cell.today .num{padding:0 8px}
+.chip{min-height:21px;font-size:12px;border-radius:6px}
+.more{font-size:12px;padding:1px 6px}
+@media(min-width:1400px){.cell{min-height:92px}}
+
+/* Timeline: one card per date, compact rows */
+.tl{gap:22px}
+.tl-month{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:17px;font-weight:700;color:var(--ac-deep)}
+.tl-month small{padding:2px 10px;border-radius:999px;background:#f4effc;color:var(--ac-pri);font-size:12px;font-weight:600}
+.tl-days{position:relative;display:grid;gap:12px;margin:0;padding:0 0 0 26px;list-style:none}
+.tl-days::before{content:"";position:absolute;left:8px;top:14px;bottom:14px;width:2px;border-radius:2px;background:linear-gradient(180deg,#d9c8f6,#efe7fb)}
+.tl-day{position:relative}
+.tl-day .tl-node{position:absolute;left:-23px;top:16px;width:12px;height:12px;border:3px solid #fff;border-radius:50%;background:var(--ac-pri);box-shadow:0 0 0 2px #d9c8f6}
+.tl-daycard{overflow:hidden;border:1px solid var(--ac-line);border-radius:14px;background:#fff;box-shadow:0 1px 3px rgba(59,26,122,.05);transition:box-shadow .2s}
+.tl-daycard:hover{box-shadow:0 8px 20px rgba(109,40,217,.10)}
+.tl-dayhead{display:flex;align-items:center;gap:10px;margin:0;padding:9px 14px;border-bottom:1px solid #f0eafa;background:linear-gradient(90deg,#faf6ff,#fff)}
+.tl-tile{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:10px;background:#efe6fd;color:var(--ac-deep);line-height:1}
+.tl-tile b{font-size:15px}.tl-tile i{font-style:normal;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.tl-dayname{font-size:14px;font-weight:700;color:var(--ac-ink)}
+.tl-daycount{margin-left:auto;padding:2px 9px;border-radius:999px;background:#f4effc;color:var(--ac-pri);font-size:12px;font-weight:600;white-space:nowrap}
+.tl-rows{margin:0;padding:0;list-style:none}
+.tl-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:10px 14px;border-left:3px solid transparent}
+.tl-row+.tl-row{border-top:1px solid #f3eefb}
+.tl-row:hover{background:#fcfaff}
+.tl-row.t-Academic{border-left-color:#8b5cf6}.tl-row.t-Examination{border-left-color:#a855f7}.tl-row.t-Event{border-left-color:#4f46e5}.tl-row.t-Holiday{border-left-color:#f59e0b}
+.tl-main{min-width:0}
+.tl-main>strong{display:block;font-size:14.5px;font-weight:600;line-height:1.35;color:var(--ac-ink);overflow-wrap:anywhere}
+.tl-main p{display:flex;flex-wrap:wrap;gap:2px 14px;margin:3px 0 0;color:var(--ac-mute);font-size:12.5px}
+.tl-main p>span{display:inline-flex;align-items:center;gap:4px}
+.tl-main p .material-symbols-outlined{font-size:15px;color:#9a8bb8}
+.tl-tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0}
+.tl-tags .tag,.tl-tags .status{font-size:12px;padding:3px 10px}
+
+/* Day list dialog */
+.day-list li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px}
+.day-list .tl-tags{margin-top:6px}
+.day-list .day-empty{display:block;text-align:center}
+
+@media(max-width:1100px){
+  .tl-row{grid-template-columns:34px minmax(0,1fr) auto}
+  .tl-row .tl-tags{grid-column:2/3}
+  .tl-row .actions{grid-column:3;grid-row:1/3}
+}
+@media(max-width:700px){
+  .cell{min-height:52px}
+  .tl-days{padding-left:20px}.tl-days::before{left:5px}.tl-day .tl-node{left:-20px}
+  .tl-row{grid-template-columns:30px minmax(0,1fr)}
+  .tl-row .tl-tags{grid-column:2}
+  .tl-row .actions{grid-column:1/-1;grid-row:auto;flex-wrap:wrap;justify-content:flex-end}
+  .tl-dayname{font-size:13px}
+  .day-list li{grid-template-columns:30px minmax(0,1fr)}
+  .day-list .actions{grid-column:1/-1;flex-wrap:wrap;justify-content:flex-end}
+}
+@media(prefers-reduced-motion:reduce){.tl-daycard,.act{transition:none}}
+
+/* Calendar header: weekday labels line up with the date numbers below them */
+.wd{padding:9px 11px;text-align:left;font-size:12px;letter-spacing:.06em}
+.cell.other .num{color:#9a93ad}
+@media(max-width:700px){.wd{padding:8px 2px;text-align:center;letter-spacing:.02em}}

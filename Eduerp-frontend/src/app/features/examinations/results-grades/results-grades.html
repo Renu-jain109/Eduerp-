@@ -206,8 +206,8 @@
                   <td><span [class]="'status-pill ' + resultStatusClass(row.status)"><i></i>{{ statusLabel(row.status) }}</span></td>
                   <td class="col-actions">
                     <div class="row-actions">
-                      <button type="button" class="act-btn view" (click)="openTranscript(row)" title="View transcript" aria-label="View transcript"><span class="material-symbols-outlined">visibility</span></button>
-                      <button type="button" class="act-btn" disabled title="Edit" aria-label="Edit"><span class="material-symbols-outlined">edit</span></button>
+                      <button type="button" class="act-btn view" (click)="openTranscript(row)" title="View transcript" aria-label="View transcript" data-act="basic"><span class="material-symbols-outlined">visibility</span><span class="act-label">View</span></button>
+                      <button type="button" class="act-btn" disabled title="Edit" aria-label="Edit" data-act="basic"><span class="material-symbols-outlined">edit</span><span class="act-label">Edit</span></button>
                       <span class="menu-wrap">
                         <button type="button" class="act-btn" title="More actions" aria-label="More actions" [attr.aria-expanded]="menuFor()===row.semester_result_id" (click)="toggleMenu(row.semester_result_id)"><span class="material-symbols-outlined">more_vert</span></button>
                         @if (menuFor()===row.semester_result_id) {

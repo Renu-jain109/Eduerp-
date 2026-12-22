@@ -23,10 +23,11 @@ import { AcademicYearRef, Course, SemesterRef } from '../../../core/models/stude
     </select>
   </label>
   <label class="field">Program
-    <select formControlName="course_id" (change)="courseChanged()">
+    <select formControlName="course_id" (change)="courseChanged()" [attr.title]="courseTitle()">
       <option value="">All programs</option>
       @for (c of courses(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
     </select>
+    @if (courseTitle()) { <small class="pick-full">{{ courseTitle() }}</small> }
   </label>
   <label class="field">Semester
     <select formControlName="semester_id" (change)="search()">
@@ -34,15 +35,17 @@ import { AcademicYearRef, Course, SemesterRef } from '../../../core/models/stude
       @for (s of semesters(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }
     </select>
   </label>
-  <label class="field search">Search
-    <span class="material-symbols-outlined" aria-hidden="true">search</span>
-    <input type="search" formControlName="search" placeholder="Name or code" />
+  <label class="field search">
+    <span class="field-label-text">Search</span>
+    <span class="search-box"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+    <input type="search" formControlName="search" placeholder="Name or code" /></span>
   </label>
   <label class="field wide">Examination
-    <select [value]="selectedId()" (change)="choose($any($event.target).value)" [disabled]="loading()" aria-describedby="exam-picker-hint">
+    <select [value]="selectedId()" (change)="choose($any($event.target).value)" [disabled]="loading()" aria-describedby="exam-picker-hint" [attr.title]="examTitle()">
       <option value="">{{ loading() ? 'Loading…' : options().length ? 'Select an examination' : 'No matching examinations' }}</option>
       @for (e of options(); track e.id) { <option [value]="e.id">{{ e.code }} — {{ e.title }} ({{ e.status }})</option> }
     </select>
+    @if (examTitle()) { <small class="pick-full">{{ examTitle() }}</small> }
   </label>
   @if (page() < pages()) {
     <button type="button" class="secondary" (click)="more()" [disabled]="loading()">Load more</button>
@@ -53,6 +56,9 @@ import { AcademicYearRef, Course, SemesterRef } from '../../../core/models/stude
 `,
 })
 export class ExamPicker implements OnInit {
+  /** Full text of the selected programme / examination, for the tooltip and the line under each dropdown. */
+  courseTitle(): string { const id = this.filters.controls.course_id.value; return this.courses().find(c => String(c.id) === String(id))?.name ?? ''; }
+  examTitle(): string { const e = this.options().find(o => String(o.id) === String(this.selectedId())); return e ? e.code + ' - ' + e.title + ' (' + e.status + ')' : ''; }
   private readonly api = inject(ExaminationService);
   private readonly academic = inject(StudentService);
   private readonly fb = inject(FormBuilder);

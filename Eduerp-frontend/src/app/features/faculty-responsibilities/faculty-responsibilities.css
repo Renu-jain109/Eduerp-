@@ -1,4 +1,4 @@
-﻿:host{display:block;color:#0f172a;font-family:'Poppins',sans-serif}
+:host{display:block;color:#0f172a;font-family:var(--font-family,'Inter',sans-serif)}
 *,*::before,*::after{box-sizing:border-box}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .material-symbols-outlined{font-size:20px;line-height:1}
@@ -260,5 +260,55 @@ td{padding:12px 14px}
 @media (max-width: 760px) { .fr-hero { background-position: center, right center; background-size: cover, auto 100%; background-repeat: no-repeat; } }
 
 /* Keep the complete banner visible without changing its proportions. */
-.fr-hero { background-size: 100% 100%, contain; background-position: center, center; background-repeat: no-repeat; }
-@media (max-width: 760px) { .fr-hero { background-size: 100% 100%, contain; background-position: center, center; background-repeat: no-repeat; } }
+/* Hero: the image fills the banner (no letterbox strip or line at the top); artwork anchored right. */
+.fr-hero { margin-top: 0; border-top-color: #e2d8fa; background-size: 100% 100%, cover; background-position: center, right center; background-repeat: no-repeat; }
+@media (max-width: 760px) { .fr-hero { background-size: 100% 100%, cover; background-position: center, 78% center; } }
+
+/* ===== Polish: empty states, date labels, workload table, dialogs, responsiveness ===== */
+.empty td, .empty-box, .empty-row { padding: 40px 20px; }
+.empty td strong, .empty-row strong, .empty-box strong { display: block; color: #17132c; font-size: 15px; font-weight: 700; }
+.empty td p, .empty-row p, .empty-box p { max-width: 420px; margin: 6px auto 0; color: #5f5874; font-size: 13px; line-height: 1.5; }
+.empty td > .material-symbols-outlined:first-child, .empty-row > .material-symbols-outlined:first-child { display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto 12px; border-radius: 16px; background: #f3ecfd; color: #7c3aed; font-size: 28px; }
+.empty-row { margin: 8px 0; border: 1px dashed #dccdf3; border-radius: 14px; background: #faf7ff; }
+.empty-action { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin-top: 14px; padding: 0 16px; border: 1px solid #d9c7f6; border-radius: 10px; background: #fff; color: #5b21b6; font: 600 13px/1 inherit; cursor: pointer; transition: background-color .15s, border-color .15s; }
+.empty-action:hover { background: #f3ecfd; border-color: #b9a3e8; }
+.empty-action.primary { border-color: transparent; background: linear-gradient(135deg, #7c3aed, #5b21b6); color: #fff; }
+.empty-action.primary:hover { filter: brightness(.95); }
+.empty-action .material-symbols-outlined { font-size: 18px; }
+.empty-action:focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; }
+
+/* Duty Scheduling: visible From / To labels */
+.select.date.labeled { display: grid; gap: 4px; }
+.select.date.labeled .date-label { color: #5f5874; font-size: 12px; font-weight: 600; line-height: 1.2; }
+
+/* Faculty Workload: easier to scan */
+.fr-workload td, .workload-table td { padding-block: 12px; font-variant-numeric: tabular-nums; }
+.fr-workload td strong, .workload-table td strong { color: #17132c; font-weight: 700; }
+
+/* Pager hidden when there are no records */
+.pager[hidden] { display: none !important; }
+
+/* Dialogs */
+.dlg.erp-record-editor { width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); border-radius: 18px; box-shadow: 0 24px 60px rgba(36, 17, 63, .22); }
+.dlg.erp-record-editor.small { width: min(440px, calc(100vw - 24px)); }
+.dlg .dlg-body { gap: 12px 14px; }
+.dlg .dialog-actions { gap: 10px; border-top: 1px solid #eee8f6; background: #faf8fe; }
+
+/* Tables scroll inside their card on small screens */
+.table-wrap, .fr-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+@media (max-width: 640px) {
+  .select.date.labeled { flex: 1 1 calc(50% - 6px); min-width: 0; }
+  .empty td, .empty-box, .empty-row { padding: 28px 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .empty-action { transition: none; } }
+
+/* The source artwork has a pale strip along its top edge; crop it inside the banner. */
+.fr-hero { background-size: 100% 100%, 100% 110%; background-position: center, center bottom; }
+@media (max-width: 760px) { .fr-hero { background-size: 100% 100%, auto 110%; background-position: center, 78% bottom; } }
+.empty-action.primary { min-height: 40px; padding: 0 18px; font-size: 13px; }
+.empty-action .material-symbols-outlined { display: inline-block; width: auto; height: auto; margin: 0; color: inherit; font-size: 18px; }
+.toolbar:has(.date.labeled) { align-items: flex-end; }
+.toolbar .select.date.labeled { height: auto; border: 0; background: transparent; }
+.select.date.labeled input { box-sizing: border-box; width: 100%; height: 42px; border: 1px solid #ddd0fb; background: #fff; }
+.feed li.empty-row { display: block; padding: 40px 20px; text-align: center; }
+@media (max-width: 640px) { .feed li.empty-row { padding: 28px 14px; } }

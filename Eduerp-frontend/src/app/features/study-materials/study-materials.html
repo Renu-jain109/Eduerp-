@@ -1,4 +1,4 @@
-﻿<app-success-toast></app-success-toast>
+<app-success-toast></app-success-toast>
 <nav class="breadcrumb" aria-label="Breadcrumb">Admin Portal / Academic Management / Study Materials</nav>
 
 <header class="sm-hero">
@@ -93,7 +93,7 @@
           <td class="nowrap">{{ fmtDate(m.created_at) }}</td>
           <td><span class="status st-{{ m.status }}"><i></i>{{ statusLabel(m.status) }}</span></td>
           <td class="c-act"><span class="acts">
-            <button type="button" class="icon" (click)="openView(m)" aria-label="View" title="View"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+            <button type="button" class="icon" (click)="openView(m)" aria-label="View" title="View" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="act-label">View</span></button>
             <button type="button" class="icon" (click)="download(m)" [disabled]="!m.has_file" aria-label="Download" title="Download"><span class="material-symbols-outlined" aria-hidden="true">download</span></button>
           </span></td>
         </tr>

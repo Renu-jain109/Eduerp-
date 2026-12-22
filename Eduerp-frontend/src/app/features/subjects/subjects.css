@@ -1419,3 +1419,63 @@ dialog.subject-form-dialog {
 @media(max-width:1000px){.curriculum-layout{grid-template-columns:1fr}.curriculum-directory ul{max-height:260px}.curriculum-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.curriculum-explorer{padding:14px 12px}.curriculum-detail{padding:12px}.curriculum-subject{flex-wrap:wrap}.curriculum-semesters{padding-left:0}.curriculum-actions button{flex:1;justify-content:center}.curriculum-actions .curriculum-manage{flex-basis:100%;margin-right:0}}
 @media(prefers-reduced-motion:reduce){.curriculum-directory li button{transition:none}}
+
+/* ===== Subjects refinement: Dashboard sans fonts, compact Bento cards, curriculum explorer ===== */
+:host { --sj-ink: #171329; --sj-muted: #5f5874; --sj-line: #e8e0f0; --sj-soft: #f6f1fd; --sj-pp: #6d28d9; }
+.subject-tools, .subject-filters, .curriculum-explorer, .directory-cards, .subject-pagination { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+.table-panel .panel-heading h2 { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 21px; font-weight: 600; color: var(--sj-ink); }
+.table-panel .panel-heading p { font-size: 13px; color: var(--sj-muted); }
+
+/* Filters: equal heights, wrap cleanly */
+.subject-filters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) auto; gap: 12px; align-items: end; }
+.subject-filters label { display: grid; gap: 5px; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--sj-muted); }
+.subject-filters select, .subject-search input { min-height: 40px; font-size: 13.5px; }
+@media (max-width: 1100px) { .subject-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .subject-filters { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 420px) { .subject-filters { grid-template-columns: 1fr; } }
+
+/* Matrix table: wide name column, scroll inside the panel */
+.table-scroll { overflow-x: auto; }
+.table-scroll table td { font-size: 13.5px; }
+.table-scroll table td[data-label="Subject Name"], .table-scroll table td[data-label="Subject"] { min-width: 220px; }
+
+/* Bento grid */
+.directory-cards.semester-views { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.subject-bento-card { gap: 12px; padding: 14px 16px 16px; border-color: var(--sj-line); border-radius: 16px; background: linear-gradient(160deg, #fff 62%, #f8f3ff); box-shadow: 0 4px 16px rgba(36, 17, 63, .05); transition: box-shadow .18s, border-color .18s, transform .18s; }
+.subject-bento-card:hover { border-color: #d6c5f2; box-shadow: 0 10px 24px rgba(109, 40, 217, .10); transform: translateY(-2px); }
+.subject-bento-card.bento-selected { border-color: var(--sj-pp); box-shadow: 0 0 0 2px #ddd0fb; }
+.sb-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+.sb-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #efe6fd; color: var(--sj-pp); font-size: 24px; }
+.sb-title { min-width: 0; }
+.sb-code { display: inline-block; padding: 2px 8px; border-radius: 7px; background: #efe6fd; color: #5b21b6; font-size: 12px; font-weight: 700; }
+.sb-title h3 { margin: 4px 0 2px; font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; font-size: 15.5px; font-weight: 600; line-height: 1.3; color: var(--sj-ink); overflow-wrap: anywhere; }
+.sb-title p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; font-size: 12.5px; color: var(--sj-muted); overflow-wrap: anywhere; }
+.sb-title p .material-symbols-outlined { font-size: 15px; color: #7c3aed; }
+.sb-sep { color: #a78bfa; }
+.sb-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.sb-status { position: static; font-size: 12px; }
+.sb-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sb-metrics > div { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 8px; align-items: center; min-width: 0; padding: 8px 10px; border: 1px solid var(--sj-line); border-radius: 10px; background: #fff; }
+.sb-metrics > div > .material-symbols-outlined { grid-row: 1 / span 2; font-size: 19px; color: var(--sj-pp); }
+.sb-metrics small { font-size: 11.5px; color: var(--sj-muted); }
+.sb-metrics strong { font-size: 13.5px; font-weight: 700; color: var(--sj-ink); overflow-wrap: anywhere; }
+.sb-metrics .sb-wide { grid-column: 1 / -1; }
+.sb-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 38px; gap: 8px; margin-top: auto; }
+.sb-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 8px; border: 1px solid #ddd0f1; border-radius: 9px; background: #fff; color: #5b21b6; font: 600 13px 'Inter', system-ui, sans-serif; cursor: pointer; transition: background-color .15s, border-color .15s; }
+.sb-actions button .material-symbols-outlined { font-size: 17px; }
+.sb-actions button:not(:disabled):hover { background: var(--sj-soft); border-color: #c4b0ee; }
+.sb-actions .bento-archive { border-color: #f3d48a; background: #fffaeb; color: #9a4a0b; }
+.sb-actions .bento-archive:not(:disabled):hover { background: #fef3c7; border-color: #eab308; }
+.sb-actions .bento-restore { border-color: #b9e8cb; background: #effcf3; color: #15803d; }
+.sb-actions button:disabled { opacity: .55; cursor: not-allowed; }
+.sb-actions button:focus-visible, .sb-side input:focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; }
+@media (max-width: 420px) { .sb-head { grid-template-columns: 40px minmax(0, 1fr); } .sb-side { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; } .sb-metrics { grid-template-columns: 1fr 1fr; } .sb-actions { grid-template-columns: 1fr 1fr; } .sb-actions .sb-curriculum { grid-column: 1 / -1; } }
+
+/* Curriculum explorer */
+.curriculum-layout { gap: 16px; align-items: start; }
+.curriculum-directory { border-color: var(--sj-line); background: #fff; box-shadow: 0 4px 14px rgba(36, 17, 63, .04); }
+.curriculum-subject h4 { font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; font-size: 18px; font-weight: 600; color: var(--sj-ink); overflow-wrap: anywhere; }
+.curriculum-explorer :is(p, li, small) { font-size: 13px; }
+.curriculum-code { font-size: 12px; font-weight: 700; }
+.curriculum-empty { padding: 16px; border: 1px dashed #dccdf3; border-radius: 12px; background: var(--sj-soft); color: #4b3d63; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .subject-bento-card, .sb-actions button { transition: none; } .subject-bento-card:hover { transform: none; } }
