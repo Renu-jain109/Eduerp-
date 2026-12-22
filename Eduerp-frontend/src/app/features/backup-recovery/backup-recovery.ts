@@ -73,6 +73,8 @@ export class BackupRecovery {
   readonly restorable = signal<BackupItem[]>([]);
   readonly pickedId = signal<number | null>(null);
   readonly picked = computed(() => this.restorable().find(b => b.id === this.pickedId()) ?? null);
+  readonly passedChecksCount = computed(() => (this.readiness()?.checks ?? []).filter(c => c.ok).length);
+  readonly failedChecksCount = computed(() => (this.readiness()?.checks ?? []).filter(c => !c.ok && !c.unknown).length);
   readonly pickedIntegrity = signal<IntegrityResult | null>(null);
   readonly restoreResult = signal<RestoreResult | null>(null);
   readonly acknowledged = signal(false);
@@ -103,6 +105,22 @@ export class BackupRecovery {
   fmtDateTime(v: string | null | undefined) {
     const d = this.toDate(v);
     return !d || isNaN(d.getTime()) ? '-' : `${d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}, ${d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`;
+  }
+  fmtDateOnly(v: string | null | undefined) {
+    const d = this.toDate(v);
+    return !d || isNaN(d.getTime()) ? 'None yet' : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  }
+  fmtTimeOnly(v: string | null | undefined) {
+    const d = this.toDate(v);
+    return !d || isNaN(d.getTime()) ? '' : d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+  }
+  activityIcon(desc: string) {
+    const d = (desc || '').toLowerCase();
+    if (d.includes('download')) return 'download';
+    if (d.includes('integrity')) return 'verified';
+    if (d.includes('restore')) return 'science';
+    if (d.includes('setting') || d.includes('retention')) return 'tune';
+    return 'cloud_done';
   }
   fmtSize(b: number | null | undefined) {
     if (b === null || b === undefined) return '-';

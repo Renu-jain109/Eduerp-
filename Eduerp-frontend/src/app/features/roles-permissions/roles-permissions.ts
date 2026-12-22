@@ -1,4 +1,4 @@
-﻿import { Component, ElementRef, HostListener, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RolesPermissionsService } from '../../core/services/roles-permissions.service';
 import {
@@ -90,6 +90,10 @@ export class RolesPermissions implements OnInit {
     }
     return out;
   });
+  readonly selectedModulesCount = computed(() => this.draft().filter((r) => r.can_view).length);
+  readonly selectedActionsCount = computed(() =>
+    this.draft().reduce((sum, r) => sum + (r.can_view ? 1 : 0) + (r.can_create ? 1 : 0) + (r.can_edit ? 1 : 0) + (r.can_delete ? 1 : 0), 0)
+  );
 
   readonly form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(80), Validators.pattern(/\S/)]],
@@ -212,11 +216,18 @@ export class RolesPermissions implements OnInit {
       return u;
     }));
   }
+  isRowAll(row: DraftRow) { return this.actions.every((a) => row[a.key]); }
   toggleRowAll(row: DraftRow) {
-    const all = this.actions.every((a) => row[a.key]);
+    const all = this.isRowAll(row);
     this.draft.update((d) => d.map((r) => (r.group_id === row.group_id ? { ...r, can_view: !all, can_create: !all, can_edit: !all, can_delete: !all } : r)));
   }
   columnAll(key: PermissionAction) { return this.draft().length > 0 && this.draft().every((r) => r[key]); }
+  columnIndeterminate(key: PermissionAction) {
+    const rows = this.draft();
+    if (!rows.length) return false;
+    const checked = rows.filter((r) => r[key]).length;
+    return checked > 0 && checked < rows.length;
+  }
   toggleColumn(key: PermissionAction) {
     const next = !this.columnAll(key);
     this.draft.update((d) => d.map((r) => {

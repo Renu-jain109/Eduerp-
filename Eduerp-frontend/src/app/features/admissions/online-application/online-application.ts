@@ -60,8 +60,7 @@ export class OnlineApplication {
     guardian_relationship: ['', [Validators.required, requiredText, Validators.maxLength(64)]],
     guardian_email: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
     guardian_mobile: ['', [Validators.required, phone, Validators.maxLength(32)]],
-    emergency_contact_name: ['', [Validators.required, requiredText, Validators.maxLength(150)]],
-    emergency_contact_mobile: ['', [Validators.required, phone, Validators.maxLength(32)]],
+    emergency_contact_mobile: ['', [Validators.required, phone, Validators.maxLength(10), Validators.minLength(10)]],
   });
 
   readonly steps = ['Personal', 'Academic', 'Contact & guardian', 'Documents', 'Review'];
@@ -86,7 +85,6 @@ export class OnlineApplication {
       { key: 'guardian_relationship', label: 'Relationship', type: 'text', max: 64, required: true },
       { key: 'guardian_email', label: 'Guardian email', type: 'email', max: 254, required: true },
       { key: 'guardian_mobile', label: 'Guardian mobile', type: 'tel', max: 32, required: true },
-      { key: 'emergency_contact_name', label: 'Emergency contact name', type: 'text', max: 150, required: true },
       { key: 'emergency_contact_mobile', label: 'Emergency contact number', type: 'tel', max: 32, required: true },
     ],
   ];
