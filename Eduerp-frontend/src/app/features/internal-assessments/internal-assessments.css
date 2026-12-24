@@ -31,10 +31,26 @@ thead { background: #f7f2fc; white-space: nowrap; }
 .feedback { background: #eaf7ef; color: #205839; }
 details { margin-top: .75rem; border: 1px solid #e6def2; border-radius: .7rem; padding: .75rem; }
 summary { cursor: pointer; font-weight: 650; }
-dialog { position: fixed; inset: 0; margin: auto; width: min(calc(100% - 2rem), 38rem); max-height: calc(100% - 2rem); overflow: auto; border: 1px solid #e6def2; border-radius: 1rem; padding: 1.25rem; color: inherit; }
+dialog { position: fixed; inset: 0; margin: auto; width: min(calc(100% - 2rem), 38rem); max-height: calc(100% - 2rem); overflow: auto; border: 0; border-radius: 1rem; padding: 0 0 1.1rem; color: inherit; box-shadow: 0 24px 60px rgba(30, 27, 75, .35); }
 dialog::backdrop { background: #25174780; }
 dialog form { display: grid; gap: .8rem; }
+dialog > :not(h2), dialog form > :not(h2) { margin-inline: 1.25rem; }
+dialog > p { margin-block: .6rem 0; }
+/* Shared deep-purple dialog header (same gradient as the Attendance and Assignments dialogs). */
+dialog h2 { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: .6rem; margin: 0 0 .9rem; padding: .95rem 1.25rem; color: #fff; font-size: 1.1rem; font-weight: 700; background: radial-gradient(ellipse at 90% -25%, #a666f43d 0 30%, transparent 31%), linear-gradient(105deg, #261344, #5825b0); }
+dialog form > h2 { margin-bottom: 0; }
+dialog .actions { position: sticky; bottom: 0; margin-block: .4rem 0; padding-block: .8rem .1rem; background: #fff; border-top: 1px solid #eee8fb; }
+dialog button.primary { background: linear-gradient(135deg, #7c3aed, #5b21b6); border-color: transparent; }
 dialog .fields { margin: 0; }
+dialog .grp { display: grid; gap: .55rem; margin-block: 0; padding: .8rem 1rem 1rem; border: 1px solid #ece6f8; border-radius: .8rem; background: #faf8ff; }
+dialog .grp legend { padding: 0 .4rem; color: #3b1d8f; font-size: .8rem; font-weight: 700; letter-spacing: .02em; }
+dialog .ctx { display: flex; align-items: center; gap: .5rem; margin-block: 0; padding: .55rem .8rem; border-radius: .7rem; background: #f3ecff; color: #3b1d8f; font-weight: 600; }
+dialog .ctx mat-icon { width: 18px; height: 18px; font-size: 18px; color: #7c3aed; }
+dialog .req { color: #b91c1c; }
+dialog .hint { margin-top: -.3rem; color: #6b6280; font-size: .78rem; }
+dialog input:user-invalid, dialog select:user-invalid, dialog textarea:user-invalid { border-color: #dc2626; background: #fff8f8; }
+dialog .error { display: flex; align-items: center; gap: .4rem; border: 1px solid #fecaca; font-weight: 600; }
+dialog .notice { border: 1px solid #f1dfae; }
 .check { display: flex; flex-direction: row; align-items: center; }
 .subjects { display: flex; flex-wrap: wrap; gap: .55rem; padding: 0; margin: .7rem 0 0; list-style: none; }
 
@@ -300,19 +316,14 @@ dialog .fields { margin: 0; }
 /* Loading message */
 .loading-msg { color: #64748b; padding: 20px 0; text-align: center; }
 
-/* Coming soon panel */
-.coming-soon-panel {
-  display: grid;
-  place-items: center;
-  gap: 12px;
-  padding: 80px 20px;
-  text-align: center;
-  color: #6b7a99;
-  background: #fff;
-  border: 1px solid #e6defa;
-  border-radius: 12px;
-  margin-top: 4px;
-}
+/* Empty tabs (Marks Entry, Evaluation, Weightage, Reports, Audit Log) */
+.empty-tab { display: grid; justify-items: center; gap: 12px; padding: 44px 24px; text-align: center; background: #fff; border: 1px solid #e6defa; border-radius: 14px; margin-top: 4px; }
+.empty-tab h2 { margin: 0; font-size: 20px; font-weight: 700; color: #211443; }
+.empty-tab p { max-width: 520px; margin: 0; color: #5b5370; font-size: 14px; line-height: 1.55; }
+.et-ico { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: #f0e8ff; color: #7c3aed; }
+.et-ico mat-icon { font-size: 28px; width: 28px; height: 28px; }
+.et-steps { display: grid; gap: 8px; margin: 4px 0 6px; padding: 14px 18px 14px 36px; border: 1px solid #ece6f8; border-radius: 12px; background: #faf8ff; color: #3b3150; font-size: 13.5px; text-align: left; }
+.empty-tab .secondary { min-height: 40px; padding: 0 18px; border-color: #d8c3f4; background: #faf6ff; color: #542396; }
 
 /* Responsive */
 @media (max-width: 1024px) {
@@ -451,5 +462,119 @@ dialog .fields { margin: 0; }
   .breadcrumb { line-height: 1.6; }
   .actions { justify-content: stretch; }
   .actions button { justify-content: center; flex: 1 1 100%; }
-  dialog { width: calc(100% - 1rem); max-width: calc(100% - 1rem); padding: 1rem; }
+  dialog { width: calc(100% - 1rem); max-width: calc(100% - 1rem); padding: 0 0 1rem; }
 }
+
+/* =====================================================================
+   Selected-assessment workspace (2026-12-22).
+   Why earlier styling missed this view: it used the generic base rules at the top of
+   this file (.panel, bare table/th/td, unclassed buttons, .actions) and the populated
+   workspace had no classes of its own. It now uses .ws-* classes styled here.
+   ===================================================================== */
+.ws { display: grid; gap: 16px; margin-top: 18px; padding: 0 0 20px; border: 1px solid #e6def5; border-radius: 16px; background: #fff; box-shadow: 0 4px 16px #4824770d; overflow: hidden; }
+.ws > :not(.ws-head) { margin-inline: 22px; }
+.ws > .ws-sec-head:first-child { margin-top: 18px; }
+.ws-head { display: flex; align-items: center; gap: 14px; padding: 16px 22px; color: #fff; background: radial-gradient(ellipse at 90% -25%, #a666f43d 0 30%, transparent 31%), linear-gradient(105deg, #261344, #5825b0); }
+.ws-ico { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 13px; background: rgba(255,255,255,.16); }
+.ws-title { flex: 1; min-width: 0; }
+.ws-title h2 { margin: 0; font-size: 20px; font-weight: 700; color: #fff; overflow-wrap: anywhere; }
+.ws-title p { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; color: #e4d6ff; font-size: 13px; }
+.ws-title p mat-icon { width: 16px; height: 16px; font-size: 16px; }
+.ws-head .pill { background: #fff; }
+.ws-desc { margin: 0; color: #3b3150; font-size: 14px; line-height: 1.55; }
+.ws-state { margin: 0; color: #5b5370; }
+.ws-weights { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ws-weights div { display: grid; gap: 2px; padding: 12px 16px; border: 1px solid #ece6f8; border-left: 3px solid #7c3aed; border-radius: 12px; background: #faf8ff; }
+.ws-weights span { color: #5b5370; font-size: 12px; }
+.ws-weights strong { font-size: 22px; font-weight: 700; color: #211443; font-variant-numeric: tabular-nums; }
+.ws-sec { display: grid; gap: 12px; padding: 16px 18px; border: 1px solid #ece6f8; border-radius: 14px; background: #fff; }
+.ws-sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.ws-sec-head h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; font-weight: 700; color: #211443; }
+.ws-sec-head h3 mat-icon { width: 20px; height: 20px; font-size: 20px; color: #7c3aed; }
+.ws-actions, .row-btns { display: inline-flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.ws-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 14px; border: 1px solid #d8c3f4; border-radius: 9px; background: #faf6ff; color: #542396; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.ws-btn mat-icon { width: 18px; height: 18px; font-size: 18px; }
+.ws-btn:hover:not(:disabled) { background: #f1eaff; }
+/* Coloured variants keep their own look on hover (the base hover above made white text unreadable). */
+.ws-btn.ws-primary:hover:not(:disabled) { background: linear-gradient(135deg, #6d28d9, #4c1d95); box-shadow: 0 6px 14px #6d28d940; }
+.ws-btn.ws-ok:hover:not(:disabled) { border-color: #86efac; background: #dcfce7; }
+.ws-btn.ws-danger:hover:not(:disabled) { border-color: #fca5a5; background: #fee2e2; }
+.ws-btn.ws-lock:hover:not(:disabled) { background: rgba(255, 255, 255, .26); }
+.ws-btn.sm { min-height: 32px; padding: 0 11px; font-size: 12.5px; }
+.ws-btn.ghost { background: #fff; }
+.ws-btn.ws-primary { border-color: transparent; color: #fff; background: linear-gradient(135deg, #7c3aed, #5b21b6); box-shadow: 0 4px 10px #6d28d92b; }
+.ws-btn.ws-ok { border-color: #bbf7d0; background: #f0fdf4; color: #15803d; }
+.ws-btn.ws-danger { border-color: #fecaca; background: #fef2f2; color: #b91c1c; }
+.ws-btn.ws-lock { border-color: rgba(255,255,255,.4); background: rgba(255,255,255,.14); color: #fff; }
+.ws-btn:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+.ws-btn:focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; }
+.ws-btn.ws-lock:focus-visible { outline-color: #fff; }
+.ws-table { overflow-x: auto; border: 1px solid #ece4f7; border-radius: 12px; }
+.ws-table table { min-width: 0; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.ws-table thead { background: #f8f5ff; }
+.ws-table th, .ws-table td { padding: 12px 14px; border-bottom: 1px solid #f1ecfb; vertical-align: middle; text-align: left; }
+.ws-table thead th { color: #5b5370; font-size: 12px; font-weight: 600; }
+.ws-table tbody th { font-weight: 600; color: #211443; }
+.ws-table tbody tr:last-child > * { border-bottom: 0; }
+.ws-table tbody tr:hover { background: #fcfaff; }
+.ws-table .num { text-align: right; }
+.ws-table button.link { min-height: 0; padding: 0; border: 0; color: #3b1d8f; font-weight: 700; text-decoration: none; }
+.ws-table button.link:hover { text-decoration: underline; }
+.opt { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #f1f5f9; color: #475569; font-size: 11px; font-weight: 600; }
+.type-chip { padding: 3px 10px; border-radius: 999px; background: #f3ecff; color: #542396; font-size: 12px; font-weight: 600; }
+.mk, .rv, .sub-status { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.mk-present { background: #dcfce7; color: #15803d; } .mk-absent { background: #fee2e2; color: #b91c1c; } .mk-exempted { background: #e0f2fe; color: #0369a1; } .mk-none { background: #f1f5f9; color: #64748b; }
+.rv-ok { background: #dcfce7; color: #15803d; } .rv-draft { background: #fef3c7; color: #b45309; } .rv-none { background: #f1f5f9; color: #64748b; }
+.sub-status { background: #f3ecff; color: #542396; }
+.sub-status.st-submitted { background: #e0f2fe; color: #0369a1; } .sub-status.st-approved { background: #dcfce7; color: #15803d; } .sub-status.st-rejected { background: #fee2e2; color: #b91c1c; }
+.ws-timeline { display: grid; gap: 0; margin: 0; padding: 4px 0; list-style: none; border: 1px solid #ece6f8; border-radius: 12px; background: #faf8ff; }
+.ws-timeline li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 14px; font-size: 13px; color: #3b3150; }
+.ws-timeline li + li { border-top: 1px solid #efe9fb; }
+.tl-dot { width: 9px; height: 9px; border-radius: 50%; background: #7c3aed; }
+.tl-main { overflow-wrap: anywhere; }
+.tl-time { color: #5b5370; font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ws-flow { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 12px; border-top: 1px solid #f1ecfb; }
+.ws-flow-label { margin-right: auto; color: #5b5370; font-size: 12.5px; font-weight: 600; }
+.ws-empty { display: flex; align-items: center; gap: 10px; margin: 0; padding: 14px 16px; border: 1px dashed #ddd0fb; border-radius: 12px; background: #faf8ff; color: #5b5370; font-size: 13.5px; }
+.ws-empty mat-icon { color: #a78bfa; }
+.ws-det { margin: 0; padding: 0; border: 1px solid #ece6f8; border-radius: 12px; overflow: hidden; }
+.ws-det summary { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; background: #faf8ff; font-weight: 600; color: #211443; }
+.ws-det .ws-table { margin: 12px; }
+.ws-score { color: #5b5370; font-weight: 500; }
+.ws-score strong { color: #3b1d8f; font-variant-numeric: tabular-nums; }
+.ws > .ws-det + .ws-det { margin-top: -6px; }
+/* styles.css "Admin content spacing" gives any section > [role=region]:has(> table) a 20px inset at
+   specificity ~(0,8,1). The workspace sections already pad their content, so cancel it here. */
+.ws-sec > .ws-table, .ws-det > .ws-table { max-width: 100% !important; margin-inline: 0 !important; }
+.ws-det > .ws-table { margin: 12px !important; max-width: calc(100% - 24px) !important; }
+
+/* Marks and correction-history dialogs */
+dialog.dlg-x { width: min(calc(100% - 2rem), 34rem); }
+dialog h2 .dlg-close { margin-left: auto; display: grid; place-items: center; width: 34px; height: 34px; min-height: 0; padding: 0; border: 1px solid rgba(255,255,255,.35); border-radius: 9px; background: rgba(255,255,255,.12); color: #fff; }
+dialog h2 .dlg-close:hover:not(:disabled) { background: rgba(255,255,255,.26); }
+dialog h2 .dlg-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+dialog h2 > mat-icon { width: 22px; height: 22px; font-size: 22px; color: #e4d6ff; }
+dialog .who { display: flex; align-items: center; gap: 10px; margin-block: 0 .9rem; padding: .6rem .8rem; border: 1px solid #ece6f8; border-radius: .75rem; background: #faf8ff; }
+dialog .who > mat-icon { display: grid; place-items: center; width: 34px; height: 34px; padding: 6px; border-radius: 50%; background: #ede4ff; color: #6d28d9; font-size: 22px; }
+dialog .who span { display: grid; }
+dialog .who strong { color: #211443; font-size: .95rem; }
+dialog .who small { color: #6b6280; font-size: .78rem; }
+dialog .dlg-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem 1rem; }
+dialog .dlg-fields .span2 { grid-column: 1 / -1; }
+dialog .dlg-fields label { gap: .4rem; color: #3b3150; font-size: .85rem; }
+dialog .dlg-fields :is(input, select) { height: 44px; }
+dialog .actions { margin-top: 1rem; }
+dialog .actions button { min-height: 40px; padding-inline: 1.1rem; }
+.hist { display: grid; gap: .6rem; margin: 0 1.25rem; padding: 0; list-style: none; }
+.hist li { padding: .7rem .9rem; border: 1px solid #ece6f8; border-left: 3px solid #7c3aed; border-radius: .7rem; background: #faf8ff; }
+.hist-top { display: flex; justify-content: space-between; gap: .75rem; font-size: .85rem; }
+.hist-top time { color: #5b5370; white-space: nowrap; }
+.hist-chg { display: flex; align-items: center; gap: .5rem; margin-top: .4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hist-chg small { font-weight: 500; color: #6b6280; }
+.hist-chg .old { color: #b91c1c; } .hist-chg .new { color: #15803d; }
+.hist-chg mat-icon { width: 18px; height: 18px; font-size: 18px; color: #7c3aed; }
+.hist-reason { margin-top: .35rem; color: #3b3150; font-size: .85rem; }
+dialog .ws-empty { margin-inline: 1.25rem; }
+.ws-table tr.open { background: #f3ecff; box-shadow: inset 3px 0 0 #7c3aed; }
+.open-tag { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #7c3aed; color: #fff; font-size: 11px; font-weight: 600; }
+.for-comp { color: #6d28d9; font-weight: 700; }

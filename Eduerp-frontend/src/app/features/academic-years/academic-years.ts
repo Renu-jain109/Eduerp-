@@ -7,7 +7,7 @@ import { AcademicYear, AcademicYearInput, AcademicYearQuery } from '../../core/m
 import { AcademicYearService } from '../../core/services/academic-year.service';
 import { SuccessToastComponent, SuccessToastService } from '../../shared/success-toast';
 
-@Component({ selector: 'app-academic-years', imports: [ReactiveFormsModule, SuccessToastComponent], host: { class: 'ay-page' }, styleUrl: './academic-years.css', templateUrl: './academic-years.html' })
+@Component({ selector: 'app-academic-years', imports: [ReactiveFormsModule, SuccessToastComponent], host: { class: 'ay-page q w e r t y' }, styleUrl: './academic-years.css', templateUrl: './academic-years.html' })
 export class AcademicYears {
   readonly bulk = new BulkSelection();
   private readonly fb = inject(FormBuilder);

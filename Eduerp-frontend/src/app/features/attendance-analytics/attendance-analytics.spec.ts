@@ -28,6 +28,37 @@ const row = {
 };
 const page = { page: 1, limit: 10, total: 1, totalPages: 1 };
 
+describe('AttendanceAnalytics single month', () => {
+  it('states one attendance insight and a chart note instead of the same month as highest and lowest', () => {
+    TestBed.configureTestingModule({ imports: [AttendanceAnalytics], providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const c = TestBed.createComponent(AttendanceAnalytics).componentInstance;
+    c.overview.set(overview as never);
+    c.trend.set({ ...trend, current: [{ label: '2026-08', percentage: 91.2, sessions: 30, records: 480 }] } as never);
+    const titles = c.insights().map((i) => i.title);
+    expect(titles.some((t) => t.startsWith('Highest'))).toBe(false);
+    expect(titles).toContain('Attendance in Aug 2026: 91.2%');
+    expect(c.singleMonth()).toBe(true);
+  });
+});
+
+describe('AttendanceAnalytics dependent filters', () => {
+  it('narrows programs and semesters to the department and drops a stale semester', () => {
+    TestBed.configureTestingModule({ imports: [AttendanceAnalytics], providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const http = TestBed.inject(HttpTestingController);
+    const c = TestBed.createComponent(AttendanceAnalytics).componentInstance;
+    http.expectOne((r) => r.url.endsWith('/attendance-analytics/options')).flush({ success: true, data: options });
+    http.match(() => true).forEach((r) => r.flush({ success: true, data: [], pagination: page }));
+    c.depId = '2';
+    expect(c.courseOptions().map((x) => x.id)).toEqual([6]);
+    expect(c.semesterOptions()).toEqual([]);
+    c.semId = '9';
+    c.applyFilters();
+    expect(c.semId).toBe('');
+    expect(c.applied()['semester_id']).toBe('');
+    http.match(() => true).forEach((r) => r.flush({ success: true, data: [], pagination: page }));
+  });
+});
+
 describe('AttendanceAnalytics', () => {
   let http: HttpTestingController;
 
@@ -87,7 +118,8 @@ describe('AttendanceAnalytics', () => {
     expect(d.request.params.get('search')).toBe('cse');
     d.flush({ success: true, data: [], pagination: { ...page, total: 0 } });
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('No departments match these filters');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('No departments found');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.aa-ctx')?.textContent).toContain('Computer Science & Engineering');
   });
 
   it('shows an empty state for the chart when nothing was recorded', () => {

@@ -25,8 +25,8 @@
       <small>Overall Attendance</small>
       <strong>{{ isLoading('overview') && !overview() ? '...' : pct(overview()?.overall?.percentage) }}</strong>
       @if (overview()?.overall?.change_points !== null && overview()?.overall?.change_points !== undefined) {
-        <span class="aa-delta" [class]="deltaClass(overview()!.overall.change_points, true)">{{ signed(overview()!.overall.change_points, ' pts') }}</span><em>vs. previous period</em>
-      }
+        <span class="muted aa-foot"><span class="aa-delta" [class]="'aa-delta ' + deltaClass(overview()!.overall.change_points, true)">{{ signed(overview()!.overall.change_points, ' pts') }}</span><em>vs. previous period</em></span>
+      } @else { <span class="muted aa-foot"><em>{{ overview() ? 'No earlier period to compare' : '' }}</em></span> }
     </div>
   </article>
   <article>
@@ -35,8 +35,8 @@
       <small>Students Below {{ minimum() }}%</small>
       <strong>{{ isLoading('overview') && !overview() ? '...' : (overview() ? num(overview()!.below_minimum.count) : '-') }}</strong>
       @if (overview()?.below_minimum?.change_percent !== null && overview()?.below_minimum?.change_percent !== undefined) {
-        <span class="aa-delta" [class]="deltaClass(overview()!.below_minimum.change_percent, false)">{{ signed(overview()!.below_minimum.change_percent, '%') }}</span><em>vs. previous period</em>
-      }
+        <span class="muted aa-foot"><span class="aa-delta" [class]="'aa-delta ' + deltaClass(overview()!.below_minimum.change_percent, false)">{{ signed(overview()!.below_minimum.change_percent, '%') }}</span><em>vs. previous period</em></span>
+      } @else { <span class="muted aa-foot"><em>{{ overview() ? 'No earlier period to compare' : '' }}</em></span> }
     </div>
   </article>
   <article>
@@ -45,8 +45,8 @@
       <small>Late Check-ins</small>
       <strong>{{ isLoading('overview') && !overview() ? '...' : (overview() ? num(overview()!.late_checkins.count) : '-') }}</strong>
       @if (overview()?.late_checkins?.change_percent !== null && overview()?.late_checkins?.change_percent !== undefined) {
-        <span class="aa-delta" [class]="deltaClass(overview()!.late_checkins.change_percent, false)">{{ signed(overview()!.late_checkins.change_percent, '%') }}</span><em>vs. previous period</em>
-      }
+        <span class="muted aa-foot"><span class="aa-delta" [class]="'aa-delta ' + deltaClass(overview()!.late_checkins.change_percent, false)">{{ signed(overview()!.late_checkins.change_percent, '%') }}</span><em>vs. previous period</em></span>
+      } @else { <span class="muted aa-foot"><em>{{ overview() ? 'No earlier period to compare' : '' }}</em></span> }
     </div>
   </article>
   <article>
@@ -54,7 +54,7 @@
     <div>
       <small>Monthly Reports</small>
       <strong>{{ isLoading('overview') && !overview() ? '...' : (overview() ? num(overview()!.monthly_reports.count) : '-') }}</strong>
-      <span class="aa-chip">In this date range</span>
+      <span class="muted aa-foot"><em>Months with records in this range</em></span>
     </div>
   </article>
 </section>
@@ -69,19 +69,19 @@
   </nav>
 
   <form class="aa-filters" role="search" aria-label="Attendance filters" (ngSubmit)="applyFilters()">
-    <label class="aa-field">Department
-      <select name="dep" [(ngModel)]="depId" (ngModelChange)="onDepartmentChange()"><option value="">All Departments</option>@for (d of options()?.departments ?? []; track d.id) { <option [value]="d.id">{{ d.name }}</option> }</select>
+    <label class="aa-field f-dep">Department
+      <select name="dep" [(ngModel)]="depId" (ngModelChange)="onDepartmentChange()" [title]="depLabel()"><option value="">All Departments</option>@for (d of options()?.departments ?? []; track d.id) { <option [value]="d.id">{{ d.name }}</option> }</select>
     </label>
-    <label class="aa-field">Program
-      <select name="course" [(ngModel)]="courseId" (ngModelChange)="onCourseChange()"><option value="">All Programs</option>@for (c of courseOptions(); track c.id) { <option [value]="c.id">{{ c.code }}</option> }</select>
+    <label class="aa-field f-prog">Program
+      <select name="course" [(ngModel)]="courseId" (ngModelChange)="onCourseChange()" [title]="courseLabel()"><option value="">All Programs</option>@for (c of courseOptions(); track c.id) { <option [value]="c.id" [title]="c.name">{{ c.code }}</option> }</select>
     </label>
-    <label class="aa-field">Semester
-      <select name="sem" [(ngModel)]="semId"><option value="">All Semesters</option>@for (s of semesterOptions(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }</select>
+    <label class="aa-field f-sem">Semester
+      <select name="sem" [(ngModel)]="semId" [title]="semLabel()" [disabled]="!!courseId && !semesterOptions().length"><option value="">{{ courseId && !semesterOptions().length ? 'No semesters for this program' : 'All Semesters' }}</option>@for (s of semesterOptions(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }</select>
     </label>
-    <div class="aa-field aa-dates" role="group" aria-label="Date range">Date Range
+    <div class="aa-field aa-dates f-date" role="group" aria-label="Date range">Date Range
       <span><input type="date" name="from" [(ngModel)]="from" aria-label="From date" [max]="to"><i aria-hidden="true">to</i><input type="date" name="to" [(ngModel)]="to" aria-label="To date" [min]="from"></span>
     </div>
-    <label class="aa-field">Status
+    <label class="aa-field f-status">Status
       <select name="status" [(ngModel)]="status"><option value="">All Statuses</option>@for (s of options()?.statuses ?? []; track s.value) { <option [value]="s.value">{{ s.label }}</option> }</select>
     </label>
     <div class="aa-actions">
@@ -103,7 +103,7 @@
           <div class="aa-seg" role="group" aria-label="Chart interval">
             @for (g of grains; track g.id) {
               <button type="button" [class.on]="trend()?.granularity === g.id || (!trend() && g.id === 'monthly')" [disabled]="g.id === 'daily' && !dailyAllowed()"
-                [attr.title]="g.id === 'daily' && !dailyAllowed() ? 'Daily view supports up to 92 days' : null" (click)="setGranularity(g.id)">{{ g.label }}</button>
+                [attr.title]="g.id === 'daily' && !dailyAllowed() ? 'Select a date range of 92 days or less.' : null" (click)="setGranularity(g.id)">{{ g.label }}</button>
             }
           </div>
         </header>
@@ -122,26 +122,29 @@
               @if (c.current) { <path [attr.d]="c.current" class="line cur"/> }
               @for (p of c.points; track p.label) {
                 @if (p.y !== null) {
-                  <circle [attr.cx]="p.x" [attr.cy]="p.y" r="4.5" class="dot"/>
+                  <circle [attr.cx]="p.x" [attr.cy]="p.y" r="4.5" class="dot"><title>{{ p.label }}: {{ p.pct }}%</title></circle>
                   <g [attr.transform]="'translate(' + p.x + ' ' + (p.y - 12) + ')'"><rect x="-22" y="-14" width="44" height="18" rx="9" class="tag"/><text y="-1" text-anchor="middle" class="tag-text">{{ p.pct }}%</text></g>
                 }
               }
               @for (l of c.xLabels; track l.x) { @if (l.show) { <text [attr.x]="l.x" [attr.y]="c.base + 20" text-anchor="middle" class="axis">{{ l.label }}</text> } }
             </svg>
+            @if (singleMonth()) { <p class="aa-chart-note" role="note"><span class="material-symbols-outlined" aria-hidden="true">info</span>Only one month of attendance data is available.</p> }
             <ul class="aa-legend"><li><i class="cur"></i>Current period ({{ fmtDate(trend()!.range.from) }} to {{ fmtDate(trend()!.range.to) }})</li>
               <li><i class="prev"></i>Previous period ({{ fmtDate(trend()!.previous_range.from) }} to {{ fmtDate(trend()!.previous_range.to) }})@if (!trend()!.previous.length) { <em> no data</em> }</li></ul>
-            <table class="sr-only"><caption>Attendance by period</caption><thead><tr><th>Period</th><th>Attendance</th></tr></thead>
-              <tbody>@for (p of trend()!.current; track p.label) { <tr><td>{{ label(p.label) }}</td><td>{{ pct(p.percentage) }}</td></tr> }</tbody></table>
+            <!-- Wrapped: the global Admin rule gives any element that directly contains a <table>
+                 overflow-x:auto, which made the chart box itself scroll vertically. -->
+            <div class="sr-only"><table><caption>Attendance by period</caption><thead><tr><th>Period</th><th>Attendance</th></tr></thead>
+              <tbody>@for (p of trend()!.current; track p.label) { <tr><td>{{ label(p.label) }}</td><td>{{ pct(p.percentage) }}</td></tr> }</tbody></table></div>
           </div>
         } @else {
-          <div class="aa-empty"><span class="material-symbols-outlined" aria-hidden="true">query_stats</span><p>No attendance was recorded in this date range.</p><small>Change the filters or the dates to see the trend.</small></div>
+          <div class="aa-empty"><span class="aa-empty-ico"><span class="material-symbols-outlined" aria-hidden="true">query_stats</span></span><p class="aa-empty-h">No attendance was recorded in this date range.</p><span class="aa-empty-d">There is nothing to chart for the selected filters.</span><dl class="aa-ctx" aria-label="Selected filters">@for (s of scopeParts(); track s.label) { <div><dt>{{ s.label }}</dt><dd>{{ s.value }}</dd></div> }</dl><small>Change the filters or the dates to see the trend.</small></div>
         }
       </section>
 
       <aside class="aa-card aa-insights" aria-labelledby="aa-ins-title">
         <h2 id="aa-ins-title"><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span> Key Insights</h2>
         @if (isLoading('overview') && !overview()) { <p class="aa-state">Loading insights...</p> }
-        @else if (!insights().length) { <p class="aa-muted">Insights appear when attendance is recorded in the selected range.</p> }
+        @else if (!insights().length) { <div class="aa-ins-empty"><span class="material-symbols-outlined" aria-hidden="true">insights</span><strong>No insights yet</strong><small>Insights appear when attendance is recorded in the selected range.</small></div> }
         @else {
           <ul>@for (i of insights(); track i.title) {
             <li><span class="aa-ins-icon {{ i.tone }}"><span class="material-symbols-outlined" aria-hidden="true">{{ i.icon }}</span></span><div><strong>{{ i.title }}</strong><small>{{ i.text }}</small></div></li>
@@ -158,23 +161,26 @@
         <div><h2 id="aa-dep-title">{{ tab() === 'departments' ? 'Department Trends' : 'Department Attendance Report' }}</h2>
           <p>{{ tab() === 'departments' ? 'Month-by-month attendance for each department.' : 'Department-wise attendance, performance and defaulter details.' }}</p></div>
         <div class="aa-report-actions">
-          <button type="button" class="aa-btn aa-btn-solid small" (click)="download('departments')" [disabled]="!!exporting()"><span class="material-symbols-outlined" aria-hidden="true">download</span> Export Report</button>
-          <button type="button" class="aa-btn aa-btn-line small" (click)="printReport()" title="Opens the print dialog. Choose Save as PDF."><span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span> Download (PDF)</button>
+          <button type="button" class="aa-btn aa-btn-solid small" (click)="download('departments')" [disabled]="!!exporting() || !depRows().length" [attr.title]="depRows().length ? null : 'No department records to export ' + scopeText() + '.'"><span class="material-symbols-outlined" aria-hidden="true">download</span> Export Report</button>
+          <button type="button" class="aa-btn aa-btn-line small" (click)="printReport()" [disabled]="!depRows().length" [attr.title]="depRows().length ? 'Opens the print dialog. Choose Save as PDF.' : 'No department records to print ' + scopeText() + '.'"><span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span> Download (PDF)</button>
         </div>
       </header>
 
       @if (isLoading('departments') && !depRows().length) {
         <p class="aa-state"><span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span> Loading departments...</p>
       } @else if (!depRows().length) {
-        <div class="aa-empty"><span class="material-symbols-outlined" aria-hidden="true">apartment</span><p>No departments match these filters.</p><small>Clear the filters to see every department.</small></div>
+        <div class="aa-empty"><span class="aa-empty-ico"><span class="material-symbols-outlined" aria-hidden="true">apartment</span></span><p class="aa-empty-h">No departments found</p><span class="aa-empty-d">No department matches the selected filters.</span><dl class="aa-ctx" aria-label="Selected filters">@for (s of scopeParts(); track s.label) { <div><dt>{{ s.label }}</dt><dd>{{ s.value }}</dd></div> }</dl><small>Change the filters or the date range to see departments.</small></div>
       } @else if (tab() === 'departments') {
+        @if (!heatMonths().length) {
+          <div class="aa-info" role="note"><span class="material-symbols-outlined" aria-hidden="true">info</span><div class="aa-info-text"><strong>No monthly attendance recorded</strong><span class="aa-info-scope">@for (s of scopeParts(); track s.label) { <span><b>{{ s.label }}:</b> {{ s.value }}</span> }</span><small>Departments are listed without monthly values.</small></div></div>
+        }
         <div class="aa-table-wrap" [class.busy]="isLoading('departments')">
           <table class="aa-table heat">
             <thead><tr><th>Department</th>@for (m of heatMonths(); track m) { <th class="c">{{ fmtMonth(m) }}</th> }<th class="c">Overall</th></tr></thead>
             <tbody>@for (r of depRows(); track r.id) {
               <tr><td data-label="Department"><span class="aa-name"><span class="aa-badge">{{ initials(r.code) }}</span><strong>{{ r.name }}</strong></span></td>
-                @for (m of heatMonths(); track m) { <td class="c" [attr.data-label]="fmtMonth(m)"><span class="aa-heat {{ heatClass(heat(r, m)) }}">{{ heat(r, m) === null ? '-' : heat(r, m) + '%' }}</span></td> }
-                <td class="c" data-label="Overall"><span class="aa-pill {{ r.band }}">{{ pct(r.attendance_pct) }}</span></td></tr>
+                @for (m of heatMonths(); track m) { <td class="c" [attr.data-label]="fmtMonth(m)"><span class="aa-heat {{ heatClass(heat(r, m)) }}">{{ heat(r, m) === null ? 'No data' : heat(r, m) + '%' }}</span></td> }
+                <td class="c" data-label="Overall"><span class="aa-pill {{ r.band }}">{{ r.attendance_pct === null ? 'No data' : r.attendance_pct + '%' }}</span></td></tr>
             }</tbody>
           </table>
         </div>
@@ -192,13 +198,13 @@
                 <td class="c" [attr.data-label]="'Below ' + minimum() + '%'"><span class="aa-pill count" [class.zero]="!r.below_minimum">{{ r.below_minimum }}</span></td>
                 <td class="r" data-label="Late Check-ins">{{ num(r.late_checkins) }}</td>
                 <td class="c" data-label="Trend">
-                  @if (spark(r)) { <svg class="aa-spark {{ r.trend_direction }}" viewBox="0 0 60 24" role="img" [attr.aria-label]="'Trend ' + (r.trend_direction || 'flat')"><polyline [attr.points]="spark(r)"/></svg> } @else { <span class="aa-muted">-</span> }
+                  @if (spark(r)) { <svg class="aa-spark {{ r.trend_direction }}" viewBox="0 0 60 24" role="img" [attr.aria-label]="'Trend ' + (r.trend_direction || 'flat')"><polyline [attr.points]="spark(r)"/></svg> } @else { <span class="aa-muted aa-notrend" title="A trend needs attendance in at least two months">Not enough data</span> }
                 </td>
-                <td class="r act" data-label="Actions">
-                  <button type="button" class="aa-icon" (click)="openDetail('department', r)" [attr.aria-label]="'View ' + r.name + ' details'" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="act-label">View</span></button>
-                  <button type="button" class="aa-icon" (click)="showTrendFor(r)" [attr.aria-label]="'Show trend for ' + r.name"><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span></button>
-                  <button type="button" class="aa-icon" (click)="openMenu(r, $event)" [attr.aria-label]="'More actions for ' + r.name" aria-haspopup="menu"><span class="material-symbols-outlined" aria-hidden="true">more_horiz</span></button>
-                </td>
+                <td class="r act" data-label="Actions"><span class="aa-acts">
+                  <button type="button" class="aa-icon" title="View details" (click)="openDetail('department', r)" [attr.aria-label]="'View ' + r.name + ' details'" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="act-label">View</span></button>
+                  <button type="button" class="aa-icon" title="Show trend" data-act="trend" (click)="showTrendFor(r)" [attr.aria-label]="'Show trend for ' + r.name"><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span></button>
+                  <button type="button" class="aa-icon" (click)="openMenu(r, $event)" [attr.aria-label]="'More actions for ' + r.name" aria-haspopup="menu" title="More actions" data-act="more"><span class="material-symbols-outlined" aria-hidden="true">more_horiz</span></button>
+                </span></td>
               </tr>
             }</tbody>
           </table>
@@ -223,12 +229,12 @@
     <section class="aa-report" aria-labelledby="aa-prog-title">
       <header class="aa-report-head">
         <div><h2 id="aa-prog-title">Program Analysis</h2><p>Attendance for each program in the selected range.</p></div>
-        <div class="aa-report-actions"><button type="button" class="aa-btn aa-btn-solid small" (click)="download('programs')" [disabled]="!!exporting()"><span class="material-symbols-outlined" aria-hidden="true">download</span> Export Report</button></div>
+        <div class="aa-report-actions"><button type="button" class="aa-btn aa-btn-solid small" (click)="download('programs')" [disabled]="!!exporting() || !progRows().length" [attr.title]="progRows().length ? null : 'No program records to export ' + scopeText() + '.'"><span class="material-symbols-outlined" aria-hidden="true">download</span> Export Report</button></div>
       </header>
       @if (isLoading('programs') && !progRows().length) {
         <p class="aa-state"><span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span> Loading programs...</p>
       } @else if (!progRows().length) {
-        <div class="aa-empty"><span class="material-symbols-outlined" aria-hidden="true">school</span><p>No programs match these filters.</p><small>Clear the filters to see every program.</small></div>
+        <div class="aa-empty"><span class="aa-empty-ico"><span class="material-symbols-outlined" aria-hidden="true">school</span></span><p class="aa-empty-h">No programs found</p><span class="aa-empty-d">No program matches the selected filters.</span><dl class="aa-ctx" aria-label="Selected filters">@for (s of scopeParts(); track s.label) { <div><dt>{{ s.label }}</dt><dd>{{ s.value }}</dd></div> }</dl><small>Change the filters or the date range to see programs.</small></div>
       } @else {
         <div class="aa-table-wrap" [class.busy]="isLoading('programs')">
           <table class="aa-table">
@@ -242,8 +248,8 @@
                 <td class="c" data-label="Attendance %"><span class="aa-pill {{ r.band }}">{{ r.attendance_pct === null ? 'No data' : r.attendance_pct + '%' }}</span></td>
                 <td class="c" [attr.data-label]="'Below ' + minimum() + '%'"><span class="aa-pill count" [class.zero]="!r.below_minimum">{{ r.below_minimum }}</span></td>
                 <td class="r" data-label="Late Check-ins">{{ num(r.late_checkins) }}</td>
-                <td class="c" data-label="Trend">@if (spark(r)) { <svg class="aa-spark {{ r.trend_direction }}" viewBox="0 0 60 24" role="img" [attr.aria-label]="'Trend ' + (r.trend_direction || 'flat')"><polyline [attr.points]="spark(r)"/></svg> } @else { <span class="aa-muted">-</span> }</td>
-                <td class="r act" data-label="Actions"><button type="button" class="aa-icon" (click)="openDetail('program', r)" [attr.aria-label]="'View ' + r.code + ' details'" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="act-label">View</span></button></td>
+                <td class="c" data-label="Trend">@if (spark(r)) { <svg class="aa-spark {{ r.trend_direction }}" viewBox="0 0 60 24" role="img" [attr.aria-label]="'Trend ' + (r.trend_direction || 'flat')"><polyline [attr.points]="spark(r)"/></svg> } @else { <span class="aa-muted aa-notrend" title="A trend needs attendance in at least two months">Not enough data</span> }</td>
+                <td class="r act" data-label="Actions"><span class="aa-acts"><button type="button" class="aa-icon" title="View details" (click)="openDetail('program', r)" [attr.aria-label]="'View ' + r.code + ' details'" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="act-label">View</span></button></span></td>
               </tr>
             }</tbody>
           </table>
@@ -265,12 +271,18 @@
     <section class="aa-report" aria-labelledby="aa-def-title">
       <header class="aa-report-head">
         <div><h2 id="aa-def-title">Defaulters</h2><p>Students whose overall attendance is below {{ minimum() }}% in the selected range.</p></div>
-        <div class="aa-report-actions"><button type="button" class="aa-btn aa-btn-solid small" (click)="download('defaulters')" [disabled]="!!exporting()"><span class="material-symbols-outlined" aria-hidden="true">download</span> Export Report</button></div>
+        <div class="aa-report-actions"><button type="button" class="aa-btn aa-btn-solid small" (click)="download('defaulters')" [disabled]="!!exporting() || !defRows().length" [attr.title]="defRows().length ? null : 'No defaulter records to export ' + scopeText() + '.'"><span class="material-symbols-outlined" aria-hidden="true">download</span> Export Report</button></div>
       </header>
       @if (isLoading('defaulters') && !defRows().length) {
         <p class="aa-state"><span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span> Loading students...</p>
       } @else if (!defRows().length) {
-        <div class="aa-empty"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span><p>No student is below {{ minimum() }}% in this range.</p><small>Widen the date range or clear the filters to check again.</small></div>
+        @if (overview() && !overview()!.has_data) {
+          <div class="aa-empty"><span class="aa-empty-ico"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span></span><p class="aa-empty-h">No attendance records</p><span class="aa-empty-d">No attendance was recorded for the selected filters.</span><dl class="aa-ctx" aria-label="Selected filters">@for (s of scopeParts(); track s.label) { <div><dt>{{ s.label }}</dt><dd>{{ s.value }}</dd></div> }</dl><small>Defaulters are identified only from recorded attendance. Missing records are not counted as absence.</small></div>
+        } @else if (applied()['search']) {
+          <div class="aa-empty"><span class="aa-empty-ico"><span class="material-symbols-outlined" aria-hidden="true">search_off</span></span><p class="aa-empty-h">No matching students</p><span class="aa-empty-d">No student matches "{{ applied()['search'] }}".</span><dl class="aa-ctx" aria-label="Selected filters">@for (s of scopeParts(); track s.label) { <div><dt>{{ s.label }}</dt><dd>{{ s.value }}</dd></div> }</dl><small>Change the search or clear the filters.</small></div>
+        } @else {
+          <div class="aa-empty"><span class="aa-empty-ico"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span></span><p class="aa-empty-h">No defaulters</p><span class="aa-empty-d">No student is below {{ minimum() }}% for the selected filters.</span><dl class="aa-ctx" aria-label="Selected filters">@for (s of scopeParts(); track s.label) { <div><dt>{{ s.label }}</dt><dd>{{ s.value }}</dd></div> }</dl><small>Attendance was recorded and every student meets the minimum.</small></div>
+        }
       } @else {
         <div class="aa-table-wrap" [class.busy]="isLoading('defaulters')">
           <table class="aa-table">
@@ -307,12 +319,12 @@
     <section class="aa-report" aria-labelledby="aa-rep-title">
       <header class="aa-report-head">
         <div><h2 id="aa-rep-title">Monthly Reports</h2><p>Attendance for each month that has recorded classes.</p></div>
-        <div class="aa-report-actions"><button type="button" class="aa-btn aa-btn-solid small" (click)="download('monthly')" [disabled]="!!exporting()"><span class="material-symbols-outlined" aria-hidden="true">download</span> Export Report</button></div>
+        <div class="aa-report-actions"><button type="button" class="aa-btn aa-btn-solid small" (click)="download('monthly')" [disabled]="!!exporting() || !monthly().length" [attr.title]="monthly().length ? null : 'No monthly records to export ' + scopeText() + '.'"><span class="material-symbols-outlined" aria-hidden="true">download</span> Export Report</button></div>
       </header>
       @if (isLoading('monthly') && !monthly().length) {
         <p class="aa-state"><span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span> Loading reports...</p>
       } @else if (!monthly().length) {
-        <div class="aa-empty"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span><p>No monthly report is available for this range.</p><small>Reports appear for months with recorded attendance.</small></div>
+        <div class="aa-empty"><span class="aa-empty-ico"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span></span><p class="aa-empty-h">No monthly reports available</p><span class="aa-empty-d">No attendance records found for the selected filters.</span><dl class="aa-ctx" aria-label="Selected filters">@for (s of scopeParts(); track s.label) { <div><dt>{{ s.label }}</dt><dd>{{ s.value }}</dd></div> }</dl><small>Reports appear once attendance has been recorded.</small></div>
       } @else {
         <div class="aa-table-wrap" [class.busy]="isLoading('monthly')">
           <table class="aa-table">
@@ -352,7 +364,7 @@
     @if (detailBusy()) { <p class="aa-state"><span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span> Loading details...</p> }
     @else if (detailError()) { <p class="aa-alert-inline" role="alert">{{ detailError() }}</p> }
     @else if (detail(); as d) {
-      <p class="aa-muted">{{ fmtDate(d.range.from) }} to {{ fmtDate(d.range.to) }}</p>
+      <p class="aa-muted aa-dlg-scope"><span>{{ fmtDate(d.range.from) }} to {{ fmtDate(d.range.to) }}</span>@if (detailKind() === 'department' && appliedProgram()) { <span class="aa-scope-chip" title="Program filter applied">Program: {{ appliedProgram() }}</span> }</p>
       <dl class="aa-kpis">
         <div><dt>Attendance</dt><dd><span class="aa-pill {{ d.row.band }}">{{ d.row.attendance_pct === null ? 'No data' : d.row.attendance_pct + '%' }}</span></dd></div>
         <div><dt>Enrolled</dt><dd>{{ num(d.row.enrolled) }}</dd></div>
@@ -364,11 +376,11 @@
       @if (!d.children.length) { <p class="aa-muted">No {{ d.child_label.toLowerCase() }} to show.</p> }
       @else {
         <div class="aa-table-wrap"><table class="aa-table compact"><thead><tr><th>{{ d.child_label === 'Programs' ? 'Program' : 'Semester' }}</th><th class="r">Enrolled</th><th class="r">Sessions</th><th class="c">Attendance %</th><th class="c">Below {{ minimum() }}%</th><th class="r">Late</th></tr></thead>
-          <tbody>@for (c of d.children; track c.id) { <tr><td data-label="Name"><strong>{{ c.code }}</strong>@if (c.name !== c.code) { <small>{{ c.name }}</small> }</td><td class="r" data-label="Enrolled">{{ num(c.enrolled) }}</td><td class="r" data-label="Sessions">{{ num(c.sessions) }}</td>
+          <tbody>@for (c of d.children; track c.id) { <tr><td data-label="Name"><span class="aa-two"><strong>{{ c.code }}</strong>@if (c.name !== c.code) { <small>{{ c.name }}</small> }</span></td><td class="r" data-label="Enrolled">{{ num(c.enrolled) }}</td><td class="r" data-label="Sessions">{{ num(c.sessions) }}</td>
             <td class="c" data-label="Attendance %"><span class="aa-pill {{ c.band }}">{{ c.attendance_pct === null ? 'No data' : c.attendance_pct + '%' }}</span></td><td class="c" data-label="Below">{{ c.below_minimum }}</td><td class="r" data-label="Late">{{ num(c.late_checkins) }}</td></tr> }</tbody></table></div>
       }
       <h3>Monthly attendance</h3>
-      @if (!d.trend.length) { <p class="aa-muted">No attendance recorded in this range.</p> }
+      @if (!d.trend.length) { <div class="aa-ins-empty"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span><strong>No monthly attendance</strong><small>No attendance was recorded for this {{ detailKind() }} in this range.</small></div> }
       @else { <ul class="aa-bars">@for (p of d.trend; track p.label) { <li><span>{{ fmtMonth(p.label) }}</span><i><b [style.width.%]="p.percentage || 0"></b></i><strong>{{ pct(p.percentage) }}</strong></li> }</ul> }
     }
   </div>

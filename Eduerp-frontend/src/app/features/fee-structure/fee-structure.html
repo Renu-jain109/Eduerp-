@@ -22,15 +22,15 @@
     <div><small>Total Structures</small><strong>{{ summary()?.total ?? '—' }}</strong></div>
   </article>
   <article>
-    <span class="fs-stat-icon violet"><span class="material-symbols-outlined" aria-hidden="true">event_available</span></span>
+    <span class="fs-stat-icon green"><span class="material-symbols-outlined" aria-hidden="true">event_available</span></span>
     <div><small>Active Structures</small><strong>{{ summary()?.active ?? '—' }}</strong></div>
   </article>
   <article>
-    <span class="fs-stat-icon green"><span class="material-symbols-outlined" aria-hidden="true">autorenew</span></span>
+    <span class="fs-stat-icon amber"><span class="material-symbols-outlined" aria-hidden="true">autorenew</span></span>
     <div><small>Upcoming Revisions</small><strong>{{ summary()?.upcoming_revisions ?? '—' }}</strong></div>
   </article>
   <article>
-    <span class="fs-stat-icon violet"><span class="material-symbols-outlined" aria-hidden="true">inventory_2</span></span>
+    <span class="fs-stat-icon slate"><span class="material-symbols-outlined" aria-hidden="true">inventory_2</span></span>
     <div><small>Archived Structures</small><strong>{{ summary()?.archived ?? '—' }}</strong></div>
   </article>
 </section>
@@ -47,7 +47,7 @@
   <!-- ============ Fee Directory ============ -->
   @if (tab() === 'directory') {
     <div class="fs-filters" role="search" aria-label="Fee structure filters">
-      <div class="fs-search">
+      <div class="fs-search"><span class="fs-lbl">Search</span>
         <span class="material-symbols-outlined" aria-hidden="true">search</span>
         <input type="search" maxlength="100" placeholder="Search fee structure..." aria-label="Search fee structures" [(ngModel)]="search" (keydown.enter)="applyDirectory()">
       </div>
@@ -133,7 +133,7 @@
     } @else if (categoriesLoading() && !categoryList().length) {
       <div class="fs-state" role="status"><span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span> Loading categories…</div>
     } @else if (!categoryList().length) {
-      <div class="fs-state"><span class="material-symbols-outlined" aria-hidden="true">sell</span><div><strong>No fee categories yet</strong><p>Add one so fee structures can be created.</p></div></div>
+      <div class="fs-state"><span class="fs-empty-tile"><span class="material-symbols-outlined" aria-hidden="true">sell</span></span><div><strong>No fee categories yet</strong><p>Add one so fee structures can be created.</p></div></div>
     } @else {
       <div class="fs-cards">
         @for (item of categoryList(); track item.id) {
@@ -166,7 +166,7 @@
   <!-- ============ Revision History ============ -->
   @if (tab() === 'revisions') {
     <div class="fs-filters" role="search" aria-label="Revision filters">
-      <div class="fs-search">
+      <div class="fs-search"><span class="fs-lbl">Search</span>
         <span class="material-symbols-outlined" aria-hidden="true">search</span>
         <input type="search" maxlength="100" placeholder="Search by structure, category or reason..." aria-label="Search revisions" [(ngModel)]="revisionSearch" (keydown.enter)="applyRevisions()">
       </div>
@@ -181,8 +181,11 @@
         <button type="button" class="fs-btn fs-btn-line" (click)="loadRevisions(revisionList.page())">Retry</button></div>
     } @else if (revisionList.loading() && !revisionList.rows().length) {
       <div class="fs-state" role="status"><span class="material-symbols-outlined spin" aria-hidden="true">progress_activity</span> Loading revisions…</div>
+    } @else if (!revisionList.rows().length && (revisionSearch || revisionState)) {
+      <div class="fs-state"><span class="fs-empty-tile"><span class="material-symbols-outlined" aria-hidden="true">search_off</span></span>
+        <div><strong>No matching revisions</strong><p>Try a different search or state, or use Clear Filters.</p></div></div>
     } @else if (!revisionList.rows().length) {
-      <div class="fs-state"><span class="material-symbols-outlined" aria-hidden="true">history</span>
+      <div class="fs-state"><span class="fs-empty-tile"><span class="material-symbols-outlined" aria-hidden="true">history</span></span>
         <div><strong>No revisions yet</strong><p>Change an active structure's amount with "Schedule revision" and it appears here.</p></div></div>
     } @else {
       <div class="fs-table-wrap" [class.busy]="revisionList.loading()" tabindex="0" role="region" aria-label="Revisions">
@@ -210,7 +213,7 @@
       </div>
     }
     <div class="fs-foot">
-      <span>Showing {{ revisionList.first() }}–{{ revisionList.last() }} of {{ revisionList.total() }} revisions</span>
+      @if (revisionList.total() === 0) { <span>0 revisions</span> } @else { <span>Showing {{ revisionList.first() }}–{{ revisionList.last() }} of {{ revisionList.total() }} revisions</span> }
       <nav class="fs-pager" aria-label="Revision pages">
         <button type="button" aria-label="Previous page" [disabled]="revisionList.page() <= 1" (click)="loadRevisions(revisionList.page() - 1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
         <span class="fs-page-text">Page {{ revisionList.page() }} of {{ revisionList.pages() }}</span>
@@ -221,7 +224,7 @@
 
   <!-- ============ Reports ============ -->
   @if (tab() === 'reports') {
-    <div class="fs-filters">
+    <div class="fs-filters fs-report-filter">
       <label class="fs-field">Academic Year
         <select [(ngModel)]="reportYear" (ngModelChange)="loadReport()"><option value="">All Academic Years</option>@for (item of options()?.academic_years ?? []; track item.id) { <option [value]="item.id">{{ item.name }}</option> }</select>
       </label>
@@ -234,14 +237,14 @@
     } @else if (report(); as data) {
       <div class="fs-report" [class.busy]="reportLoading()">
         <div class="fs-kpis">
-          <article><small>Structures</small><strong>{{ data.totals.total }}</strong></article>
-          <article><small>Active</small><strong>{{ data.totals.active }}</strong></article>
-          <article><small>Drafts</small><strong>{{ data.totals.draft }}</strong></article>
-          <article><small>Average active amount</small><strong>{{ rupees(data.totals.average_active) }}</strong></article>
+          <article><span class="fs-stat-icon violet"><span class="material-symbols-outlined" aria-hidden="true">stacks</span></span><div><small>Structures</small><strong>{{ data.totals.total }}</strong></div></article>
+          <article><span class="fs-stat-icon green"><span class="material-symbols-outlined" aria-hidden="true">event_available</span></span><div><small>Active</small><strong>{{ data.totals.active }}</strong></div></article>
+          <article><span class="fs-stat-icon amber"><span class="material-symbols-outlined" aria-hidden="true">edit_note</span></span><div><small>Drafts</small><strong>{{ data.totals.draft }}</strong></div></article>
+          <article><span class="fs-stat-icon blue"><span class="material-symbols-outlined" aria-hidden="true">payments</span></span><div><small>Average active amount</small><strong>{{ rupees(data.totals.average_active) }}</strong></div></article>
         </div>
         <div class="fs-report-grid">
           <section class="fs-report-card wide">
-            <h3>By category</h3>
+            <h3><span class="fs-h-tile"><span class="material-symbols-outlined" aria-hidden="true">category</span></span><span>By category<small>Structure counts and amount range for each fee category.</small></span></h3>
             <div class="fs-mini-wrap" tabindex="0" role="region" aria-label="Fees by category">
               <table class="fs-mini">
                 <thead><tr><th>Category</th><th>Structures</th><th>Active</th><th>Lowest</th><th>Highest</th><th>Active total</th></tr></thead>
@@ -253,22 +256,22 @@
             </div>
           </section>
           <section class="fs-report-card">
-            <h3>Active fees by program</h3>
+            <h3><span class="fs-h-tile"><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span></span><span>Active fees by program<small>Total active amount for each program.</small></span></h3>
             @if (!data.by_program.length) { <p class="fs-muted">No fee structures in this range.</p> }
             @for (item of data.by_program; track item.id ?? 'all') {
-              <div class="fs-bar-row"><span>{{ item.name }}</span><span class="fs-bar"><i [style.width.%]="barWidth(item.active_value, maxOf(programValues(data)))"></i></span><b>{{ rupees(item.active_value) }}</b></div>
+              <div class="fs-bar-row"><span class="fs-bar-name" [title]="item.name">{{ item.name }}</span><span class="fs-bar"><i [style.width.%]="barWidth(item.active_value, maxOf(programValues(data)))"></i></span><b>{{ rupees(item.active_value) }}</b></div>
             }
           </section>
           <section class="fs-report-card">
-            <h3>By academic year</h3>
+            <h3><span class="fs-h-tile"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span></span><span>By academic year<small>Structures by status for each year.</small></span></h3>
             @if (!data.by_year.length) { <p class="fs-muted">No fee structures yet.</p> }
             @for (item of data.by_year; track item.id) {
-              <div class="fs-year-row"><strong>{{ item.name }}</strong><span>{{ item.active }} active</span><span>{{ item.draft }} draft</span><span>{{ item.archived }} archived</span></div>
+              <div class="fs-year-row"><strong>{{ item.name }}</strong><span class="fs-chip g">{{ item.active }} active</span><span class="fs-chip a">{{ item.draft }} draft</span><span class="fs-chip s">{{ item.archived }} archived</span></div>
             }
           </section>
           <section class="fs-report-card wide">
-            <h3>Next revisions</h3>
-            @if (!data.upcoming.length) { <p class="fs-muted">No revisions are scheduled.</p> }
+            <h3><span class="fs-h-tile"><span class="material-symbols-outlined" aria-hidden="true">autorenew</span></span><span>Next revisions<small>Scheduled amount changes that have not started yet.</small></span></h3>
+            @if (!data.upcoming.length) { <p class="fs-empty-inline"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span> No revisions are scheduled.</p> }
             @for (item of data.upcoming; track item.id) {
               <div class="fs-upcoming">
                 <button type="button" class="fs-link" (click)="openView({ id: item.structure_id })">{{ item.structure_name }}</button>
@@ -322,7 +325,7 @@
       </dl>
 
       <h3 class="fs-sub-title">Revisions</h3>
-      @if (!item.revisions.length) { <p class="fs-muted">No revisions. The amount has not changed since it started.</p> }
+      @if (!item.revisions.length) { <p class="fs-empty-inline"><span class="material-symbols-outlined" aria-hidden="true">autorenew</span> No revisions. The amount has not changed since it started.</p> }
       <ul class="fs-revs">
         @for (rev of item.revisions; track rev.id) {
           <li>
@@ -339,8 +342,7 @@
       <h3 class="fs-sub-title">History</h3>
       <ol class="fs-timeline">
         @for (event of item.events; track event.id) {
-          <li><span class="fs-pill">{{ eventLabel[event.action] }}</span>
-            <div><small>{{ formatDateTime(event.created_at) }} &middot; {{ event.performer_name }}</small>@if (event.note) { <p>{{ event.note }}</p> }</div></li>
+          <li [class]="'ev-' + event.action"><span class="fs-dot"></span><div><strong class="fs-ev-name">{{ eventLabel[event.action] }}</strong><small>{{ formatDateTime(event.created_at) }} &middot; {{ event.performer_name }}</small>@if (event.note) { <p>{{ event.note }}</p> }</div></li>
         }
       </ol>
     }
@@ -424,13 +426,13 @@
     <button type="button" class="fs-dlg-close" aria-label="Close" (click)="closeDialog(revisionDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
   </header>
   <div class="fs-dlg-body">
-    <p class="fs-current">Amount today: <strong>{{ rupees(revisionTarget()?.amount) }}</strong>@if (revisionTarget()?.next_revision_on) { <span> &middot; next change {{ rupees(revisionTarget()?.next_revision_amount) }} on {{ formatDate(revisionTarget()?.next_revision_on) }}</span> }</p>
+    <div class="fs-current"><span class="fs-current-icon"><span class="material-symbols-outlined" aria-hidden="true">payments</span></span><div><small>Amount today</small><strong>{{ rupees(revisionTarget()?.amount) }}</strong>@if (revisionTarget()?.next_revision_on) { <span class="fs-current-next">Next change {{ rupees(revisionTarget()?.next_revision_amount) }} on {{ formatDate(revisionTarget()?.next_revision_on) }}</span> }</div></div>
     <div class="fs-form-grid">
       <label class="fs-form-label">New Amount (₹) <em>*</em><input type="number" min="0.01" step="0.01" inputmode="decimal" [(ngModel)]="rAmount"></label>
       <label class="fs-form-label">Takes Effect On <em>*</em><input type="date" [min]="revisionMinDate()" [(ngModel)]="rDate"></label>
       <label class="fs-form-label span2">Reason <em>*</em><input type="text" maxlength="300" placeholder="e.g. Annual fee increase approved by the board" [(ngModel)]="rReason"></label>
     </div>
-    <p class="fs-hint">A new revision must be dated after any revision already scheduled. The amount changes by itself on that date.</p>
+    <p class="fs-info"><span class="material-symbols-outlined" aria-hidden="true">info</span><span>A new revision must be dated after any revision already scheduled. The amount changes by itself on that date.</span></p>
     @if (formError()) { <p class="fs-form-error" role="alert">{{ formError() }}</p> }
   </div>
   <footer class="fs-dlg-foot">
@@ -441,7 +443,7 @@
 
 <!-- ============ Confirm dialog ============ -->
 <dialog #confirmDialog class="fs-dlg small" aria-labelledby="fs-confirm-title" (cancel)="saving() && $event.preventDefault()">
-  <header class="fs-dlg-head">
+  <header class="fs-dlg-head" [class.danger]="confirmState()?.danger">
     <span class="fs-dlg-icon"><span class="material-symbols-outlined" aria-hidden="true">{{ confirmState()?.danger ? 'warning' : 'help' }}</span></span>
     <div><h2 id="fs-confirm-title">{{ confirmState()?.title }}</h2></div>
     <button type="button" class="fs-dlg-close" aria-label="Close" (click)="closeDialog(confirmDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>

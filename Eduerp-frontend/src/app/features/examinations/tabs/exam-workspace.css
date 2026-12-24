@@ -181,3 +181,12 @@ dialog::backdrop { background: rgba(30, 16, 60, .55); }
 .state p { font-size: 12.5px; line-height: 1.45; }
 .section-title { margin-bottom: 8px; }
 @media (max-width: 720px) { .toolbar { padding-inline: 12px; } .field, .field.wide { flex-basis: 100%; } }
+/* Picker: one row, equal heights, no extra lines under the selects */
+.toolbar { align-items: flex-end; }
+.toolbar > .field { flex: 1 1 170px; align-content: end; }
+.toolbar > .field.wide { flex: 2 1 280px; }
+.toolbar > .field.search { flex: 1.2 1 200px; }
+.toolbar .field select, .toolbar .field .search-box input { height: 42px; min-height: 42px; box-sizing: border-box; }
+.toolbar .field select { min-width: 0; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.toolbar > button { align-self: flex-end; height: 42px; }
+@media (max-width: 720px) { .toolbar > .field, .toolbar > .field.wide, .toolbar > .field.search { flex-basis: 100%; } }

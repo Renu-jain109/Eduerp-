@@ -38,6 +38,16 @@ test('scope: counts only real exams and binds every filter', () => {
   assert.deepEqual(noExam.params, [8]);
 });
 
+test('performance queries require approved marks, including zero scores', async () => {
+  reset((sql) => (sql.includes('COUNT(*) AS total') ? [[{ total: 0 }]] : [[]]));
+  await Model.subjects({});
+  assert.match(calls[0].sql, /m\.approved_at IS NOT NULL AND m\.marks_obtained IS NOT NULL/);
+  assert.doesNotMatch(calls[0].sql, /m\.marks_obtained\s*>\s*0/);
+  reset((sql) => (sql.includes('COUNT(*) AS total') ? [[{ total: 0 }]] : [[]]));
+  await Model.performers({});
+  assert.match(calls[0].sql, /m\.approved_at IS NOT NULL/);
+});
+
 test('subjects: rows get numbers, the sort column is allow-listed and the page is capped', async () => {
   reset((sql) => (sql.includes('COUNT(*) AS total') ? [[{ total: 5 }]] : sql.includes('GROUP BY s.course_subject_id, e.id') ? [[]] : [[sub(1, 'Data Structures', 485, 459, 78.6)]]));
   const r = await Model.subjects({ sortBy: 'pass_rate; DROP TABLE x', limit: 5000, page: 1, search: "x' OR 1=1" });
@@ -97,7 +107,7 @@ test('overview: cards, deltas against the previous year and the key findings', a
     if (sql.includes('COUNT(*) AS total')) return [[{ total: 0 }]];
     return [[]];
   });
-  const o = await Model.overview({ academic_year_id: 8, examination_id: 99 });
+  const o = await Model.overview({ academic_year_id: 8 });
   assert.equal(o.cards.total_exams.value, 48);
   assert.equal(o.cards.total_exams.change, 9.1);
   assert.equal(o.cards.reports_generated.value, 126);
@@ -115,6 +125,18 @@ test('overview: cards, deltas against the previous year and the key findings', a
   assert.ok(!calls.some((c) => c.sql.includes('FROM examination_report_runs') && c.params.includes(99)), 'the exam filter must not be applied to the previous year');
 });
 
+test('overview: does not compare a specific examination with an unrelated previous-year scope', async () => {
+  reset((sql) => {
+    if (sql.includes('COUNT(*) AS n')) return [[{ n: 0 }]];
+    if (sql.includes('COUNT(*) AS total')) return [[{ total: 0 }]];
+    return [[]];
+  });
+  const o = await Model.overview({ academic_year_id: 8, examination_id: 99 });
+  assert.equal(o.cards.total_exams.previous, null);
+  assert.equal(o.cards.pass_rate.change, null);
+  assert.ok(!calls.some(c => c.sql.includes('SELECT start_date FROM academic_years')));
+});
+
 test('overview: with no previous year there is nothing to compare', async () => {
   reset((sql) => {
     if (sql.includes('SELECT start_date FROM academic_years')) return [[{ start_date: '2020-07-01' }]];
@@ -126,6 +148,7 @@ test('overview: with no previous year there is nothing to compare', async () => 
   const o = await Model.overview({ academic_year_id: 1 });
   assert.equal(o.cards.total_exams.change, null);
   assert.equal(o.cards.pass_rate.value, null);
+  assert.equal(o.cards.attention.value, null);
   assert.equal(o.cards.pass_rate.change, null);
   assert.equal(o.findings.best, null);
 });
@@ -185,11 +208,52 @@ test('generate: builds the rows, logs one run with its filters and returns both'
   assert.equal(insert.params[8], 'Renu Jain');
 });
 
+test('generate: program exports include results beyond the first 100 rows', async () => {
+  reset((sql, params) => {
+    if (sql.startsWith('INSERT INTO examination_report_runs')) return [{ insertId: 13 }];
+    if (sql.includes('COUNT(DISTINCT c.id)')) return [[{ total: 101 }]];
+    if (sql.includes('AS course_id')) {
+      const offset = params[params.length - 1];
+      const count = offset === 0 ? 100 : 1;
+      return [Array.from({ length: count }, (_, i) => ({ course_id: offset + i + 1, name: 'Program', department_name: 'Department', exams: 1, subjects: 1, students: 1, appeared: 1, passed: 1, avg_score: 80, pass_rate: 100 }))];
+    }
+    return [[]];
+  });
+  const r = await Model.generate('program', 'csv', {}, { id: 1 });
+  assert.equal(r.rows.length, 101);
+  assert.equal(r.run.row_count, 101);
+  assert.ok(calls.some(c => c.sql.includes('AS course_id') && c.params.at(-1) === 100));
+});
+
+test('generate: subject exports include schedules beyond the first 2000 rows', async () => {
+  reset((sql, params) => {
+    if (sql.startsWith('INSERT INTO examination_report_runs')) return [{ insertId: 14 }];
+    if (sql.includes('COUNT(*) AS total')) return [[{ total: 2001 }]];
+    if (sql.includes('s.id AS schedule_id')) {
+      const offset = params.at(-1);
+      return [Array.from({ length: offset === 0 ? 2000 : 1 }, (_, i) => sub(offset + i + 1, 'Subject', 1, 1, 80))];
+    }
+    return [[]];
+  });
+  const r = await Model.generate('subject', 'csv', {}, { id: 1 });
+  assert.equal(r.rows.length, 2001);
+  assert.equal(r.run.row_count, 2001);
+});
+
 test('runs: filters bind as parameters and counts are numbers', async () => {
   reset((sql) => (sql.includes('COUNT(*) AS total') ? [[{ total: 1 }]] : [[{ id: 1, report_type: 'subject', format: 'csv', label: 'x', row_count: '5', generated_by_name: 'R', created_at: 'now' }]]));
   const r = await Model.runs({ academic_year_id: 8, report_type: 'subject' });
   assert.deepEqual(calls[0].params.slice(0, 2), [8, 'subject']);
   assert.equal(r.data[0].row_count, 5);
+});
+
+test('runs: history and count use the same applied examination and academic filters', async () => {
+  reset((sql) => (sql.includes('COUNT(*) AS total') ? [[{ total: 0 }]] : [[]]));
+  await Model.runs({ academic_year_id: 8, examination_id: 3, department_id: 2, course_id: 5, semester_number: 1, publication: 'published' });
+  for (const call of calls) {
+    assert.deepEqual(call.params.slice(0, 6), [8, 3, '2', '5', '1', 'published']);
+    assert.match(call.sql, /JSON_EXTRACT\(filters, '\$\.department_id'\)/);
+  }
 });
 
 test('options: lists only counted exams and exposes the attention threshold', async () => {

@@ -2013,3 +2013,74 @@ dialog.department-dialog .department-form footer button {
 :host .department-directory .table-scroll table > thead > tr > th .material-symbols-outlined { color: #fff; font-family: 'Material Symbols Outlined'; font-size: 16px; font-weight: 400; letter-spacing: normal; text-transform: none; vertical-align: middle; }
 :host .department-directory .table-scroll table > thead > tr > th:first-child { border-top-left-radius: 12px; }
 :host .department-directory .table-scroll table > thead > tr > th:last-child { border-top-right-radius: 12px; }
+
+/* ===== Responsive pass: hero, KPIs, controls, card statistics =====
+ * Verified: the controls are rendered once (one .toolbar in the template) and nothing in this module is position:sticky,
+ * so the repeated blocks seen in the capture come from the capture tool stitching a scrolling inner pane, not from the app. */
+
+/* Card View: columns follow the available width; statistics never split into narrow fragments */
+:host .department-directory .department-wide-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 16px; }
+:host .department-directory .department-wide-card { min-width: 0; }
+:host .department-directory .wide-stats { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; padding: 10px; background: transparent; border: 0; }
+:host .department-directory .wide-stats > span { justify-content: center; min-width: 0; padding: 10px 8px; border: 1px solid #eee6fb; border-radius: 12px; background: #faf7ff; }
+:host .department-directory .wide-stats > span + span { border-left: 1px solid #eee6fb; border-top: 1px solid #eee6fb; padding-top: 10px; }
+:host .department-directory .wide-stats strong { font-size: 16px; overflow-wrap: normal; word-break: keep-all; white-space: normal; }
+:host .department-directory .wide-head > div { min-width: 0; flex: 1; }
+:host .department-directory .wide-actions { flex-wrap: wrap; }
+:host .department-directory .wide-actions button { min-height: 40px; }
+:host .department-directory .wide-actions .wide-view { margin-right: auto; }
+@media (max-width: 520px) {
+  :host .department-directory .wide-actions button { flex: 1 1 auto; }
+  :host .department-directory .wide-actions .wide-view { flex: 1 1 100%; }
+}
+
+/* View switch: three equal buttons that never clip */
+:host .department-directory .view-switch { display: inline-flex; gap: 4px; max-width: 100%; }
+:host .department-directory .view-switch button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 40px; font-size: 12.5px; white-space: nowrap; }
+:host .department-directory .view-switch button > span:last-child, :host .department-directory .view-switch button { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) {
+  :host .department-directory .view-switch { display: flex; width: 100%; }
+  :host .department-directory .view-switch button { flex: 1 1 0; padding: 6px 8px; }
+  /* Search on its own row, Status and Sort side by side, Clear Filters full width */
+  :host .department-directory .toolbar { display: flex; flex-wrap: wrap; gap: 10px; padding: 10px 14px 14px; }
+  :host .department-directory .toolbar > * { flex: 1 1 100%; min-width: 0; }
+  :host .department-directory .toolbar > label:not(.search) { flex: 1 1 calc(50% - 5px); }
+  :host .department-directory .toolbar :is(input, select, button) { min-height: 42px; }
+}
+@media (max-width: 380px) {
+  :host .department-directory .toolbar > label:not(.search) { flex-basis: 100%; }
+  :host .department-directory .view-switch button { font-size: 12px; padding-inline: 4px; }
+}
+
+/* KPI cards: three across when there is room, otherwise two plus one full-width */
+:host .department-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+:host .department-summary article { min-width: 0; min-height: 0; }
+:host .department-summary article :is(span, strong, small, p) { overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  :host .department-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  :host .department-summary article:last-child { grid-column: 1 / -1; }
+  :host .department-summary article { padding: 12px 14px; gap: 10px; }
+}
+
+/* Hero: deliberate mobile layout, artwork cropped on the right behind a fade, no overlap with text */
+@media (max-width: 800px) {
+  :host .department-hero { flex-direction: column; align-items: stretch; gap: 14px; min-height: 0; padding: 18px; }
+  :host .department-hero .structure-heading { max-width: 100%; }
+  :host .department-hero .department-illustration { display: block; left: auto; right: 0; width: 55%; opacity: .55; object-position: right center; transform: none; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 45%); mask-image: linear-gradient(to right, transparent 0, #000 45%); }
+  :host .department-hero .primary { width: 100%; min-height: 44px; justify-content: center; }
+}
+@media (max-width: 480px) {
+  :host .department-hero .department-illustration { width: 70%; opacity: .3; }
+  :host .department-hero h1 { font-size: clamp(22px, 7vw, 26px); }
+}
+
+/* Page: nothing wider than the viewport; list view scrolls inside its own container */
+:host { max-width: 100%; overflow-x: clip; }
+:host .department-directory .table-scroll { max-width: 100%; -webkit-overflow-scrolling: touch; }
+
+/* Dialogs fit small screens; footer buttons stay reachable */
+:host .department-dialog { width: min(680px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); }
+@media (max-width: 560px) {
+  :host .department-dialog .department-form-row { grid-template-columns: 1fr; }
+  :host .department-dialog footer button { flex: 1 1 auto; min-height: 44px; }
+}

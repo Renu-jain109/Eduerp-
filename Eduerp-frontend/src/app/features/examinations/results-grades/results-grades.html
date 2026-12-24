@@ -93,12 +93,19 @@
         <span class="material-symbols-outlined">tune</span> Advanced Filters <span class="material-symbols-outlined">{{ advanced() ? 'expand_less' : 'expand_more' }}</span>
       </button>
       <button type="button" class="publish-btn" (click)="publishBulk()" [disabled]="generatingBulk()">Publish Approved</button>
-      <div class="view-switch" role="group" aria-label="Directory view">
-        <button type="button" [class.active]="viewMode()==='list'" (click)="viewMode.set('list')" title="List view" aria-label="List view"><span class="material-symbols-outlined">view_list</span></button>
-        <button type="button" [class.active]="viewMode()==='grid'" (click)="viewMode.set('grid')" title="Grid view" aria-label="Grid view"><span class="material-symbols-outlined">grid_view</span></button>
-        <button type="button" [class.active]="viewMode()==='compact'" (click)="viewMode.set('compact')" title="Compact view" aria-label="Compact view"><span class="material-symbols-outlined">view_agenda</span></button>
+      <div class="view-switch" role="group" aria-label="Result view">
+        <button type="button" [class.active]="viewMode()==='list'" [attr.aria-pressed]="viewMode()==='list'" (click)="viewMode.set('list')" title="Table view" aria-label="Table view"><span class="material-symbols-outlined" aria-hidden="true">table_rows</span></button>
+        <button type="button" [class.active]="viewMode()==='grid'" [attr.aria-pressed]="viewMode()==='grid'" (click)="viewMode.set('grid')" title="Grid view" aria-label="Grid view"><span class="material-symbols-outlined" aria-hidden="true">grid_view</span></button>
+        <button type="button" [class.active]="viewMode()==='compact'" [attr.aria-pressed]="viewMode()==='compact'" (click)="viewMode.set('compact')" title="Horizontal list view" aria-label="Horizontal list view"><span class="material-symbols-outlined" aria-hidden="true">view_agenda</span></button>
       </div>
     </div>
+
+    <p class="rg-year-note" [class.rg-year-missing]="!selectedYearName" role="status">
+      <span class="material-symbols-outlined" aria-hidden="true">{{ selectedYearName ? 'event_available' : 'event_busy' }}</span>
+      @if (selectedYearName) { Academic year: <strong>{{ selectedYearName }}</strong> <button type="button" class="rg-link" (click)="advanced.set(true)">Change in Advanced Filters</button> }
+      @else { Academic year is required to load results. <button type="button" class="rg-link" (click)="advanced.set(true)">Choose it in Advanced Filters</button> }
+      @if (!selectedSemesterId) { <span class="rg-year-sep" aria-hidden="true">·</span> Semester is also required. }
+    </p>
 
     @if (advanced()) {
       <div class="advanced-row">
@@ -112,7 +119,7 @@
     }
 
     @if (actionError()) {
-      <p class="page-error" role="alert">{{ actionError() }}</p>
+      <p class="page-error rg-alert" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span class="rg-alert-text">{{ actionError() }}</span><button type="button" class="rg-dismiss" aria-label="Dismiss message" (click)="actionError.set('')"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></p>
     }
 
     @if (bulkResults().length) {
@@ -166,17 +173,44 @@
               <p>SGPA <strong>{{ row.sgpa !== null ? (row.sgpa | number:'1.2-2') : '—' }}</strong></p>
               <div class="card-foot">
                 <span [class]="'status-pill ' + resultStatusClass(row.status)"><i></i>{{ statusLabel(row.status) }}</span>
-                <button type="button" class="act-btn view" (click)="openTranscript(row)" aria-label="View transcript"><span class="material-symbols-outlined">visibility</span></button>
+                <button type="button" class="act-btn view" (click)="openTranscript(row)" [attr.aria-label]="'View transcript for ' + row.student_name"><span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="act-label">View</span></button>
               </div>
             </article>
           }
         </div>
+      } @else if (viewMode() === 'compact') {
+        <ul class="hl-list" aria-label="Results, horizontal list">
+          <li class="hl-head" aria-hidden="true"><span>Student</span><span>Program / Semester</span><span class="hl-r">SGPA</span><span class="hl-r">CGPA</span><span>Grade</span><span>Status</span><span class="hl-r">Actions</span></li>
+          @for (row of pagedRows; track row.semester_result_id) {
+            <li class="hl-row" [attr.data-status]="row.status">
+              <div class="hl-student"><span class="att-avatar">{{ initials(row.student_name) }}</span><div><strong>{{ row.student_name }}</strong><small>ID {{ row.enrollment_no }}</small></div></div>
+              <div class="hl-prog"><strong>{{ programName }}</strong><small>{{ semesterName }}</small></div>
+              <div class="hl-r hl-num" data-label="SGPA"><span>{{ row.sgpa !== null ? (row.sgpa | number:'1.2-2') : 'N/A' }}</span></div>
+              <div class="hl-r hl-num" data-label="CGPA"><span class="hl-na" title="This list does not return a CGPA. See Reports or the transcript for the recorded CGPA.">N/A</span></div>
+              <div data-label="Grade" title="Grades are recorded per subject, not per semester. Open the transcript to see them."><span [class]="gradeBadgeClass($any(row).grade_letter ?? '')">{{ $any(row).grade_letter ?? 'N/A' }}</span></div>
+              <div data-label="Status"><span [class]="'status-pill ' + resultStatusClass(row.status)"><i></i>{{ statusLabel(row.status) }}</span></div>
+              <div class="hl-r hl-actions">
+                <button type="button" class="act-btn view" (click)="openTranscript(row)" [attr.aria-label]="'View transcript for ' + row.student_name"><span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="act-label">View</span></button>
+                <span class="menu-wrap">
+                  <button type="button" class="act-btn" title="More actions" [attr.aria-label]="'More actions for ' + row.student_name" [attr.aria-expanded]="menuFor()===row.semester_result_id" (click)="toggleMenu(row.semester_result_id)"><span class="material-symbols-outlined" aria-hidden="true">more_vert</span></button>
+                  @if (menuFor()===row.semester_result_id) {
+                    <div class="row-menu" role="menu">
+                      @if (row.status==='draft' || row.status==='under_review') { <button type="button" role="menuitem" (click)="menuFor.set(null); approveResult(row.semester_result_id)">Approve</button> }
+                      @if (row.status==='approved') { <button type="button" role="menuitem" (click)="menuFor.set(null); publishResult(row.semester_result_id)">Publish</button> }
+                      @if (row.status==='published') { <button type="button" role="menuitem" (click)="menuFor.set(null); lockResult(row.semester_result_id)">Lock</button> }
+                      <button type="button" role="menuitem" (click)="menuFor.set(null); openTranscript(row)">View transcript</button>
+                    </div>
+                  }
+                </span>
+              </div>
+            </li>
+          }
+        </ul>
       } @else {
         <div class="table-scroll" tabindex="0" role="region" aria-label="Results">
           <table class="result-table" [class.compact]="viewMode()==='compact'">
             <thead>
               <tr>
-                <th class="col-check"><input type="checkbox" aria-label="Select all" /></th>
                 <th>Student</th>
                 <th class="col-prog">Program / Semester</th>
                 <th class="col-num">SGPA</th>
@@ -189,7 +223,6 @@
             <tbody>
               @for (row of pagedRows; track row.semester_result_id) {
                 <tr>
-                  <td class="col-check"><input type="checkbox" [attr.aria-label]="'Select ' + row.student_name" /></td>
                   <td>
                     <div class="student-cell">
                       <span class="att-avatar">{{ initials(row.student_name) }}</span>
@@ -201,7 +234,7 @@
                   </td>
                   <td class="col-prog"><span class="prog-name">{{ programName }}</span><span class="student-sub">{{ semesterName }}</span></td>
                   <td class="col-num">{{ row.sgpa !== null ? (row.sgpa | number:'1.2-2') : '—' }}</td>
-                  <td class="col-num">—</td>
+                  <td class="col-num hl-na" title="This list does not return a CGPA. See Reports or the transcript for the recorded CGPA.">N/A</td>
                   <td><span [class]="gradeBadgeClass($any(row).grade_letter ?? '')">{{ $any(row).grade_letter ?? '—' }}</span></td>
                   <td><span [class]="'status-pill ' + resultStatusClass(row.status)"><i></i>{{ statusLabel(row.status) }}</span></td>
                   <td class="col-actions">
@@ -242,102 +275,186 @@
     }
   </section>
 } @else if (activeTab()==='processing') {
-  <section class="reports-panel" role="tabpanel" aria-label="Result processing">
-    <h2>Result processing</h2>
-    <p>Select the academic year, program and semester to load the cohort. Generation changes result records; publication makes approved results visible to students.</p>
-    <div class="reports-filters">
-      <label>Academic year <select [(ngModel)]="selectedYearId"><option value="">Select year</option>@for (y of years(); track y.id) { <option [value]="y.id">{{ y.name }}</option> }</select></label>
-      <label>Program <select [(ngModel)]="selectedCourseId" (change)="onCourseChange()"><option value="">Select program</option>@for (c of courses(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }</select></label>
-      <label>Semester <select [(ngModel)]="selectedSemesterId"><option value="">Select semester</option>@for (s of semesters(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }</select></label>
-      <button type="button" class="primary" (click)="loadReport()" [disabled]="loadingReport()">{{ loadingReport() ? 'Loading…' : 'Load cohort' }}</button>
-    </div>
-    <div class="report-actions"><button type="button" (click)="generateBulk()" [disabled]="generatingBulk() || !selectedSemesterId || !selectedYearId">Generate results</button><button type="button" (click)="publishBulk()" [disabled]="generatingBulk() || !selectedSemesterId || !selectedYearId">Publish approved results</button></div>
-    @if (actionError()) { <p role="alert">{{ actionError() }}</p> }
-    @if (reportError()) { <p role="alert">{{ reportError() }}</p> }
-    @if (generatingBulk()) { <p role="status">Processing results…</p> }
-    @if (bulkResults().length) { <ul>@for (r of bulkResults(); track r.studentId) { <li>Student #{{ r.studentId }}: {{ r.error || 'Result generated' }}</li> }</ul> }
-    @if (loadingReport()) { <p role="status">Loading cohort…</p> }
-    @else if (reportLoaded() && !reportRows().length) { <p>No results found for this cohort.</p> }
+  <section class="rg-page" role="tabpanel" aria-label="Result processing">
+    <header class="rg-head"><span class="rg-head-icon material-symbols-outlined" aria-hidden="true">bolt</span>
+      <div><h2>Result processing</h2><p>Select the academic year, program and semester to load the cohort. Generation changes result records; publication makes approved results visible to students.</p></div></header>
+    <section class="rg-card" aria-label="Cohort selection">
+      <h3 class="rg-card-title"><span class="material-symbols-outlined" aria-hidden="true">groups</span>1. Select cohort</h3>
+      <div class="rg-fields">
+        <label class="rg-field"><span>Academic year</span><select class="rg-input" [(ngModel)]="selectedYearId"><option value="">Select year</option>@for (y of years(); track y.id) { <option [value]="y.id">{{ y.name }}</option> }</select></label>
+        <label class="rg-field rg-field-wide"><span>Program</span><select class="rg-input" [(ngModel)]="selectedCourseId" (change)="onCourseChange()"><option value="">Select program</option>@for (c of courses(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }</select></label>
+        <label class="rg-field"><span>Semester</span><select class="rg-input" [(ngModel)]="selectedSemesterId"><option value="">Select semester</option>@for (s of semesters(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }</select></label>
+        <button type="button" class="rg-btn rg-btn-primary rg-field-btn" (click)="loadReport()" [disabled]="loadingReport()"><span class="material-symbols-outlined" aria-hidden="true">download</span>{{ loadingReport() ? 'Loading…' : 'Load cohort' }}</button>
+      </div>
+    </section>
+    <section class="rg-card" aria-label="Processing actions">
+      <h3 class="rg-card-title"><span class="material-symbols-outlined" aria-hidden="true">play_circle</span>2. Process and publish</h3>
+      <div class="rg-actions">
+        <button type="button" class="rg-btn rg-btn-primary" (click)="generateBulk()" [disabled]="generatingBulk() || !selectedSemesterId || !selectedYearId"><span class="material-symbols-outlined" aria-hidden="true">bolt</span>Generate results</button>
+        <button type="button" class="rg-btn rg-btn-success" (click)="publishBulk()" [disabled]="generatingBulk() || !selectedSemesterId || !selectedYearId"><span class="material-symbols-outlined" aria-hidden="true">publish</span>Publish approved results</button>
+        @if (!selectedSemesterId || !selectedYearId) { <span class="rg-hint"><span class="material-symbols-outlined" aria-hidden="true">info</span>Choose an academic year and semester to enable these actions.</span> }
+      </div>
+    </section>
+    @if (actionError()) { <p class="rg-alert" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span>{{ actionError() }}</p> }
+    @if (reportError()) { <p class="rg-alert" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span>{{ reportError() }}</p> }
+    @if (generatingBulk()) { <p class="rg-note" role="status"><span class="material-symbols-outlined rg-spin" aria-hidden="true">progress_activity</span>Processing results…</p> }
+    @if (bulkResults().length) { <ul class="rg-bulk">@for (r of bulkResults(); track r.studentId) { <li [class.rg-bulk-err]="r.error"><span class="material-symbols-outlined" aria-hidden="true">{{ r.error ? 'error' : 'check_circle' }}</span>Student #{{ r.studentId }}: {{ r.error || 'Result generated' }}</li> }</ul> }
+    @if (loadingReport()) { <div class="rg-empty" role="status"><span class="material-symbols-outlined rg-spin" aria-hidden="true">progress_activity</span><strong>Loading cohort…</strong></div> }
+    @else if (reportLoaded() && !reportRows().length) { <div class="rg-empty"><span class="material-symbols-outlined" aria-hidden="true">inbox</span><strong>No results found for this cohort</strong><p>Use Generate results to create them.</p></div> }
     @else if (reportLoaded()) {
-      <div class="report-scroll"><table><thead><tr><th>Student</th><th>SGPA</th><th>Status</th><th>Action</th></tr></thead><tbody>
-      @for (row of reportRows(); track row.semester_result_id) { <tr><td>{{ row.student_name }} ({{ row.enrollment_no }})</td><td>{{ row.sgpa ?? '—' }}</td><td>{{ statusLabel(row.status) }}</td><td>
-        @if (row.status === 'draft' || row.status === 'under_review') { <button type="button" [disabled]="actioning() !== null" (click)="approveResult(row.semester_result_id)">Approve</button> }
-        @if (row.status === 'approved') { <button type="button" [disabled]="actioning() !== null" (click)="publishResult(row.semester_result_id)">Publish</button> }
-        @if (row.status === 'published') { <button type="button" [disabled]="actioning() !== null" (click)="lockResult(row.semester_result_id)">Lock</button> }
-        <button type="button" (click)="openTranscript(row)">View transcript</button></td></tr> }
+      <div class="rg-table-wrap" tabindex="0" role="region" aria-label="Cohort results"><table class="rg-table"><thead><tr><th>Student</th><th class="rg-num">SGPA</th><th>Status</th><th class="rg-right">Actions</th></tr></thead><tbody>
+      @for (row of reportRows(); track row.semester_result_id) { <tr>
+        <td><span class="rg-student"><span class="rg-avatar" aria-hidden="true">{{ initials(row.student_name) }}</span><span><strong>{{ row.student_name }}</strong><small>{{ row.enrollment_no }}</small></span></span></td>
+        <td class="rg-num">{{ row.sgpa !== null && row.sgpa !== undefined ? (row.sgpa | number:'1.2-2') : '—' }}</td>
+        <td><span [class]="'status-pill ' + resultStatusClass(row.status)"><i></i>{{ statusLabel(row.status) }}</span></td>
+        <td class="rg-right"><div class="rg-row-actions">
+          @if (row.status === 'draft' || row.status === 'under_review') { <button type="button" class="rg-btn rg-btn-sm rg-btn-primary" [disabled]="actioning() !== null" (click)="approveResult(row.semester_result_id)"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span>Approve</button> }
+          @if (row.status === 'approved') { <button type="button" class="rg-btn rg-btn-sm rg-btn-success" [disabled]="actioning() !== null" (click)="publishResult(row.semester_result_id)"><span class="material-symbols-outlined" aria-hidden="true">publish</span>Publish</button> }
+          @if (row.status === 'published') { <button type="button" class="rg-btn rg-btn-sm rg-btn-warn" [disabled]="actioning() !== null" (click)="lockResult(row.semester_result_id)"><span class="material-symbols-outlined" aria-hidden="true">lock</span>Lock</button> }
+          <button type="button" class="rg-btn rg-btn-sm" (click)="openTranscript(row)"><span class="material-symbols-outlined" aria-hidden="true">description</span>View transcript</button>
+        </div></td></tr> }
       </tbody></table></div>
     }
   </section>
 } @else if (activeTab()==='grades') {
-  <section class="reports-panel"><h2>Grade configuration</h2><p>New scales are inactive. Only inactive scales unused by semester results can be edited. Changing the default affects future result processing.</p>
-    <button type="button" (click)="newScale()" [disabled]="scaleSaving()">Create scale</button>
-    @if (scaleError()) { <p role="alert">{{ scaleError() }}</p> } @if (scaleNotice()) { <p role="status">{{ scaleNotice() }}</p> }
+  <section class="rg-page">
+    <header class="rg-head"><span class="rg-head-icon material-symbols-outlined" aria-hidden="true">grade</span>
+      <div><h2>Grade configuration</h2><p>New scales are inactive. Only inactive scales unused by semester results can be edited. Changing the default affects future result processing.</p></div>
+      <button type="button" class="rg-btn rg-btn-primary" (click)="newScale()" [disabled]="scaleSaving()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Create scale</button></header>
+    @if (scaleError()) { <p class="rg-alert" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span>{{ scaleError() }}</p> }
+    @if (scaleNotice()) { <p class="rg-note rg-note-ok" role="status"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>{{ scaleNotice() }}</p> }
     @if (scaleForm.bands.length) {
-      <form (ngSubmit)="saveScale()"><h3>{{ scaleEditId === null ? 'Create' : 'Edit' }} scale</h3>
-        <p>Each band includes its minimum and excludes its maximum; the top band includes 100%. Bands must cover 0–100 without gaps or overlaps.</p>
-        <div class="reports-filters"><label>Name <input name="scaleName" [(ngModel)]="scaleForm.name" maxlength="100" required></label><label>Description <input name="scaleDescription" [(ngModel)]="scaleForm.description" maxlength="1000"></label></div>
-        <div class="report-scroll"><table><thead><tr><th>Grade</th><th>Minimum %</th><th>Maximum %</th><th>Points</th><th>Pass</th><th></th></tr></thead><tbody>
-          @for (band of scaleForm.bands; track $index; let i = $index) { <tr><td><input [name]="'letter'+i" [(ngModel)]="band.grade_letter" maxlength="5" required></td><td><input type="number" [name]="'min'+i" [(ngModel)]="band.min_percentage" min="0" max="100" step="0.01" required></td><td><input type="number" [name]="'max'+i" [(ngModel)]="band.max_percentage" min="0" max="100" step="0.01" required></td><td><input type="number" [name]="'points'+i" [(ngModel)]="band.grade_points" min="0" max="99.99" step="0.01" required></td><td><input type="checkbox" [name]="'pass'+i" [(ngModel)]="band.is_pass"></td><td><button type="button" (click)="scaleForm.bands.splice(i,1)" [disabled]="scaleForm.bands.length <= 2">Remove</button></td></tr> }
-        </tbody></table></div><div class="report-actions"><button type="button" (click)="addBand()" [disabled]="scaleForm.bands.length >= 50">Add band</button><button type="submit" [disabled]="scaleSaving()">{{ scaleSaving() ? 'Saving…' : 'Save scale' }}</button><button type="button" (click)="scaleForm.bands = []" [disabled]="scaleSaving()">Cancel</button></div>
+      <form class="rg-card rg-editor" (ngSubmit)="saveScale()">
+        <h3 class="rg-card-title"><span class="material-symbols-outlined" aria-hidden="true">edit_note</span>{{ scaleEditId === null ? 'Create' : 'Edit' }} scale</h3>
+        <p class="rg-help">Each band includes its minimum and excludes its maximum; the top band includes 100%. Bands must cover 0–100 without gaps or overlaps.</p>
+        <div class="rg-fields rg-fields-2"><label class="rg-field"><span>Name</span><input class="rg-input" name="scaleName" [(ngModel)]="scaleForm.name" maxlength="100" required></label><label class="rg-field"><span>Description</span><input class="rg-input" name="scaleDescription" [(ngModel)]="scaleForm.description" maxlength="1000"></label></div>
+        <div class="rg-table-wrap"><table class="rg-table rg-bands"><thead><tr><th>Grade</th><th>Minimum %</th><th>Maximum %</th><th>Points</th><th class="rg-center">Pass</th><th class="rg-right">Remove</th></tr></thead><tbody>
+          @for (band of scaleForm.bands; track $index; let i = $index) { <tr>
+            <td><input class="rg-input rg-in-sm" [name]="'letter'+i" [(ngModel)]="band.grade_letter" maxlength="5" required aria-label="Grade letter"></td>
+            <td><input class="rg-input rg-in-sm" type="number" [name]="'min'+i" [(ngModel)]="band.min_percentage" min="0" max="100" step="0.01" required aria-label="Minimum percentage"></td>
+            <td><input class="rg-input rg-in-sm" type="number" [name]="'max'+i" [(ngModel)]="band.max_percentage" min="0" max="100" step="0.01" required aria-label="Maximum percentage"></td>
+            <td><input class="rg-input rg-in-sm" type="number" [name]="'points'+i" [(ngModel)]="band.grade_points" min="0" max="99.99" step="0.01" required aria-label="Grade points"></td>
+            <td class="rg-center"><label class="rg-check"><input type="checkbox" [name]="'pass'+i" [(ngModel)]="band.is_pass" aria-label="Passing grade"><span></span></label></td>
+            <td class="rg-right"><button type="button" class="rg-btn rg-btn-sm rg-btn-danger" (click)="scaleForm.bands.splice(i,1)" [disabled]="scaleForm.bands.length <= 2" aria-label="Remove band"><span class="material-symbols-outlined" aria-hidden="true">delete</span>Remove</button></td></tr> }
+        </tbody></table></div>
+        <div class="rg-actions rg-actions-end">
+          <button type="button" class="rg-btn" (click)="addBand()" [disabled]="scaleForm.bands.length >= 50"><span class="material-symbols-outlined" aria-hidden="true">add</span>Add band</button>
+          <span class="rg-spacer"></span>
+          <button type="button" class="rg-btn" (click)="scaleForm.bands = []" [disabled]="scaleSaving()">Cancel</button>
+          <button type="submit" class="rg-btn rg-btn-primary" [disabled]="scaleSaving()"><span class="material-symbols-outlined" aria-hidden="true">save</span>{{ scaleSaving() ? 'Saving…' : 'Save scale' }}</button>
+        </div>
       </form>
     }
-    @if (loadingScales()) { <p role="status">Loading grading scales…</p> }
-    @else if (scaleError() && !scales().length) { <p>Grading scales are unavailable.</p> }
-    @else if (!scales().length) { <p>No grading scales found.</p> }
-    @else { @for (scale of scales(); track scale.id) { <h3>{{ scale.name }} @if (scale.is_default) { (default) } @if (!scale.is_active) { (inactive) }</h3><p>{{ scale.description }}</p><div class="report-actions">@if (!scale.is_active && !scale.is_default) { <button type="button" (click)="editScale(scale)" [disabled]="scaleSaving()">Edit scale and bands</button> } @if (!scale.is_default) { <button type="button" (click)="setDefaultScale(scale)" [disabled]="scaleSaving()">Make default</button> }</div><div class="report-scroll"><table><thead><tr><th>Grade</th><th>Minimum %</th><th>Maximum %</th><th>Points</th><th>Passing</th></tr></thead><tbody>@for (band of scale.bands; track band.id) { <tr><td>{{ band.grade_letter }}</td><td>{{ band.min_percentage }}</td><td>{{ band.max_percentage }}</td><td>{{ band.grade_points }}</td><td>{{ band.is_pass ? 'Yes' : 'No' }}</td></tr> }</tbody></table></div> } }
+    <h3 class="rg-section-title">Existing grade scales</h3>
+    @if (loadingScales()) { <div class="rg-empty" role="status"><span class="material-symbols-outlined rg-spin" aria-hidden="true">progress_activity</span><strong>Loading grading scales…</strong></div> }
+    @else if (scaleError() && !scales().length) { <div class="rg-empty"><span class="material-symbols-outlined" aria-hidden="true">cloud_off</span><strong>Grading scales are unavailable</strong></div> }
+    @else if (!scales().length) { <div class="rg-empty"><span class="material-symbols-outlined" aria-hidden="true">grade</span><strong>No grading scales found</strong></div> }
+    @else { @for (scale of scales(); track scale.id) {
+      <section class="rg-card rg-scale">
+        <div class="rg-scale-head"><div><h4>{{ scale.name }}</h4>@if (scale.description) { <p>{{ scale.description }}</p> }</div>
+          <div class="rg-badges">@if (scale.is_default) { <span class="rg-badge rg-badge-pri">Default</span> } @if (!scale.is_active) { <span class="rg-badge">Inactive</span> } @else { <span class="rg-badge rg-badge-ok">Active</span> }</div></div>
+        <div class="rg-table-wrap"><table class="rg-table"><thead><tr><th>Grade</th><th class="rg-num">Minimum %</th><th class="rg-num">Maximum %</th><th class="rg-num">Points</th><th>Passing</th></tr></thead><tbody>@for (band of scale.bands; track band.id) { <tr><td><span class="rg-grade">{{ band.grade_letter }}</span></td><td class="rg-num">{{ band.min_percentage }}</td><td class="rg-num">{{ band.max_percentage }}</td><td class="rg-num">{{ band.grade_points }}</td><td><span class="rg-badge" [class.rg-badge-ok]="band.is_pass">{{ band.is_pass ? 'Yes' : 'No' }}</span></td></tr> }</tbody></table></div>
+        @if ((!scale.is_active && !scale.is_default) || !scale.is_default) {
+          <div class="rg-actions rg-actions-end">@if (!scale.is_active && !scale.is_default) { <button type="button" class="rg-btn" (click)="editScale(scale)" [disabled]="scaleSaving()"><span class="material-symbols-outlined" aria-hidden="true">edit</span>Edit scale and bands</button> } @if (!scale.is_default) { <button type="button" class="rg-btn rg-btn-primary" (click)="setDefaultScale(scale)" [disabled]="scaleSaving()"><span class="material-symbols-outlined" aria-hidden="true">star</span>Make default</button> }</div>
+        }
+      </section> } }
   </section>
 } @else if (activeTab()==='analytics') {
-  <section class="reports-panel"><h2>Progress analytics</h2><p>Based on the currently applied report filters. Pass percentage uses subject outcomes: pass / (pass + fail + absent + supplementary); incomplete grades are excluded.</p>
-    @if (adminLoading()) { <p role="status">Loading analytics…</p> } @else if (adminError()) { <p role="alert">{{ adminError() }}</p> } @else if (adminReport(); as report) {
-      <p>Semester results: {{ report.summary.total }} · Mean SGPA: {{ report.summary.average_sgpa ?? '—' }} · Subject pass rate: {{ subjectPassRate === null ? '—' : (subjectPassRate | number:'1.1-1') + '%' }}</p>
-      <p>Passed: {{ report.summary.passed_subjects }} · Failed: {{ report.summary.failed_subjects }} · Absent: {{ report.summary.absent_subjects }} · Supplementary: {{ report.summary.supplementary_subjects }} · Incomplete: {{ report.summary.incomplete_subjects }}</p>
-    } @else { <p>No report data available.</p> }
+  <section class="rg-page">
+    <header class="rg-head"><span class="rg-head-icon material-symbols-outlined" aria-hidden="true">insights</span>
+      <div><h2>Progress analytics</h2><p>Based on the currently applied report filters. Pass percentage uses subject outcomes: pass / (pass + fail + absent + supplementary); incomplete grades are excluded.</p></div></header>
+    @if (adminLoading()) { <div class="rg-empty" role="status"><span class="material-symbols-outlined rg-spin" aria-hidden="true">progress_activity</span><strong>Loading analytics…</strong></div> }
+    @else if (adminError()) { <p class="rg-alert" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span>{{ adminError() }}</p> }
+    @else if (adminReport(); as report) {
+      <div class="rg-metrics">
+        <article class="rg-metric"><span class="material-symbols-outlined" aria-hidden="true">school</span><div><small>Semester results</small><strong>{{ report.summary.total ?? 0 }}</strong></div></article>
+        <article class="rg-metric"><span class="material-symbols-outlined" aria-hidden="true">functions</span><div><small>Mean SGPA</small><strong>{{ report.summary.average_sgpa !== null && report.summary.average_sgpa !== undefined ? (report.summary.average_sgpa | number:'1.2-2') : 'N/A' }}</strong></div></article>
+        <article class="rg-metric"><span class="material-symbols-outlined" aria-hidden="true">percent</span><div><small>Subject pass rate</small><strong>{{ subjectPassRate === null ? 'N/A' : (subjectPassRate | number:'1.1-1') + '%' }}</strong></div></article>
+      </div>
+      <section class="rg-card"><h3 class="rg-card-title"><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>Subject outcomes</h3>
+        <ul class="rg-outcomes">
+          <li class="o-pass"><span>Passed</span><strong>{{ report.summary.passed_subjects ?? 0 }}</strong></li>
+          <li class="o-fail"><span>Failed</span><strong>{{ report.summary.failed_subjects ?? 0 }}</strong></li>
+          <li class="o-abs"><span>Absent</span><strong>{{ report.summary.absent_subjects ?? 0 }}</strong></li>
+          <li class="o-sup"><span>Supplementary</span><strong>{{ report.summary.supplementary_subjects ?? 0 }}</strong></li>
+          <li class="o-inc"><span>Incomplete</span><strong>{{ report.summary.incomplete_subjects ?? 0 }}</strong></li>
+        </ul></section>
+    } @else { <div class="rg-empty"><span class="material-symbols-outlined" aria-hidden="true">insights</span><strong>No report data available</strong></div> }
   </section>
 } @else if (activeTab()==='audit') {
-  <section class="reports-panel"><h2>Results audit log</h2>
-    @if (auditLoading()) { <p role="status">Loading audit log…</p> } @else if (auditError()) { <p role="alert">{{ auditError() }} <button type="button" (click)="loadAudit()">Retry</button></p> } @else if (audit(); as log) {
-      @if (!log.data.length) { <p>No results audit entries found.</p> } @else { <div class="report-scroll"><table><thead><tr><th>Date</th><th>Actor</th><th>Action</th><th>Details</th></tr></thead><tbody>@for (entry of log.data; track entry.id) { <tr><td>{{ entry.created_at }}</td><td>{{ entry.performer_name }}</td><td>{{ entry.action }}</td><td>{{ entry.description }}</td></tr> }</tbody></table></div><div class="report-actions"><button type="button" [disabled]="log.pagination.page <= 1" (click)="loadAudit(log.pagination.page - 1)">Previous</button><span>Page {{ log.pagination.page }} of {{ log.pagination.totalPages }}</span><button type="button" [disabled]="log.pagination.page >= log.pagination.totalPages" (click)="loadAudit(log.pagination.page + 1)">Next</button></div> }
+  <section class="rg-page">
+    <header class="rg-head"><span class="rg-head-icon material-symbols-outlined" aria-hidden="true">history</span>
+      <div><h2>Results audit log</h2><p>Changes made to results and grading. Times are shown in your local time zone ({{ tz }}).</p></div></header>
+    @if (auditLoading()) { <div class="rg-empty" role="status"><span class="material-symbols-outlined rg-spin" aria-hidden="true">progress_activity</span><strong>Loading audit log…</strong></div> }
+    @else if (auditError()) { <p class="rg-alert" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span>{{ auditError() }} <button type="button" class="rg-btn rg-btn-sm" (click)="loadAudit()">Retry</button></p> }
+    @else if (audit(); as log) {
+      @if (!log.data.length) { <div class="rg-empty"><span class="material-symbols-outlined" aria-hidden="true">history</span><strong>No results audit entries found</strong><p>Entries appear here when results are generated, approved, published or locked.</p></div> }
+      @else {
+        <div class="rg-table-wrap" tabindex="0" role="region" aria-label="Results audit log"><table class="rg-table"><thead><tr><th>Date and time</th><th>Actor</th><th>Action</th><th>Details</th></tr></thead><tbody>
+          @for (entry of log.data; track entry.id) { <tr>
+            <td class="rg-when"><time [attr.datetime]="entry.created_at" [title]="entry.created_at"><strong>{{ entry.created_at | date:'d MMM y' }}</strong><small>{{ entry.created_at | date:'h:mm a' }} · {{ tzShort }}</small></time></td>
+            <td>{{ entry.performer_name }}</td>
+            <td><span class="rg-badge rg-badge-pri">{{ entry.action }}</span></td>
+            <td class="rg-detail">{{ entry.description }}</td></tr> }
+        </tbody></table></div>
+        <nav class="rg-pager" aria-label="Audit log pages"><span>Page {{ log.pagination.page }} of {{ log.pagination.totalPages }}</span><div><button type="button" class="rg-btn rg-btn-sm" [disabled]="log.pagination.page <= 1" (click)="loadAudit(log.pagination.page - 1)">&lsaquo; Previous</button><button type="button" class="rg-btn rg-btn-sm" [disabled]="log.pagination.page >= log.pagination.totalPages" (click)="loadAudit(log.pagination.page + 1)">Next &rsaquo;</button></div></nav>
+      }
     }
   </section>
 } @else if (activeTab()==='reports') {
-  <section class="reports-panel" aria-label="Results reports">
-    <h2>Results reports</h2>
-    <p>Semester results with subject outcomes. Examination filter matches students with an examination result in the same year and semester; it does not attribute individual grades to that examination.</p>
-    <div class="reports-filters">
-      <label>Academic year <select [(ngModel)]="reportYear" (ngModelChange)="reportExam = ''"><option value="">All years</option>@for (y of years(); track y.id) { <option [value]="y.id">{{ y.name }}</option> }</select></label>
-      <label>Department <select [(ngModel)]="reportDepartment"><option value="">All departments</option>@for (d of departments(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }</select></label>
-      <label>Program <select [(ngModel)]="reportCourse" (ngModelChange)="reportSemester = ''; reportExam = ''"><option value="">All programs</option>@for (c of courses(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }</select></label>
-      <label>Search semesters <input type="search" [(ngModel)]="semesterSearch" placeholder="Semester name"></label>
-      <label>Semester <select [(ngModel)]="reportSemester" (ngModelChange)="reportExam = ''"><option value="">All semesters</option>@for (s of filteredSemesters; track s.id) { <option [value]="s.id">{{ s.name }}</option> }</select></label>
-      <label>Search examinations <input type="search" [(ngModel)]="examSearch" placeholder="Examination name or code"></label>
-      <label>Examination <select [(ngModel)]="reportExam"><option value="">All examinations</option>@for (e of filteredExams; track e.id) { <option [value]="e.id">{{ e.title }} ({{ e.code }})</option> }</select></label>
-      <label>Publication status <select [(ngModel)]="reportStatus"><option value="">All statuses</option><option value="draft">Draft</option><option value="under_review">Under review</option><option value="approved">Approved</option><option value="published">Published</option><option value="locked">Locked</option></select></label>
-      <button type="button" class="primary" (click)="loadAdminReport()" [disabled]="adminLoading()">Apply filters</button>
-    </div>
-    <div class="report-actions"><button type="button" (click)="exportReport()" [disabled]="exportLoading() || !adminReport()?.rows?.length">Export all filtered CSV</button><button type="button" (click)="printReport()" [disabled]="exportLoading() || !adminReport()?.rows?.length">Print / save all filtered as PDF</button>@if (exportLoading()) { <span role="status">Loading all report pages…</span> }</div>
-    <div class="report-actions"><label>Analysis <select [(ngModel)]="reportKind"><option value="semester">Semester performance</option><option value="student">Student performance</option><option value="passfail">Pass / fail</option><option value="backlog">Backlogs</option><option value="gpa">SGPA / CGPA</option><option value="department">Department / program</option></select></label><button type="button" (click)="buildAnalysis()" [disabled]="exportLoading() || !adminReport()?.rows?.length">Build analysis for all filtered records</button></div>
+  <section class="rg-page" aria-label="Results reports">
+    <header class="rg-head"><span class="rg-head-icon material-symbols-outlined" aria-hidden="true">assessment</span>
+      <div><h2>Results reports</h2><p>Semester results with subject outcomes. Examination filter matches students with an examination result in the same year and semester; it does not attribute individual grades to that examination.</p></div></header>
+    <section class="rg-card" aria-label="Report filters">
+      <h3 class="rg-card-title"><span class="material-symbols-outlined" aria-hidden="true">filter_alt</span>Filters</h3>
+      <div class="rg-fields rg-fields-4">
+        <label class="rg-field"><span>Academic year</span><select class="rg-input" [(ngModel)]="reportYear" (ngModelChange)="reportExam = ''"><option value="">All years</option>@for (y of years(); track y.id) { <option [value]="y.id">{{ y.name }}</option> }</select></label>
+        <label class="rg-field"><span>Department</span><select class="rg-input" [(ngModel)]="reportDepartment"><option value="">All departments</option>@for (d of departments(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }</select></label>
+        <label class="rg-field rg-field-wide"><span>Program</span><select class="rg-input" [(ngModel)]="reportCourse" (ngModelChange)="reportSemester = ''; reportExam = ''"><option value="">All programs</option>@for (c of courses(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }</select></label>
+        <label class="rg-field"><span>Search semesters</span><input class="rg-input" type="search" [(ngModel)]="semesterSearch" placeholder="Semester name"></label>
+        <label class="rg-field"><span>Semester</span><select class="rg-input" [(ngModel)]="reportSemester" (ngModelChange)="reportExam = ''"><option value="">All semesters</option>@for (s of filteredSemesters; track s.id) { <option [value]="s.id">{{ s.name }}</option> }</select></label>
+        <label class="rg-field"><span>Search examinations</span><input class="rg-input" type="search" [(ngModel)]="examSearch" placeholder="Examination name or code"></label>
+        <label class="rg-field rg-field-wide"><span>Examination</span><select class="rg-input" [(ngModel)]="reportExam"><option value="">All examinations</option>@for (e of filteredExams; track e.id) { <option [value]="e.id">{{ e.title }} ({{ e.code }})</option> }</select></label>
+        <label class="rg-field"><span>Publication status</span><select class="rg-input" [(ngModel)]="reportStatus"><option value="">All statuses</option><option value="draft">Draft</option><option value="under_review">Under review</option><option value="approved">Approved</option><option value="published">Published</option><option value="locked">Locked</option></select></label>
+      </div>
+      <div class="rg-actions">
+        <button type="button" class="rg-btn rg-btn-primary" (click)="loadAdminReport()" [disabled]="adminLoading()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt</span>Apply filters</button>
+        <span class="rg-spacer"></span>
+        <span class="rg-group-label">Export</span>
+        <button type="button" class="rg-btn" (click)="exportReport()" [disabled]="exportLoading() || !adminReport()?.rows?.length"><span class="material-symbols-outlined" aria-hidden="true">download</span>Export all filtered CSV</button>
+        <button type="button" class="rg-btn" (click)="printReport()" [disabled]="exportLoading() || !adminReport()?.rows?.length"><span class="material-symbols-outlined" aria-hidden="true">print</span>Print / save all filtered as PDF</button>
+        @if (exportLoading()) { <span class="rg-note" role="status"><span class="material-symbols-outlined rg-spin" aria-hidden="true">progress_activity</span>Loading all report pages…</span> }
+      </div>
+    </section>
+    <section class="rg-card" aria-label="Analysis">
+      <h3 class="rg-card-title"><span class="material-symbols-outlined" aria-hidden="true">analytics</span>Analysis</h3>
+      <div class="rg-actions">
+        <label class="rg-field rg-field-inline"><span>Analysis type</span><select class="rg-input" [(ngModel)]="reportKind"><option value="semester">Semester performance</option><option value="student">Student performance</option><option value="passfail">Pass / fail</option><option value="backlog">Backlogs</option><option value="gpa">SGPA / CGPA</option><option value="department">Department / program</option></select></label>
+        <button type="button" class="rg-btn rg-btn-primary rg-field-btn" (click)="buildAnalysis()" [disabled]="exportLoading() || !adminReport()?.rows?.length"><span class="material-symbols-outlined" aria-hidden="true">auto_graph</span>Build analysis for all filtered records</button>
+      </div>
     @if (analysisReady() && reportKind === 'passfail') {
-      <h3>Pass / fail by student and semester</h3><p>Subject outcomes, not a determination of semester eligibility. Incomplete subjects are excluded from the percentage.</p>
-      @if (!analysisRows().length) { <p>No matching results.</p> } @else { <div class="report-scroll"><table><thead><tr><th>Student</th><th>Year / semester</th><th>Pass</th><th>Fail</th><th>Absent</th><th>Supplementary</th><th>Incomplete</th><th>Subject pass %</th><th>Outcome</th></tr></thead><tbody>@for (r of analysisRows(); track r.id) { <tr><td>{{ r.student_name }} ({{ r.enrollment_no }})</td><td>{{ r.academic_year }} / {{ r.semester }}</td><td>{{ r.pass_count }}</td><td>{{ r.fail_count }}</td><td>{{ r.absent_count }}</td><td>{{ r.supplementary_count }}</td><td>{{ r.incomplete_count }}</td><td>{{ subjectOutcome(r).rate === null ? '—' : (subjectOutcome(r).rate | number:'1.1-1') + '%' }}</td><td>{{ subjectOutcome(r).label }}</td></tr> }</tbody></table></div> }
+      <h4 class="rg-sub">Pass / fail by student and semester</h4><p class="rg-help">Subject outcomes, not a determination of semester eligibility. Incomplete subjects are excluded from the percentage.</p>
+      @if (!analysisRows().length) { <p class="rg-note">No matching results.</p> } @else { <div class="rg-table-wrap"><table class="rg-table"><thead><tr><th>Student</th><th>Year / semester</th><th class="rg-num">Pass</th><th class="rg-num">Fail</th><th class="rg-num">Absent</th><th class="rg-num">Supplementary</th><th class="rg-num">Incomplete</th><th class="rg-num">Subject pass %</th><th>Outcome</th></tr></thead><tbody>@for (r of analysisRows(); track r.id) { <tr><td><strong>{{ r.student_name }}</strong><small class="rg-sub-line">{{ r.enrollment_no }}</small></td><td>{{ r.academic_year }} / {{ r.semester }}</td><td class="rg-num">{{ r.pass_count }}</td><td class="rg-num">{{ r.fail_count }}</td><td class="rg-num">{{ r.absent_count }}</td><td class="rg-num">{{ r.supplementary_count }}</td><td class="rg-num">{{ r.incomplete_count }}</td><td class="rg-num">{{ subjectOutcome(r).rate === null ? '—' : (subjectOutcome(r).rate | number:'1.1-1') + '%' }}</td><td><span class="rg-badge">{{ subjectOutcome(r).label }}</span></td></tr> }</tbody></table></div> }
     } @else if (analysisReady() && reportKind === 'gpa') {
-      <h3>Student SGPA / CGPA</h3><p>SGPA is the recorded semester GPA. CGPA is the student's recorded value for that academic year; it is not an average of the displayed SGPAs.</p>
-      @if (!analysisRows().length) { <p>No matching results.</p> } @else { <div class="report-scroll"><table><thead><tr><th>Student</th><th>Academic year</th><th>Program</th><th>Semester</th><th>Publication status</th><th>Semester SGPA</th><th>Student CGPA for year</th></tr></thead><tbody>@for (r of analysisRows(); track r.id) { <tr><td>{{ r.student_name }} ({{ r.enrollment_no }})</td><td>{{ r.academic_year }}</td><td>{{ r.course }}</td><td>{{ r.semester }}</td><td>{{ statusLabel(r.status) }}</td><td>{{ r.sgpa ?? '—' }}</td><td>{{ r.cgpa ?? '—' }}</td></tr> }</tbody></table></div> }
+      <h4 class="rg-sub">Student SGPA / CGPA</h4><p class="rg-help">SGPA is the recorded semester GPA. CGPA is the student's recorded value for that academic year; it is not an average of the displayed SGPAs.</p>
+      @if (!analysisRows().length) { <p class="rg-note">No matching results.</p> } @else { <div class="rg-table-wrap"><table class="rg-table"><thead><tr><th>Student</th><th>Academic year</th><th>Program</th><th>Semester</th><th>Publication status</th><th class="rg-num">Semester SGPA</th><th class="rg-num">Student CGPA for year</th></tr></thead><tbody>@for (r of analysisRows(); track r.id) { <tr><td><strong>{{ r.student_name }}</strong><small class="rg-sub-line">{{ r.enrollment_no }}</small></td><td>{{ r.academic_year }}</td><td class="rg-prog">{{ r.course }}</td><td>{{ r.semester }}</td><td><span [class]="'status-pill ' + resultStatusClass(r.status)"><i></i>{{ statusLabel(r.status) }}</span></td><td class="rg-num">{{ r.sgpa ?? '—' }}</td><td class="rg-num">{{ r.cgpa ?? '—' }}</td></tr> }</tbody></table></div> }
     } @else if (analysisReady()) {
-      <p>Grouped by {{ reportKind === 'department' ? 'department and program' : reportKind === 'semester' ? 'year, program and semester' : 'student' }}. Pass rate counts subject passes over pass, fail, absent and supplementary outcomes; incomplete outcomes are excluded. GPA figures are averages of the semester result rows in each group.</p>
-      @if (!analysisGroups.length) { <p>No matching analysis records.</p> } @else { <div class="report-scroll"><table><thead><tr><th>Group</th><th>Semester results</th><th>Passed subjects</th><th>Failed subjects</th><th>Backlog subjects</th><th>Pass rate</th><th>Mean SGPA</th><th>Mean CGPA</th></tr></thead><tbody>@for (group of analysisGroups; track group.name) { <tr><td>{{ group.name }}</td><td>{{ group.records }}</td><td>{{ group.pass }}</td><td>{{ group.fail }}</td><td>{{ group.backlog }}</td><td>{{ group.rate === null ? '—' : (group.rate | number:'1.1-1') + '%' }}</td><td>{{ group.sgpa === null ? '—' : (group.sgpa | number:'1.2-2') }}</td><td>{{ group.cgpa === null ? '—' : (group.cgpa | number:'1.2-2') }}</td></tr> }</tbody></table></div> }
+      <p class="rg-help">Grouped by {{ reportKind === 'department' ? 'department and program' : reportKind === 'semester' ? 'year, program and semester' : 'student' }}. Pass rate counts subject passes over pass, fail, absent and supplementary outcomes; incomplete outcomes are excluded. GPA figures are averages of the semester result rows in each group.</p>
+      @if (!analysisGroups.length) { <p class="rg-note">No matching analysis records.</p> } @else { <div class="rg-table-wrap"><table class="rg-table"><thead><tr><th>Group</th><th class="rg-num">Semester results</th><th class="rg-num">Passed subjects</th><th class="rg-num">Failed subjects</th><th class="rg-num">Backlog subjects</th><th class="rg-num">Pass rate</th><th class="rg-num">Mean SGPA</th><th class="rg-num">Mean CGPA</th></tr></thead><tbody>@for (group of analysisGroups; track group.name) { <tr><td class="rg-prog">{{ group.name }}</td><td class="rg-num">{{ group.records }}</td><td class="rg-num">{{ group.pass }}</td><td class="rg-num">{{ group.fail }}</td><td class="rg-num">{{ group.backlog }}</td><td class="rg-num">{{ group.rate === null ? '—' : (group.rate | number:'1.1-1') + '%' }}</td><td class="rg-num">{{ group.sgpa === null ? '—' : (group.sgpa | number:'1.2-2') }}</td><td class="rg-num">{{ group.cgpa === null ? '—' : (group.cgpa | number:'1.2-2') }}</td></tr> }</tbody></table></div> }
     }
-    @if (adminLoading()) { <p role="status">Loading report…</p> }
-    @else if (adminError()) { <p role="alert">{{ adminError() }} <button type="button" (click)="loadAdminReport(reportPage)">Retry</button></p> }
-    @else if (!adminReport()?.rows?.length) { <p>No semester results match these filters.</p> }
+    </section>
+    @if (adminLoading()) { <div class="rg-empty" role="status"><span class="material-symbols-outlined rg-spin" aria-hidden="true">progress_activity</span><strong>Loading report…</strong></div> }
+    @else if (adminError()) { <p class="rg-alert" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span>{{ adminError() }} <button type="button" class="rg-btn rg-btn-sm" (click)="loadAdminReport(reportPage)">Retry</button></p> }
+    @else if (!adminReport()?.rows?.length) { <div class="rg-empty"><span class="material-symbols-outlined" aria-hidden="true">assessment</span><strong>No semester results match these filters</strong><p>Change the filters and apply them again.</p></div> }
     @else {
-      <p>{{ totalResults }} semester results · {{ publishedCount }} published or locked · {{ backlogCount }} failed or supplementary subject grades</p>
-      <div class="report-scroll"><table><thead><tr><th>Student</th><th>Year / semester</th><th>Department / program</th><th>Status</th><th>SGPA</th><th>CGPA</th><th>Pass</th><th>Fail</th><th>Absent</th><th>Supplementary</th></tr></thead><tbody>
-      @for (r of adminReport()?.rows; track r.id) { <tr><td>{{ r.student_name }}<br>{{ r.enrollment_no }}</td><td>{{ r.academic_year }}<br>{{ r.semester }}</td><td>{{ r.department }}<br>{{ r.course }}</td><td>{{ statusLabel(r.status) }}</td><td>{{ r.sgpa ?? '—' }}</td><td>{{ r.cgpa ?? '—' }}</td><td>{{ r.pass_count }}</td><td>{{ r.fail_count }}</td><td>{{ r.absent_count }}</td><td>{{ r.supplementary_count }}</td></tr> }
+      <ul class="rg-summary" aria-label="Report summary"><li><strong>{{ totalResults }}</strong><span>semester results</span></li><li><strong>{{ publishedCount }}</strong><span>published or locked</span></li><li><strong>{{ backlogCount }}</strong><span>failed or supplementary subject grades</span></li></ul>
+      <div class="rg-table-wrap" tabindex="0" role="region" aria-label="Semester results"><table class="rg-table"><thead><tr><th>Student</th><th>Year / semester</th><th>Department / program</th><th>Status</th><th class="rg-num">SGPA</th><th class="rg-num">CGPA</th><th class="rg-num">Pass</th><th class="rg-num">Fail</th><th class="rg-num">Absent</th><th class="rg-num">Supplementary</th></tr></thead><tbody>
+      @for (r of adminReport()?.rows; track r.id) { <tr><td><strong>{{ r.student_name }}</strong><small class="rg-sub-line">{{ r.enrollment_no }}</small></td><td>{{ r.academic_year }}<small class="rg-sub-line">{{ r.semester }}</small></td><td class="rg-prog">{{ r.department }}<small class="rg-sub-line">{{ r.course }}</small></td><td><span [class]="'status-pill ' + resultStatusClass(r.status)"><i></i>{{ statusLabel(r.status) }}</span></td><td class="rg-num">{{ r.sgpa ?? '—' }}</td><td class="rg-num">{{ r.cgpa ?? '—' }}</td><td class="rg-num">{{ r.pass_count }}</td><td class="rg-num">{{ r.fail_count }}</td><td class="rg-num">{{ r.absent_count }}</td><td class="rg-num">{{ r.supplementary_count }}</td></tr> }
       </tbody></table></div>
-      <div class="report-actions"><button type="button" [disabled]="reportPage <= 1" (click)="loadAdminReport(reportPage - 1)">Previous</button><span>Page {{ reportPage }}</span><button type="button" [disabled]="reportPage * 20 >= totalResults" (click)="loadAdminReport(reportPage + 1)">Next</button></div>
+      <nav class="rg-pager" aria-label="Report pages"><span>Page {{ reportPage }}</span><div><button type="button" class="rg-btn rg-btn-sm" [disabled]="reportPage <= 1" (click)="loadAdminReport(reportPage - 1)">&lsaquo; Previous</button><button type="button" class="rg-btn rg-btn-sm" [disabled]="reportPage * 20 >= totalResults" (click)="loadAdminReport(reportPage + 1)">Next &rsaquo;</button></div></nav>
     }
   </section>
-  <section class="print-report"><h2>Results report</h2><p>Filtered semester results</p><table><thead><tr><th>Student</th><th>Year</th><th>Department</th><th>Program</th><th>Semester</th><th>Status</th><th>SGPA</th><th>CGPA</th><th>Pass</th><th>Fail</th><th>Absent</th><th>Supplementary</th></tr></thead><tbody>@for (r of printRows(); track r.id) { <tr><td>{{ r.student_name }} ({{ r.enrollment_no }})</td><td>{{ r.academic_year }}</td><td>{{ r.department }}</td><td>{{ r.course }}</td><td>{{ r.semester }}</td><td>{{ r.status }}</td><td>{{ r.sgpa ?? '—' }}</td><td>{{ r.cgpa ?? '—' }}</td><td>{{ r.pass_count }}</td><td>{{ r.fail_count }}</td><td>{{ r.absent_count }}</td><td>{{ r.supplementary_count }}</td></tr> }</tbody></table></section>
+<section class="print-report"><h2>Results report</h2><p>Filtered semester results</p><table><thead><tr><th>Student</th><th>Year</th><th>Department</th><th>Program</th><th>Semester</th><th>Status</th><th>SGPA</th><th>CGPA</th><th>Pass</th><th>Fail</th><th>Absent</th><th>Supplementary</th></tr></thead><tbody>@for (r of printRows(); track r.id) { <tr><td>{{ r.student_name }} ({{ r.enrollment_no }})</td><td>{{ r.academic_year }}</td><td>{{ r.department }}</td><td>{{ r.course }}</td><td>{{ r.semester }}</td><td>{{ r.status }}</td><td>{{ r.sgpa ?? '—' }}</td><td>{{ r.cgpa ?? '—' }}</td><td>{{ r.pass_count }}</td><td>{{ r.fail_count }}</td><td>{{ r.absent_count }}</td><td>{{ r.supplementary_count }}</td></tr> }</tbody></table></section>
 } @else {
   <div class="coming-soon">
     <span class="material-symbols-outlined">construction</span>

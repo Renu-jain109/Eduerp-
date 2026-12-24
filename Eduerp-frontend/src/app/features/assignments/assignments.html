@@ -64,7 +64,7 @@
   <div class="empty"><span class="material-symbols-outlined big" aria-hidden="true">assignment</span><p>No assignments match your filters.</p></div>
   } @else {
   <div class="table-wrap"><table>
-    <thead><tr><th>Assignment Title</th><th>Subject</th><th>Program &amp; Semester</th><th>Due Date</th><th>Submission Status</th><th>Review Status</th><th class="c-act">Actions</th></tr></thead>
+    <thead><tr><th>Assignment Title</th><th>Subject</th><th>Program &amp; Semester</th><th>Due Date</th><th>Assignment Status</th><th>Review Status</th><th class="c-act">Actions</th></tr></thead>
     <tbody>
       @for (a of rows(); track a.id) {
       <tr>
@@ -126,7 +126,7 @@
   <!-- ===== Audit log ===== -->
   @if (tab() === 'audit') {
   <div class="section-head"><div class="title"><h2>Audit Log</h2><p>Every change made to assignments and submissions.</p></div></div>
-  <form class="filters review-filters" (submit)="$event.preventDefault(); searchAudit()">
+  <form class="filters review-filters" (submit)="$event.preventDefault(); searchAudit()" aria-label="Filter audit log">
     <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search the audit log</span>
       <input type="search" placeholder="Search by assignment, person or detail..." [value]="auditSearch()" (input)="auditSearch.set($any($event.target).value)"></label>
     <label class="fld"><span>Action</span>
@@ -137,7 +137,7 @@
   @else if (!events().length) {<div class="empty"><span class="material-symbols-outlined big" aria-hidden="true">history</span><p>No activity recorded yet.</p></div>}
   @else {
   <div class="table-wrap"><table>
-    <thead><tr><th>When</th><th>Assignment</th><th>Action</th><th>Detail</th><th>By</th></tr></thead>
+    <thead><tr><th>When ({{ tzName() }})</th><th>Assignment</th><th>Action</th><th>Detail</th><th>By</th></tr></thead>
     <tbody>@for (e of events(); track e.id) {<tr><td class="nowrap">{{ fmtDateTime(e.created_at) }}</td>
       <td><span class="two"><strong>{{ e.assignment_title }}</strong><small>{{ e.assignment_code }}</small></span></td>
       <td><span class="tag">{{ actionLabel(e.action) }}</span></td><td>{{ e.detail || '-' }}</td><td>{{ e.actor_name || 'System' }}</td></tr>}</tbody></table></div>
@@ -149,24 +149,38 @@
 </section>
 
 <!-- View -->
-<dialog #viewDialog class="dlg" aria-labelledby="as-view-title">
+<dialog #viewDialog class="dlg dlg-view" aria-labelledby="as-view-title">
   @if (selected(); as a) {
-  <header><h2 id="as-view-title">{{ a.title }}</h2><button type="button" class="icon" (click)="closeView()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
+  <header class="vw-head">
+    <span class="vw-ico material-symbols-outlined" aria-hidden="true">assignment</span>
+    <div class="vw-title">
+      <h2 id="as-view-title">{{ a.title }}</h2>
+      <div class="vw-meta"><span class="vw-code">{{ a.code }}</span><span class="status st-{{ a.effective_status }}"><i></i>{{ statusLabel(a.effective_status) }}</span></div>
+    </div>
+    <button type="button" class="vw-close" (click)="closeView()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+  </header>
   <div class="dlg-body view">
-    <dl>
-      <div><dt>Code</dt><dd>{{ a.code }}</dd></div>
-      <div><dt>Status</dt><dd><span class="status st-{{ a.effective_status }}"><i></i>{{ statusLabel(a.effective_status) }}</span></dd></div>
-      <div><dt>Subject</dt><dd>{{ a.subject_name }} ({{ a.subject_code }})</dd></div>
-      <div><dt>Program</dt><dd>{{ programLine(a) }}</dd></div>
-      <div><dt>Due</dt><dd>{{ fmtDateTime(a.due_at) }}</dd></div>
-      <div><dt>Publish</dt><dd>{{ a.publish_at ? fmtDateTime(a.publish_at) : (a.status === 'draft' ? 'Not published' : 'Immediately') }}</dd></div>
-      <div><dt>Maximum marks</dt><dd>{{ a.max_marks }}</dd></div>
-      <div><dt>Assigned by</dt><dd>{{ a.faculty_name || 'Not specified' }}</dd></div>
-      <div><dt>Academic year</dt><dd>{{ a.academic_year_name || 'Not specific' }}</dd></div>
-      <div><dt>Submissions</dt><dd>{{ a.submissions }}@if (a.expected) { of {{ a.expected }} students}</dd></div>
-      <div><dt>Pending review</dt><dd>{{ a.pending_reviews }}</dd></div>
-    </dl>
-    @if (a.description) {<p class="desc">{{ a.description }}</p>}
+    <section class="vw-sec"><h3><span class="material-symbols-outlined" aria-hidden="true">school</span>Academic context</h3>
+      <dl>
+        <div><dt>Subject</dt><dd>{{ a.subject_name }} ({{ a.subject_code }})</dd></div>
+        <div><dt>Program</dt><dd>{{ a.course_name || 'All programs' }}</dd></div>
+        <div><dt>Semester</dt><dd>{{ a.semester_number ? 'Semester ' + a.semester_number : 'All semesters' }}</dd></div>
+        <div><dt>Academic year</dt><dd>{{ a.academic_year_name || 'Not specific' }}</dd></div>
+      </dl></section>
+    <section class="vw-sec"><h3><span class="material-symbols-outlined" aria-hidden="true">event</span>Schedule and ownership</h3>
+      <dl>
+        <div><dt>Publish date</dt><dd>{{ a.publish_at ? fmtDateTime(a.publish_at) : (a.status === 'draft' ? 'Not published' : 'Immediately') }}</dd></div>
+        <div><dt>Due date</dt><dd>{{ fmtDateTime(a.due_at) }}</dd></div>
+        <div><dt>Assigned by</dt><dd>{{ a.faculty_name || 'Not specified' }}</dd></div>
+      </dl></section>
+    <section class="vw-sec"><h3><span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>Submission summary</h3>
+      <dl class="vw-nums">
+        <div><dt>Submissions</dt><dd>{{ a.submissions }}@if (a.expected) { <small>of {{ a.expected }} students</small>}</dd></div>
+        <div><dt>Pending review</dt><dd>{{ a.pending_reviews }}</dd></div>
+        <div><dt>Maximum marks</dt><dd>{{ a.max_marks }}</dd></div>
+      </dl></section>
+    <section class="vw-sec"><h3><span class="material-symbols-outlined" aria-hidden="true">notes</span>Description</h3>
+      @if (a.description) {<p class="desc">{{ a.description }}</p>} @else {<p class="desc muted">No description provided.</p>}</section>
   </div>
   <footer>
     <button type="button" class="ghost" (click)="closeView()">Close</button>

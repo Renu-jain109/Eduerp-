@@ -646,6 +646,19 @@ body {
   background-color: #d6c4f2;
   background-blend-mode: normal, multiply;
 }
+/* Student Mentoring: its artwork is very pale, so multiply it with a deeper lavender and add
+   a soft violet shade on the right. Layers: text fade, shade, artwork. */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-student-mentoring header.fr-hero {
+  background-image:
+    linear-gradient(90deg, rgba(249,245,255,.96) 0%, rgba(249,245,255,.85) 34%, rgba(249,245,255,0) 66%),
+    linear-gradient(90deg, rgba(76,29,149,0) 40%, rgba(76,29,149,.22) 100%),
+    url('/images/admin-images/student-mentoring-hero-banner.png');
+  background-size: 100% 100%, 100% 100%, cover;
+  background-position: center, center, right center;
+  background-repeat: no-repeat;
+  background-color: #c9b1f3;
+  background-blend-mode: normal, normal, multiply;
+}
 /* Faculty Responsibilities: overscan the artwork to fill the banner and crop its pale image edge. */
 .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content app-faculty-responsibilities header.fr-hero {
   aspect-ratio: auto;
@@ -945,4 +958,71 @@ body {
 @media (max-width: 600px) {
   .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(section, .workspace-card, .table-panel, .academic-panel, .directory-panel, .panel, [class$='-panel']):not(dialog *):not(.dashboard *) > :is(.table-scroll, .academic-table, .request-table, .audit-table-scroll, [role='region']):has(> table) { max-width: calc(100% - 24px); margin-inline: 12px; }
   .shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is(section, .workspace-card, .table-panel, .academic-panel, .directory-panel, .panel, [class$='-panel']):not(dialog *):not(.dashboard *) > :is(.table-footer, .academic-footer, .pagination, footer[class*='footer']) { padding-inline: 12px; }
+}
+
+/* Compact tab groups (Timetable view tabs): content-sized tabs, like the Assignments tab bar. */
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is([role='tablist'], .directory-section-bar).view-tabs:not(dialog *):not(.dialog-tabs):not(.dashboard *) {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  gap: 4px;
+  padding: 5px;
+}
+.shell.admin-shell.admin-shell:not(.faculty-shell):not(.student-shell) .content :is([role='tablist'], .directory-section-bar).view-tabs:not(dialog *):not(.dialog-tabs):not(.dashboard *) > :is(button, a) {
+  flex: 0 0 auto;
+  padding: 0 16px;
+}
+
+/* ======================================================================
+   Admin interaction standard (2026-12-23): one shared hover / focus / pressed layer.
+   - Admin only: the portal scope sits in :where(), so Faculty and Student shells are untouched.
+   - Specificity is (0,3,0) for hover: it beats a module's base rule (0,2,0) but loses to a module's own
+     :hover rule, so approved module hovers stay as they are. No sizes, padding or borders change width.
+   - Motion (transition) is limited to colour, border-colour, shadow and filter; no transform on buttons.
+   - Hover effects need a real pointer (no sticky hover on touch). Focus rings are always on.
+   ====================================================================== */
+:where(.shell.admin-shell:not(.faculty-shell):not(.student-shell)) .content :where(
+  .primary, .solid, .ss-btn-solid, .ma-btn-solid, .ar-btn-solid, .rg-btn-primary, .save-button, .search-btn, .search-button, .ua-search-btn, .sbx-search-btn, .eduerp-btn-primary, .eduerp-btn-dark, .empty-create, .hero-btn, .hero-process, .danger-fill, .danger-solid,
+  .secondary, .ghost, .utility-button, .ss-btn-line, .ma-btn-line, .fs-btn-line, .ar-btn-line, .rg-btn-line,
+  .page-btn, .pager-btn, .document-button, .reset-button, .icon-btn, .clear-btn, .adv-btn, .toolbar-advanced-btn, .export-btn, .export-button, .toolbar-btn, .filter-reset, .clear-subject-filters, .add-subject, .draft-button, .period-add, .today, .control-button, .eduerp-btn-outline, .eduerp-btn-lavender, .eduerp-btn-secondary, .notification-mark-button, .document-review-btn, .page-number, .page-num, .sc-btn-icon, .dialog-close, .details-close, .detail-close, .dlg-close, .spd-close, .period-close, .eduerp-close-btn, .student-profile-close, button.close, .danger, .btn-danger, .danger-outline,
+  .search-btn, .search-button, .ua-search-btn, .sbx-search-btn, .eduerp-btn-primary, .eduerp-btn-dark, .empty-create, .hero-btn, .hero-process, .danger-fill, .danger-solid
+) { transition: background-color .16s ease-out, border-color .16s ease-out, color .16s ease-out, box-shadow .16s ease-out, filter .16s ease-out; }
+
+:where(.shell.admin-shell:not(.faculty-shell):not(.student-shell)) .content :where(button, a[href], [role='button'], [role='tab'], summary, select, input[type='checkbox'], input[type='radio']):focus-visible { outline: 2px solid #8b5cf6; outline-offset: 2px; }
+:where(.shell.admin-shell:not(.faculty-shell):not(.student-shell)) .content :where(button, [role='button']):disabled,
+:where(.shell.admin-shell:not(.faculty-shell):not(.student-shell)) .content :where(button, [role='button'])[aria-busy='true'] { cursor: not-allowed; }
+:where(.shell.admin-shell:not(.faculty-shell):not(.student-shell)) .content :where(input[type='checkbox'], input[type='radio']):not(:disabled) { cursor: pointer; accent-color: #6d28d9; }
+
+@media (hover: hover) and (pointer: fine) {
+  /* Primary: deepen the existing purple and add a soft purple shadow. */
+  :where(.shell.admin-shell:not(.faculty-shell):not(.student-shell)) .content :where(.primary, .solid, .ss-btn-solid, .ma-btn-solid, .ar-btn-solid, .rg-btn-primary, .save-button, .search-btn, .search-button, .ua-search-btn, .sbx-search-btn, .eduerp-btn-primary, .eduerp-btn-dark, .empty-create, .hero-btn, .hero-process, .danger-fill, .danger-solid):not(.danger):hover:not(:disabled) { filter: brightness(.93); box-shadow: 0 6px 14px -4px rgba(109, 40, 217, .45); }
+  :where(.shell.admin-shell:not(.faculty-shell):not(.student-shell)) .content :where(.primary, .solid, .ss-btn-solid, .ma-btn-solid, .ar-btn-solid, .rg-btn-primary, .save-button, .search-btn, .search-button, .ua-search-btn, .sbx-search-btn, .eduerp-btn-primary, .eduerp-btn-dark, .empty-create, .hero-btn, .hero-process, .danger-fill, .danger-solid):not(.danger):active:not(:disabled) { filter: brightness(.88); box-shadow: 0 2px 6px -2px rgba(109, 40, 217, .4); }
+
+  /* Filled red buttons keep a red shadow, not a purple one. */
+  :where(.shell.admin-shell:not(.faculty-shell):not(.student-shell)) .content :where(.danger-fill, .danger-solid):hover:hover:not(:disabled) { box-shadow: 0 6px 14px -4px rgba(220, 38, 38, .45); }
+
+  /* Secondary / outline: lavender surface and a stronger purple border. */
+  :where(.shell.admin-shell:not(.faculty-shell):not(.student-shell)) .content :where(.secondary, .ghost, .utility-button, .ss-btn-line, .ma-btn-line, .fs-btn-line, .ar-btn-line, .rg-btn-line, .page-btn, .pager-btn, .document-button, .reset-button, .icon-btn, .clear-btn, .adv-btn, .toolbar-advanced-btn, .export-btn, .export-button, .toolbar-btn, .filter-reset, .clear-subject-filters, .add-subject, .draft-button, .period-add, .today, .control-button, .eduerp-btn-outline, .eduerp-btn-lavender, .eduerp-btn-secondary, .notification-mark-button, .document-review-btn, .page-number, .page-num, .sc-btn-icon):not(.primary):not(.danger):not(.on):not(.active):not(.selected):not([aria-current]):not([aria-pressed='true']):hover:not(:disabled) { background-color: #f3ecff; border-color: #a78bfa; }
+  :where(.shell.admin-shell:not(.faculty-shell):not(.student-shell)) .content :where(.secondary, .ghost, .utility-button, .ss-btn-line, .ma-btn-line, .fs-btn-line, .ar-btn-line, .rg-btn-line, .page-btn, .pager-btn, .document-button, .reset-button, .icon-btn, .clear-btn, .adv-btn, .toolbar-advanced-btn, .export-btn, .export-button, .toolbar-btn, .filter-reset, .clear-subject-filters, .add-subject, .draft-button, .period-add, .today, .control-button, .eduerp-btn-outline, .eduerp-btn-lavender, .eduerp-btn-secondary, .notification-mark-button, .document-review-btn, .page-number, .page-num, .sc-btn-icon):not(.primary):not(.danger):active:not(:disabled) { background-color: #e9ddff; }
+
+  /* Destructive: red tint, never purple. */
+  :where(.shell.admin-shell:not(.faculty-shell):not(.student-shell)) .content :where(.danger, .btn-danger, .danger-outline):hover:not(:disabled) { background-color: #fff1f2; border-color: #fca5a5; color: #b91c1c; }
+  :where(.shell.admin-shell:not(.faculty-shell):not(.student-shell)) .content :where(.danger, .btn-danger, .danger-outline):active:not(:disabled) { background-color: #ffe4e6; }
+
+  /* Dialog close: soft translucent tint, so it reads on both light and dark headers. */
+  :where(.shell.admin-shell:not(.faculty-shell):not(.student-shell)) .content :where(.dialog-close, .details-close, .detail-close, .dlg-close, .spd-close, .period-close, .eduerp-close-btn, .student-profile-close, button.close):hover:not(:disabled) { background-color: rgba(124, 58, 237, .16); }
+
+  /* Form controls: a purple border on hover. Disabled, read-only, focused and invalid controls keep their own look. */
+  :where(.shell.admin-shell:not(.faculty-shell):not(.student-shell)) .content :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='hidden']), select, textarea):hover:hover:not(:focus):not(:disabled):not([readonly]):where(:not(.ng-invalid.ng-touched, [aria-invalid='true'], .error, .invalid, .is-invalid, .has-error)) { border-color: #b9a5ee; }
+
+  /* Clickable cards only (links, buttons, role=button, keyboard-focusable cards). Static cards are not touched. */
+  :where(.shell.admin-shell:not(.faculty-shell):not(.student-shell)) .content :where(a.card, button.card, [role='button'].card, .card[tabindex='0'], [class*='-card'][role='button'], [class*='-card'][tabindex='0']):hover { border-color: #c4b5fd; box-shadow: 0 8px 18px -10px rgba(109, 40, 217, .35); transform: translateY(-1px); }
+
+  /* Breadcrumb links */
+  :where(.shell.admin-shell:not(.faculty-shell):not(.student-shell)) .content :where(nav[aria-label='Breadcrumb'] a, .breadcrumb a):hover { color: #5b21b6; text-decoration: underline; }
+}
+:where(.shell.admin-shell:not(.faculty-shell):not(.student-shell)) .content :where(a.card, button.card, [role='button'].card, .card[tabindex='0'], [class*='-card'][role='button'], [class*='-card'][tabindex='0']):focus-visible { border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139, 92, 246, .22); }
+@media (prefers-reduced-motion: reduce) {
+  :where(.shell.admin-shell:not(.faculty-shell):not(.student-shell)) .content :where(button, a, [role='button'], input, select, textarea) { transition: none; }
+  :where(.shell.admin-shell:not(.faculty-shell):not(.student-shell)) .content :where(a.card, button.card, [role='button'].card, .card[tabindex='0'], [class*='-card'][role='button'], [class*='-card'][tabindex='0']):hover { transform: none; }
 }

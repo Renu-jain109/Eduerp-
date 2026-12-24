@@ -1,12 +1,9 @@
 const db = require('../config/db');
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
-let getApprovedScores;
-try {
-  ({ getApprovedScores } = require('./internalAssessment.model'));
-} catch (e) {
-  getApprovedScores = async () => [];
-}
+// Internal marks come from the one allocation that applies to the student's own term. Errors are not swallowed:
+// a failure here must stop result generation instead of silently producing an exam-only grade.
+const internalResult = require('./internalResult.model');
 
 // ── Grading scale management ─────────────────────────────────────────────────
 
@@ -115,16 +112,16 @@ async function generateSemesterResult(studentId, semesterId, academicYearId, aut
     let totalCredits = 0;
     let totalCreditsEarned = 0;
     let totalCreditsRegistered = 0;
+    const subjectStates = [];
+
+    // The student's section/batch for THIS term decides which allocation's internal assessment applies.
+    const term = await internalResult.termContext(c, studentId, academicYearId, semesterId);
 
     for (const subj of subjects) {
       const credits = Number(subj.credits) || 0;
       totalCreditsRegistered += credits;
 
       // Fetch exam marks — look for published examination results
-      let examMarks = null;
-      let maxExamMarks = null;
-      let attendanceStatus = 'present';
-
       const [[examRow]] = await c.execute(
         `SELECT em.marks_obtained, em.attendance_status, es.max_marks
          FROM examination_marks em
@@ -141,41 +138,29 @@ async function generateSemesterResult(studentId, semesterId, academicYearId, aut
          LIMIT 1`,
         [studentId, subj.course_subject_id, academicYearId, semesterId]
       );
-      if (examRow) {
-        examMarks = examRow.marks_obtained !== null ? Number(examRow.marks_obtained) : null;
-        maxExamMarks = Number(examRow.max_marks);
-        attendanceStatus = examRow.attendance_status;
-      }
-
-      // Fetch internal marks
-      let internalMarks = null;
-      let maxInternalMarks = null;
-      try {
-        const scores = await getApprovedScores(subj.course_subject_id, academicYearId);
-        const studentScore = scores.find(sc => Number(sc.studentId) === Number(studentId));
-        if (studentScore) {
-          internalMarks = Number(studentScore.totalWeightedScore) || 0;
-          maxInternalMarks = Number(studentScore.maxPossibleScore) || 0;
-        }
-      } catch (e) {
-        // ignore if internal assessment unavailable
-      }
-
-      const totalMax = (maxExamMarks || 0) + (maxInternalMarks || 0);
-      const totalObtained =
-        (examMarks !== null ? examMarks : 0) +
-        (internalMarks !== null ? internalMarks : 0);
+      // Internal marks: resolved from the student's own allocation; only a complete, approved assessment is used.
+      const internal = await internalResult.resolveInternal(c, {
+        studentId, courseSubjectId: subj.course_subject_id, academicYearId, term,
+      });
+      const combined = internalResult.combineSubject({ exam: examRow || null, internal });
+      const examMarks = combined.examMarks;
+      const internalMarks = combined.internalMarks;
+      const totalMax = combined.totalMax || 0;
+      const totalObtained = combined.totalObtained || 0;
+      const subjectState = {
+        courseSubjectId: subj.course_subject_id, internalState: internal.state, allocationId: internal.allocationId ?? null,
+        examFound: !!examRow, resultStatus: combined.resultStatus, reason: internal.reason || null,
+      };
+      subjectStates.push(subjectState);
 
       let percentage = null;
       let gradeLetter = null;
       let gradePoints = null;
       let isPass = 0;
-      let resultStatus = 'incomplete';
+      let resultStatus = combined.resultStatus;
       let creditsEarned = 0;
 
-      if (attendanceStatus === 'absent') {
-        resultStatus = 'absent';
-      } else if (totalMax > 0 && (examMarks !== null || internalMarks !== null)) {
+      if (combined.gradable) {
         percentage = (totalObtained / totalMax) * 100;
         const grade = await applyGrade(percentage, scaleId);
         gradeLetter = grade.grade_letter;
@@ -184,6 +169,7 @@ async function generateSemesterResult(studentId, semesterId, academicYearId, aut
         resultStatus = isPass ? 'pass' : 'fail';
         creditsEarned = isPass ? credits : 0;
       }
+      subjectState.resultStatus = resultStatus;
 
       if (isPass) {
         totalGPxC += (gradePoints || 0) * credits;
@@ -225,7 +211,8 @@ async function generateSemesterResult(studentId, semesterId, academicYearId, aut
     );
 
     await c.commit();
-    return { semesterResultId: semResultId, sgpa, totalCreditsRegistered, totalCreditsEarned };
+    const incomplete = subjectStates.filter(s => s.resultStatus === 'incomplete');
+    return { semesterResultId: semResultId, sgpa, totalCreditsRegistered, totalCreditsEarned, complete: incomplete.length === 0, subjects: subjectStates };
   } catch (e) {
     await c.rollback();
     throw e;
@@ -257,6 +244,26 @@ async function generateBulkResults(semesterId, academicYearId, auth) {
 
 // ── Approval & publication ───────────────────────────────────────────────────
 
+/**
+ * Why a draft/approved result may not move forward, or null when it may: a subject is still incomplete, or its
+ * stored internal marks no longer match the approved internal assessment (it must be regenerated first).
+ */
+async function resultProblem(conn, semesterResultId) {
+  const [[inc]] = await conn.execute(
+    "SELECT COUNT(*) AS n FROM subject_grades WHERE semester_result_id = ? AND result_status = 'incomplete'", [semesterResultId]);
+  if (Number(inc.n) > 0) return `${inc.n} subject(s) are incomplete. Complete the missing marks, then regenerate.`;
+  const stale = await internalResult.staleSubjects(conn, semesterResultId);
+  if (stale.length) {
+    return `Internal marks changed for ${stale.length} subject(s) (course subject ${stale.map(s => s.courseSubjectId).join(', ')}). Regenerate the result first.`;
+  }
+  return null;
+}
+
+async function assertResultReady(semesterResultId) {
+  const problem = await resultProblem(db, semesterResultId);
+  if (problem) throw fail(409, problem);
+}
+
 async function approveResult(semesterResultId, auth) {
   if (auth.role !== 'admin') throw fail(403, 'Forbidden.');
   const [[row]] = await db.execute(
@@ -265,6 +272,7 @@ async function approveResult(semesterResultId, auth) {
   );
   if (!row) throw fail(404, 'Semester result not found.');
   if (!['draft', 'under_review'].includes(row.status)) throw fail(409, 'Only draft or under_review results can be approved.');
+  await assertResultReady(semesterResultId);
   const [r] = await db.execute(
     "UPDATE semester_results SET status='approved', approved_by=?, approved_at=NOW() WHERE id=?",
     [auth.id, semesterResultId]
@@ -281,6 +289,7 @@ async function publishResult(semesterResultId, auth) {
   );
   if (!row) throw fail(404, 'Semester result not found.');
   if (row.status !== 'approved') throw fail(409, 'Result must be approved before publishing.');
+  await assertResultReady(semesterResultId);
   const [r] = await db.execute(
     "UPDATE semester_results SET status='published', published_at=NOW() WHERE id=?",
     [semesterResultId]
@@ -310,12 +319,27 @@ async function publishBulk(semesterId, academicYearId, auth) {
   const c = await db.getConnection();
   try {
     await c.beginTransaction();
-    const [r] = await c.execute(
-      "UPDATE semester_results SET status='published', published_at=NOW() WHERE semester_id=? AND academic_year_id=? AND status='approved'",
+    const [approved] = await c.execute(
+      "SELECT id FROM semester_results WHERE semester_id=? AND academic_year_id=? AND status='approved' FOR UPDATE",
       [semesterId, academicYearId]
     );
+    // Publish only results that are complete and still match their internal assessment; report the rest.
+    const ready = [];
+    const skipped = [];
+    for (const { id } of approved) {
+      const problem = await resultProblem(c, id);
+      if (problem) skipped.push({ semesterResultId: id, reason: problem }); else ready.push(id);
+    }
+    let published = 0;
+    if (ready.length) {
+      const [r] = await c.execute(
+        `UPDATE semester_results SET status='published', published_at=NOW() WHERE status='approved' AND id IN (${ready.map(() => '?').join(',')})`,
+        ready
+      );
+      published = r.affectedRows;
+    }
     await c.commit();
-    return { published: r.affectedRows };
+    return { published, skipped };
   } catch (e) {
     await c.rollback();
     throw e;
@@ -753,6 +777,7 @@ async function updateSupplementaryResult(subjectGradeId, newMarks, auth) {
 }
 
 module.exports = {
+  resultProblem,
   listScales,
   getDefaultScale,
   applyGrade,

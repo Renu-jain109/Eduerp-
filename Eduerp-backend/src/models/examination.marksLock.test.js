@@ -69,3 +69,34 @@ test('unapproved marks can still be updated', async () => {
   stub({ id: 8, locked_at: null, approved_at: null });
   assert.deepEqual(await model.enterMarks(3, entry, faculty), [{ studentId: 2, action: 'updated' }]);
 });
+
+test('publication rejects entered marks awaiting approval and rolls back', async () => {
+  const state = { queries: [], rolledBack: false };
+  db.getConnection = async () => ({
+    beginTransaction: async () => {}, release() {}, commit: async () => assert.fail('must not commit'),
+    rollback: async () => { state.rolledBack = true; },
+    execute: async (sql) => {
+      state.queries.push(sql);
+      if (sql.includes('SELECT id,status FROM examinations')) return [[{ id: 7, status: 'completed' }]];
+      if (sql.includes('COUNT(*) AS n FROM examination_marks')) return [[{ n: 1 }]];
+      throw new Error('unexpected write');
+    },
+  });
+  await assert.rejects(model.publishResults(7, { id: 1, role: 'admin' }), { status: 409 });
+  assert.equal(state.rolledBack, true);
+  assert.equal(state.queries.some(sql => /UPDATE examination_results/.test(sql)), false);
+});
+
+test('publication proceeds after all entered marks are approved', async () => {
+  let committed = false;
+  db.getConnection = async () => ({
+    beginTransaction: async () => {}, release() {}, rollback: async () => {}, commit: async () => { committed = true; },
+    execute: async (sql) => {
+      if (sql.includes('SELECT id,status FROM examinations')) return [[{ id: 7, status: 'completed' }]];
+      if (sql.includes('COUNT(*) AS n FROM examination_marks')) return [[{ n: 0 }]];
+      return [{ affectedRows: 2 }];
+    },
+  });
+  assert.deepEqual(await model.publishResults(7, { id: 1, role: 'admin' }), { published: 2 });
+  assert.equal(committed, true);
+});

@@ -33,9 +33,26 @@ function readFields(metadata) {
   };
 }
 
+// Roles that no longer exist in the product. Events performed by these roles are hidden everywhere in Audit Logs (list, counts,
+// export, summary and filter options). Rows are only hidden, never changed. Rows with no recorded or current role are kept:
+// their actor cannot be classified, so no role is invented for them.
+// Modules that belonged to the removed portal are hidden too, whoever performed the event (for example admin changes to parent
+// records). The module name was confirmed against the stored data; nothing is hidden by guesswork on description text.
+const REMOVED_ROLES = ['parent'];
+const REMOVED_MODULES = ['parents'];
+function visibleActor(fields) {
+  const roles = REMOVED_ROLES.map(() => '?').join(',');
+  const modules = REMOVED_MODULES.map(() => '?').join(',');
+  return {
+    sql: `((${fields.role} IS NULL OR ${fields.role} NOT IN (${roles})) AND al.module NOT IN (${modules}))`,
+    params: [...REMOVED_ROLES, ...REMOVED_MODULES],
+  };
+}
+
 function buildWhere({ search, module, action, role, status, category, date_from, date_to }, fields, metadata) {
-  const where = [];
-  const params = [];
+  const actor = visibleActor(fields);
+  const where = [actor.sql];
+  const params = [...actor.params];
   if (search) {
     const term = '%' + search.replace(/[!%_]/g, '!$&') + '%';
     const searched = ['al.description','al.performer_name','al.entity_label','al.module','al.action','CAST(al.id AS CHAR)',fields.role];
@@ -99,15 +116,19 @@ async function list(opts) {
 async function filters() {
   const { metadata } = await requireSchema();
   const fields = readFields(metadata);
+  const actor = visibleActor(fields);
+  const visible = ' ' + performerJoin + ' WHERE ' + actor.sql;
   const [[modules], [actions], [roles]] = await Promise.all([
-    db.query('SELECT DISTINCT module AS value FROM activity_log ORDER BY value'),
-    db.query('SELECT DISTINCT CAST(action AS CHAR) AS value FROM activity_log ORDER BY value'),
-    db.query('SELECT DISTINCT ' + fields.role + ' AS value ' + performerJoin + ' ORDER BY value')
+    db.query('SELECT DISTINCT al.module AS value' + visible + ' ORDER BY value', actor.params),
+    db.query('SELECT DISTINCT CAST(al.action AS CHAR) AS value' + visible + ' ORDER BY value', actor.params),
+    db.query('SELECT DISTINCT ' + fields.role + ' AS value' + visible + ' ORDER BY value', actor.params)
   ]);
   return {
     modules: modules.map(row => row.value),
     actions: actions.map(row => row.value),
-    roles: roles.map(row => row.value ?? 'unknown'),
+    // Only roles the product still supports are offered. Records written by a removed role (for example parent) stay in the
+    // log and in All Activities; they are simply not a filter choice. 'unknown' covers events with no recorded role.
+    roles: roles.map(row => row.value ?? 'unknown').filter(role => role === 'unknown' || ROLES.includes(role)),
     statuses: metadata ? [...OUTCOMES, 'unknown'] : ['unknown'],
     outcome_tracking: metadata,
   };
@@ -144,8 +165,9 @@ async function recent(limit = 5) {
 
 async function summary() {
   const { metadata } = await requireSchema();
-  const [[row]] = await db.query("SELECT COUNT(*) AS total, SUM(created_at>=CURDATE() AND created_at<CURDATE()+INTERVAL 1 DAY) AS today, COUNT(DISTINCT performed_by) AS performers," +
-    (metadata ? "COUNT(CASE WHEN outcome='failed' THEN 1 END)" : 'NULL') + ' AS failed FROM activity_log');
+  const actor = visibleActor(readFields(metadata));
+  const [[row]] = await db.query("SELECT COUNT(*) AS total, SUM(al.created_at>=CURDATE() AND al.created_at<CURDATE()+INTERVAL 1 DAY) AS today, COUNT(DISTINCT al.performed_by) AS performers," +
+    (metadata ? "COUNT(CASE WHEN al.outcome='failed' THEN 1 END)" : 'NULL') + ' AS failed ' + performerJoin + ' WHERE ' + actor.sql, actor.params);
   return { total: Number(row.total), today: Number(row.today || 0), performers: Number(row.performers), failed: row.failed === null ? null : Number(row.failed) };
 }
 

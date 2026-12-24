@@ -14,7 +14,7 @@
 
 @if (error()) { <p class="notice" role="alert">{{ error() }} <button type="button" (click)="load()">Retry</button></p> }
 
-<section class="summary notification-summary" aria-label="Notifications summary">
+<section class="notification-summary" aria-label="Notifications summary">
   @for (metric of [
   { label: 'Total Notifications', value: total(), icon: 'notifications' },
   { label: 'Read Notifications', value: readCount(), icon: 'mark_email_read' },
@@ -62,7 +62,7 @@
           <circle cx="11" cy="11" r="7"></circle>
           <path d="m16 16 4 4"></path>
         </svg>
-        <input #searchInput type="search" placeholder="Search by title, message or source event" [value]="search()"
+        <input #searchInput type="search" placeholder="Search notifications..." [value]="search()"
           (input)="search.set(searchInput.value)" (keydown.enter)="apply()">
       </label>
       <button class="primary" type="button" (click)="apply()">Search</button>

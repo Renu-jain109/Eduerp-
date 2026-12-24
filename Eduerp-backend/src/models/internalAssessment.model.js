@@ -630,9 +630,11 @@ async function correctMark(markId, { marksObtained, status, reason }, auth) {
     await c.beginTransaction();
 
     const [[old]] = await c.execute(
-      `SELECT am.id, am.marks_obtained, am.status AS mark_status, am.approved_at,
-              am.locked_at, ac.max_marks
+      `SELECT am.id, am.student_id, am.marks_obtained, am.status AS mark_status, am.approved_at,
+              am.locked_at, ac.max_marks, iac.academic_year_id, sa.course_subject_id
        FROM assessment_marks am JOIN assessment_components ac ON ac.id = am.component_id
+       JOIN internal_assessment_configs iac ON iac.id = ac.config_id
+       JOIN subject_allocations sa ON sa.id = iac.subject_allocation_id
        WHERE am.id = ? FOR UPDATE`,
       [markId]
     );
@@ -671,7 +673,23 @@ async function correctMark(markId, { marksObtained, status, reason }, auth) {
       ]
     );
 
+    // Results that used this subject are not changed here. Draft/approved ones now fail the stale check on
+    // approval/publication until they are regenerated; published/locked ones need the result correction workflow.
+    const [affected] = await c.execute(
+      `SELECT sr.id AS semester_result_id, sr.status, sg.id AS subject_grade_id
+       FROM semester_results sr JOIN subject_grades sg ON sg.semester_result_id = sr.id
+       WHERE sr.student_id = ? AND sr.academic_year_id = ? AND sg.course_subject_id = ?`,
+      [old.student_id, old.academic_year_id, old.course_subject_id]
+    );
+
     await c.commit();
+    return {
+      corrected: true,
+      affectedResults: affected.map(r => ({
+        semesterResultId: r.semester_result_id, subjectGradeId: r.subject_grade_id, status: r.status,
+        action: ['published', 'locked'].includes(r.status) ? 'requires_result_correction' : 'regenerate_before_approval',
+      })),
+    };
   } catch (e) {
     await c.rollback();
     throw e;

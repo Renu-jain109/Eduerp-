@@ -832,6 +832,16 @@ async function publishResults(examinationId, auth) {
       throw fail(409, 'Only completed examinations can be published.');
     }
 
+    const [[pending]] = await c.execute(
+      `SELECT COUNT(*) AS n FROM examination_marks m
+       JOIN examination_results r ON r.id=m.result_id
+       WHERE r.examination_id=? AND m.approved_at IS NULL`,
+      [examinationId]
+    );
+    if (Number(pending.n) > 0) {
+      throw fail(409, 'Approve all entered examination marks before publishing results.');
+    }
+
     const [r] = await c.execute(
       `UPDATE examination_results
        SET status='published',published_at=NOW()

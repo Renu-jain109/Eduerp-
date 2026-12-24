@@ -57,12 +57,16 @@
             </div>
         </div>
 
-        <div class="summary-card">
+        <!-- Global admin card rules outrank component CSS, so the alert look is applied with inline styles; they are removed when there are no failures. -->
+        <div class="summary-card danger" [class.is-alert]="hasFailures()"
+             [style.border-color]="hasFailures() ? '#e9879f' : null"
+             [style.background]="hasFailures() ? 'linear-gradient(135deg, #ffffff 45%, #ffe9ef)' : null"
+             [style.box-shadow]="hasFailures() ? 'inset 4px 0 0 #e74262, 0 6px 18px rgba(231, 66, 98, .14)' : null">
             <div class="summary-icon red">
                 <span class="material-symbols-outlined">warning</span>
             </div>
             <div class="summary-content">
-                <span>Failed Operations</span>
+                <span [style.color]="hasFailures() ? '#a3203f' : null">Failed Operations</span>
                 <h2>{{ failedActivities() ?? '—' }}</h2>
                 <p>{{ failedActivities() === null ? 'Outcome tracking unavailable' : 'Recorded failures' }}</p>
             </div>
@@ -93,6 +97,7 @@
                         [attr.aria-pressed]="activeCategory() === tab.id" (click)="selectCategory(tab.id)">
                     <span class="material-symbols-outlined" aria-hidden="true">{{ tab.icon }}</span>
                     {{ tab.label }}
+                    @if (activeCategory() === tab.id && !loading() && !error()) { <span class="tab-count" [attr.aria-label]="totalRecords() + ' matching activities'">{{ totalRecords() }}</span> }
                 </button>
             }
         </div>
@@ -205,15 +210,17 @@
                     @if (loading()) {
                     <tr>
                         <td colspan="8">
-                            <div class="empty-state">Loading audit logs...</div>
+                            <div class="empty-state state-loading" role="status"><span class="state-spinner" aria-hidden="true"></span><strong>Loading audit logs…</strong><p>Fetching the latest activity.</p></div>
                         </td>
                     </tr>
                     } @else if (error()) {
                     <tr>
                         <td colspan="8">
-                            <div class="empty-state">
+                            <div class="empty-state state-error" role="alert">
+                                <div class="empty-icon error"><span class="material-symbols-outlined" aria-hidden="true">error</span></div>
                                 <h3>{{ error() }}</h3>
-                                <button class="secondary-btn" (click)="refresh()">Retry</button>
+                                <p>The audit log could not be loaded. Your filters are kept.</p>
+                                <button class="secondary-btn" type="button" (click)="refresh()"><span class="material-symbols-outlined" aria-hidden="true">refresh</span>Retry</button>
                             </div>
                         </td>
                     </tr>
@@ -252,7 +259,7 @@
                                 <span class="status-badge" [attr.data-status]="activity.status">{{ activity.status | titlecase }}</span>
                             } @else { <span title="Outcome was not recorded">—</span> }
                         </td>
-                        <td>{{ activity.description }}</td>
+                        <td class="desc-cell" [attr.title]="activity.description">{{ activity.description }}</td>
                         <td>
                             <button type="button" class="details-btn" [attr.aria-label]="'View activity ' + activity.id" (click)="viewDetails(activity)" data-act="basic">
                                 <span class="material-symbols-outlined">visibility</span><span class="act-label">View</span></button>
@@ -288,15 +295,13 @@
             </span>
 
             <div class="pagination-controls">
-                <button (click)="previousPage()" [disabled]="page() === 1 || loading()">
+                <button type="button" (click)="previousPage()" [disabled]="page() === 1 || loading()">
                     Previous
                 </button>
 
-                <button class="current-page">
-                    {{ page() }} / {{ totalPages() }}
-                </button>
+                <span class="current-page" aria-current="page">{{ page() }} / {{ totalPages() }}</span>
 
-                <button (click)="nextPage()" [disabled]="page() >= totalPages() || loading()">
+                <button type="button" (click)="nextPage()" [disabled]="page() >= totalPages() || loading()">
                     Next
                 </button>
             </div>

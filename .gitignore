@@ -13,3 +13,19 @@ node_modules/
 
 # Local MySQL SSL certificate
 mysql-ca.pem
+
+# Secrets and key material (never commit)
+.env
+.env.*
+!.env.example
+!.env.test.example
+qa-db.env
+*.pem
+*.key
+*.pfx
+*.p12
+*.sql.sha256
+*.bak
+
+# Keep dumps out of the repository, wherever they are
+# (the migration folders above are the only .sql files that belong in Git)

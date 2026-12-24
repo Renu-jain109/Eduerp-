@@ -7,7 +7,7 @@ export interface ReportOptions {
   departments: { id: number; name: string }[];
   programs: { id: number; name: string; department_id: number }[];
   semesters: number[];
-  examinations: { id: number; title: string; code: string; exam_type: ExamType; type_label: string; academic_year_id: number; course_id: number; semester_id: number; status: string }[];
+  examinations: { id: number; title: string; code: string; exam_type: ExamType; type_label: string; academic_year_id: number; course_id: number; semester_id: number; semester_number?: number; status: string }[];
   attention_below: number;
 }
 

@@ -41,12 +41,12 @@
       <strong>{{ongoingCount}}</strong>
     </span>
   </button>
-  <button type="button" class="summary-card candidates-card" aria-pressed="false" disabled title="The examination list does not return a candidate count">
+  <button type="button" class="summary-card candidates-card" aria-pressed="false" disabled title="Candidate count is not reported for these exams">
     <span class="metric-icon material-symbols-outlined">groups</span>
     <span class="summary-copy">
       <span class="summary-label">Total Candidates</span>
-      <strong class="candidates-na">Not available</strong>
-      <small class="candidates-note">The examination list does not return a candidate count</small>
+      <strong class="candidates-na" aria-label="Not available">N/A</strong>
+      <small class="candidates-note sr-only">Not available: candidate count is not reported for these exams</small>
     </span>
   </button>
   <button type="button" class="summary-card completed-card" [class.selected]="summaryFilter()==='completed'" [attr.aria-pressed]="summaryFilter()==='completed'" (click)="filterSummary('completed')">
@@ -128,26 +128,26 @@
 
     @if(showAdvancedFilters()){
     <div class="toolbar-advanced-row">
-      <select aria-label="Academic year" formControlName="academic_year_id" class="toolbar-select">
+      <label class="adv-field"><span>Academic year</span><select formControlName="academic_year_id" class="toolbar-select">
         <option value="">All academic years</option>
         @for(x of years(); track x.id){ <option [value]="x.id">{{x.name}}</option> }
-      </select>
-      <select aria-label="Exam type" formControlName="exam_type" class="toolbar-select">
+      </select></label>
+      <label class="adv-field"><span>Exam type</span><select formControlName="exam_type" class="toolbar-select">
         <option value="">All exam types</option>
         <option value="mid_semester">Mid semester</option>
         <option value="end_semester">End semester</option>
         <option value="practical">Practical</option>
         <option value="supplementary">Supplementary</option>
-      </select>
-      <select aria-label="Sort by" formControlName="sortBy" class="toolbar-select">
+      </select></label>
+      <label class="adv-field"><span>Sort by</span><select formControlName="sortBy" class="toolbar-select">
         <option value="created_at">Newest</option>
         <option value="title">Title</option>
         <option value="code">Code</option>
-      </select>
-      <select aria-label="Sort order" formControlName="sortOrder" class="toolbar-select">
+      </select></label>
+      <label class="adv-field"><span>Sort order</span><select formControlName="sortOrder" class="toolbar-select">
         <option value="desc">Descending</option>
         <option value="asc">Ascending</option>
-      </select>
+      </select></label>
     </div>
     }
   </form>

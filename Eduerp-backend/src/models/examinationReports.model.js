@@ -17,8 +17,8 @@ const SORTS = {
 
 // Only real, counted exams: draft and cancelled exams never appear in a report.
 const COUNTED = "e.status NOT IN ('draft','cancelled')";
-// A mark counts when the student was present and a score was entered.
-const PRESENT = '(m.marks_obtained IS NOT NULL AND m.is_absent = 0 AND m.attendance_status = \'present\')';
+// Examination mark approval is separate from examination and semester-result publication.
+const PRESENT = '(m.approved_at IS NOT NULL AND m.marks_obtained IS NOT NULL AND m.is_absent = 0 AND m.attendance_status = \'present\')';
 const PCT = '(m.marks_obtained / s.max_marks * 100)';
 
 function pageOf(page, limit, total) { return { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) }; }
@@ -47,8 +47,8 @@ async function options() {
   const [departments] = await db.execute(`SELECT id, name FROM departments WHERE status = 'active' ORDER BY name`);
   const [programs] = await db.execute(`SELECT id, name, department_id FROM courses WHERE status = 'active' ORDER BY name`);
   const [semesters] = await db.execute(`SELECT DISTINCT semester_number AS number FROM semesters WHERE status = 'active' AND semester_number IS NOT NULL ORDER BY semester_number`);
-  const [exams] = await db.execute(`SELECT e.id, e.title, e.code, e.exam_type, e.academic_year_id, e.course_id, e.semester_id, e.status
-    FROM examinations e WHERE ${COUNTED} ORDER BY e.academic_year_id DESC, e.title, e.id`);
+  const [exams] = await db.execute(`SELECT e.id, e.title, e.code, e.exam_type, e.academic_year_id, e.course_id, e.semester_id, sem.semester_number, e.status
+    FROM examinations e JOIN semesters sem ON sem.id = e.semester_id WHERE ${COUNTED} ORDER BY e.academic_year_id DESC, e.title, e.id`);
   return {
     academic_years: years.map((y) => ({ ...y, is_current: !!y.is_current })), departments, programs,
     semesters: semesters.map((s) => s.number), examinations: exams.map((x) => ({ ...x, type_label: EXAM_TYPE_LABEL[x.exam_type] })),
@@ -67,7 +67,7 @@ async function subjectRows(o, { limit = ROW_CAP, offset = 0, sortBy, sortOrder, 
       SUM(CASE WHEN ${PRESENT} THEN 1 ELSE 0 END) AS appeared,
       SUM(CASE WHEN ${PRESENT} AND m.marks_obtained >= s.passing_marks THEN 1 ELSE 0 END) AS passed,
       SUM(CASE WHEN ${PRESENT} AND m.marks_obtained < s.passing_marks THEN 1 ELSE 0 END) AS failed,
-      SUM(CASE WHEN m.id IS NOT NULL AND (m.is_absent = 1 OR m.attendance_status = 'absent') THEN 1 ELSE 0 END) AS absent,
+      SUM(CASE WHEN m.approved_at IS NOT NULL AND (m.is_absent = 1 OR m.attendance_status = 'absent') THEN 1 ELSE 0 END) AS absent,
       ROUND(AVG(CASE WHEN ${PRESENT} THEN ${PCT} END), 1) AS avg_score,
       ROUND(MAX(CASE WHEN ${PRESENT} THEN ${PCT} END), 1) AS highest,
       ROUND(MIN(CASE WHEN ${PRESENT} THEN ${PCT} END), 1) AS lowest,
@@ -75,7 +75,7 @@ async function subjectRows(o, { limit = ROW_CAP, offset = 0, sortBy, sortOrder, 
       (SELECT COUNT(DISTINCT r2.student_id) FROM examinations e2
          JOIN examination_schedules s2 ON s2.examination_id = e2.id AND s2.course_subject_id = s.course_subject_id
          JOIN examination_marks m2 ON m2.schedule_id = s2.id JOIN examination_results r2 ON r2.id = m2.result_id
-         WHERE e2.parent_examination_id = e.id AND e2.status <> 'cancelled') AS supplementary
+         WHERE e2.parent_examination_id = e.id AND e2.status <> 'cancelled' AND m2.approved_at IS NOT NULL) AS supplementary
     FROM examination_schedules s
     JOIN examinations e ON e.id = s.examination_id ${EXAM_JOINS}
     JOIN course_subjects cs ON cs.id = s.course_subject_id JOIN subjects sub ON sub.id = cs.subject_id
@@ -120,6 +120,19 @@ async function subjects(o = {}) {
   return { data, pagination: pageOf(page, limit, total) };
 }
 
+// Summary and export calculations must include every matching schedule, not only the first batch.
+async function allSubjectRows(o, options = {}) {
+  const rows = [];
+  let total;
+  do {
+    const result = await subjectRows(o, { ...options, limit: ROW_CAP, offset: rows.length });
+    total = result.total;
+    rows.push(...result.rows);
+    if (!result.rows.length) break;
+  } while (rows.length < total);
+  return rows;
+}
+
 /** Marks spread into score bands for the Subject Analysis cards. */
 async function distribution(o = {}) {
   const { page, limit, offset } = paging({ ...o, limit: o.limit || 9 });
@@ -138,7 +151,7 @@ async function distribution(o = {}) {
 }
 
 async function headline(o) {
-  const { rows } = await subjectRows(o, {});
+  const rows = await allSubjectRows(o);
   const appeared = rows.reduce((t, r) => t + r.appeared, 0);
   const passed = rows.reduce((t, r) => t + r.passed, 0);
   const attention = rows.filter((r) => r.appeared > 0 && r.pass_rate !== null && r.pass_rate < ATTENTION_BELOW);
@@ -156,15 +169,26 @@ async function previousYearId(yearId) {
 }
 const pctChange = (now, before) => (before > 0 ? round1(((now - before) / before) * 100) : null);
 
+function reportRunScope(o = {}) {
+  const where = [], params = [];
+  if (o.academic_year_id) { where.push('academic_year_id = ?'); params.push(Number(o.academic_year_id)); }
+  if (o.examination_id) { where.push('examination_id = ?'); params.push(Number(o.examination_id)); }
+  for (const key of ['department_id', 'course_id', 'semester_number', 'publication']) {
+    if (o[key]) { where.push(`JSON_UNQUOTE(JSON_EXTRACT(filters, '$.${key}')) = ?`); params.push(String(o[key])); }
+  }
+  if (o.report_type) { where.push('report_type = ?'); params.push(o.report_type); }
+  return { clause: where.length ? ` WHERE ${where.join(' AND ')}` : '', params };
+}
+
 async function overview(o = {}) {
   const now = await headline(o);
-  const prevId = await previousYearId(o.academic_year_id);
+  // A particular examination has no established equivalent in a different academic year.
+  const prevId = o.examination_id ? null : await previousYearId(o.academic_year_id);
   const prev = prevId ? await headline({ ...o, academic_year_id: prevId, examination_id: null }) : null;
-  const runsWhere = o.academic_year_id ? 'WHERE academic_year_id = ?' : '';
-  const runsParams = o.academic_year_id ? [Number(o.academic_year_id)] : [];
-  const [[runs]] = await db.execute(`SELECT COUNT(*) AS n FROM examination_report_runs ${runsWhere}`, runsParams);
+  const runFilter = reportRunScope(o);
+  const [[runs]] = await db.execute(`SELECT COUNT(*) AS n FROM examination_report_runs${runFilter.clause}`, runFilter.params);
   let prevRuns = null;
-  if (prevId) { const [[pr]] = await db.execute('SELECT COUNT(*) AS n FROM examination_report_runs WHERE academic_year_id = ?', [prevId]); prevRuns = num(pr.n); }
+  if (prevId) { const previousFilter = reportRunScope({ ...o, academic_year_id: prevId, examination_id: null }); const [[pr]] = await db.execute(`SELECT COUNT(*) AS n FROM examination_report_runs${previousFilter.clause}`, previousFilter.params); prevRuns = num(pr.n); }
 
   const rated = now.rows.filter((r) => r.appeared > 0 && r.pass_rate !== null);
   const best = [...rated].sort((a, b) => b.pass_rate - a.pass_rate || (b.avg_score ?? 0) - (a.avg_score ?? 0))[0] || null;
@@ -177,12 +201,12 @@ async function overview(o = {}) {
       JOIN examination_marks m ON m.result_id = r.id JOIN examination_schedules s ON s.id = m.schedule_id
       WHERE ${sc.where.join(' AND ')} AND ${PRESENT} GROUP BY r.student_id HAVING MIN(${PCT}) >= ${TOPPER_AT_LEAST}) t`, sc.params);
 
-  const metric = (value, before, kind) => ({ value, previous: before, change: before === null || before === undefined ? null : (kind === 'points' ? (value === null || before === null ? null : round1(value - before)) : pctChange(value, before)) });
+  const metric = (value, before, kind) => ({ value, previous: before, change: value === null || value === undefined || before === null || before === undefined ? null : (kind === 'points' ? round1(value - before) : pctChange(value, before)) });
   return {
     cards: {
       total_exams: metric(now.exams, prev ? prev.exams : null, 'percent'),
       reports_generated: metric(num(runs.n), prevRuns, 'percent'),
-      attention: metric(now.attention.length, prev ? prev.attention.length : null, 'percent'),
+      attention: metric(now.appeared ? now.attention.length : null, prev?.appeared ? prev.attention.length : null, 'percent'),
       pass_rate: metric(now.pass_rate, prev ? prev.pass_rate : null, 'points'),
     },
     findings: {
@@ -198,7 +222,7 @@ async function overview(o = {}) {
 
 /** Chart data: the subjects with the most candidates, and each exam over time. */
 async function charts(o = {}) {
-  const { rows } = await subjectRows(o, {});
+  const rows = await allSubjectRows(o);
   const bySubject = new Map();
   for (const r of rows) {
     if (!r.appeared) continue;
@@ -236,9 +260,9 @@ async function programs(o = {}) {
     FROM examinations e ${EXAM_JOINS} JOIN departments d ON d.id = c.department_id
     JOIN examination_schedules s ON s.examination_id = e.id
     LEFT JOIN examination_results r ON r.examination_id = e.id LEFT JOIN examination_marks m ON m.result_id = r.id AND m.schedule_id = s.id
-    WHERE ${where.join(' AND ')}${o.search ? ' AND c.name LIKE ?' : ''} GROUP BY c.id, c.name, d.name ORDER BY appeared DESC, c.name LIMIT ? OFFSET ?`,
+    WHERE ${where.join(' AND ')}${o.search ? ' AND c.name LIKE ?' : ''} GROUP BY c.id, c.name, d.name ORDER BY appeared DESC, c.name, c.id LIMIT ? OFFSET ?`,
   [...params, ...(o.search ? [`%${o.search}%`] : []), limit, offset]);
-  const [[count]] = await db.execute(`SELECT COUNT(DISTINCT c.id) AS total FROM examinations e ${EXAM_JOINS} WHERE ${where.join(' AND ')}${o.search ? ' AND c.name LIKE ?' : ''}`, [...params, ...(o.search ? [`%${o.search}%`] : [])]);
+  const [[count]] = await db.execute(`SELECT COUNT(DISTINCT c.id) AS total FROM examinations e ${EXAM_JOINS} JOIN departments d ON d.id = c.department_id JOIN examination_schedules s ON s.examination_id = e.id WHERE ${where.join(' AND ')}${o.search ? ' AND c.name LIKE ?' : ''}`, [...params, ...(o.search ? [`%${o.search}%`] : [])]);
   return {
     data: rows.map((r) => ({ ...r, exams: num(r.exams), subjects: num(r.subjects), students: num(r.students), appeared: num(r.appeared), passed: num(r.passed), failed: num(r.appeared) - num(r.passed),
       avg_score: r.avg_score === null ? null : Number(r.avg_score), pass_rate: r.pass_rate === null ? null : Number(r.pass_rate) })),
@@ -258,7 +282,7 @@ async function performers(o = {}) {
   const [rows] = await db.execute(`SELECT r.student_id, si.full_name AS student_name, st.student_id AS enrollment_id, c.name AS course_name,
       COUNT(*) AS subjects, ROUND(AVG(${PCT}), 1) AS avg_score, ROUND(MIN(${PCT}), 1) AS lowest, ROUND(MAX(${PCT}), 1) AS highest,
       SUM(CASE WHEN m.marks_obtained < s.passing_marks THEN 1 ELSE 0 END) AS failed
-    ${from} ORDER BY avg_score ${low ? 'ASC' : 'DESC'}, failed ${low ? 'DESC' : 'ASC'}, si.full_name ASC LIMIT ? OFFSET ?`, [...params, limit, offset]);
+    ${from} ORDER BY avg_score ${low ? 'ASC' : 'DESC'}, failed ${low ? 'DESC' : 'ASC'}, si.full_name ASC, r.student_id ASC LIMIT ? OFFSET ?`, [...params, limit, offset]);
   const [[count]] = await db.execute(`SELECT COUNT(*) AS total FROM (SELECT r.student_id ${from}) t`, params);
   return {
     data: rows.map((r, i) => ({ ...r, rank: offset + i + 1, subjects: num(r.subjects), failed: num(r.failed), avg_score: Number(r.avg_score), lowest: Number(r.lowest), highest: Number(r.highest) })),
@@ -275,15 +299,24 @@ async function labelFor(o, type, format) {
 }
 
 async function rowsFor(type, o) {
-  if (type === 'subject') return (await subjectRows(o, { sortBy: o.sortBy, sortOrder: o.sortOrder, search: o.search })).rows;
-  if (type === 'program') return (await programs({ ...o, limit: 100, page: 1 })).data;
+  if (type === 'subject') return allSubjectRows(o, { sortBy: o.sortBy, sortOrder: o.sortOrder, search: o.search });
+  const allPages = async (fetch, extra = {}) => {
+    const rows = [];
+    let page = 1, result;
+    do {
+      result = await fetch({ ...o, ...extra, limit: 100, page: page++ });
+      rows.push(...result.data);
+    } while (result.data.length && page <= result.pagination.totalPages);
+    return rows;
+  };
+  if (type === 'program') return allPages(programs);
   if (type === 'performers') {
-    const top = await performers({ ...o, kind: 'top', limit: 100, page: 1 });
-    const low = await performers({ ...o, kind: 'low', limit: 100, page: 1 });
-    return [...top.data.map((r) => ({ group: 'Top', ...r })), ...low.data.map((r) => ({ group: 'Low', ...r }))];
+    const top = await allPages(performers, { kind: 'top' });
+    const low = await allPages(performers, { kind: 'low' });
+    return [...top.map((r) => ({ group: 'Top', ...r })), ...low.map((r) => ({ group: 'Low', ...r }))];
   }
   const ov = await overview(o);
-  return [{ metric: 'Total exams', value: ov.cards.total_exams.value }, { metric: 'Reports generated', value: ov.cards.reports_generated.value },
+  return [{ metric: 'Total exams', value: ov.cards.total_exams.value }, { metric: 'Reports prepared', value: ov.cards.reports_generated.value },
     { metric: 'Subjects requiring attention', value: ov.cards.attention.value }, { metric: 'Overall pass rate (%)', value: ov.cards.pass_rate.value }];
 }
 
@@ -300,10 +333,7 @@ async function generate(type, format, o, actor) {
 }
 
 async function runs(o = {}) {
-  const where = [], params = [];
-  if (o.academic_year_id) { where.push('academic_year_id = ?'); params.push(Number(o.academic_year_id)); }
-  if (o.report_type) { where.push('report_type = ?'); params.push(o.report_type); }
-  const clause = where.length ? ` WHERE ${where.join(' AND ')}` : '';
+  const { clause, params } = reportRunScope(o);
   const { page, limit, offset } = paging(o);
   const [rows] = await db.execute(`SELECT id, report_type, format, label, row_count, generated_by_name, created_at FROM examination_report_runs${clause} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, [...params, limit, offset]);
   const [[count]] = await db.execute(`SELECT COUNT(*) AS total FROM examination_report_runs${clause}`, params);

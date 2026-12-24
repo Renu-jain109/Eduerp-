@@ -35,7 +35,7 @@ describe('Messages', () => {
     const f = create();
     expect(text(f)).toContain('Fee reminder');
     expect(f.nativeElement.querySelectorAll('.tabs button').length).toBe(5);
-    expect(f.nativeElement.querySelectorAll('.stats article').length).toBe(4);
+    expect(f.nativeElement.querySelectorAll('.message-stats article').length).toBe(4);
     expect(text(f)).toContain('Compose Message');
   });
 
@@ -238,4 +238,42 @@ describe('Messages', () => {
     expect(c.when(null)).toBeNull();
     expect(c.fmt('not a date')).toBe('-');
   });
+  it('uses resolved reply-all recipients, blocks duplicate sends and preserves text after an error', () => {
+    const c = create().componentInstance;
+    const d = detail({ status: 'sent', is_sender: false });
+    c.viewing.set(d as never);
+    c.prepareInline(d as never, 'all');
+    http.expectOne(r => r.url.endsWith('/reply-options') && r.params.get('mode') === 'all').flush({ data: { subject: 'Re: Fee reminder', priority: 'high', recipients: [{ id: 9, name: 'Asha', role: 'faculty' }, { id: 8, name: 'Ben', role: 'student' }], skipped: 0 } });
+    c.inlineBody = 'Hello'; c.submit('sent', true); c.submit('sent', true);
+    const send = http.expectOne(r => r.url.endsWith('/11/reply'));
+    expect(send.request.body.recipientIds).toEqual([9, 8]);
+    expect(send.request.body.mode).toBe('all');
+    send.flush({ message: 'Unable to send' }, { status: 500, statusText: 'error' });
+    expect(c.inlineBody).toBe('Hello');
+    expect(c.inlineError()).toContain('Unable to send');
+  });
+
+  it('renders ownership from the supplied sender flag', () => {
+    const f = create(); const c = f.componentInstance;
+    c.viewing.set(detail({ status: 'sent' }) as never);
+    c.thread.set([{ id: 1, subject: 'A', body: 'Incoming', sender_name: 'Same', is_sender: false, status: 'sent', at: '2026-12-12T10:00:00Z', recipients: [] }, { id: 2, subject: 'A', body: 'Outgoing', sender_name: 'Same', is_sender: true, status: 'sent', at: '2026-12-12T11:00:00Z', recipients: [] }]);
+    f.detectChanges();
+    const rows = f.nativeElement.querySelectorAll('.chat-row');
+    expect(rows[0].classList.contains('mine')).toBe(false);
+    expect(rows[1].classList.contains('mine')).toBe(true);
+  });
+
+  it('hides repeated recipients for direct messages while keeping group recipient context', () => {
+    const f = create();
+    const c = f.componentInstance;
+    c.viewing.set(detail({ status: 'sent', recipient_count: 1 }) as never);
+    c.thread.set([{ id: 1, subject: 'A', body: 'Hello', sender_name: 'Asha', is_sender: false, status: 'sent', at: '2026-12-12T10:00:00Z', recipient_count: 1, recipients: ['Ben'] }]);
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('.t-to')).toBeNull();
+    c.viewing.set(detail({ status: 'sent', recipient_count: 2 }) as never);
+    c.thread.set([{ id: 1, subject: 'A', body: 'Hello', sender_name: 'Asha', is_sender: false, status: 'sent', at: '2026-12-12T10:00:00Z', recipient_count: 2, recipients: ['Ben', 'Chitra'] }]);
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('.t-to').textContent).toContain('Ben, Chitra');
+  });
+
 });

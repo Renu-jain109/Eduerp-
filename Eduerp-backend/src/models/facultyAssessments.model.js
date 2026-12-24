@@ -54,7 +54,17 @@ async function overview(userId, q = {}) {
             ${dated ? "DATE_FORMAT(ac.scheduled_date, '%Y-%m-%d')" : 'NULL'} AS scheduled_date,
             iac.subject_allocation_id AS allocation_id, iac.academic_year_id, iac.status AS config_status, iac.created_by,
             COALESCE(sub.status, 'draft') AS submission_status,
-            (SELECT COUNT(*) FROM assessment_marks m WHERE m.component_id = ac.id AND (m.marks_obtained IS NOT NULL OR m.status IN ('absent', 'exempted'))) AS entered
+            (SELECT COUNT(*) FROM assessment_marks m
+               JOIN students st ON st.id = m.student_id
+               JOIN institutional_identities ii ON ii.id = st.identity_id
+               JOIN subject_allocations sa2 ON sa2.id = iac.subject_allocation_id
+               JOIN course_subjects cs2 ON cs2.id = sa2.course_subject_id
+               JOIN sections sec2 ON sec2.id = sa2.section_id
+             WHERE m.component_id = ac.id AND (m.marks_obtained IS NOT NULL OR m.status IN ('absent', 'exempted'))
+               AND st.section_id = sa2.section_id AND st.course_id = cs2.course_id AND st.semester_id = cs2.semester_id
+               AND st.academic_year_id = sec2.academic_year_id AND (sa2.batch_id IS NULL OR st.batch_id = sa2.batch_id)
+               AND st.status = 'active' AND st.enrollment_status = 'enrolled' AND ii.status = 'active') AS entered,
+            (SELECT COUNT(*) FROM assessment_marks m WHERE m.component_id = ac.id) AS marks_total
      FROM assessment_components ac
      JOIN internal_assessment_configs iac ON iac.id = ac.config_id
      LEFT JOIN assessment_component_submissions sub ON sub.component_id = ac.id
@@ -74,16 +84,18 @@ async function overview(userId, q = {}) {
   const components = rows.map(r => {
     const s = byAllocation.get(Number(r.allocation_id));
     const roster = rosterOf.get(Number(r.allocation_id)) ?? 0;
-    const entered = num(r.entered);
+    const entered = num(r.entered); // roster students only
+    const marksTotal = r.marks_total === undefined ? entered : num(r.marks_total);
     const status = componentStatus({ submission: r.submission_status, entered, date: r.scheduled_date, today: t.d });
     return {
       id: r.id, config_id: r.config_id, allocation_id: Number(r.allocation_id), name: r.name, component_type: r.component_type, max_marks: num(r.max_marks),
       weightage: num(r.weightage), passing_marks: num(r.passing_marks), sequence: num(r.sequence), scheduled_date: r.scheduled_date, status,
       submission_status: r.submission_status, config_status: r.config_status, roster_size: roster, entered, pending: Math.max(0, roster - entered),
+      off_roster: Math.max(0, marksTotal - entered),
       subject_code: s?.subject_code ?? null, subject_name: s?.subject_name ?? null, section_name: s?.section_name ?? null, batch_name: s?.batch_name ?? null,
       class_label: s ? (s.batch_name ? `${s.section_name} \u00b7 ${s.batch_name}` : s.section_name) : null,
       // The existing module only lets the config's creator (or an admin) change its structure.
-      can_edit_structure: Number(r.created_by) === Number(userId) && r.config_status === 'draft' && entered === 0 && r.submission_status === 'draft',
+      can_edit_structure: Number(r.created_by) === Number(userId) && r.config_status === 'draft' && marksTotal === 0 && r.submission_status === 'draft',
     };
   });
   return {

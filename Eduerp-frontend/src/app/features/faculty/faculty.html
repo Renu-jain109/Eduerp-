@@ -235,7 +235,7 @@
         <option [value]="25">25</option>
         <option [value]="50">50</option>
       </select></label>
-      <button class="pager-btn" [disabled]="loading() || page() <= 1" (click)="changePage(page()-1)">
+      <button class="pager-btn" aria-label="Previous page" title="Previous page" [disabled]="loading() || page() <= 1" (click)="changePage(page()-1)">
         <span class="material-symbols-outlined">chevron_left</span>
       </button>
       @for(p of pageWindow(); track p){
@@ -335,7 +335,7 @@
     <div class="table-footer faculty-footer">
       <span>{{allocTabTotal() === null ? '' : allocTabTotal() + ' allocations'}}</span>
       <div class="pager">
-        <button class="pager-btn" [disabled]="allocTabLoading() || allocTabPage() <= 1" (click)="changeAllocPage(allocTabPage()-1)">
+        <button class="pager-btn" aria-label="Previous page" title="Previous page" [disabled]="allocTabLoading() || allocTabPage() <= 1" (click)="changeAllocPage(allocTabPage()-1)">
           <span class="material-symbols-outlined">chevron_left</span>
         </button>
         @for(p of allocPageWindow(); track p){
@@ -542,7 +542,7 @@
     <div class="table-footer faculty-footer">
       <span>{{deactivatedTotal() === null ? '' : deactivatedTotal() + ' records'}}</span>
       <div class="pager">
-        <button class="pager-btn" [disabled]="deactivatedLoading() || deactivatedPage() <= 1" (click)="changeDeactivatedPage(deactivatedPage()-1)">
+        <button class="pager-btn" aria-label="Previous page" title="Previous page" [disabled]="deactivatedLoading() || deactivatedPage() <= 1" (click)="changeDeactivatedPage(deactivatedPage()-1)">
           <span class="material-symbols-outlined">chevron_left</span>
         </button>
         @for(p of deactivatedPageWindow(); track p){

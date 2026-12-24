@@ -1,4 +1,4 @@
-﻿import { CommonModule } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { EMPTY, expand, reduce } from 'rxjs';
@@ -45,6 +45,8 @@ export class Timetable {
   setClassFilter(level:number,value:string){const filters=[this.filterYear,this.filterDepartment,this.filterCourse,this.filterSemester,this.filterSection,this.filterBatch];filters.forEach((f,i)=>{if(i===level)f.set(value);else if(i>level)f.set('');});}
   selectFaculty(value:string){this.filterFaculty.set(value);this.selectedFaculty.set(null);this.facultyError.set('');const seq=++this.facultySequence;if(!value){this.facultyLoading.set(false);return;}this.facultyLoading.set(true);this.facultyApi.get(Number(value)).subscribe({next:r=>{if(seq===this.facultySequence){this.selectedFaculty.set(r.data);this.facultyLoading.set(false);}},error:()=>{if(seq===this.facultySequence){this.facultyError.set('Faculty details are unavailable.');this.facultyLoading.set(false);}}});}
   classLabel(){return this.classSections().find(x=>String(x.id)===this.filterSection())?.name||'';}
+    optionName(list:ReadonlyArray<{id:number|string;name:string}>|null|undefined,id:string|number|null|undefined){const value=String(id??'');return value?(list??[]).find(x=>String(x.id)===value)?.name??'':'';}
+    classTrail():{label:string;value:string}[]{return [{label:'Year',value:this.optionName(this.classYears(),this.filterYear())},{label:'Department',value:this.optionName(this.classDepartments(),this.filterDepartment())},{label:'Course',value:this.optionName(this.classCourses(),this.filterCourse())},{label:'Semester',value:this.optionName(this.classSemesters(),this.filterSemester())},{label:'Section',value:this.optionName(this.classSections(),this.filterSection())},{label:'Batch',value:this.optionName(this.classBatches(),this.filterBatch())}].filter(x=>x.value);}
   classDescription(){const selected=this.allocations().find(a=>String(a.academic_year_id)===this.filterYear()&&String(a.department_id)===this.filterDepartment()&&String(a.course_id)===this.filterCourse()&&String(a.semester_id)===this.filterSemester()&&String(a.section_id)===this.filterSection());return selected?[selected.academic_year_name,selected.department_name,selected.course_name,selected.semester_name].join(' · '):'';}
   hours(){return this.visibleSessions().reduce((sum,x)=>{const [sh,sm]=x.start_time.split(':').map(Number),[eh,em]=x.end_time.split(':').map(Number);return sum+Math.max(0,(eh*60+em)-(sh*60+sm));},0)/60;}
   distinct(field:'subject_id'|'faculty_id'){return new Set(this.visibleSessions().map(x=>x[field])).size;}

@@ -77,18 +77,26 @@ small { color: #64748b; font-size: 12px; }
 .br-hero {
   position: relative;
   display: flex;
+  /* Row, not column: the shared admin hero rule wraps the hero, and a wrapped column with
+     align-content: center pushed the whole text block to the middle, over the art. */
+  flex-direction: row;
   align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  min-height: 154px;
+  justify-content: flex-start;
+  gap: 14px;
+  box-sizing: border-box;
+  min-height: 190px;
+  aspect-ratio: 923 / 116;
   margin-bottom: 16px;
-  padding: 22px 28px;
+  padding: 20px calc(45% + 24px) 20px 28px;
   overflow: hidden;
   border-radius: 16px;
-  border: 1px solid #e4d9fb;
-  background:
-    linear-gradient(95deg, #f8f5ff 0%, #efe6ff 50%, rgba(239, 230, 255, 0.72) 74%, rgba(239, 230, 255, 0.4) 100%),
-    #efe6ff url('/images/admin-images/backup-recovery-hero-banner.svg') right 160px center / auto 105% no-repeat;
+  border: 0;
+  /* Seamless like Students & Admissions. backup-and-recovery-hero-banner.png is 923x116 (8:1):
+     plain lavender on its left ~55% (#ddc9fc along its whole top edge), the art on the right ~45%.
+     The image spans the banner width and sits on the bottom edge, so the whole art is always
+     visible at its own proportions; where the banner is taller, the same lavender continues above
+     it. The right padding keeps the text and the Create Backup button inside the plain part. */
+  background: #ddc9fc url('/images/admin-images/backup-and-recovery-hero-banner.png') right bottom / 100% auto no-repeat;
   box-shadow: 0 4px 18px rgba(109, 40, 217, 0.06);
 }
 
@@ -97,7 +105,6 @@ small { color: #64748b; font-size: 12px; }
   align-items: center;
   gap: 18px;
   min-width: 0;
-  max-width: 600px;
 }
 
 .br-hero-icon-wrap {
@@ -116,25 +123,24 @@ small { color: #64748b; font-size: 12px; }
 
 .br-eyebrow {
   display: block;
+  margin: 0 0 6px;
   color: #6d28d9;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
+  line-height: 1.2;
   letter-spacing: 0.08em;
-  margin-bottom: 3px;
+  text-transform: uppercase;
 }
 
 .br-hero h1 {
-  margin: 0 0 4px;
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  margin: 0;
   color: #1b103b;
 }
 
 .br-hero p {
-  margin: 0;
-  color: #475569;
-  font-size: 13.5px;
+  margin: 6px 0 0;
+  color: #4b4566;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -799,8 +805,13 @@ tbody tr:hover { background: #faf8ff; }
   .restore-grid { grid-template-columns: 1fr; }
 }
 
+@media (max-width: 1180px) {
+  /* Too narrow for text beside the art: the text sits on top, the full image runs below it. */
+  .br-hero { min-height: 0; aspect-ratio: auto; padding: 18px 20px calc(100% / 7.96 + 14px); }
+}
+
 @media (max-width: 768px) {
-  .br-hero { flex-direction: column; align-items: flex-start; padding: 18px; background: linear-gradient(135deg, #f8f5ff 0%, #efe6ff 100%); }
+  .br-hero { padding-top: 18px; padding-left: 18px; padding-right: 18px; }
   .br-hero-main { flex-direction: column; align-items: flex-start; gap: 10px; }
   .dir-toolbar { flex-direction: column; align-items: stretch; }
   .toolbar-filters > * { flex: 1 1 100%; }

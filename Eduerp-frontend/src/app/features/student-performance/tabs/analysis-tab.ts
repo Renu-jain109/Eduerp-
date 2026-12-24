@@ -48,6 +48,12 @@ export class AnalysisTab {
 
   onSemesterChange(value: string): void { this.load(value ? Number(value) : null); }
 
+  /** Full "Semester (Academic year)" text of the selected result, used as the dropdown's tooltip. */
+  selectedTermLabel(d: { semesters: { id: number; semester: string; academicYear: string }[]; selectedSemesterResultId: number | null }): string {
+    const term = d.semesters.find((s) => s.id === d.selectedSemesterResultId);
+    return term ? `${term.semester} (${term.academicYear})` : '';
+  }
+
   maxSgpa(d: StudentAnalysis): number { return Math.max(10, ...d.semesters.map((s) => s.sgpa ?? 0)); }
 
   barHeight(value: number | null, max: number): number { return value === null ? 0 : Math.round((value / max) * 100); }

@@ -1412,7 +1412,7 @@ dialog.sa-view { width: min(620px, calc(100vw - 32px)); }
 .sa-actions { gap: 8px; flex-wrap: nowrap; }
 .sa-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 1px solid #e2e8f0; border-radius: 9px; background: #fff; color: #334155; font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; }
 .sa-btn .material-symbols-outlined { font-size: 17px; }
-.sa-btn:hover:not(:disabled) { border-color: #d8c4f6; background: #faf5ff; color: #5b21b6; }
+.sa-btn:not(.sa-btn-solid):hover:not(:disabled) { border-color: #d8c4f6; background: #faf5ff; color: #5b21b6; }
 .sa-btn:disabled { opacity: .45; cursor: not-allowed; }
 .sa-btn-status { border-color: #e9d5ff; background: #f3e8ff; color: #6d28d9; }
 .sa-btn-status:hover:not(:disabled) { border-color: #d8b4fe; background: #ede0fe; color: #5b21b6; }

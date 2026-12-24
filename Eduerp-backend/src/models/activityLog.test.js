@@ -2,7 +2,28 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { DatabaseSync } = require('node:sqlite');
 const db = require('../config/db');
-const { list, exportRows, recordInTransaction, requestContext } = require('./activityLog.model');
+const { list, exportRows, recordInTransaction, requestContext, filters } = require('./activityLog.model');
+
+test('Role filter options leave out removed roles such as parent and never write to the audit log', async () => {
+  const original = { query: db.query, execute: db.execute };
+  const statements = [];
+  db.execute = async (sql) => { statements.push(sql); return [[{ column_count: 16, metadata_count: 7 }]]; };
+  db.query = async (sql) => {
+    statements.push(sql);
+    if (sql.includes('INFORMATION_SCHEMA')) return [[{ column_count: 16, metadata_count: 7 }]];
+    if (sql.includes('DISTINCT al.module')) return [[{ value: 'academic-requests' }]];
+    if (sql.includes('DISTINCT CAST(al.action')) return [[{ value: 'created' }]];
+    return [[{ value: 'admin' }, { value: 'faculty' }, { value: 'parent' }, { value: 'student' }, { value: null }]];
+  };
+  try {
+    const result = await filters();
+    assert.deepEqual(result.roles, ['admin', 'faculty', 'student', 'unknown']);
+    assert.ok(!result.roles.includes('parent'));
+    assert.ok(statements.every(sql => /^\s*SELECT/i.test(sql)), 'only read statements may run');
+  } finally {
+    Object.assign(db, original);
+  }
+});
 
 test('audit metadata keeps an unknown actor and only stores allowlisted state changes', async () => {
   const writes = [];

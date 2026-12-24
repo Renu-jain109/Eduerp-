@@ -64,7 +64,7 @@
         </div>
         <img class="kpi-art" src="images/student-images/kpi/cgpa-card-bg.svg" alt="" aria-hidden="true">
       </article>
-      <article class="kpi">
+      <article class="kpi kpi-featured">
         <span class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle class="fill" cx="12" cy="12" r="1.4"/></svg></span>
         <div class="kpi-copy">
           <span class="kpi-label">Program Progress</span>
@@ -78,6 +78,8 @@
       </article>
     </section>
 
+    <!-- Journey + Overview + Curriculum: one grid so a short journey sits beside the curriculum -->
+    <div class="program-main" [class.journey-wide]="!journeyCompact()">
     <!-- Academic Journey -->
     <section class="panel-card journey" aria-labelledby="journey-title">
       <div class="panel-header">
@@ -120,7 +122,6 @@
     </section>
 
     <!-- Overview + Curriculum -->
-    <section class="two-col overview-row">
       <article class="panel-card overview-panel">
         <div class="panel-header">
           <div class="panel-title">
@@ -158,7 +159,10 @@
 
         @if (semestersList().length > 0) {
         @if (!showFullCurriculum()) {
-        <p class="scope-note">Semesters of your program{{ version() ? ' · curriculum v' + version()!.number : '' }}. <a class="inline-link" routerLink="/student/my-subjects">Open My Subjects</a></p>
+        <div class="curriculum-intro">
+          <p class="scope-note">Semesters of your program{{ version() ? ' · curriculum v' + version()!.number : '' }}.</p>
+          <a class="subjects-link" routerLink="/student/my-subjects">Open My Subjects<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+        </div>
         <div class="semester-tabs" role="tablist">
           @for (sem of semestersList(); track sem.id) {
           <button type="button" role="tab" class="sem-tab" [class.active]="activeSemester()?.id === sem.id"
@@ -180,12 +184,12 @@
         <div class="subject-table">
           @for (sub of sem.subjects; track sub.id) {
           <div class="subject-row">
-            <div class="subject-main"><span class="subject-code">{{ sub.code }}</span><span class="subject-name">{{ sub.name }}</span></div>
-            <div class="subject-tags">
-              <span class="type-badge">{{ sub.subject_type | titlecase }}</span>
-              <span class="elective-badge" [class.elective]="sub.is_elective">{{ sub.is_elective ? 'Elective' : 'Core' }}</span>
-              <span class="credit-badge">{{ sub.credits }} Cr</span>
+            <span class="subject-code">{{ sub.code }}</span>
+            <div class="subject-main">
+              <span class="subject-name">{{ sub.name }}</span>
+              <span class="subject-kind">{{ sub.subject_type | titlecase }} · <span [class.elective]="sub.is_elective">{{ sub.is_elective ? 'Elective' : 'Core' }}</span></span>
             </div>
+            <span class="credit-badge"><strong>{{ sub.credits }}</strong> Cr</span>
           </div>
           }
         </div>
@@ -211,8 +215,9 @@
             <div class="subject-table compact">
               @for (sub of sem.subjects; track sub.id) {
               <div class="subject-row">
-                <div class="subject-main"><span class="subject-code">{{ sub.code }}</span><span class="subject-name">{{ sub.name }}</span></div>
-                <div class="subject-tags"><span class="type-badge">{{ sub.subject_type | titlecase }}</span><span class="credit-badge">{{ sub.credits }} Cr</span></div>
+                <span class="subject-code">{{ sub.code }}</span>
+                <div class="subject-main"><span class="subject-name">{{ sub.name }}</span><span class="subject-kind">{{ sub.subject_type | titlecase }}</span></div>
+                <span class="credit-badge"><strong>{{ sub.credits }}</strong> Cr</span>
               </div>
               }
             </div>
@@ -225,7 +230,7 @@
         <div class="empty-inline"><p>No curriculum semesters are available for this program.</p></div>
         }
       </article>
-    </section>
+    </div>
 
     <!-- Outcomes + Documents -->
     <section class="two-col bottom-row">
@@ -243,8 +248,8 @@
           }
         </ul>
         } @else {
-        <div class="outcomes-empty">
-          <img src="images/student-images/dashboard/outcomes-illustration.svg" alt="" aria-hidden="true">
+        <div class="empty-state">
+          <span class="empty-icon material-symbols-outlined" aria-hidden="true">verified</span>
           <strong>No published program outcomes yet.</strong>
           <p>Program outcomes will be available once published by the department.</p>
         </div>
@@ -279,7 +284,11 @@
           @if (downloadError()) { <p class="doc-error" role="alert">{{ downloadError() }}</p> }
         </div>
         } @else {
-        <div class="empty-inline"><p>No program documents have been published for your enrollment yet.</p></div>
+        <div class="empty-state">
+          <span class="empty-icon material-symbols-outlined" aria-hidden="true">description</span>
+          <strong>No program documents yet.</strong>
+          <p>No program documents have been published for your enrollment yet.</p>
+        </div>
         }
       </article>
     </section>

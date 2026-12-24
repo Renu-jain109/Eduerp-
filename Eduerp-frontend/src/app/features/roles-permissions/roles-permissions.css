@@ -65,18 +65,26 @@ textarea:focus-visible {
 
 /* ============ HERO BANNER ============ */
 .hero {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  min-height: 148px;
+  min-height: 160px;
+  aspect-ratio: 1731 / 245;
   margin-bottom: 16px;
-  padding: 22px 26px;
+  padding: 18px calc(54% + 24px) 18px 26px;
   border-radius: 16px;
-  border: 1px solid #e4d9fb;
-  background:
-    linear-gradient(95deg, #f8f5ff 0%, #efe6ff 48%, rgba(239, 230, 255, 0.72) 72%, rgba(239, 230, 255, 0.35) 100%),
-    #efe6ff url('/images/roles-permissions-hero-art.png') right center / auto 100% no-repeat;
+  border: 0;
+  /* Seamless like Students & Admissions. roles-and-permission-hero-banner.png is 1745x245
+     (7.1:1). The left ~46% is plain lavender, the art fills the right ~54%, a dark purple band runs
+     along the bottom edge, and there are ~6px light edges at both sides. The image is 14px wider
+     than the banner and anchored 7px past the right edge, which hides those edges; it sits on the
+     bottom edge, so the whole art is always visible at its own proportions. Where the banner is
+     taller than the image, the gradient behind it repeats the image's own top-row colours. The
+     right padding keeps the text inside the plain part. */
+  background: url('/images/admin-images/roles-and-permission-hero-banner.png') right -7px bottom 0 / calc(100% + 14px) auto no-repeat,
+    linear-gradient(90deg, #e5d1fe, #e5d1fe 20%, #e5d0fe 40%, #e1cdfd 60%, #dfc9fc);
   box-shadow: 0 4px 18px rgba(109, 40, 217, 0.06);
   overflow: hidden;
 }
@@ -85,8 +93,10 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   gap: 18px;
-  max-width: 620px;
 }
+
+/* The old "RBAC Protected" placeholder badge would sit on the illustration. */
+.hero-visual { display: none; }
 
 .hero-icon-wrap {
   display: grid;
@@ -106,25 +116,24 @@ textarea:focus-visible {
 
 .hero-eyebrow {
   display: block;
-  font-size: 11px;
+  margin: 0 0 6px;
+  font-size: 12px;
   font-weight: 700;
+  line-height: 1.2;
   letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: #6d28d9;
-  margin-bottom: 3px;
 }
 
 .hero h1 {
-  margin: 0 0 4px;
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  margin: 0;
   color: #1b103b;
 }
 
 .hero p {
-  margin: 0;
-  color: #475569;
-  font-size: 13.5px;
+  margin: 6px 0 0;
+  color: #4b4566;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -527,9 +536,10 @@ tbody tr:hover {
 
 .role-name-wrap {
   display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
 }
 
 .role-cell strong {
@@ -560,10 +570,16 @@ tbody tr:hover {
   letter-spacing: 0.04em;
 }
 
+/* The clamp lives on an inner span: display:-webkit-box on the <td> itself
+   took it out of table layout and broke the row borders and alignment. */
 .desc {
-  max-width: 260px;
+  width: 26%;
+  min-width: 220px;
   color: #475569;
   line-height: 1.45;
+}
+
+.desc-text {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -1290,20 +1306,17 @@ tbody tr:hover {
   .search { max-width: none; }
 }
 
+@media (max-width: 1180px) {
+  /* Too narrow for text beside the art: the text sits on top, the full image runs below it. */
+  .hero { align-items: flex-start; min-height: 0; aspect-ratio: auto; padding: 18px 20px calc((100% + 14px) / 7.12 + 14px); }
+}
+
 @media (max-width: 1024px) {
   .rp-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hero {
-    background: linear-gradient(90deg, #f8f5ff 0%, #efe6ff 65%, rgba(239, 230, 255, 0.85) 100%), #efe6ff;
-  }
 }
 
 @media (max-width: 768px) {
-  .hero {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 18px;
-    background: linear-gradient(135deg, #f8f5ff 0%, #efe6ff 100%);
-  }
+  .hero { padding-top: 18px; padding-left: 18px; padding-right: 18px; }
 
   .hero-content {
     flex-direction: column;

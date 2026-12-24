@@ -76,7 +76,7 @@
     @if (view() === 'list') {
       <div class="table-scroll">
         <table>
-          <caption class="no-print" style="text-align:left;padding:0 0 8px;color:#71819a;font-size:12px">{{ pagination().total }} students</caption>
+          <caption class="table-caption no-print"><strong>{{ pagination().total }}</strong> {{ pagination().total === 1 ? 'student' : 'students' }}</caption>
           <thead>
             <tr>
               <th scope="col" [attr.aria-sort]="ariaSort('studentId')"><button type="button" (click)="sort('studentId')">Student ID</button></th>
@@ -94,22 +94,22 @@
           <tbody>
             @for (r of rows(); track r.id) {
               <tr>
-                <td>{{ r.studentCode }}</td>
-                <td><strong>{{ r.name }}</strong></td>
-                <td>{{ r.program }}</td>
-                <td>{{ r.semester }}</td>
-                <td>{{ r.section || '-' }}</td>
+                <td class="nowrap">{{ r.studentCode }}</td>
+                <td class="name-cell"><strong>{{ r.name }}</strong></td>
+                <td class="program-cell" [attr.title]="r.program">{{ r.program }}</td>
+                <td class="nowrap">{{ r.semester }}</td>
+                <td class="nowrap">{{ r.section || '-' }}</td>
                 <td class="num">{{ r.sgpa === null ? '-' : (r.sgpa | number: '1.2-2') }}</td>
                 <td class="num">{{ r.cgpa === null ? '-' : (r.cgpa | number: '1.2-2') }}</td>
                 <td class="num">{{ r.attendancePct === null ? '-' : (r.attendancePct | number: '1.0-2') + '%' }}</td>
                 <td><span class="chip" [attr.data-v]="r.performanceStatus">{{ statusLabels[r.performanceStatus] }}</span></td>
                 <td>
-                  <div class="actions" style="gap: 2px; flex-wrap: nowrap">
-                    <button type="button" class="link-btn" (click)="viewPerformance(r)" [attr.aria-label]="'View performance of ' + r.name">Performance</button>
-                    <button type="button" class="link-btn" (click)="viewSubjectResults(r)" [attr.aria-label]="'View subject results of ' + r.name">Subjects</button>
-                    <button type="button" class="link-btn" (click)="viewHistory(r)" [attr.aria-label]="'View academic history of ' + r.name">History</button>
-                    <button type="button" class="link-btn" (click)="viewAttendance()" [attr.aria-label]="'View attendance of ' + r.name">Attendance</button>
-                    <button type="button" class="link-btn" (click)="generateReport(r)" [attr.aria-label]="'Generate report for ' + r.name">Report</button>
+                  <div class="row-actions">
+                    <button type="button" class="icon-action" title="Performance" (click)="viewPerformance(r)" [attr.aria-label]="'View performance of ' + r.name"><span class="material-symbols-outlined" aria-hidden="true">monitoring</span></button>
+                    <button type="button" class="icon-action" title="Subjects" (click)="viewSubjectResults(r)" [attr.aria-label]="'View subject results of ' + r.name"><span class="material-symbols-outlined" aria-hidden="true">menu_book</span></button>
+                    <button type="button" class="icon-action" title="History" (click)="viewHistory(r)" [attr.aria-label]="'View academic history of ' + r.name"><span class="material-symbols-outlined" aria-hidden="true">history</span></button>
+                    <button type="button" class="icon-action" title="Attendance" (click)="viewAttendance()" [attr.aria-label]="'View attendance of ' + r.name"><span class="material-symbols-outlined" aria-hidden="true">event_available</span></button>
+                    <button type="button" class="icon-action" title="Report" (click)="generateReport(r)" [attr.aria-label]="'Generate report for ' + r.name"><span class="material-symbols-outlined" aria-hidden="true">summarize</span></button>
                   </div>
                 </td>
               </tr>
@@ -138,7 +138,7 @@
       </div>
     }
     <div class="pager">
-      <span>Page {{ pagination().page }} of {{ pagination().totalPages }} · {{ pagination().total }} students</span>
+      <span>Page <strong>{{ pagination().page }}</strong> of {{ pagination().totalPages }} · {{ pagination().total }} {{ pagination().total === 1 ? 'student' : 'students' }}</span>
       <span class="actions">
         <button type="button" class="secondary" (click)="go(-1)" [disabled]="pagination().page <= 1">Previous</button>
         <button type="button" class="secondary" (click)="go(1)" [disabled]="pagination().page >= pagination().totalPages">Next</button>

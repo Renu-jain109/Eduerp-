@@ -44,7 +44,7 @@
   </div>
 
   @if (tab() === 'library') {
-  <div class="pills" role="group" aria-label="Filter by status">
+  <div class="pills" role="group" aria-label="Filter by status"><span class="pills-label">Status</span>
     <button type="button" [attr.aria-pressed]="!draft().status" (click)="setStatusPill('')">All Materials @if (summary()) {<span class="count">{{ summary()!.total }}</span>}</button>
     @for (s of statusOptions; track s) {
     <button type="button" [attr.aria-pressed]="draft().status === s" (click)="setStatusPill(s)">{{ statusLabel(s) }}
@@ -52,10 +52,14 @@
     }
   </div>
   <form class="filters" (submit)="$event.preventDefault(); applyFilters()" aria-label="Filter study materials">
+    <div class="f-row">
     <label class="search-label">Search materials
       <span class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
         <input type="search" placeholder="Search by material title, subject or faculty..." [value]="draft().search" (input)="setDraft('search', $any($event.target).value)"></span></label>
     <button type="submit" class="primary">Search</button>
+    <button type="button" class="reset-button" (click)="resetFilters()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>Clear Filters</button>
+    </div>
+    <div class="f-grid">
     <label class="fld">Department
       <select (change)="setDraft('department_id', $any($event.target).value)"><option value="" [selected]="!draft().department_id">All Departments</option>@for (d of options()?.departments ?? []; track d.id) {<option [value]="d.id" [selected]="'' + d.id === draft().department_id">{{ d.name }}</option>}</select></label>
     <label class="fld">Program
@@ -69,7 +73,7 @@
         <option value="date:desc" [selected]="draft().sort === 'date:desc'">Newest first</option><option value="date:asc" [selected]="draft().sort === 'date:asc'">Oldest first</option>
         <option value="title:asc" [selected]="draft().sort === 'title:asc'">Title A-Z</option><option value="title:desc" [selected]="draft().sort === 'title:desc'">Title Z-A</option>
         <option value="subject:asc" [selected]="draft().sort === 'subject:asc'">Subject A-Z</option></select></label>
-    <button type="button" class="reset-button" (click)="resetFilters()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>Clear Filters</button>
+    </div>
   </form>
   @if (uploaderFilter(); as u) {<div class="chip-row"><span class="chip">Uploaded by {{ u.name }}<button type="button" (click)="clearUploader()" aria-label="Clear uploader filter"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></span></div>}
   }
@@ -118,11 +122,20 @@
   @if (tabLoading() && !faculty().length) {<p class="empty">Loading faculty uploads...</p>}
   @else if (!faculty().length) {<div class="empty"><span class="material-symbols-outlined big" aria-hidden="true">upload_file</span><p>No faculty member has uploaded material yet.</p></div>}
   @else {
+  @let ft = facultyTotals();
+  <div class="fac-summary" role="group" aria-label="Faculty upload totals">
+    <div><span class="ico material-symbols-outlined" aria-hidden="true">groups</span><span>Faculty</span><strong>{{ num(facultyPage().total) }}</strong></div>
+    <div><span class="ico material-symbols-outlined" aria-hidden="true">upload_file</span><span>Uploaded</span><strong>{{ num(ft.uploads) }}</strong></div>
+    <div><span class="ico ok material-symbols-outlined" aria-hidden="true">task_alt</span><span>Published</span><strong>{{ num(ft.published) }}</strong></div>
+    <div><span class="ico warn material-symbols-outlined" aria-hidden="true">pending_actions</span><span>Pending</span><strong>{{ num(ft.pending) }}</strong></div>
+    <div><span class="ico bad material-symbols-outlined" aria-hidden="true">block</span><span>Rejected</span><strong>{{ num(ft.rejected) }}</strong></div>
+  </div>
+  <p class="fac-note"><span class="material-symbols-outlined" aria-hidden="true">info</span>@if (facultyPage().totalPages > 1) {Uploaded, Published, Pending and Rejected add up only the faculty on this page. Faculty shows all {{ num(facultyPage().total) }}.} @else {Counts cover all {{ num(facultyPage().total) }} faculty with uploads.}</p>
   <div class="table-wrap"><table>
-    <thead><tr><th>Faculty</th><th class="c-mid">Uploads</th><th class="c-mid">Published</th><th class="c-mid">Pending</th><th class="c-mid">Rejected</th><th>Last Upload</th><th class="c-act">View</th></tr></thead>
+    <thead><tr><th>Faculty</th><th class="c-mid">Uploaded</th><th class="c-mid">Published</th><th class="c-mid">Pending</th><th class="c-mid">Rejected</th><th>Last Upload</th><th class="c-act">View</th></tr></thead>
     <tbody>@for (f of faculty(); track f.user_id) {
       <tr><td><span class="person"><span class="avatar" [style.background]="color(f.name)">{{ initials(f.name) }}</span><span><strong>{{ f.name }}</strong>@if (f.faculty_code) {<small>{{ f.faculty_code }}</small>}</span></span></td>
-        <td class="c-mid">{{ f.uploads }}</td><td class="c-mid">{{ f.published }}</td><td class="c-mid">{{ f.pending }}</td><td class="c-mid">{{ f.rejected }}</td>
+        <td class="c-mid n-main">{{ f.uploads }}</td><td class="c-mid"><span class="num n-ok" [class.zero]="!f.published">{{ f.published }}</span></td><td class="c-mid"><span class="num n-warn" [class.zero]="!f.pending">{{ f.pending }}</span></td><td class="c-mid"><span class="num n-bad" [class.zero]="!f.rejected">{{ f.rejected }}</span></td>
         <td class="nowrap">{{ fmtDate(f.last_upload) }}</td>
         <td class="c-act"><button type="button" class="ghost sm" (click)="filterByUploader(f)"><span class="material-symbols-outlined" aria-hidden="true">folder_open</span>Materials</button></td></tr>}
     </tbody></table></div>
@@ -135,36 +148,65 @@
   @if (tab() === 'analytics') {
   @if (!analytics()) {<p class="empty">Loading analytics...</p>}
   @else {
-  <div class="mini-stats">
-    <div><span>Views</span><strong>{{ num(analytics()!.views) }}</strong></div>
-    <div><span>Downloads</span><strong>{{ num(analytics()!.downloads) }}</strong></div>
-    <div><span>Unique readers</span><strong>{{ num(analytics()!.readers) }}</strong></div>
+  @let an = analytics()!;
+  <ul class="an-ranges" aria-label="Time ranges used on this tab">
+    <li><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span><b>Last 30 days</b><span>Views, downloads, readers, most accessed</span></li>
+    <li><span class="material-symbols-outlined" aria-hidden="true">date_range</span><b>Last 14 days (UTC)</b><span>Daily activity</span></li>
+    <li><span class="material-symbols-outlined" aria-hidden="true">inventory_2</span><b>Current total</b><span>Published by type</span></li>
+  </ul>
+  <div class="an-strip" role="group" aria-label="Access totals, last 30 days">
+    <div><span class="ico material-symbols-outlined" aria-hidden="true">visibility</span><span class="lbl">Views</span><strong>{{ num(an.views) }}</strong><small>last 30 days</small></div>
+    <div><span class="ico material-symbols-outlined" aria-hidden="true">download</span><span class="lbl">Downloads</span><strong>{{ num(an.downloads) }}</strong><small>last 30 days</small></div>
+    <div><span class="ico material-symbols-outlined" aria-hidden="true">person_search</span><span class="lbl">Unique readers</span><strong>{{ num(an.readers) }}</strong><small>last 30 days</small></div>
   </div>
-  <div class="an-grid">
-    <section class="an-card"><h3>Daily activity (14 days)</h3>
-      @if (!analytics()!.daily.length) {<p class="muted">No views or downloads yet.</p>}
-      @else {<div class="bars" role="img" aria-label="Views and downloads per day">
-        @for (d of analytics()!.daily; track d.day) {<div class="bar" [title]="d.day + ': ' + d.views + ' views, ' + d.downloads + ' downloads'"><div class="stack" [style.height]="barHeight(d.views + d.downloads)"><i class="dl" [style.flex]="d.downloads"></i><i class="vw" [style.flex]="d.views"></i></div><small>{{ dayLabel(d.day) }}</small></div>}
+  <div class="an-layout">
+    <section class="an-panel an-main" aria-labelledby="an-daily-h">
+      <h3 id="an-daily-h"><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>Daily activity<span class="period">last 14 days, UTC</span></h3>
+      @if (!an.daily.length) {
+      <div class="an-empty"><span class="material-symbols-outlined" aria-hidden="true">insights</span><p>No views or downloads in the last 14 days.</p></div>
+      } @else if (an.daily.length === 1) {
+      @let d1 = an.daily[0];
+      @let t1 = d1.views + d1.downloads;
+      <div class="day-card">
+        <div class="day-date"><span class="dd-wk">{{ weekday(d1.day) }}</span><strong>{{ d1.day.slice(8, 10) }}</strong><span class="dd-mo">{{ monthYear(d1.day) }}</span></div>
+        <div class="day-body">
+          <p class="day-total"><strong>{{ num(t1) }}</strong> access{{ t1 === 1 ? '' : 'es' }} on the only day with activity</p>
+          <div class="meter"><span class="m-lbl"><i class="vw"></i>Views</span><span class="m-track"><i class="vw" [style.width]="pct(d1.views, t1)"></i></span><b>{{ num(d1.views) }}</b></div>
+          <div class="meter"><span class="m-lbl"><i class="dl"></i>Downloads</span><span class="m-track"><i class="dl" [style.width]="pct(d1.downloads, t1)"></i></span><b>{{ num(d1.downloads) }}</b></div>
+          <p class="day-foot">The other 13 days in this range have no recorded activity.</p>
+        </div>
       </div>
-      <p class="legend"><i class="vw"></i>Views <i class="dl"></i>Downloads</p>}
+      } @else {
+      <div class="bars" role="img" aria-label="Views and downloads per day">
+        @for (d of an.daily; track d.day) {<div class="bar" [title]="d.day + ': ' + d.views + ' views, ' + d.downloads + ' downloads'"><b class="bar-n">{{ d.views + d.downloads }}</b><div class="stack" [style.height]="barHeight(d.views + d.downloads)"><i class="dl" [style.flex]="d.downloads"></i><i class="vw" [style.flex]="d.views"></i></div><small>{{ dayLabel(d.day) }}</small></div>}
+      </div>
+      <p class="legend"><i class="vw"></i>Views <i class="dl"></i>Downloads</p>
+      }
     </section>
-    <section class="an-card"><h3>Most accessed</h3>
-      @if (!analytics()!.top.length) {<p class="muted">No access recorded yet.</p>}
-      @else {<ol class="top">@for (t of analytics()!.top; track t.id) {<li><span class="tt"><strong>{{ t.title }}</strong><small>{{ t.subject_name }}</small></span><span class="nums">{{ t.views }} views · {{ t.downloads }} downloads</span></li>}</ol>}
-    </section>
-    <section class="an-card"><h3>Published by type</h3>
-      @if (!analytics()!.by_type.length) {<p class="muted">Nothing published yet.</p>}
-      @else {<ul class="types">@for (t of analytics()!.by_type; track t.material_type) {<li><span class="tag t-{{ t.material_type }}"><span class="material-symbols-outlined" aria-hidden="true">{{ typeIcon(t.material_type) }}</span>{{ typeLabel(t.material_type) }}</span><strong>{{ t.total }}</strong></li>}</ul>}
-    </section>
+    <div class="an-side">
+      <section class="an-panel" aria-labelledby="an-top-h">
+        <h3 id="an-top-h"><span class="material-symbols-outlined" aria-hidden="true">trending_up</span>Most accessed<span class="period">last 30 days</span></h3>
+        @if (!an.top.length) {<div class="an-empty"><span class="material-symbols-outlined" aria-hidden="true">search_off</span><p>No access recorded in the last 30 days.</p></div>}
+        @else {<ol class="rank">@for (t of an.top; track t.id; let i = $index) {<li><span class="rk">{{ i + 1 }}</span><span class="rk-main"><strong>{{ t.title }}</strong><small>{{ t.subject_name }}</small></span><span class="rk-nums"><span title="Views"><span class="material-symbols-outlined" aria-hidden="true">visibility</span>{{ t.views }}<span class="sr-only"> views</span></span><span title="Downloads"><span class="material-symbols-outlined" aria-hidden="true">download</span>{{ t.downloads }}<span class="sr-only"> downloads</span></span></span></li>}</ol>}
+      </section>
+      <section class="an-panel" aria-labelledby="an-type-h">
+        <h3 id="an-type-h"><span class="material-symbols-outlined" aria-hidden="true">donut_small</span>Published by type<span class="period">current total</span></h3>
+        @if (!an.by_type.length) {<div class="an-empty"><span class="material-symbols-outlined" aria-hidden="true">folder_off</span><p>Nothing is published yet.</p></div>}
+        @else {<p class="type-sum"><strong>{{ num(typeTotal()) }}</strong> published material{{ typeTotal() === 1 ? '' : 's' }}</p>
+        <ul class="dist">@for (t of an.by_type; track t.material_type) {<li><span class="tag t-{{ t.material_type }}"><span class="material-symbols-outlined" aria-hidden="true">{{ typeIcon(t.material_type) }}</span>{{ typeLabel(t.material_type) }}</span><span class="m-track"><i [style.width]="pct(t.total, typeTotal())"></i></span><b>{{ t.total }}</b></li>}</ul>}
+      </section>
+    </div>
   </div>
   }
-  }
+}
 </section>
 
 <!-- View -->
-<dialog #viewDialog class="dlg" aria-labelledby="sm-view-title">
+<dialog #viewDialog class="dlg dlg-view" aria-labelledby="sm-view-title">
   @if (selected(); as m) {
-  <header><h2 id="sm-view-title">{{ m.title }}</h2><button type="button" class="icon" (click)="closeView()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
+  <header class="vw-head"><span class="vw-ico material-symbols-outlined" aria-hidden="true">auto_stories</span>
+    <div class="vw-title"><h2 id="sm-view-title">{{ m.title }}</h2><div class="vw-meta"><span class="vw-code">{{ typeLabel(m.material_type) }}</span><span class="status st-{{ m.status }}"><i></i>{{ statusLabel(m.status) }}</span></div></div>
+    <button type="button" class="vw-close" (click)="closeView()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></header>
   <div class="dlg-body view">
     <dl>
       <div><dt>Status</dt><dd><span class="status st-{{ m.status }}"><i></i>{{ statusLabel(m.status) }}</span></dd></div>

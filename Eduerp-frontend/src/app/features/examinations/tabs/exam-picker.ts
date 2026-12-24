@@ -23,11 +23,10 @@ import { AcademicYearRef, Course, SemesterRef } from '../../../core/models/stude
     </select>
   </label>
   <label class="field">Program
-    <select formControlName="course_id" (change)="courseChanged()" [attr.title]="courseTitle()">
+    <select formControlName="course_id" (change)="courseChanged()" [attr.title]="courseTitle()" [attr.aria-label]="courseTitle() ? 'Program: ' + courseTitle() : null">
       <option value="">All programs</option>
       @for (c of courses(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
     </select>
-    @if (courseTitle()) { <small class="pick-full">{{ courseTitle() }}</small> }
   </label>
   <label class="field">Semester
     <select formControlName="semester_id" (change)="search()">
@@ -41,11 +40,10 @@ import { AcademicYearRef, Course, SemesterRef } from '../../../core/models/stude
     <input type="search" formControlName="search" placeholder="Name or code" /></span>
   </label>
   <label class="field wide">Examination
-    <select [value]="selectedId()" (change)="choose($any($event.target).value)" [disabled]="loading()" aria-describedby="exam-picker-hint" [attr.title]="examTitle()">
+    <select [value]="selectedId()" (change)="choose($any($event.target).value)" [disabled]="loading()" aria-describedby="exam-picker-hint" [attr.title]="examTitle()" [attr.aria-label]="examTitle() ? 'Examination: ' + examTitle() : null">
       <option value="">{{ loading() ? 'Loading…' : options().length ? 'Select an examination' : 'No matching examinations' }}</option>
       @for (e of options(); track e.id) { <option [value]="e.id">{{ e.code }} — {{ e.title }} ({{ e.status }})</option> }
     </select>
-    @if (examTitle()) { <small class="pick-full">{{ examTitle() }}</small> }
   </label>
   @if (page() < pages()) {
     <button type="button" class="secondary" (click)="more()" [disabled]="loading()">Load more</button>

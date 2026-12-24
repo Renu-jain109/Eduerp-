@@ -5,23 +5,24 @@
 <header class="hero-card">
   <div class="hero-icon-box" aria-hidden="true"><span class="material-symbols-outlined">calendar_month</span></div>
   <div class="hero-left">
+    <span class="hero-eyebrow">System &amp; Security</span>
     <h1>Session Management</h1>
     <p class="hero-desc">Organize academic sessions, terms, calendars, and session periods.</p>
   </div>
 </header>
 
-@if (notice()) { <div class="banner ok" role="status">{{ notice() }} <button type="button" class="link-btn" (click)="notice.set('')">Dismiss</button></div> }
-@if (error()) { <div class="banner error" role="alert">{{ error() }} <button type="button" class="link-btn" (click)="load(data()?.pagination?.page ?? 1)">Retry</button></div> }
+@if (notice()) { <div class="banner ok" role="status"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span class="grow">{{ notice() }}</span><button type="button" class="link-btn" (click)="notice.set('')">Dismiss</button></div> }
+@if (error()) { <div class="banner error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span class="grow">{{ error() }}</span><button type="button" class="link-btn" (click)="load(data()?.pagination?.page ?? 1)">Retry</button></div> }
 
 @if (data(); as d) {
-  <section class="stat-grid" aria-label="Session summary">
-    <article class="stat-card">
+  <section class="sm-stats" aria-label="Session summary">
+    <article class="stat-card stat-lead">
       <span class="stat-icon"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span></span>
       <div>
         <span class="stat-label">Current Session</span>
         @if (d.stats.current; as c) {
-          <strong>{{ c.name }} <em class="pill active">Active</em></strong>
-          <span class="muted">{{ rangeText(c.startDate, c.endDate) }}</span>
+          <span class="stat-value-row"><strong [title]="c.name">{{ c.name }}</strong><em class="pill active">Active</em></span>
+          <span class="muted stat-range"><span class="material-symbols-outlined" aria-hidden="true">date_range</span>{{ rangeText(c.startDate, c.endDate) }}</span>
         } @else { <strong>None</strong><span class="muted">No session is set as current</span> }
       </div>
     </article>
@@ -53,7 +54,6 @@
 <div class="layout">
   <section class="card directory" aria-label="Academic sessions directory">
     <div class="directory-head">
-      <span class="stat-icon" aria-hidden="true"><span class="material-symbols-outlined">layers</span></span>
       <div class="grow">
         <h2>Academic Sessions Directory</h2>
         <p class="muted">Manage academic sessions, configure terms, and control session periods.</p>
@@ -67,18 +67,18 @@
         <input type="search" name="search" [(ngModel)]="search" (ngModelChange)="onSearchInput()" maxlength="50"
           placeholder="Search sessions by name or academic year..." aria-label="Search sessions" />
       </label>
-      <label class="select">Term:
+      <label class="select"><span class="select-label">Term</span>
         <select name="term" [(ngModel)]="term" (ngModelChange)="load(1)" [disabled]="data() !== null && !data()!.meta.termsAvailable" aria-label="Filter by term">
           <option value="">All Terms</option><option value="odd">Odd term</option><option value="even">Even term</option>
         </select>
       </label>
-      <label class="select">Status:
+      <label class="select"><span class="select-label">Status</span>
         <select name="lifecycle" [(ngModel)]="lifecycle" (ngModelChange)="load(1)" aria-label="Filter by status">
           <option value="">All Statuses</option>
           @for (l of lifecycles; track l) { <option [value]="l">{{ labels[l] }}</option> }
         </select>
       </label>
-      <label class="select">Sort by:
+      <label class="select"><span class="select-label">Sort by</span>
         <select name="sort" [(ngModel)]="sort" (ngModelChange)="load(1)" aria-label="Sort sessions">
           <option value="start_date">Start Date</option><option value="end_date">End Date</option><option value="name">Name</option>
         </select>
@@ -86,44 +86,53 @@
       <button type="button" class="icon-btn" (click)="clear()" aria-label="Clear filters" title="Clear filters"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span></button>
     </form>
     @if (data() && !data()!.meta.termsAvailable) {
-      <p class="muted note">Term data is not set up in the database yet, so the term filter and term counts are unavailable.</p>
+      <p class="muted note" role="note"><span class="material-symbols-outlined" aria-hidden="true">info</span> Term data is not set up in the database yet, so the term filter and term counts are unavailable.</p>
     }
 
     @if (loading() && !data()) {
-      <div class="state" role="status"><span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span>Loading sessions...</div>
+      <div class="state" role="status"><span class="state-ico"><span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span></span><strong>Loading sessions...</strong></div>
+    } @else if (error() && !data()) {
+      <div class="state state-error" role="alert"><span class="state-ico"><span class="material-symbols-outlined" aria-hidden="true">error</span></span><strong>Sessions could not be loaded</strong><button type="button" class="secondary sm" (click)="load(1)">Try again</button></div>
     } @else if (data(); as d) {
       @if (d.data.length === 0) {
-        <div class="state"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span><strong>No sessions found</strong>Change the filters or add a new session.</div>
+        <div class="state"><span class="state-ico"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span></span><strong>No sessions found</strong><span>No academic session matches the current search or filters.</span><button type="button" class="secondary sm" (click)="clear()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>Clear filters</button></div>
       } @else {
         <div class="table-scroll" [attr.aria-busy]="loading()">
           <table class="sessions">
             <thead>
               <tr>
-                <th scope="col">Session Name</th>
+                <th scope="col" class="col-name">Session</th>
                 <th scope="col">Academic Year</th>
                 <th scope="col" [attr.aria-sort]="ariaSort('start_date')"><button type="button" class="th-btn" (click)="toggleSort('start_date')">Start Date <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span></button></th>
                 <th scope="col" [attr.aria-sort]="ariaSort('end_date')"><button type="button" class="th-btn" (click)="toggleSort('end_date')">End Date <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span></button></th>
                 <th scope="col">Status</th>
-                <th scope="col">Terms</th>
-                <th scope="col">Actions</th>
+                <th scope="col" class="num">Terms</th>
+                <th scope="col" class="col-act">Actions</th>
               </tr>
             </thead>
             <tbody>
               @for (r of d.data; track r.id) {
                 <tr [class.current]="r.isCurrent">
-                  <td data-label="Session"><button type="button" class="name-link" (click)="openView(r)">{{ r.name }}{{ r.isCurrent ? ' (Current)' : '' }}</button>
-                    <span class="muted block">{{ r.activeSections }} active sections · {{ r.activeStudents }} students</span></td>
-                  <td data-label="Academic Year">{{ r.name }}</td>
-                  <td data-label="Start">{{ day(r.startDate) }}</td>
-                  <td data-label="End">{{ day(r.endDate) }}</td>
-                  <td data-label="Status"><span class="pill" [attr.data-v]="r.lifecycle">{{ labels[r.lifecycle] }}</span></td>
-                  <td data-label="Terms">{{ r.terms === null ? '-' : r.terms + (r.terms === 1 ? ' Term' : ' Terms') }}</td>
+                  <td data-label="Session">
+                    <span class="ses-cell">
+                      <span class="ses-ico" aria-hidden="true"><span class="material-symbols-outlined">{{ r.isCurrent ? 'event_available' : 'calendar_today' }}</span></span>
+                      <span class="ses-text">
+                        <span class="ses-name"><button type="button" class="name-link" (click)="openView(r)">{{ r.name }}</button>@if (r.isCurrent) { <span class="cur-tag">Current</span> }</span>
+                        <span class="muted ses-meta">{{ r.activeSections }} active sections · {{ r.activeStudents }} students</span>
+                      </span>
+                    </span>
+                  </td>
+                  <td data-label="Academic Year" class="nowrap">{{ r.name }}</td>
+                  <td data-label="Start" class="nowrap date">{{ day(r.startDate) }}</td>
+                  <td data-label="End" class="nowrap date">{{ day(r.endDate) }}</td>
+                  <td data-label="Status"><span class="status" [attr.data-v]="r.lifecycle"><i aria-hidden="true"></i>{{ labels[r.lifecycle] }}</span></td>
+                  <td data-label="Terms" class="num nowrap">{{ r.terms === null ? '-' : r.terms + (r.terms === 1 ? ' Term' : ' Terms') }}</td>
                   <td data-label="Actions">
                     <div class="row-actions">
-                      <button type="button" class="secondary sm" (click)="openView(r)" [attr.aria-label]="'View ' + r.name">View</button>
-                      <button *appCan="'academic_years:edit'" type="button" class="secondary sm" (click)="openEdit(r)" [attr.aria-label]="'Edit ' + r.name">Edit</button>
+                      <button type="button" class="act" (click)="openView(r)" [attr.aria-label]="'View ' + r.name" title="View"><span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="act-text">View</span></button>
+                      <button *appCan="'academic_years:edit'" type="button" class="act" (click)="openEdit(r)" [attr.aria-label]="'Edit ' + r.name" title="Edit"><span class="material-symbols-outlined" aria-hidden="true">edit</span><span class="act-text">Edit</span></button>
                       @if (actionFor(r); as a) {
-                        <button *appCan="'academic_years:edit'" type="button" class="secondary sm" (click)="confirm(r, a.action)" [attr.aria-label]="a.label + ' ' + r.name">{{ a.label }}</button>
+                        <button *appCan="'academic_years:edit'" type="button" class="act act-key" (click)="confirm(r, a.action)" [attr.aria-label]="a.label + ' ' + r.name"><span class="material-symbols-outlined" aria-hidden="true">{{ a.action === 'set-current' ? 'push_pin' : a.action === 'close' ? 'lock' : 'restore' }}</span><span class="act-text">{{ a.label }}</span></button>
                       }
                     </div>
                   </td>
@@ -133,11 +142,11 @@
           </table>
         </div>
         <div class="pager">
-          <span>Showing {{ (d.pagination.page - 1) * d.pagination.limit + 1 }} to {{ (d.pagination.page - 1) * d.pagination.limit + d.data.length }} of {{ d.pagination.total }} sessions</span>
+          <span>Showing <b>{{ (d.pagination.page - 1) * d.pagination.limit + 1 }}–{{ (d.pagination.page - 1) * d.pagination.limit + d.data.length }}</b> of <b>{{ d.pagination.total }}</b> sessions</span>
           <span class="pager-buttons">
-            <button type="button" class="secondary sm" (click)="go(-1)" [disabled]="d.pagination.page <= 1">Previous</button>
-            <span class="page-no" aria-current="page">{{ d.pagination.page }}</span>
-            <button type="button" class="secondary sm" (click)="go(1)" [disabled]="d.pagination.page >= d.pagination.totalPages">Next</button>
+            <button type="button" class="pg" (click)="go(-1)" [disabled]="d.pagination.page <= 1" aria-label="Previous page"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>Previous</button>
+            <span class="page-no" aria-current="page" [attr.aria-label]="'Page ' + d.pagination.page + ' of ' + d.pagination.totalPages">{{ d.pagination.page }}</span><span class="page-of">of {{ d.pagination.totalPages || 1 }}</span>
+            <button type="button" class="pg" (click)="go(1)" [disabled]="d.pagination.page >= d.pagination.totalPages" aria-label="Next page">Next<span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
           </span>
         </div>
       }
@@ -146,51 +155,52 @@
 
   <aside class="side" aria-label="Session overview">
     @if (data(); as d) {
-      <section class="card">
-        <h3><span class="material-symbols-outlined" aria-hidden="true">timeline</span> Session Timeline Overview</h3>
-        @for (t of d.timeline; track t.id) {
-          <div class="tl-row" [class.current]="t.lifecycle === 'active'">
-            <span class="dot" [attr.data-v]="t.lifecycle" aria-hidden="true"></span>
-            <div class="grow"><strong>{{ t.name }}</strong><span class="muted block">{{ labels[t.lifecycle] }}</span></div>
-            <span class="muted tl-dates">{{ day(t.startDate) }}<br />{{ day(t.endDate) }}</span>
-          </div>
-        } @empty { <p class="muted">No active sessions yet.</p> }
+      <section class="card panel">
+        <h3><span class="p-ico material-symbols-outlined" aria-hidden="true">timeline</span> Session Timeline Overview</h3>
+        <ol class="timeline">
+          @for (t of d.timeline; track t.id) {
+            <li class="tl-row" [class.current]="t.lifecycle === 'active'" [attr.data-v]="t.lifecycle">
+              <span class="dot" [attr.data-v]="t.lifecycle" aria-hidden="true"></span>
+              <div class="grow"><strong>{{ t.name }}</strong><span class="muted block tl-dates">{{ day(t.startDate) }} – {{ day(t.endDate) }}</span></div>
+              <span class="tl-status" [attr.data-v]="t.lifecycle">{{ labels[t.lifecycle] }}</span>
+            </li>
+          } @empty { <li class="muted">No active sessions yet.</li> }
+        </ol>
       </section>
 
-      <section class="card">
-        <h3><span class="material-symbols-outlined" aria-hidden="true">event</span> Session Calendar Highlights</h3>
+      <section class="card panel">
+        <h3><span class="p-ico material-symbols-outlined" aria-hidden="true">event</span> Session Calendar Highlights</h3>
         @for (e of d.highlights; track $index) {
           <div class="hl-row" [attr.data-kind]="e.kind">
-            <div class="grow"><strong>{{ e.title }}</strong><span class="muted block">{{ daysText(e.days) }}</span></div>
-            <span class="muted">{{ day(e.date) }}</span>
+            <span class="hl-date" aria-hidden="true"><b>{{ day(e.date).split(' ')[0] }}</b><small>{{ day(e.date).split(' ')[1] }}</small></span>
+            <div class="grow"><strong>{{ e.title }}</strong><span class="muted block">{{ daysText(e.days) }} · {{ day(e.date) }}</span></div>
           </div>
-        } @empty { <p class="muted">No upcoming dates.</p> }
+        } @empty { <p class="muted panel-empty">No upcoming dates.</p> }
       </section>
 
-      <section class="card">
-        <h3><span class="material-symbols-outlined" aria-hidden="true">layers</span> Term Breakdown{{ d.stats.current ? ' (' + d.stats.current.name + ')' : '' }}</h3>
+      <section class="card panel">
+        <h3><span class="p-ico material-symbols-outlined" aria-hidden="true">layers</span> Term Breakdown@if (d.stats.current) { <span class="p-sub">{{ d.stats.current.name }}</span> }</h3>
         @for (t of d.termBreakdown; track t.term) {
           <div class="term-row" [attr.data-term]="t.term">
-            <strong>{{ t.label }}</strong>
-            <span class="muted">{{ day(t.startDate) }} - {{ day(t.endDate) }}</span>
-            @if (t.running) { <span class="pill active">Running</span> }
+            <div class="grow"><strong>{{ t.label }}</strong><span class="muted block">{{ day(t.startDate) }} – {{ day(t.endDate) }}</span></div>
+            @if (t.running) { <span class="tl-status" data-v="active">Running</span> }
             @if (t.workingDays !== null && t.workingDays !== undefined) { <span class="muted cal-wide">{{ t.workingDays }} working days · {{ t.semesters }} semester{{ t.semesters === 1 ? '' : 's' }}</span> }
           </div>
         } @empty {
-          <p class="muted">{{ !d.meta.termsAvailable ? 'Term data is not set up in the database yet. Apply migration 136_academic_year_calendar.' : d.stats.current ? 'No terms are defined for the current session. Open the session and set its terms.' : 'There is no current session.' }}</p>
+          <p class="muted panel-empty">{{ !d.meta.termsAvailable ? 'Term data is not set up in the database yet. Apply migration 136_academic_year_calendar.' : d.stats.current ? 'No terms are defined for the current session. Open the session and set its terms.' : 'There is no current session.' }}</p>
         }
       </section>
 
       @if (d.stats.currentCalendar; as cc) {
-        <section class="card">
-          <h3><span class="material-symbols-outlined" aria-hidden="true">event_available</span> Current Session Calendar</h3>
+        <section class="card panel">
+          <h3><span class="p-ico material-symbols-outlined" aria-hidden="true">event_available</span> Current Session Calendar</h3>
           <dl class="cal-stats">
             <div><dt>Working days</dt><dd>{{ cc.workingDays === null ? 'Not set' : cc.workingDays + ' of ' + cc.totalDays }}</dd></div>
             <div><dt>Holiday days</dt><dd>{{ cc.holidayDays }}</dd></div>
             <div><dt>Exam periods</dt><dd>{{ cc.examinations }}</dd></div>
             <div><dt>Semesters</dt><dd>{{ cc.semesters.aligned }} of {{ cc.semesters.total }} in term</dd></div>
           </dl>
-          @for (w of cc.warnings; track $index) { <p class="cal-note" role="note">{{ w }}</p> }
+          @for (w of cc.warnings; track $index) { <p class="cal-note" role="note"><span class="material-symbols-outlined" aria-hidden="true">warning</span><span>{{ w }}</span></p> }
         </section>
       }
     }
@@ -198,32 +208,48 @@
 </div>
 
 <dialog #formDialog aria-labelledby="ses-form-title">
-  <div class="dialog-head"><h2 id="ses-form-title">{{ editing() ? 'Edit Session' : 'Add Session' }}</h2><button type="button" (click)="closeForm()" aria-label="Close dialog">×</button></div>
+  <div class="dialog-head">
+    <span class="dh-ico" aria-hidden="true"><span class="material-symbols-outlined">{{ editing() ? 'edit_calendar' : 'calendar_add_on' }}</span></span>
+    <div class="dh-text"><h2 id="ses-form-title">{{ editing() ? 'Edit Session' : 'Add Session' }}</h2><p>{{ editing() ? 'Update the session name, dates or status.' : 'Create a new academic session with its start and end dates.' }}</p></div>
+    <button type="button" (click)="closeForm()" aria-label="Close dialog">×</button>
+  </div>
   <form [formGroup]="form" (ngSubmit)="save()" novalidate>
     <div class="dialog-body">
-      <div class="form-grid">
-        <label class="field full">Session name (academic year)
-          <input formControlName="name" maxlength="50" placeholder="2026-2027" [attr.aria-invalid]="invalid('name')" />
+      <fieldset class="grp">
+        <legend>Session details</legend>
+        <label class="field">
+          <span class="field-label">Session name (academic year) <span class="req" aria-hidden="true">*</span></span>
+          <input formControlName="name" maxlength="50" placeholder="2026-2027" [attr.aria-invalid]="invalid('name')" aria-describedby="ses-name-hint" />
           @if (invalid('name')) { <span class="error">{{ dateProblem() || 'Use the format YYYY-YYYY, for example 2026-2027.' }}</span> }
-        </label>
-        <label class="field">Start date
-          <input type="date" formControlName="start_date" (change)="onDatesChange()" [attr.aria-invalid]="invalid('start_date')" />
-          @if (invalid('start_date')) { <span class="error">Choose a start date.</span> }
-        </label>
-        <label class="field">End date
-          <input type="date" formControlName="end_date" (change)="onDatesChange()" [attr.aria-invalid]="invalid('end_date')" />
-          @if (invalid('end_date')) { <span class="error">Choose an end date.</span> }
+          @else { <span class="hint" id="ses-name-hint">Format YYYY-YYYY, for example 2026-2027.</span> }
         </label>
         @if (editing()) {
-          <label class="field full">Status
+          <label class="field">
+            <span class="field-label">Status</span>
             <select formControlName="status"><option value="active">Active</option><option value="inactive">Archived</option></select>
           </label>
         }
-      </div>
-      <p class="muted">A new session is not made current automatically. Use Set Current on the row when it should start.</p>
-      @if (formError()) { <p class="error" role="alert">{{ formError() }}</p> }
+      </fieldset>
+      <fieldset class="grp">
+        <legend>Session period</legend>
+        <div class="form-grid">
+          <label class="field">
+            <span class="field-label">Start date <span class="req" aria-hidden="true">*</span></span>
+            <input type="date" formControlName="start_date" (change)="onDatesChange()" [attr.aria-invalid]="invalid('start_date')" />
+            @if (invalid('start_date')) { <span class="error">Choose a start date.</span> }
+          </label>
+          <label class="field">
+            <span class="field-label">End date <span class="req" aria-hidden="true">*</span></span>
+            <input type="date" formControlName="end_date" (change)="onDatesChange()" [attr.aria-invalid]="invalid('end_date')" />
+            @if (invalid('end_date')) { <span class="error">Choose an end date.</span> }
+          </label>
+        </div>
+      </fieldset>
+      <p class="info-line"><span class="material-symbols-outlined" aria-hidden="true">info</span>A new session is not made current automatically. Use Set Current on the row when it should start.</p>
+      @if (formError()) { <p class="error form-error" role="alert">{{ formError() }}</p> }
     </div>
     <div class="dialog-foot">
+      <span class="req-note"><span class="req">*</span> Required</span>
       <button type="button" class="secondary" (click)="closeForm()">Cancel</button>
       <button type="submit" class="primary" [disabled]="saving()">{{ saving() ? 'Saving...' : editing() ? 'Save changes' : 'Add session' }}</button>
     </div>
@@ -231,39 +257,43 @@
 </dialog>
 
 <dialog #viewDialog class="wide" aria-labelledby="ses-view-title">
-  <div class="dialog-head"><h2 id="ses-view-title">{{ viewing()?.name }}</h2><button type="button" (click)="closeView()" aria-label="Close dialog">×</button></div>
+  <div class="dialog-head">
+    <span class="dh-ico" aria-hidden="true"><span class="material-symbols-outlined">event_note</span></span>
+    <div class="dh-text"><h2 id="ses-view-title">{{ viewing()?.name }}</h2>@if (viewing(); as v) { <div>{{ rangeText(v.startDate, v.endDate) }}</div> }</div>
+    <button type="button" (click)="closeView()" aria-label="Close dialog">×</button>
+  </div>
   <div class="dialog-body">
     @if (viewing(); as v) {
       <dl class="facts">
-        <dt>Status</dt><dd><span class="pill" [attr.data-v]="v.lifecycle">{{ labels[v.lifecycle] }}</span></dd>
-        <dt>Period</dt><dd>{{ rangeText(v.startDate, v.endDate) }}</dd>
-        <dt>Terms</dt><dd>{{ v.terms === null ? 'Not set up' : v.terms }}</dd>
-        <dt>Active sections</dt><dd>{{ v.activeSections }}</dd>
-        <dt>Active students</dt><dd>{{ v.activeStudents }}</dd>
+        <div><dt>Status</dt><dd><span class="status" [attr.data-v]="v.lifecycle"><i aria-hidden="true"></i>{{ labels[v.lifecycle] }}</span></dd></div>
+        <div class="wide"><dt>Period</dt><dd>{{ rangeText(v.startDate, v.endDate) }}</dd></div>
+        <div><dt>Terms</dt><dd>{{ v.terms === null ? 'Not set up' : v.terms }}</dd></div>
+        <div><dt>Active sections</dt><dd>{{ v.activeSections }}</dd></div>
+        <div><dt>Active students</dt><dd>{{ v.activeStudents }}</dd></div>
       </dl>
-      <h3>Calendar</h3>
-      @if (calendarLoading()) { <p class="muted" role="status">Loading calendar...</p> }
-      @else if (calendarError()) { <p class="error" role="alert">{{ calendarError() }}</p> }
+      <h3 class="view-h"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Calendar</h3>
+      @if (calendarLoading()) { <div class="muted" role="status">Loading calendar...</div> }
+      @else if (calendarError()) { <div class="error" role="alert">{{ calendarError() }}</div> }
       @else if (calendar(); as c) {
         @if (!c.available) {
-          <p class="cal-setup" role="status"><span class="material-symbols-outlined" aria-hidden="true">construction</span>
-            {{ c.reason === 'legacy' ? 'The calendar tables are an older version and cannot be used.' : 'Calendar setup is pending.' }} An administrator must apply migration 136_academic_year_calendar on the database. Terms and working days appear here once it is applied.</p>
-          <p class="muted">Total days in this session: {{ c.total_days }}</p>
+          <div class="cal-setup" role="status"><span class="material-symbols-outlined" aria-hidden="true">construction</span>
+            {{ c.reason === 'legacy' ? 'The calendar tables are an older version and cannot be used.' : 'Calendar setup is pending.' }} An administrator must apply migration 136_academic_year_calendar on the database. Terms and working days appear here once it is applied.</div>
+          <div class="muted">Total days in this session: {{ c.total_days }}</div>
         } @else {
-          @if (v.status !== 'active') { <p class="cal-note">This session is archived. Restore it before changing its calendar.</p> }
-          @if (calFail()) { <p class="error" role="alert">{{ calFail() }}</p> }
-          @if (calNotice()) { <p class="cal-ok" role="status">{{ calNotice() }}</p> }
+          @if (v.status !== 'active') { <div class="cal-note"><span class="material-symbols-outlined" aria-hidden="true">lock</span><span>This session is archived. Restore it before changing its calendar.</span></div> }
+          @if (calFail()) { <div class="error" role="alert">{{ calFail() }}</div> }
+          @if (calNotice()) { <div class="cal-ok" role="status">{{ calNotice() }}</div> }
 
           <section class="cal-sec" aria-labelledby="cal-terms-h">
-            <h4 id="cal-terms-h">Terms</h4>
-            <p class="muted">Odd and even terms must stay inside the session and must not overlap.</p>
+            <h4 id="cal-terms-h"><span class="material-symbols-outlined" aria-hidden="true">layers</span>Terms</h4>
+            <div class="muted">Odd and even terms must stay inside the session and must not overlap.</div>
             @for (t of termIds; track t) {
               <div class="cal-term" [attr.data-term]="t">
-                <strong>{{ t === 'odd' ? 'Odd term' : 'Even term' }}</strong>
-                <label class="field">Start
+                <strong class="term-name">{{ t === 'odd' ? 'Odd term' : 'Even term' }}</strong>
+                <label class="field"><span class="field-label">Start</span>
                   <input type="date" [value]="termDraft()[t].start" (input)="setTermDate(t, 'start', $any($event.target).value)" [min]="v.startDate" [max]="v.endDate" [disabled]="!canEditCalendar()" [attr.aria-invalid]="!!termProblem(t)" />
                 </label>
-                <label class="field">End
+                <label class="field"><span class="field-label">End</span>
                   <input type="date" [value]="termDraft()[t].end" (input)="setTermDate(t, 'end', $any($event.target).value)" [min]="v.startDate" [max]="v.endDate" [disabled]="!canEditCalendar()" [attr.aria-invalid]="!!termProblem(t)" />
                 </label>
                 @if (canEditCalendar()) {
@@ -286,8 +316,8 @@
           </section>
 
           <section class="cal-sec" aria-labelledby="cal-work-h">
-            <h4 id="cal-work-h">Working days</h4>
-            <p class="muted">Pick the weekly off days. Published holidays from the Academic Calendar are removed too. Nothing is assumed: until this is saved, working days stay blank.</p>
+            <h4 id="cal-work-h"><span class="material-symbols-outlined" aria-hidden="true">work_history</span>Working days</h4>
+            <div class="muted">Pick the weekly off days. Published holidays from the Academic Calendar are removed too. Nothing is assumed: until this is saved, working days stay blank.</div>
             <div class="cal-days" role="group" aria-label="Weekly off days">
               @for (d of weekdays; track d.id) {
                 <label class="cal-day" [class.on]="offDraft().includes(d.id)">
@@ -295,11 +325,11 @@
                 </label>
               }
             </div>
-            <label class="field">Notes about this session's calendar (optional)
+            <label class="field"><span class="field-label">Notes about this session's calendar (optional)</span>
               <input [(ngModel)]="descDraft" name="calDesc" maxlength="500" [disabled]="!canEditCalendar()" placeholder="For example: two terms, exams in December and May" />
             </label>
             @if (canEditCalendar()) {
-              <div class="cal-term-actions"><button type="button" class="primary sm" (click)="saveCalendar()" [disabled]="!!calBusy() || !policyDirty()">{{ calBusy() === 'policy' ? 'Saving...' : 'Save working days' }}</button></div>
+              <div class="cal-term-actions cal-save"><button type="button" class="primary sm" (click)="saveCalendar()" [disabled]="!!calBusy() || !policyDirty()">{{ calBusy() === 'policy' ? 'Saving...' : 'Save working days' }}</button></div>
             }
             <dl class="cal-stats">
               <div><dt>Days in session</dt><dd>{{ c.total_days }}</dd></div>
@@ -309,44 +339,48 @@
           </section>
 
           <section class="cal-sec" aria-labelledby="cal-events-h">
-            <h4 id="cal-events-h">Holidays, examinations and milestones</h4>
-            <p class="muted">These come from the Academic Calendar. <a routerLink="/admin/academic-calendar">Manage them there</a>.</p>
+            <h4 id="cal-events-h"><span class="material-symbols-outlined" aria-hidden="true">event</span>Holidays, examinations and milestones</h4>
+            <div class="muted">These come from the Academic Calendar. <a routerLink="/admin/academic-calendar">Manage them there</a>.</div>
             <div class="cal-lists">
-              <div><h5>Holidays ({{ c.holidays.length }})</h5>
-                @for (h of c.holidays; track h.id) { <p class="cal-item"><strong>{{ h.title }}</strong><span class="muted">{{ h.start_date === h.end_date ? day(h.start_date) : rangeText(h.start_date, h.end_date) }}</span></p> } @empty { <p class="muted">None published.</p> }</div>
-              <div><h5>Examination periods ({{ c.examinations.length }})</h5>
-                @for (h of c.examinations; track h.id) { <p class="cal-item"><strong>{{ h.title }}</strong><span class="muted">{{ rangeText(h.start_date, h.end_date) }}{{ h.scoped ? ' · limited audience' : '' }}</span></p> } @empty { <p class="muted">None published.</p> }</div>
-              <div><h5>Milestones ({{ c.milestone_events.length }})</h5>
-                @for (h of c.milestone_events; track h.id) { <p class="cal-item"><strong>{{ h.title }}</strong><span class="muted">{{ h.start_date === h.end_date ? day(h.start_date) : rangeText(h.start_date, h.end_date) }}</span></p> } @empty { <p class="muted">None published.</p> }</div>
+              <div><h5>Holidays <span class="cnt">{{ c.holidays.length }}</span></h5>
+                @for (h of c.holidays; track h.id) { <div class="cal-item"><strong>{{ h.title }}</strong><span class="muted">{{ h.start_date === h.end_date ? day(h.start_date) : rangeText(h.start_date, h.end_date) }}</span></div> } @empty { <div class="muted">None published.</div> }</div>
+              <div><h5>Examination periods <span class="cnt">{{ c.examinations.length }}</span></h5>
+                @for (h of c.examinations; track h.id) { <div class="cal-item"><strong>{{ h.title }}</strong><span class="muted">{{ rangeText(h.start_date, h.end_date) }}{{ h.scoped ? ' · limited audience' : '' }}</span></div> } @empty { <div class="muted">None published.</div> }</div>
+              <div><h5>Milestones <span class="cnt">{{ c.milestone_events.length }}</span></h5>
+                @for (h of c.milestone_events; track h.id) { <div class="cal-item"><strong>{{ h.title }}</strong><span class="muted">{{ h.start_date === h.end_date ? day(h.start_date) : rangeText(h.start_date, h.end_date) }}</span></div> } @empty { <div class="muted">None published.</div> }</div>
             </div>
           </section>
 
           <section class="cal-sec" aria-labelledby="cal-sem-h">
-            <h4 id="cal-sem-h">Semesters in this session</h4>
-            @if (!c.semesters.total) { <p class="muted">No active semester overlaps these dates.</p> }
+            <h4 id="cal-sem-h"><span class="material-symbols-outlined" aria-hidden="true">school</span>Semesters in this session</h4>
+            @if (!c.semesters.total) { <div class="muted">No active semester overlaps these dates.</div> }
             @else {
-              <p>{{ c.semesters.total }} semesters overlap this session ({{ c.semesters.odd }} odd, {{ c.semesters.even }} even). {{ c.semesters.aligned }} sit inside their term{{ c.semesters.no_term ? ', ' + c.semesters.no_term + ' have no matching term set' : '' }}.</p>
-              @for (s of c.semesters.items; track $index) { <p class="cal-item"><strong>{{ s.course_code }} · {{ s.name }}</strong><span class="muted">{{ rangeText(s.start_date, s.end_date) }} is outside the {{ s.term }} term</span></p> }
+              <div class="sem-sum">{{ c.semesters.total }} semesters overlap this session ({{ c.semesters.odd }} odd, {{ c.semesters.even }} even). {{ c.semesters.aligned }} sit inside their term{{ c.semesters.no_term ? ', ' + c.semesters.no_term + ' have no matching term set' : '' }}.</div>
+              @for (s of c.semesters.items; track $index) { <div class="cal-item"><strong>{{ s.course_code }} · {{ s.name }}</strong><span class="muted">{{ rangeText(s.start_date, s.end_date) }} is outside the {{ s.term }} term</span></div> }
             }
           </section>
 
-          @for (w of c.warnings; track $index) { <p class="cal-note" role="note">{{ w }}</p> }
-          @if (c.description && !canEditCalendar()) { <p>{{ c.description }}</p> }
+          @for (w of c.warnings; track $index) { <div class="cal-note" role="note"><span class="material-symbols-outlined" aria-hidden="true">warning</span><span>{{ w }}</span></div> }
+          @if (c.description && !canEditCalendar()) { <div class="cal-desc">{{ c.description }}</div> }
         }
       }
     }
   </div>
   <div class="dialog-foot">
     <button type="button" class="secondary" (click)="closeView()">Close</button>
-    @if (viewing(); as v) { <button *appCan="'academic_years:edit'" type="button" class="primary" (click)="openEdit(v)">Edit</button> }
+    @if (viewing(); as v) { <button *appCan="'academic_years:edit'" type="button" class="primary" (click)="openEdit(v)"><span class="material-symbols-outlined" aria-hidden="true">edit</span>Edit</button> }
   </div>
 </dialog>
 
-<dialog #confirmDialog aria-labelledby="ses-confirm-title">
-  <div class="dialog-head"><h2 id="ses-confirm-title">Please confirm</h2><button type="button" (click)="cancelConfirm()" aria-label="Close dialog">×</button></div>
+<dialog #confirmDialog class="narrow" aria-labelledby="ses-confirm-title">
+  <div class="dialog-head">
+    <span class="dh-ico" aria-hidden="true"><span class="material-symbols-outlined">help</span></span>
+    <div class="dh-text"><h2 id="ses-confirm-title">Please confirm</h2></div>
+    <button type="button" (click)="cancelConfirm()" aria-label="Close dialog">×</button>
+  </div>
   <div class="dialog-body">
-    @if (pending(); as p) { <p>{{ confirmText(p) }}</p> }
-    @if (actionError()) { <p class="error" role="alert">{{ actionError() }}</p> }
+    @if (pending(); as p) { <p class="confirm-text">{{ confirmText(p) }}</p> }
+    @if (actionError()) { <p class="error form-error" role="alert">{{ actionError() }}</p> }
   </div>
   <div class="dialog-foot">
     <button type="button" class="secondary" (click)="cancelConfirm()">Cancel</button>

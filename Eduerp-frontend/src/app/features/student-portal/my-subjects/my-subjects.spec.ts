@@ -76,7 +76,7 @@ describe('MySubjects: page', () => {
   });
 
   it('distinguishes an unpublished timetable from an empty one and from an unavailable one', () => {
-    expect(setup({ tt: { published: 0, allocations: 2 } }).page.textContent).toContain('Timetable not published yet');
+    expect(setup({ tt: { published: 0, allocations: 2 } }).page.textContent).toContain('Schedule pending');
     TestBed.resetTestingModule();
     expect(setup({ tt: { published: 0, allocations: 0 } }).page.textContent).toContain('No schedule set yet');
     TestBed.resetTestingModule();
@@ -142,7 +142,7 @@ describe('MySubjects: page', () => {
     expect(c.materialCount(c.state().subjects[0])).toBe(2);
     expect(c.openAssignments(c.state().subjects[0])).toBe(1);
     expect(c.nextDeadline(c.state().subjects[0])?.due).toBe('2099-01-02');
-    expect(page.querySelector('.detail-arrow')?.textContent).toContain('View subject');
+    expect(page.querySelector('.detail-arrow')?.textContent).toContain('View details');
     expect(page.querySelector('.detail-arrow')?.getAttribute('aria-label')).toContain('Subject One');
     c.openMaterials(c.state().subjects[0]);
     expect(nav).toHaveBeenCalledWith(['/student/study-materials'], { queryParams: { subjectId: c.state().subjects[0].id } });
@@ -152,7 +152,7 @@ describe('MySubjects: page', () => {
     fixture.detectChanges();
     expect(c.activeTab()).toBe('syllabus');
     expect(c.syllabusSubject()?.code).toBe('SUB-2');
-    expect(page.textContent).toContain('Syllabus not published');
+    expect(page.textContent).toContain('Syllabus not available yet');
     http.match(() => true);
   });
 
@@ -170,9 +170,43 @@ describe('MySubjects: page', () => {
 
   it('shows one learning-progress state without 0% claims', () => {
     const { c, fixture, page } = setup();
-    expect(page.querySelector('.kpi-scope')).toBeTruthy();
+    expect(page.querySelector('.kpi-text')).toBeTruthy();
     c.setTab('progress'); fixture.detectChanges();
-    expect(page.textContent).toContain('Learning progress is not tracked yet');
-    expect(page.textContent).toContain('does not mean 0% progress');
+    expect(page.textContent).toContain('Learning progress is not available yet');
+    expect(page.textContent).toContain('does not mean 0% completion');
+  });
+});
+
+describe('MySubjects details dialog', () => {
+  it('labels the dialog, closes on Escape and returns focus to the trigger', async () => {
+    const { c, fixture, page } = setup();
+    const trigger = page.querySelector('.detail-arrow') as HTMLButtonElement;
+    trigger.focus();
+    trigger.click(); fixture.detectChanges();
+    const dialog = page.querySelector('[role="dialog"]')!;
+    expect(dialog.getAttribute('aria-labelledby')).toBe('subject-dialog-title');
+    expect(page.querySelector('#subject-dialog-title')?.textContent).toContain(c.state().subjects[0].name);
+    await new Promise(r => setTimeout(r));
+    expect(document.activeElement?.id).toBe('subject-dialog-close');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); fixture.detectChanges();
+    expect(page.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+});
+
+describe('MySubjects list view table', () => {
+  it('renders one semantic table whose header and rows share the same 5 columns', () => {
+    const { c, fixture, page } = setup({ data: { subjects: [subject(), subject({ id: 2, code: 'SUB-2', name: 'Subject Two', course_subject_id: 2 })] } });
+    c.setViewMode('list'); fixture.detectChanges();
+    const table = page.querySelector('.table-scroll > table.subjects-table')!;
+    expect(table).toBeTruthy();
+    expect(table.querySelectorAll('thead th[scope="col"]').length).toBe(5);
+    const rows = table.querySelectorAll('tbody tr');
+    expect(rows.length).toBe(2);
+    rows.forEach(r => expect(r.children.length).toBe(5));
+    expect(rows[0].querySelector('th[scope="row"]')?.textContent).toContain('Subject One');
+    expect(rows[0].querySelector('.row-view')?.getAttribute('aria-label')).toContain('Subject One');
+    expect(page.querySelector('.table-scroll .table-foot')).toBeNull();
+    expect(page.querySelector('.table-foot')?.textContent).toContain('Showing 2 subjects');
   });
 });

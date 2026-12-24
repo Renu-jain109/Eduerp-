@@ -833,3 +833,38 @@ dialog .dialog-header .close:hover:not(:disabled) { background: #ffffff3a; }
   .exam-row .row-buttons { grid-column: 1 / -1; flex-wrap: wrap; justify-content: flex-start; }
   .exam-card-actions .danger-text { margin-left: 0; }
 }
+
+/* Total Candidates card: same rhythm as the other summary cards */
+.candidates-card .summary-copy { display: grid; align-content: center; gap: 2px; }
+.candidates-card .candidates-na { color: #4b4560; font-size: 18px; font-weight: 700; line-height: 1.2; }
+.candidates-note { margin: 0; color: #6b6680; font-size: 12px; font-weight: 500; line-height: 1.3; }
+/* Total Candidates: same size and height as the other cards; the reason is a tooltip and screen-reader text */
+.candidates-card .candidates-na { color: inherit; font-size: inherit; font-weight: inherit; line-height: inherit; opacity: .55; }
+.candidates-card .candidates-note.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+/* Advanced filters: labelled, equal width, purple focus ring */
+.toolbar-advanced-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 14px; align-items: end; padding: 14px 20px 6px; }
+.adv-field { display: grid; gap: 6px; min-width: 0; color: #3f3a55; font-size: 13px; font-weight: 600; }
+.adv-field select { width: 100%; height: 42px; min-width: 0; text-overflow: ellipsis; }
+.toolbar-advanced-row select:focus, .toolbar-advanced-row select:focus-visible { border-color: #8b5cf6; outline: 0; box-shadow: 0 0 0 3px #ede4ff; }
+@media (max-width: 900px) { .toolbar-advanced-row { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 14px; } }
+@media (max-width: 480px) { .toolbar-advanced-row { grid-template-columns: 1fr; } }
+/* ===== Directory polish: aligned rows and compact cards ===== */
+/* Rows: every row uses the same fixed columns, so View-only rows line up with View + Edit + Cancel rows. */
+.exam-row { grid-template-columns: 42px minmax(200px, 1.5fr) minmax(190px, 1.4fr) minmax(130px, .8fr) 118px 290px; }
+.exam-row > .status-pill { justify-self: start; }
+.exam-row .row-buttons { display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+.exam-row .row-buttons .secondary { flex: none; white-space: nowrap; }
+.exam-row .row-buttons .danger-text { margin-left: 0; }
+@media (max-width: 1100px) {
+  .exam-row { grid-template-columns: 42px minmax(0, 1fr) minmax(0, 1fr); }
+  .exam-row > .status-pill { justify-self: start; }
+  .exam-row .row-buttons { grid-column: 1 / -1; flex-wrap: wrap; }
+}
+@media (max-width: 560px) { .exam-row { grid-template-columns: 42px minmax(0, 1fr); } .exam-row .row-prog, .exam-row .row-when { grid-column: 1 / -1; } }
+/* Grid cards: tighter padding and gaps, same height per row, buttons pinned to the bottom */
+.exam-grid { gap: 12px; padding: 14px 20px; align-items: stretch; }
+.exam-card { gap: 8px; padding: 14px 16px; }
+.exam-card-head { gap: 10px; }
+.exam-facts { gap: 8px 12px; padding: 10px 12px; }
+.exam-card-actions { margin-top: auto; padding-top: 0; }
+.exam-card { grid-template-rows: auto 1fr auto; }

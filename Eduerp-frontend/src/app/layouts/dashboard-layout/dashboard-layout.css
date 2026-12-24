@@ -2306,20 +2306,51 @@ a:focus-visible {
   color: #6d28d9;
 }
 
+.shell.student-shell .navbar .profile-button {
+  gap: 10px;
+  max-width: 260px;
+  min-height: 44px;
+  padding: 3px 10px 3px 3px;
+}
+
+.shell.student-shell .navbar .profile-button .profile-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 170px;
+  line-height: 1.25;
+}
+
 .shell.student-shell .navbar .profile-button .profile-copy strong {
   color: #17132c;
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .shell.student-shell .navbar .profile-button .profile-copy span {
+  overflow: hidden;
+  margin-top: 1px;
   color: #64748b;
+  font-size: 11.5px;
+  text-overflow: ellipsis;
   text-transform: none;
+  white-space: nowrap;
 }
 
 .shell.student-shell .navbar .profile-button .chevron {
+  margin-left: auto;
   color: #6d28d9;
 }
 
+.shell.student-shell .navbar .profile-button:focus-visible {
+  outline: 2px solid #8b50e5;
+  outline-offset: 2px;
+}
+
 .shell.student-shell .navbar .avatar {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  font-size: 13px;
   background: linear-gradient(135deg, #a66be7, #6d28d9);
   color: #fff;
   border-radius: 11px;
@@ -2967,18 +2998,32 @@ a:focus-visible {
   text-align: left;
   text-decoration: none;
   cursor: pointer;
+  transition: background-color .16s ease-out, color .16s ease-out;
 }
 
 .flyout-item .material-symbols-outlined {
   flex: 0 0 19px;
   font-size: 19px;
   color: #7c5aa6;
+  transition: color .16s ease-out;
 }
 
 .flyout-item:not(.active):not(:disabled):hover,
 .flyout-item:not(.active):focus-visible {
   background: #f4edfd;
   color: #5b21b6;
+}
+
+.flyout-item:not(.active):not(:disabled):hover .material-symbols-outlined,
+.flyout-item:not(.active):focus-visible .material-symbols-outlined {
+  color: #6d28d9;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flyout-item,
+  .flyout-item .material-symbols-outlined {
+    transition: none;
+  }
 }
 
 .flyout-item:focus-visible {
@@ -3044,3 +3089,10 @@ a:focus-visible {
 }
 .admin-shell:not(.faculty-shell) .year-popover p { margin: 6px 10px; color: #6b6680; font-size: 12.5px; }
 @media (prefers-reduced-motion: reduce) { .admin-shell:not(.faculty-shell) .year-popover .navbar-option { transition: none; } }
+
+@media (max-width: 800px) {
+  .shell.student-shell .navbar .profile-button {
+    min-height: 36px;
+    padding: 2px;
+  }
+}

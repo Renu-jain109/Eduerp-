@@ -342,7 +342,7 @@
           'Save unavailable'}}</span></button></div>
   </form> }
 </dialog>
-<dialog #archiveDialog aria-labelledby="archive-title">
+<dialog #archiveDialog class="ay-state" aria-labelledby="archive-title">
   <span class="dlg-icon material-symbols-outlined" aria-hidden="true">power_settings_new</span>
   <h2 id="archive-title">Deactivate academic year?</h2>
   <p>{{ selected()?.name }} will become inactive. You can activate it again later.</p>@if (formError()) { <p
@@ -351,7 +351,7 @@
       (click)="archive()">{{ saving() ? 'Deactivating...' : 'Deactivate' }}</button></div>
 </dialog>
 
-<dialog #restoreDialog aria-labelledby="restore-title">
+<dialog #restoreDialog class="ay-state" aria-labelledby="restore-title">
   <span class="dlg-icon material-symbols-outlined" aria-hidden="true">check_circle</span>
   <h2 id="restore-title">Activate academic year?</h2>
   <p>{{ selected()?.name }} will become active again. It will not be set as the current academic year.</p>@if

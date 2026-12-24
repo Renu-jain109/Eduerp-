@@ -1,0 +1,13 @@
+{
+  "verdict": "CHANGES_REQUESTED",
+  "findings": [
+    {
+      "id": "B3",
+      "file": "src/app.js",
+      "summary": "Results routes are never registered in app.js; all 14 endpoints return 404",
+      "detail": "app.js registers 29 route modules but contains no entry for results.routes.js. Grep confirms the word 'results' does not appear in app.js. All 14 results API endpoints return 404 and the Angular ResultsService cannot function. This file is owned by the designated integration owner, not this workflow's coder.",
+      "correction": "Add `app.use('/api/results', require('./routes/results.routes'));` to app.js before the error handler. This change belongs to the integration owner per the task's file-ownership rules."
+    }
+  ],
+  "reviewDoc": "d:\\Eduerp-New\\Eduerp-backend\\.agents\\tasks\\results-grades\\review.md"
+}

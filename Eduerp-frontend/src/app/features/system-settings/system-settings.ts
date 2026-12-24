@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnDestroy, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnDestroy, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -182,14 +182,24 @@ export class SystemSettings implements OnDestroy {
   }
 
   /* ---------- layout helpers ---------- */
-  isCollapsed(id: string): boolean { return this.collapsed().has(id); }
-  toggleCollapse(id: string): void {
-    this.collapsed.update(current => { const next = new Set(current); next.has(id) ? next.delete(id) : next.add(id); return next; });
-  }
+  /** One section is shown at a time, so no card is ever collapsed. */
+  isCollapsed(_id: string): boolean { return false; }
+  toggleCollapse(_id: string): void { /* sections are no longer collapsible */ }
   goTo(id: SettingsGroup): void {
     this.active.set(id);
-    this.collapsed.update(current => { const next = new Set(current); next.delete(id); return next; });
-    setTimeout(() => document.getElementById('ss-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    setTimeout(() => document.getElementById('ss-' + id + '-title')?.focus({ preventScroll: true }));
+  }
+
+  /** Email & Integrations share one nav entry. */
+  navDirty(id: SettingsGroup): boolean {
+    return id === 'email' ? this.isDirty('email') || this.isDirty('integrations') : this.isDirty(id);
+  }
+  dirtyLabels(): string[] {
+    return this.navItems.filter(item => this.navDirty(item.id)).map(item => item.label);
+  }
+  @HostListener('window:beforeunload', ['$event'])
+  warnUnsaved(event: BeforeUnloadEvent): void {
+    if (this.dirtyLabels().length) { event.preventDefault(); event.returnValue = ''; }
   }
 
   /* ---------- institution ---------- */

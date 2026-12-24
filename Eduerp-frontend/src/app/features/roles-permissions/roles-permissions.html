@@ -178,7 +178,7 @@
             </span>
           </td>
           <td data-label="Description" class="desc" [title]="r.description || 'No description added.'">
-            {{ r.description || 'No description added.' }}
+            <span class="desc-text">{{ r.description || 'No description added.' }}</span>
           </td>
           <td data-label="Users">
             <span class="users"><span class="material-symbols-outlined" aria-hidden="true">group</span>{{ num(r.users_assigned) }}</span>

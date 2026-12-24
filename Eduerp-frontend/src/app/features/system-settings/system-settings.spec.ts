@@ -61,6 +61,84 @@ describe('SystemSettings', () => {
     http.verify();
   });
 
+  it('shows only the selected section and keeps edits when switching', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SystemSettings);
+    const component = fixture.componentInstance;
+    http.expectOne(req => req.method === 'GET' && req.url.endsWith('/system-settings')).flush({ success: true, data: payload() });
+    http.expectOne(req => req.url.endsWith('/system-settings/backups')).flush({ success: true, data: [] });
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelectorAll('section.ss-card').length).toBe(1);
+    expect(el.querySelector('#ss-institution')).not.toBeNull();
+
+    const nameInput = el.querySelector<HTMLInputElement>('#ss-institution input[type="text"]')!;
+    nameInput.value = 'Edited';
+    nameInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('.ss-unsaved')?.textContent).toContain('Institution Profile');
+    expect(el.querySelectorAll('.ss-nav .ss-dot').length).toBe(1);
+
+    const buttons = Array.from(el.querySelectorAll<HTMLButtonElement>('.ss-nav button'));
+    expect(buttons.length).toBe(6);
+    buttons[1].click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('section.ss-card').length).toBe(1);
+    expect(el.querySelector('#ss-security')).not.toBeNull();
+    expect(el.querySelector('#ss-institution')).toBeNull();
+    expect(buttons[1].getAttribute('aria-current')).toBe('true');
+    expect(el.textContent).toContain('Not available yet');
+    expect(component.draft.institution.name).toBe('Edited');
+
+    buttons[4].click();
+    fixture.detectChanges();
+    expect(el.querySelector('#ss-email')).not.toBeNull();
+    expect(el.textContent).toContain('Integrations');
+    buttons[5].click();
+    fixture.detectChanges();
+    expect(el.querySelector('#ss-backup')).not.toBeNull();
+    http.verify();
+  });
+
+  it('always shows the body and footer of every selected section', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SystemSettings);
+    const component = fixture.componentInstance;
+    http.expectOne(req => req.method === 'GET' && req.url.endsWith('/system-settings')).flush({ success: true, data: payload() });
+    http.expectOne(req => req.url.endsWith('/system-settings/backups')).flush({ success: true, data: [] });
+    // Old collapse state must never hide a body, even if it is somehow set.
+    component.collapsed.set(new Set(['institution', 'security', 'notifications', 'academic', 'email', 'backup']));
+    component.toggleCollapse('security');
+    const el: HTMLElement = fixture.nativeElement;
+    for (const item of component.navItems) {
+      component.goTo(item.id);
+      fixture.detectChanges();
+      expect(component.isCollapsed(item.id)).toBe(false);
+      expect(el.querySelectorAll('section.ss-card').length).toBe(1);
+      expect(el.querySelector('#ss-' + item.id + ' .ss-card-body')).not.toBeNull();
+      expect(el.querySelector('#ss-' + item.id + ' .ss-chevron')).toBeNull();
+    }
+    http.verify();
+  });
+
+  it('warns before leaving the page with unsaved changes', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const component = TestBed.createComponent(SystemSettings).componentInstance;
+    http.expectOne(req => req.method === 'GET' && req.url.endsWith('/system-settings')).flush({ success: true, data: payload() });
+    http.expectOne(req => req.url.endsWith('/system-settings/backups')).flush({ success: true, data: [] });
+    const clean = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+    component.warnUnsaved(clean);
+    expect(clean.defaultPrevented).toBe(false);
+    component.draft.academic.default_class_type = 'online' as never;
+    const dirty = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+    component.warnUnsaved(dirty);
+    expect(dirty.defaultPrevented).toBe(true);
+    expect(component.dirtyLabels()).toEqual(['Academic Defaults']);
+    http.verify();
+  });
+
   it('shows a retry state when the API is unavailable', () => {
     const http = TestBed.inject(HttpTestingController);
     const component = TestBed.createComponent(SystemSettings).componentInstance;

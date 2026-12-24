@@ -1,0 +1,4 @@
+#!/bin/sh
+# Blocks commits that stage database dumps, .env files, private keys or real password hashes.
+# Enable once per clone:  git config core.hooksPath .githooks
+exec node Eduerp-backend/scripts/check-sensitive-files.js --staged

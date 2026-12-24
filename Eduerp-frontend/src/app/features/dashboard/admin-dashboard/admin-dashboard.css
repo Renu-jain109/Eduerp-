@@ -1315,3 +1315,13 @@ button:focus-visible, select:focus-visible { outline: 3px solid #a78bfa; outline
     .kpi h3 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
     .kpi p { -webkit-line-clamp: 2 }
 }
+
+/* Interaction polish: bars already carry a title tooltip; the role legend buttons filter the list. */
+.bar { transition: filter .16s ease-out; }
+.legend button { cursor: pointer; transition: background-color .16s ease-out, color .16s ease-out; }
+.legend button:focus-visible { outline: 2px solid #8b5cf6; outline-offset: 1px; }
+@media (hover: hover) and (pointer: fine) {
+  .bar-col:hover .bar { filter: brightness(.92) saturate(1.1); }
+  .legend button:not(.selected):hover { background: #f4edfd; color: #5b21b6; }
+}
+@media (prefers-reduced-motion: reduce) { .bar, .legend button { transition: none; } }

@@ -189,3 +189,76 @@ dt{color:#6b6280;font-size:11.5px}dd{margin:2px 0 0;font-size:13px;font-weight:6
 /* Keep the complete banner visible without changing its proportions. */
 .as-hero { background-size: 100% 100%, contain; background-position: center, center; background-repeat: no-repeat; }
 @media (max-width: 760px) { .as-hero { background-size: 100% 100%, contain; background-position: center, center; background-repeat: no-repeat; } }
+
+/* ---- Desktop polish pass ---- */
+.filters:not(.review-filters){grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 14px;padding:6px 22px 18px}
+.filters:not(.review-filters) .search{grid-column:1/3;grid-row:1}
+.filters:not(.review-filters) .primary{grid-column:3;grid-row:1}
+.filters:not(.review-filters) .reset{grid-column:4;grid-row:1;justify-content:center}
+.filters .primary{min-height:42px;height:42px}
+.filters.review-filters{grid-template-columns:minmax(260px,2fr) minmax(160px,.7fr) 120px}
+.filters.review-filters .primary{width:100%}
+.fld>span{font-size:12px;font-weight:600;color:#3b3150}
+.search:focus-within,.fld select:focus{border-color:#7c3aed;box-shadow:0 0 0 3px #ede9fe}
+.section-head{border-bottom:1px solid #f1ecfb;margin-bottom:14px;padding-bottom:14px}
+table{font-variant-numeric:tabular-nums}
+thead th{text-transform:none;letter-spacing:.01em;font-size:12px;border-bottom:1px solid #efe9fb}
+td{padding:14px 16px}
+tbody tr:first-child td{border-top:0}
+.title-btn{max-width:300px;overflow-wrap:anywhere}
+.table-wrap{margin-bottom:4px}
+.empty{padding:36px 22px}
+.pages button:hover:not(:disabled):not(.selected){background:#f3ecff}
+.tag{background:#f3ecff;border:1px solid #e4d9fb}
+.mini-stats div{border-left:3px solid #7c3aed;background:#fff;box-shadow:0 2px 8px #4824770a}
+.mini-stats strong{display:block;margin-top:4px;font-size:26px;font-variant-numeric:tabular-nums}
+.an-card{background:#fff;box-shadow:0 2px 8px #4824770a;padding:18px}
+.an-card h3{padding-bottom:10px;border-bottom:1px solid #f1ecfb;font-size:15px}
+.an-card .muted{padding:14px;border:1px dashed #ddd0fb;border-radius:10px;background:#faf8ff;text-align:center}
+.hbars li{grid-template-columns:130px 1fr 36px}
+.hbars b{text-align:right;font-variant-numeric:tabular-nums}
+.an-card.wide td:not(:first-child){font-variant-numeric:tabular-nums}
+
+/* Hero: keep the artwork whole and blend its right edge into the card */
+.as-hero{background-color:#e6d6fb;background-size:100% 100%,cover;background-position:center,right center}
+.as-hero::after{content:"";position:absolute;inset:0 0 0 auto;width:90px;z-index:-1;pointer-events:none;background:linear-gradient(90deg,transparent,#e6d6fb)}
+
+/* Details popup */
+.dlg-view{width:min(720px,calc(100vw - 48px));max-height:min(86dvh,760px)}
+.dlg-view .vw-head{display:flex;align-items:center;gap:14px;padding:18px 22px;border-bottom:0;background:linear-gradient(115deg,#7c3aed,#4f46e5);color:#fff}
+.vw-ico{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.18);font-size:24px}
+.vw-title{flex:1;min-width:0}
+.dlg-view .vw-head h2{margin:0 0 6px;font-size:19px;font-weight:700;line-height:1.25;color:#fff;overflow-wrap:anywhere}
+.vw-meta{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.vw-code{padding:3px 10px;border-radius:8px;background:rgba(255,255,255,.18);font-size:12.5px;font-weight:600;letter-spacing:.02em}
+.vw-close{display:grid;place-items:center;flex:none;width:38px;height:38px;border:1px solid rgba(255,255,255,.35);border-radius:10px;background:rgba(255,255,255,.12);color:#fff}
+.vw-close:hover{background:rgba(255,255,255,.26)}
+.vw-close:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.dlg-view .dlg-body.view{display:grid;grid-template-columns:1fr;gap:12px;padding:18px 22px;background:#faf8ff;overflow-y:auto}
+.vw-sec{padding:14px 16px;border:1px solid #ece6f8;border-radius:14px;background:#fff}
+.vw-sec h3{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:14px;font-weight:700;color:#3b1d8f}
+.vw-sec h3 .material-symbols-outlined{font-size:19px;color:#7c3aed}
+.vw-sec dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px}
+.vw-sec dl.vw-nums{grid-template-columns:repeat(3,minmax(0,1fr))}
+.vw-sec dt{font-size:12px;color:#6b6280}
+.vw-sec dd{font-size:14px;font-weight:600;color:#1b103b}
+.vw-nums dd{font-size:20px;font-variant-numeric:tabular-nums}
+.vw-sec .desc{margin:0;font-size:13.5px}
+.vw-sec .desc.muted{color:#6b6280;font-weight:400}
+.dlg-view footer{background:#fff}
+/* ---- Tabs + popup refinement ---- */
+.tabs{display:flex;flex-wrap:nowrap;justify-content:flex-start;gap:4px;width:fit-content;max-width:calc(100% - 44px);margin:16px 22px 4px;padding:4px;border:1px solid #e8def8;border-radius:11px;background:#f8f5ff}
+.tabs button{flex:none;width:auto;min-height:40px;margin:0;padding:0 18px;border:0;border-radius:8px;background:transparent;color:#443266;font-size:14px;font-weight:600;white-space:nowrap}
+.tabs button .material-symbols-outlined{font-size:18px;color:currentColor}
+.tabs button:hover:not(.selected){background:#efe7ff}
+.tabs button.selected{background:linear-gradient(110deg,#6d28d9,#4c1d95);color:#fff;box-shadow:0 3px 9px #6d28d92b}
+.dlg-view .vw-head{padding:14px 20px;background:radial-gradient(ellipse at 90% -25%,#a666f43d 0 30%,transparent 31%),linear-gradient(105deg,#261344,#5825b0)}
+.dlg-view .dlg-body.view{gap:10px;padding:12px 20px}
+.vw-sec{padding:10px 14px}
+.vw-sec h3{margin-bottom:8px}
+.vw-sec dl{gap:8px 18px}
+.dlg-view footer{padding:10px 20px}
+/* Tab widths. The global admin tab rule in styles.css (specificity ~0,8,1) sets
+   width:100% and flex:1 on every tab, so these overrides need !important. */
+.panel .tabs{width:fit-content !important;max-width:calc(100% - 44px) !important;margin:16px 22px 4px !important;justify-content:flex-start !important;gap:4px !important;padding:4px !important}
+.panel .tabs>button{flex:0 0 auto !important;width:auto !important;min-width:0 !important;padding:0 18px !important;justify-content:center}

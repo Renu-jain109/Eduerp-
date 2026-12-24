@@ -104,9 +104,9 @@ exports.lockConfig = handle(async (req, res) => {
 });
 
 exports.correctMark = handle(async (req, res) => {
-  await InternalAssessment.correctMark(req.params.markId, req.body, req.auth);
+  const result = await InternalAssessment.correctMark(req.params.markId, req.body, req.auth);
   await audit(req, 'updated', req.params.markId, 'Assessment mark corrected.');
-  res.json({ success: true, message: 'Mark corrected.' });
+  res.json({ success: true, message: 'Mark corrected.', data: result });
 });
 
 exports.getCorrectionHistory = handle(async (req, res) => {

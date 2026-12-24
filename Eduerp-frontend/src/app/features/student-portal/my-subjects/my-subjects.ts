@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal, DestroyRef, computed } from '@angular/core';
+import { Component, OnInit, inject, signal, DestroyRef, computed, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -320,6 +320,18 @@ export class MySubjects implements OnInit {
 
   iconFor(index: number): number { return index % 6; }
 
+  /** Short schedule line for cards; the full status stays in the tooltip (scheduleText). */
+  scheduleShort(sub: StudentSubject): string {
+    return !this.nextClass(sub) && this.scheduleState() === 'unpublished' ? 'Schedule pending' : this.scheduleText(sub);
+  }
+  /** Tooltip text for the attendance figure: the counts, or why there is no figure. */
+  attTitle(sub: StudentSubject): string {
+    const a = this.att(sub);
+    if (a === null) return 'Attendance unavailable';
+    if (a === undefined || a.pct === null) return 'No attendance records yet';
+    return `${a.attended} of ${a.total} ${a.total === 1 ? 'class' : 'classes'} attended`;
+  }
+
   // ---------- actions ----------
 
   setTab(tab: SubjectsTab): void { this.activeTab.set(tab); }
@@ -327,8 +339,19 @@ export class MySubjects implements OnInit {
   selectSyllabus(id: number): void { this.syllabusSelectedId.set(id); }
   /** Opens the Syllabus tab on this subject. */
   openSyllabus(sub: StudentSubject): void { this.syllabusSelectedId.set(sub.id); this.activeTab.set('syllabus'); this.selectedSubject.set(null); }
-  openDetails(subject: StudentSubject): void { this.selectedSubject.set(subject); }
-  closeDetails(): void { this.selectedSubject.set(null); }
+  private detailTrigger: HTMLElement | null = null;
+  openDetails(subject: StudentSubject): void {
+    this.detailTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    this.selectedSubject.set(subject);
+    setTimeout(() => document.getElementById('subject-dialog-close')?.focus());
+  }
+  closeDetails(): void {
+    if (!this.selectedSubject()) return;
+    this.selectedSubject.set(null);
+    this.detailTrigger?.focus();
+    this.detailTrigger = null;
+  }
+  @HostListener('document:keydown.escape') onEscape(): void { this.closeDetails(); }
   openMaterials(sub: StudentSubject): void { this.router.navigate(['/student/study-materials'], { queryParams: { subjectId: sub.id } }); }
   openAssignmentsPage(sub: StudentSubject): void { this.router.navigate(['/student/assignments'], { queryParams: { subject: sub.name } }); }
   navigateTo(path: string): void { this.router.navigate([path]); }

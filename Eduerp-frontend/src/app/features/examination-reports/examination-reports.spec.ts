@@ -128,6 +128,8 @@ describe('ExaminationReports (API driven)', () => {
       const g = c.chart();
       for (const b of g.bars) { expect(b.y).toBeGreaterThanOrEqual(g.T); expect(b.y + b.h).toBeCloseTo(g.base, 5); }
       expect(g.left[0].text.endsWith('%')).toBe(true);
+      expect(g.left[0].text).toBe('0%');
+      expect(g.right[0].text).toBe('0');
       expect(g.left[g.left.length - 1].text).toBe('100%');
     });
 
@@ -141,7 +143,7 @@ describe('ExaminationReports (API driven)', () => {
       get('/subjects').flush(page([]));
       fixture.detectChanges();
       expect(c.chart().empty).toBe(true);
-      expect(el().textContent).toContain('No marks to chart for these filters.');
+      expect(el().textContent).toContain('No approved marks to chart for these filters.');
     });
 
     it('writes the key findings from the figures', () => {
@@ -149,8 +151,16 @@ describe('ExaminationReports (API driven)', () => {
       expect(c.passText()).toBe('Up by 1.8 percentage points from 90.6% (previous year).');
       expect(c.bestText()).toBe('Highest pass rate (94.6%) and average score (78.6%).');
       expect(c.attentionText()).toBe('Pass rate below 85%, including Thermodynamics (90.2%) and Mathematics (80.1%).');
-      expect(el().querySelector('.findings')?.textContent).toContain('Top performers: 26 students');
+      expect(el().querySelector('.findings')?.textContent).toContain('Provisional top performers: 26');
     });
+  });
+
+  it('clears an examination when its program does not belong to the selected department', () => {
+    boot();
+    c.setField('exam', '1');
+    c.setField('dept', '4');
+    expect(c.draft().exam).toBe('');
+    expect(c.examChoices().some(e => e.id === 1)).toBe(false);
   });
 
   describe('subject table', () => {
@@ -351,7 +361,10 @@ describe('ExaminationReports (API driven)', () => {
       get('/overview').flush({ success: true, data: OVERVIEW });
       expect(click).toHaveBeenCalled();
       const text = await new Promise<string>(resolve => { const fr = new FileReader(); fr.onload = () => resolve(String(fr.result)); fr.readAsText(blob!); });
-      expect(text.split('\r\n')[0]).toContain('"Pass Rate (%)"');
+      expect(text).toContain('"Pass Rate (%)"');
+      expect(text).toContain('"Academic year ID","8"');
+      expect(text).toContain('"Department ID","3"');
+      expect(text).toContain('"Definition"');
       expect(text).toContain(`"'=HYPERLINK(""x"")"`);
       expect(text).toContain('"A ""Q"" B"');
       expect(c.working()).toBe('');

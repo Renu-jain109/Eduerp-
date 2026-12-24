@@ -34,7 +34,7 @@ describe('RolesPermissions', () => {
     fixture.detectChanges();
     expect(c.summary()?.total_roles).toBe(4);
     expect(c.roles()).toEqual([]);
-    expect(fixture.nativeElement.textContent).toContain('No roles yet');
+    expect(fixture.nativeElement.textContent).toContain('No roles defined yet');
   });
 
   it('sends filters and sort as query parameters and resets to page 1', () => {
@@ -99,7 +99,7 @@ describe('RolesPermissions', () => {
     c.openPermissions(faculty);
     fixture.detectChanges();
     expect(c.unconfiguredRole()).toBe(true);
-    expect(fixture.nativeElement.textContent).toContain('currently keeps its default access');
+    expect(fixture.nativeElement.textContent).toContain('currently uses its default access');
     http.expectOne(r => r.url.endsWith('/roles-permissions/2')).flush({ success: true, data: { ...faculty, permissions: [
       { group_id: 1, code: 'departments', name: 'Departments', category: 'Academic Management', can_view: false, can_create: false, can_edit: false, can_delete: false },
     ] } });
@@ -108,7 +108,7 @@ describe('RolesPermissions', () => {
     http.expectNone(r => r.method === 'PUT');
     expect(c.formError()).toContain('Saving will restrict');
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Save Anyway');
+    expect(fixture.nativeElement.textContent).toContain('Confirm & Save Permissions');
     c.toggleCell(c.draft()[0], 'can_view');
     c.savePermissions();
     const req = http.expectOne(r => r.method === 'PUT' && r.url.includes('/roles-permissions/2/'));

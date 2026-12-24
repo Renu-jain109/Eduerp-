@@ -8,74 +8,170 @@
 @if (error()) { <section class="notice-banner" role="alert"><span class="material-symbols-outlined" aria-hidden="true">info</span><div><strong>{{ error() }}</strong><button type="button" (click)="load()">Retry</button></div></section> }
 <app-success-toast></app-success-toast>
 
-<section class="summary directory-summary" aria-label="Notices summary" [attr.aria-busy]="summaryLoading()">
-  <article><span>Total Notices</span><strong>@if (summaryLoading() && totalNotices()===null){<span class="skel"></span>}@else{{{totalNotices()??'—'}}}</strong><span class="summary-icon material-symbols-outlined" aria-hidden="true">notifications</span></article>
-  <article><span>Published</span><strong>@if (summaryLoading() && publishedNotices()===null){<span class="skel"></span>}@else{{{publishedNotices()??'—'}}}</strong><span class="summary-icon material-symbols-outlined" aria-hidden="true">send</span></article>
-  <article><span>Scheduled</span><strong>@if (summaryLoading() && scheduledNotices()===null){<span class="skel"></span>}@else{{{scheduledNotices()??'—'}}}</strong><span class="summary-icon material-symbols-outlined" aria-hidden="true">calendar_month</span></article>
-  <article><span>Drafts</span><strong>@if (summaryLoading() && draftNotices()===null){<span class="skel"></span>}@else{{{draftNotices()??'—'}}}</strong><span class="summary-icon material-symbols-outlined" aria-hidden="true">edit</span></article>
-  <article><span>Archived</span><strong>@if (summaryLoading() && archivedNotices()===null){<span class="skel"></span>}@else{{{archivedNotices()??'—'}}}</strong><span class="summary-icon material-symbols-outlined" aria-hidden="true">inventory_2</span></article>
+<section class="nt-stats" aria-label="Notices summary" [attr.aria-busy]="summaryLoading()">
+  <article>
+    <span class="nt-stat-ico total material-symbols-outlined" aria-hidden="true">notifications</span>
+    <div class="nt-stat-body">
+      <span class="nt-stat-label">Total Notices</span>
+      <strong class="nt-stat-val">@if (summaryLoading() && totalNotices()===null){<span class="skel"></span>}@else{{{totalNotices()??'—'}}}</strong>
+    </div>
+  </article>
+  <article>
+    <span class="nt-stat-ico pub material-symbols-outlined" aria-hidden="true">send</span>
+    <div class="nt-stat-body">
+      <span class="nt-stat-label">Published</span>
+      <strong class="nt-stat-val">@if (summaryLoading() && publishedNotices()===null){<span class="skel"></span>}@else{{{publishedNotices()??'—'}}}</strong>
+    </div>
+  </article>
+  <article>
+    <span class="nt-stat-ico sched material-symbols-outlined" aria-hidden="true">calendar_month</span>
+    <div class="nt-stat-body">
+      <span class="nt-stat-label">Scheduled</span>
+      <strong class="nt-stat-val">@if (summaryLoading() && scheduledNotices()===null){<span class="skel"></span>}@else{{{scheduledNotices()??'—'}}}</strong>
+    </div>
+  </article>
+  <article>
+    <span class="nt-stat-ico draft material-symbols-outlined" aria-hidden="true">edit</span>
+    <div class="nt-stat-body">
+      <span class="nt-stat-label">Drafts</span>
+      <strong class="nt-stat-val">@if (summaryLoading() && draftNotices()===null){<span class="skel"></span>}@else{{{draftNotices()??'—'}}}</strong>
+    </div>
+  </article>
+  <article>
+    <span class="nt-stat-ico arch material-symbols-outlined" aria-hidden="true">inventory_2</span>
+    <div class="nt-stat-body">
+      <span class="nt-stat-label">Archived</span>
+      <strong class="nt-stat-val">@if (summaryLoading() && archivedNotices()===null){<span class="skel"></span>}@else{{{archivedNotices()??'—'}}}</strong>
+    </div>
+  </article>
 </section>
 
 <section class="table-panel admin-directory" aria-labelledby="notices-heading">
-  <div class="panel-heading"><div><h2 id="notices-heading">Notice Directory</h2><p>Manage all notices and announcements for the institution.</p></div><button class="primary" type="button" (click)="openForm()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Create Notice</button></div>
+  <div class="panel-heading">
+    <div>
+      <h2 id="notices-heading">Notice Directory</h2>
+      <p>Manage all notices and announcements for the institution.</p>
+    </div>
+    <button class="primary" type="button" (click)="openForm()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Create Notice</button>
+  </div>
+
   <div class="toolbar">
     <div class="search-group">
       <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search notices</span><input #si type="search" placeholder="Search title or description…" [value]="search()" (input)="search.set(si.value)" (keydown.enter)="apply()"></label>
       <button class="search-button" type="button" (click)="apply()">Search</button>
     </div>
     <label class="filter"><span>Target Audience</span>
-      <select #audi [value]="filterAudience()" (change)="filterAudience.set(audi.value); apply()">
+      <select #audi [value]="filterAudience()" [attr.title]="filterAudience() ? filterAudience() : 'All audiences'" (change)="filterAudience.set(audi.value); apply()">
         <option value="">All audiences</option><option value="all">All</option><option value="students">Students</option><option value="faculty">Faculty</option>
       </select>
     </label>
-    <label class="filter"><span>Department / Program</span><select #dept [value]="filterDepartment()" (change)="filterDepartment.set(dept.value); apply()"><option value="">All Departments</option>@for (d of departments(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }</select></label>
+    <label class="filter filter-wide"><span>Department / Program</span>
+      <select #dept [value]="filterDepartment()" [attr.title]="filterDepartment() ? departmentName(+filterDepartment()) : 'All Departments'" (change)="filterDepartment.set(dept.value); apply()">
+        <option value="">All Departments</option>@for (d of departments(); track d.id) { <option [value]="d.id">{{ d.name }}</option> }
+      </select>
+    </label>
     <label class="filter"><span>Status</span>
-      <select #sti [value]="filterStatus()" (change)="filterStatus.set(sti.value); apply()">
+      <select #sti [value]="filterStatus()" [attr.title]="filterStatus() ? filterStatus() : 'All statuses'" (change)="filterStatus.set(sti.value); apply()">
         <option value="">All statuses</option><option value="draft">Draft</option><option value="live">Published</option><option value="scheduled">Scheduled</option><option value="expired">Expired</option><option value="archived">Archived</option>
       </select>
     </label>
-    <details class="advanced-controls"><summary>More filters</summary><div class="advanced-fields"><label class="filter"><span>Priority</span>
-      <select #pri [value]="filterPriority()" (change)="filterPriority.set(pri.value); apply()">
-        <option value="">All priorities</option><option value="normal">Normal</option><option value="important">Important</option><option value="urgent">Urgent</option>
-      </select>
-    </label>
-    <label class="filter"><span>Sort</span>
-      <select #sorti [value]="sort()" (change)="sort.set(sorti.value); apply()">
-        <option value="created_at">Created (newest)</option><option value="publish_date">Publish date</option><option value="title">Title</option><option value="priority">Priority</option>
-      </select>
-    </label></div></details>
-    <button class="clear-btn" type="button" (click)="clearFilters()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span> Clear Filters</button>
+    <div class="toolbar-actions">
+      <details class="advanced-controls">
+        <summary><span class="material-symbols-outlined" aria-hidden="true">tune</span>More filters</summary>
+        <div class="advanced-fields">
+          <label class="filter"><span>Priority</span>
+            <select #pri [value]="filterPriority()" (change)="filterPriority.set(pri.value); apply()">
+              <option value="">All priorities</option><option value="normal">Normal</option><option value="important">Important</option><option value="urgent">Urgent</option>
+            </select>
+          </label>
+          <label class="filter"><span>Sort</span>
+            <select #sorti [value]="sort()" (change)="sort.set(sorti.value); apply()">
+              <option value="created_at">Created (newest)</option><option value="publish_date">Publish date</option><option value="title">Title</option><option value="priority">Priority</option>
+            </select>
+          </label>
+        </div>
+      </details>
+      <button class="clear-btn" type="button" (click)="clearFilters()"><span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>Clear Filters</button>
+    </div>
   </div>
-  <div class="table-scroll"><table><thead><tr><th><input type="checkbox" aria-label="Select page" [checked]="pageSelected()" (change)="togglePage($any($event.target).checked)"></th><th>Code</th><th>Title</th><th>Author</th><th>Target Audience</th><th>Department / Program</th><th>Publish Date</th><th>Expiry Date</th><th>Status</th><th>Reads</th><th class="actions-heading">Actions</th></tr></thead><tbody>
-    @if (loading()) { <tr><td colspan="11"><div class="empty">Loading notices…</div></td></tr> }
-    @else if (!serviceAvailable()) { <tr><td colspan="11"><div class="empty"><span class="material-symbols-outlined" aria-hidden="true">campaign</span><strong>Notices unavailable</strong><p>{{ error() }}</p></div></td></tr> }
-    @else if (items().length === 0) { <tr><td colspan="11"><div class="empty notice-empty"><span class="notice-empty-icon"><span class="material-symbols-outlined" aria-hidden="true">campaign</span></span><strong>No notices found</strong><p>Create your first notice or adjust the filters to see results.</p><button type="button" class="empty-create" (click)="openForm()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Create Notice</button></div></td></tr> }
-    @else { @for (n of items(); track n.id) {
-      <tr>
-        <td><input type="checkbox" [attr.aria-label]="'Select '+n.title" [checked]="selectedIds().has(n.id)" (change)="toggleNotice(n.id,$any($event.target).checked)"></td>
-        <td class="nowrap"><span class="notice-code">#{{ n.id }}</span></td>
-        <td class="notice-title"><div class="notice-title-text">{{ n.title }}</div><div class="notice-description">{{ n.description }}</div></td>
-        <td><div class="notice-author"><span class="notice-avatar">{{ (n.creator_name || '?').slice(0, 1).toUpperCase() }}</span><strong>{{ n.creator_name }}</strong></div></td>
-        <td class="nowrap"><span class="badge badge-audience"><span class="material-symbols-outlined">groups</span>{{ n.audience }}</span> <span class="badge {{ priorityClass(n.priority) }}">{{ n.priority }}</span></td>
-        <td>{{ n.target_names || (n.has_targets ? 'Individual recipients' : 'All departments') }}</td>
-        <td class="nowrap">{{ n.publish_date }}</td>
-        <td class="nowrap">{{ formatExpiryDisplay(n.expires_at) }}</td>
-        <td class="nowrap"><span class="badge {{ statusClass(displayStatus(n)) }}">{{ displayStatus(n) }}</span></td>
-        <td class="nowrap"><span class="notice-reads"><span class="material-symbols-outlined">visibility</span>{{ n.read_count ?? '—' }}</span></td>
-        <td class="nowrap"><div class="row-actions">
-          <button class="action view" type="button" (click)="openView(n)" title="View notice" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="act-label">View</span></button>
-          <button class="action edit" type="button" (click)="openForm(n)" title="Edit notice" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">edit</span><span class="act-label">Edit</span></button>
-          <details class="notice-more"><summary class="action" title="More actions" aria-label="More notice actions"><span class="material-symbols-outlined" aria-hidden="true">more_horiz</span></summary><div class="notice-more-menu">
-            @if (n.status === 'draft') { <button type="button" (click)="confirmStatus(n, 'published', statusDialog)"><span class="material-symbols-outlined">send</span>Publish</button> }
-            @if (n.status === 'archived') { <button type="button" (click)="confirmStatus(n, 'restored', statusDialog)"><span class="material-symbols-outlined">restore</span>Restore to Draft</button> }
-            @if (n.status !== 'archived') { <button type="button" (click)="confirmStatus(n, 'archived', statusDialog)"><span class="material-symbols-outlined">inventory_2</span>Archive</button> }
-            <button type="button" (click)="openView(n)"><span class="material-symbols-outlined">tune</span>View details</button>
-          </div></details>
-        </div></td>
-      </tr>
-    } }
-  </tbody></table></div>
-  <div class="table-footer"><span>Showing {{ total() ? (page()-1)*pageSize()+1 : 0 }}–{{ (page()-1)*pageSize()+items().length }} of {{ total() ?? 0 }} notices</span><div class="pagination"><button type="button" [disabled]="page()<=1" (click)="changePage(-1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button><span class="current-page">{{ page() }}</span><button type="button" [disabled]="page()>=totalPages()" (click)="changePage(1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button><label><span class="sr-only">Notices per page</span><select #size [value]="pageSize()" (change)="setPageSize(size.value)"><option value="5">5 / page</option><option value="10">10 / page</option><option value="20">20 / page</option><option value="50">50 / page</option></select></label></div></div>
+
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th class="col-check"><input type="checkbox" aria-label="Select page" [checked]="pageSelected()" (change)="togglePage($any($event.target).checked)"></th>
+          <th class="col-code">Code</th>
+          <th class="col-title">Title</th>
+          <th class="col-author">Author</th>
+          <th class="col-aud">Target Audience</th>
+          <th class="col-dept">Department / Program</th>
+          <th class="col-date">Publish Date</th>
+          <th class="col-date">Expiry Date</th>
+          <th class="col-status">Status</th>
+          <th class="col-reads">Reads</th>
+          <th class="actions-heading col-actions">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) { <tr><td colspan="11"><div class="empty">Loading notices…</div></td></tr> }
+        @else if (!serviceAvailable()) { <tr><td colspan="11"><div class="empty"><span class="material-symbols-outlined" aria-hidden="true">campaign</span><strong>Notices unavailable</strong><p>{{ error() }}</p></div></td></tr> }
+        @else if (items().length === 0) { <tr><td colspan="11"><div class="empty notice-empty"><span class="notice-empty-icon"><span class="material-symbols-outlined" aria-hidden="true">campaign</span></span><strong>No notices found</strong><p>Create your first notice or adjust the filters to see results.</p><button type="button" class="empty-create" (click)="openForm()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Create Notice</button></div></td></tr> }
+        @else { @for (n of items(); track n.id) {
+          <tr>
+            <td class="col-check"><input type="checkbox" [attr.aria-label]="'Select '+n.title" [checked]="selectedIds().has(n.id)" (change)="toggleNotice(n.id,$any($event.target).checked)"></td>
+            <td class="nowrap col-code"><span class="notice-code">#{{ n.id }}</span></td>
+            <td class="notice-title col-title">
+              <div class="notice-title-text" [attr.title]="n.title">{{ n.title }}</div>
+              <div class="notice-description" [attr.title]="n.description">{{ n.description }}</div>
+            </td>
+            <td class="col-author"><div class="notice-author"><span class="notice-avatar" aria-hidden="true">{{ (n.creator_name || '?').slice(0, 1).toUpperCase() }}</span><strong [attr.title]="n.creator_name">{{ n.creator_name }}</strong></div></td>
+            <td class="nowrap col-aud"><div class="badge-stack"><span class="badge badge-audience"><span class="material-symbols-outlined" aria-hidden="true">groups</span>{{ n.audience }}</span><span class="badge {{ priorityClass(n.priority) }}">{{ n.priority }}</span></div></td>
+            <td class="col-dept">
+              @if (n.target_names) {
+                @let parts = n.target_names.split(',');
+                <div class="nt-target-wrap">
+                  <span class="nt-target-preview" [attr.title]="n.target_names">{{ parts[0].trim() }}@if (parts.length > 1) {, {{ parts[1].trim() }}}</span>
+                  @if (parts.length > 2) {
+                    <button type="button" class="nt-more-chip" [attr.title]="n.target_names" [attr.aria-label]="'Show all recipients: ' + n.target_names" [attr.popovertarget]="'nt-tgt-' + n.id">+{{ parts.length - 2 }} more</button>
+                    <div class="nt-target-popover" [id]="'nt-tgt-' + n.id" popover="auto">
+                      <strong>Recipients ({{ parts.length }})</strong>
+                      <p>{{ n.target_names }}</p>
+                    </div>
+                  }
+                </div>
+              } @else {
+                <span class="nt-target-fallback">{{ n.has_targets ? 'Individual recipients' : 'All departments' }}</span>
+              }
+            </td>
+            <td class="nowrap col-date">{{ n.publish_date }}</td>
+            <td class="nowrap col-date">{{ formatExpiryDisplay(n.expires_at) }}</td>
+            <td class="nowrap col-status"><span class="badge {{ statusClass(displayStatus(n)) }}">{{ displayStatus(n) }}</span></td>
+            <td class="nowrap col-reads"><span class="notice-reads"><span class="material-symbols-outlined" aria-hidden="true">visibility</span>{{ n.read_count ?? '—' }}</span></td>
+            <td class="nowrap col-actions"><div class="row-actions">
+              <button class="action view" type="button" (click)="openView(n)" title="View notice" [attr.aria-label]="'View ' + n.title" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="act-label">View</span></button>
+              <button class="action edit" type="button" (click)="openForm(n)" title="Edit notice" [attr.aria-label]="'Edit ' + n.title" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">edit</span><span class="act-label">Edit</span></button>
+              <details class="notice-more"><summary class="action" title="More actions" aria-label="More notice actions"><span class="material-symbols-outlined" aria-hidden="true">more_horiz</span></summary><div class="notice-more-menu">
+                @if (n.status === 'draft') { <button type="button" (click)="confirmStatus(n, 'published', statusDialog)"><span class="material-symbols-outlined" aria-hidden="true">send</span>Publish</button> }
+                @if (n.status === 'archived') { <button type="button" (click)="confirmStatus(n, 'restored', statusDialog)"><span class="material-symbols-outlined" aria-hidden="true">restore</span>Restore to Draft</button> }
+                @if (n.status !== 'archived') { <button type="button" (click)="confirmStatus(n, 'archived', statusDialog)"><span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>Archive</button> }
+                <button type="button" (click)="openView(n)"><span class="material-symbols-outlined" aria-hidden="true">tune</span>View details</button>
+              </div></details>
+            </div></td>
+          </tr>
+        } }
+      </tbody>
+    </table>
+  </div>
+
+  <div class="table-footer">
+    <span>Showing {{ total() ? (page()-1)*pageSize()+1 : 0 }}–{{ (page()-1)*pageSize()+items().length }} of {{ total() ?? 0 }} notices</span>
+    <div class="pagination">
+      <label class="perpage-wrap"><span class="sr-only">Notices per page</span><select #size [value]="pageSize()" (change)="setPageSize(size.value)"><option value="5">5 / page</option><option value="10">10 / page</option><option value="20">20 / page</option><option value="50">50 / page</option></select></label>
+      <button type="button" aria-label="Previous page" title="Previous page" [disabled]="page()<=1" (click)="changePage(-1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+      <span class="current-page">{{ page() }}</span>
+      <button type="button" aria-label="Next page" title="Next page" [disabled]="page()>=totalPages()" (click)="changePage(1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+    </div>
+  </div>
 </section>
 
 <!-- Add/Edit Dialog -->
@@ -91,67 +187,31 @@
     <button type="button" class="eduerp-close-btn" aria-label="Close" (click)="closeForm()">&#215;</button>
   </div>
   <form [formGroup]="form" (ngSubmit)="save()">
-    <div class="notice-form-grid">
-      <div class="notice-form-column">
-        <div class="eduerp-section-label">NOTICE CONTENT</div>
-        <div class="eduerp-field">
-          <label for="n-title">Notice Title <span class="req">*</span></label>
-          <div class="eduerp-input-wrap">
-            <span class="eduerp-field-icon material-symbols-outlined" aria-hidden="true">title</span>
-            <input id="n-title" formControlName="title" placeholder="Enter notice title">
+    <div class="notice-modal-body" (click)="targetDropdown.set(null)">
+      <!-- Top Balanced Two-Column Row: Notice Content + Recipient Targeting -->
+      <div class="notice-top-grid">
+        <section class="eduerp-card">
+          <div class="eduerp-section-label">NOTICE CONTENT</div>
+          <div class="eduerp-field">
+            <label for="n-title">Notice Title <span class="req">*</span></label>
+            <div class="eduerp-input-wrap">
+              <span class="eduerp-field-icon material-symbols-outlined" aria-hidden="true">title</span>
+              <input id="n-title" formControlName="title" placeholder="Enter notice title">
+            </div>
+            @if (form.controls.title.touched && form.controls.title.invalid) { <span class="ferr">Title is required (max 255 characters).</span> }
           </div>
-          @if (form.controls.title.touched && form.controls.title.invalid) { <span class="ferr">Title is required (max 255 characters).</span> }
-        </div>
 
-        <div class="eduerp-field">
-          <label for="n-desc">Content <span class="req">*</span></label>
-          <div class="eduerp-input-wrap eduerp-textarea-wrap">
-            <span class="eduerp-field-icon material-symbols-outlined" aria-hidden="true">description</span>
-            <textarea id="n-desc" formControlName="description" rows="5" placeholder="Write notice content here..."></textarea>
+          <div class="eduerp-field eduerp-field-grow">
+            <label for="n-desc">Content <span class="req">*</span></label>
+            <div class="eduerp-input-wrap eduerp-textarea-wrap">
+              <span class="eduerp-field-icon material-symbols-outlined" aria-hidden="true">description</span>
+              <textarea id="n-desc" formControlName="description" rows="4" placeholder="Write notice content here..."></textarea>
+            </div>
+            @if (form.controls.description.touched && form.controls.description.invalid) { <span class="ferr">Description is required.</span> }
           </div>
-          @if (form.controls.description.touched && form.controls.description.invalid) { <span class="ferr">Description is required.</span> }
-        </div>
+        </section>
 
-        <div class="eduerp-breakdown-card">
-          <div class="eduerp-section-label">PRIORITY &amp; PUBLICATION SETTINGS</div>
-          <div class="two-col-inline">
-            <div class="eduerp-field">
-              <label for="n-pri">Priority</label>
-              <div class="eduerp-input-wrap">
-                <span class="eduerp-field-icon material-symbols-outlined" aria-hidden="true">flag</span>
-                <select id="n-pri" formControlName="priority"><option value="normal">Normal</option><option value="important">Important</option><option value="urgent">Urgent</option></select>
-              </div>
-            </div>
-            <div class="eduerp-field">
-              <label for="n-status">Status</label>
-              <div class="eduerp-input-wrap">
-                <span class="eduerp-field-icon material-symbols-outlined" aria-hidden="true">toggle_on</span>
-                <select id="n-status" formControlName="status"><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select>
-              </div>
-            </div>
-          </div>
-          <div class="two-col-inline">
-            <div class="eduerp-field">
-              <label for="n-date">Publish Date <span class="req">*</span></label>
-              <div class="eduerp-input-wrap">
-                <span class="eduerp-field-icon material-symbols-outlined" aria-hidden="true">calendar_today</span>
-                <input id="n-date" type="date" formControlName="publish_date">
-              </div>
-              @if (form.controls.publish_date.touched && form.controls.publish_date.invalid) { <span class="ferr">Publish date is required.</span> }
-            </div>
-            <div class="eduerp-field">
-              <label for="n-expiry">Expiry Date &amp; Time (Local)</label>
-              <div class="eduerp-input-wrap">
-                <span class="eduerp-field-icon material-symbols-outlined" aria-hidden="true">event_busy</span>
-                <input id="n-expiry" type="datetime-local" formControlName="expires_at">
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="notice-form-column">
-        <div class="eduerp-breakdown-card">
+        <section class="eduerp-card" (click)="$event.stopPropagation()">
           <div class="eduerp-section-label">RECIPIENT TARGETING</div>
           <div class="eduerp-field">
             <label for="n-aud">Primary Audience</label>
@@ -161,7 +221,6 @@
                 <option value="all">All Users</option>
                 <option value="students">Students</option>
                 <option value="faculty">Faculty</option>
-
               </select>
             </div>
           </div>
@@ -170,75 +229,130 @@
             <div class="revision-box">
               <label class="revision-toggle">
                 <input type="checkbox" [checked]="reviseTargeting()" (change)="reviseTargeting.set($any($event.target).checked)">
-                <span>Enable audited recipient revision for this published notice</span>
+                <span>Enable audited recipient revision</span>
               </label>
               @if (reviseTargeting()) {
-                <input type="text" [value]="revisionNote()" (input)="revisionNote.set($any($event.target).value)" placeholder="Reason for targeting revision (logged in audit trail)">
-              }
-            </div>
-          }
-
-          @if (selectedDepartmentIds().length || selectedCourseIds().length || selectedIdentities().length) {
-            <div class="target-chips" aria-label="Selected targets">
-              @for (id of selectedDepartmentIds(); track id) {
-                <span class="target-chip">{{ departmentName(id) }} @if (canEditTargeting()) { <button type="button" (click)="toggleDepartmentTarget(id)" aria-label="Remove department">&times;</button> }</span>
-              }
-              @for (id of selectedCourseIds(); track id) {
-                <span class="target-chip">{{ courseName(id) }} @if (canEditTargeting()) { <button type="button" (click)="toggleCourseTarget(id)" aria-label="Remove program">&times;</button> }</span>
-              }
-              @for (person of selectedIdentities(); track person.id) {
-                <span class="target-chip">{{ person.label }} @if (canEditTargeting()) { <button type="button" (click)="removeIdentityTarget(person.id)" aria-label="Remove recipient">&times;</button> }</span>
+                <input type="text" class="revision-note-input" [value]="revisionNote()" (input)="revisionNote.set($any($event.target).value)" placeholder="Reason for revision (logged in audit trail)">
               }
             </div>
           }
 
           @if (canEditTargeting()) {
-            <div class="eduerp-field">
-              <label>Departments</label>
-              <div class="eduerp-input-wrap">
-                <span class="eduerp-field-icon material-symbols-outlined" aria-hidden="true">apartment</span>
-                <input type="search" [value]="deptSearch()" (input)="deptSearch.set($any($event.target).value)" placeholder="Search departments...">
+            <div class="ms-grid">
+              <div class="eduerp-field ms-field">
+                <label>Departments</label>
+                <button type="button" class="ms-trigger" [attr.aria-expanded]="targetDropdown() === 'dept'" (click)="toggleTargetDropdown('dept')">
+                  <span class="eduerp-field-icon material-symbols-outlined" aria-hidden="true">apartment</span>
+                  <span class="ms-trigger-text">{{ selectedDepartmentIds().length ? selectedDepartmentIds().length + ' selected' : 'Select dept.' }}</span>
+                  <span class="material-symbols-outlined ms-caret" aria-hidden="true">{{ targetDropdown() === 'dept' ? 'expand_less' : 'expand_more' }}</span>
+                </button>
+                @if (targetDropdown() === 'dept') {
+                  <div class="ms-panel" role="listbox" aria-label="Departments">
+                    <input type="search" class="ms-search" [value]="deptSearch()" (input)="deptSearch.set($any($event.target).value)" placeholder="Search departments..." aria-label="Search departments">
+                    <div class="ms-list">
+                      @for (d of filteredDepartments(); track d.id) {
+                        <label class="ms-option"><input type="checkbox" [checked]="selectedDepartmentIds().includes(d.id)" (change)="toggleDepartmentTarget(d.id)"><span>{{ d.name }}</span></label>
+                      } @empty { <span class="ms-empty">No matching departments</span> }
+                    </div>
+                  </div>
+                }
               </div>
-              <div class="selector-list">
-                @for (d of filteredDepartments(); track d.id) {
-                  <label class="selector-item"><input type="checkbox" [checked]="selectedDepartmentIds().includes(d.id)" (change)="toggleDepartmentTarget(d.id)"><span>{{ d.name }}</span></label>
+
+              <div class="eduerp-field ms-field">
+                <label>Programs</label>
+                <button type="button" class="ms-trigger" [attr.aria-expanded]="targetDropdown() === 'course'" (click)="toggleTargetDropdown('course')">
+                  <span class="eduerp-field-icon material-symbols-outlined" aria-hidden="true">school</span>
+                  <span class="ms-trigger-text">{{ selectedCourseIds().length ? selectedCourseIds().length + ' selected' : 'Select programs' }}</span>
+                  <span class="material-symbols-outlined ms-caret" aria-hidden="true">{{ targetDropdown() === 'course' ? 'expand_less' : 'expand_more' }}</span>
+                </button>
+                @if (targetDropdown() === 'course') {
+                  <div class="ms-panel" role="listbox" aria-label="Programs">
+                    <input type="search" class="ms-search" [value]="courseSearch()" (input)="courseSearch.set($any($event.target).value)" placeholder="Search programs..." aria-label="Search programs">
+                    <div class="ms-list">
+                      @for (c of filteredCourses(); track c.id) {
+                        <label class="ms-option"><input type="checkbox" [checked]="selectedCourseIds().includes(c.id)" (change)="toggleCourseTarget(c.id)"><span>{{ c.name }}</span></label>
+                      } @empty { <span class="ms-empty">No matching programs</span> }
+                    </div>
+                  </div>
                 }
               </div>
             </div>
 
-            <div class="eduerp-field">
-              <label>Programs</label>
-              <div class="eduerp-input-wrap">
-                <span class="eduerp-field-icon material-symbols-outlined" aria-hidden="true">school</span>
-                <input type="search" [value]="courseSearch()" (input)="courseSearch.set($any($event.target).value)" placeholder="Search programs...">
-              </div>
-              <div class="selector-list">
-                @for (c of filteredCourses(); track c.id) {
-                  <label class="selector-item"><input type="checkbox" [checked]="selectedCourseIds().includes(c.id)" (change)="toggleCourseTarget(c.id)"><span>{{ c.name }}</span></label>
-                }
-              </div>
-            </div>
-
-            <div class="eduerp-field">
-              <label>Individual Recipients</label>
+            <div class="eduerp-field ms-field">
+              <label for="n-indiv">Individual Recipients</label>
               <div class="eduerp-input-wrap">
                 <span class="eduerp-field-icon material-symbols-outlined" aria-hidden="true">person_search</span>
-                <input type="search" [value]="recipientSearch()" (input)="searchRecipients($any($event.target).value)" placeholder="Search by name or email (min 2 chars)...">
+                <input id="n-indiv" type="search" [value]="recipientSearch()" (input)="searchRecipients($any($event.target).value)" placeholder="Search name or email (min 2 chars)...">
               </div>
               @if (recipientResults().length > 0) {
-                <div class="selector-list">
-                  @for (r of recipientResults(); track r.id) {
-                    <button type="button" class="selector-pick" (click)="addIdentityTarget(r)">+ {{ r.label }}</button>
-                  }
+                <div class="ms-panel">
+                  <div class="ms-list">
+                    @for (r of recipientResults(); track r.id) {
+                      <button type="button" class="ms-pick" (click)="addIdentityTarget(r)">+ {{ r.label }}</button>
+                    }
+                  </div>
                 </div>
               }
             </div>
-          } @else {
+          } @else if (editing()?.status === 'archived') {
             <p class="muted-hint">Targeting is locked on archived notices. Restore to draft to modify recipients.</p>
+          } @else {
+            <p class="muted-hint">Targeting is locked on published notices. Enable audited recipient revision above to modify recipients.</p>
           }
-        </div>
+
+          @let chips = selectedChips();
+          @if (chips.length) {
+            <div class="target-chips" aria-label="Selected targets">
+              @for (chip of (showAllTargetChips() ? chips : chips.slice(0, 6)); track chip.key) {
+                <span class="target-chip" [attr.title]="chip.label">{{ chip.label }} @if (canEditTargeting()) { <button type="button" (click)="removeChip(chip.kind, chip.id)" [attr.aria-label]="'Remove ' + chip.label">&times;</button> }</span>
+              }
+              @if (chips.length > 6) {
+                <button type="button" class="target-chip chip-more" (click)="showAllTargetChips.set(!showAllTargetChips())">
+                  {{ showAllTargetChips() ? 'Show less' : '+' + (chips.length - 6) + ' more' }}
+                </button>
+              }
+            </div>
+          }
+        </section>
       </div>
+
+      <!-- Bottom Full-Width Row: Priority & Publication Settings -->
+      <section class="eduerp-card notice-pub-card">
+        <div class="eduerp-section-label">PRIORITY &amp; PUBLICATION SETTINGS</div>
+        <div class="notice-pub-grid">
+          <div class="eduerp-field">
+            <label for="n-pri">Priority</label>
+            <div class="eduerp-input-wrap">
+              <span class="eduerp-field-icon material-symbols-outlined" aria-hidden="true">flag</span>
+              <select id="n-pri" formControlName="priority"><option value="normal">Normal</option><option value="important">Important</option><option value="urgent">Urgent</option></select>
+            </div>
+          </div>
+          <div class="eduerp-field">
+            <label for="n-status">Status</label>
+            <div class="eduerp-input-wrap">
+              <span class="eduerp-field-icon material-symbols-outlined" aria-hidden="true">toggle_on</span>
+              <select id="n-status" formControlName="status"><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select>
+            </div>
+          </div>
+          <div class="eduerp-field">
+            <label for="n-date">Publish Date <span class="req">*</span></label>
+            <div class="eduerp-input-wrap">
+              <span class="eduerp-field-icon material-symbols-outlined" aria-hidden="true">calendar_today</span>
+              <input id="n-date" type="date" formControlName="publish_date">
+            </div>
+            @if (form.controls.publish_date.touched && form.controls.publish_date.invalid) { <span class="ferr">Publish date is required.</span> }
+          </div>
+          <div class="eduerp-field">
+            <label for="n-expiry">Expiry Date &amp; Time (Local)</label>
+            <div class="eduerp-input-wrap">
+              <span class="eduerp-field-icon material-symbols-outlined" aria-hidden="true">event_busy</span>
+              <input id="n-expiry" type="datetime-local" formControlName="expires_at">
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
+
     @if (formError()) { <p class="ferr form-err" role="alert">{{ formError() }}</p> }
     <div class="dialog-actions eduerp-modal-footer">
       <button type="button" class="eduerp-btn-cancel" (click)="closeForm()">&#10005; Cancel</button>
@@ -263,18 +377,18 @@
       <button type="button" class="eduerp-close-btn" aria-label="Close" (click)="closeView()">&#215;</button>
     </div>
     <div class="notice-body">
-      <div class="eduerp-kpi-row">
-        <div class="eduerp-kpi-card">
+      <div class="view-meta-strip">
+        <div class="view-meta-item">
           <span class="eduerp-kpi-label">Status</span>
-          <strong class="eduerp-kpi-value"><span class="badge {{ statusClass(displayStatus(n)) }}">{{ displayStatus(n) }}</span></strong>
+          <span class="badge {{ statusClass(displayStatus(n)) }}">{{ displayStatus(n) }}</span>
         </div>
-        <div class="eduerp-kpi-card">
+        <div class="view-meta-item">
           <span class="eduerp-kpi-label">Priority</span>
-          <strong class="eduerp-kpi-value"><span class="badge {{ priorityClass(n.priority) }}">{{ n.priority }}</span></strong>
+          <span class="badge {{ priorityClass(n.priority) }}">{{ n.priority }}</span>
         </div>
-        <div class="eduerp-kpi-card">
+        <div class="view-meta-item">
           <span class="eduerp-kpi-label">Audience</span>
-          <strong class="eduerp-kpi-value eduerp-kpi-accent">{{ n.audience }}</strong>
+          <span class="view-meta-accent">{{ n.audience }}</span>
         </div>
       </div>
 
@@ -285,21 +399,23 @@
 
       <div class="eduerp-view-section">
         <h3>Delivery &amp; Schedule</h3>
-        <div class="eduerp-pill-row">
-          <span class="eduerp-pill-tag">PUBLISH DATE</span>
-          <span class="eduerp-pill-val">{{ n.publish_date }}</span>
-        </div>
-        <div class="eduerp-pill-row">
-          <span class="eduerp-pill-tag">EXPIRES AT</span>
-          <span class="eduerp-pill-val">{{ formatExpiryDisplay(n.expires_at) }}</span>
-        </div>
-        <div class="eduerp-pill-row">
-          <span class="eduerp-pill-tag">TARGETS</span>
-          <span class="eduerp-pill-val">{{ n.target_names || (n.has_targets ? 'Individual recipients' : 'All departments') }}</span>
-        </div>
-        <div class="eduerp-pill-row">
-          <span class="eduerp-pill-tag">CREATED BY</span>
-          <span class="eduerp-pill-val">{{ n.creator_name }}</span>
+        <div class="view-kv-grid">
+          <div class="view-kv-item">
+            <span class="view-kv-label">Publish Date</span>
+            <span class="view-kv-val">{{ n.publish_date }}</span>
+          </div>
+          <div class="view-kv-item">
+            <span class="view-kv-label">Expires At</span>
+            <span class="view-kv-val">{{ formatExpiryDisplay(n.expires_at) }}</span>
+          </div>
+          <div class="view-kv-item">
+            <span class="view-kv-label">Created By</span>
+            <span class="view-kv-val">{{ n.creator_name }}</span>
+          </div>
+          <div class="view-kv-item view-kv-full">
+            <span class="view-kv-label">Targets</span>
+            <span class="view-kv-val">{{ n.target_names || (n.has_targets ? 'Individual recipients' : 'All departments') }}</span>
+          </div>
         </div>
       </div>
     </div>
@@ -315,17 +431,30 @@
   }
 </dialog>
 
-<dialog #statusDialog class="directory-dialog" aria-labelledby="notice-status-title"
+<!-- Status Confirmation Dialog (Publish / Restore / Archive) -->
+<dialog #statusDialog class="directory-dialog notice-popup-dialog notice-confirm-dialog" aria-labelledby="notice-status-title"
   (cancel)="statusSaving() && $event.preventDefault()">
   @if (statusConfirmation(); as change) {
-    <div class="dialog-heading purple-gradient-header">
-      <h2 id="notice-status-title"><span class="material-symbols-outlined dialog-heading-icon">{{ change.status === 'published' ? 'send' : change.status === 'restored' ? 'restore' : 'inventory_2' }}</span>{{ change.status === 'published' ? 'Publish Notice' : change.status === 'restored' ? 'Restore Notice' : 'Archive Notice' }}</h2><button type="button" class="dialog-close" aria-label="Close" [disabled]="statusSaving()" (click)="statusDialog.close()">&#215;</button>
+    <div class="dialog-heading eduerp-modal-header">
+      <div class="eduerp-header-left">
+        <span class="eduerp-header-icon material-symbols-outlined" aria-hidden="true">{{ change.status === 'published' ? 'send' : change.status === 'restored' ? 'restore' : 'inventory_2' }}</span>
+        <div>
+          <h2 id="notice-status-title">{{ change.status === 'published' ? 'Publish Notice' : change.status === 'restored' ? 'Restore Notice' : 'Archive Notice' }}</h2>
+          <p>{{ change.status === 'published' ? 'Make this notice visible to targeted recipients.' : change.status === 'restored' ? 'Move this archived notice back to draft.' : 'Remove this notice from active listings.' }}</p>
+        </div>
+      </div>
+      <button type="button" class="eduerp-close-btn" aria-label="Close" [disabled]="statusSaving()" (click)="statusDialog.close()">&#215;</button>
     </div>
-    <div class="status-confirmation"><span class="material-symbols-outlined status-illustration">{{ change.status === 'published' ? 'task_alt' : change.status === 'restored' ? 'restore' : 'inventory_2' }}</span><h3>{{ change.status === 'published' ? 'Publish this notice?' : change.status === 'restored' ? 'Restore this notice to draft?' : 'Archive this notice?' }}</h3><p>{{ change.notice.title }}</p><p>{{ change.status === 'published' ? 'The notice will be visible to the selected audience on its publish date.' : change.status === 'restored' ? 'The notice will be restored to Draft so you can review targeting, content and dates before republishing.' : 'The notice will be moved to the archive and will no longer be visible in active listings.' }}</p></div>
-    @if (statusError()) { <p class="ferr" role="alert">{{ statusError() }}</p> }
-    <div class="dialog-actions">
-      <button type="button" [disabled]="statusSaving()" (click)="statusDialog.close()">Cancel</button>
-      <button class="save-button" [class.archive-confirm]="change.status === 'archived'" type="button"
+    <div class="status-confirmation">
+      <span class="material-symbols-outlined status-illustration" [class.archive-ico]="change.status === 'archived'" aria-hidden="true">{{ change.status === 'published' ? 'task_alt' : change.status === 'restored' ? 'restore' : 'inventory_2' }}</span>
+      <h3>{{ change.status === 'published' ? 'Publish this notice?' : change.status === 'restored' ? 'Restore this notice to draft?' : 'Archive this notice?' }}</h3>
+      <p class="confirm-notice-title">{{ change.notice.title }}</p>
+      <p class="confirm-notice-desc">{{ change.status === 'published' ? 'The notice will be visible to the selected audience on its publish date.' : change.status === 'restored' ? 'The notice will be restored to Draft so you can review targeting, content and dates before republishing.' : 'The notice will be moved to the archive and will no longer be visible in active listings.' }}</p>
+      @if (statusError()) { <p class="ferr confirm-err" role="alert">{{ statusError() }}</p> }
+    </div>
+    <div class="dialog-actions eduerp-modal-footer">
+      <button type="button" class="eduerp-btn-cancel" [disabled]="statusSaving()" (click)="statusDialog.close()">Cancel</button>
+      <button class="save-button eduerp-btn-primary" [class.archive-confirm]="change.status === 'archived'" type="button"
         [disabled]="statusSaving()" (click)="quickStatus(change.notice, change.status, statusDialog)">
         {{ statusSaving() ? 'Saving…' : change.status === 'published' ? 'Publish' : change.status === 'restored' ? 'Restore to Draft' : 'Archive' }}
       </button>
