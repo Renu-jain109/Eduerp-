@@ -237,13 +237,13 @@
     <footer><button class="detail-edit" (click)="editSelected()">Edit Designation</button><button class="detail-close"
             (click)="details.close()">Close</button></footer>
 </dialog>
-<dialog #confirmation class="designation-confirmation">
+<dialog #confirmation class="designation-confirmation" [class.erp-status-off]="selected()?.status === 'active'" [class.erp-status-on]="selected()?.status !== 'active'"><span class="erp-status-icon material-symbols-outlined" aria-hidden="true">{{ selected()?.status === 'active' ? 'power_settings_new' : 'check_circle' }}</span>
     <header>
         <h2>{{selected()?.status==='active'?'Deactivate':'Activate'}} Designation?</h2><button aria-label="Close"
             (click)="confirmation.close()">×</button>
     </header>
     <div class="detail-body">
-        <p>Confirm status change for {{selected()?.name}}.</p>@if(formError()){<p class="notice" role="alert">
+        <p>Confirm status change for <strong class="erp-status-name">{{selected()?.name}}</strong>.</p>@if(formError()){<p class="notice" role="alert">
             {{formError()}}</p>}
     </div>
     <footer><button (click)="confirmation.close()" [disabled]="saving()">Cancel</button><button class="primary"

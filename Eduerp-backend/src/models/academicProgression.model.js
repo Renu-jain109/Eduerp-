@@ -186,7 +186,7 @@ async function applicableCurricula(conn, student, curriculumId) {
     JOIN academic_years ay ON ay.id=v.academic_year_id JOIN academic_years intake ON intake.id=?
     WHERE v.course_id=? AND v.status='published' AND ay.start_date<=intake.start_date
       AND EXISTS (SELECT 1 FROM curriculum_version_subjects vs JOIN course_subjects cs ON cs.id=vs.mapping_id
-        WHERE vs.curriculum_id=v.id AND cs.semester_id=?)
+        WHERE vs.curriculum_id=v.id AND cs.course_id=v.course_id AND cs.semester_id=?)
     ${curriculumId ? 'AND v.id=? FOR UPDATE' : 'ORDER BY ay.start_date DESC, v.version_number DESC'}`,
   [student.academic_year_id, student.course_id, student.semester_id, ...(curriculumId ? [curriculumId] : [])]);
   return versions;

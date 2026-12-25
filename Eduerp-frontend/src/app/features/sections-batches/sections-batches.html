@@ -974,9 +974,9 @@
   }
 </dialog>
 
-<dialog #confirmDialog aria-labelledby="cohort-confirm-title" (cancel)="saving() && $event.preventDefault()">
+<dialog #confirmDialog aria-labelledby="cohort-confirm-title" (cancel)="saving() && $event.preventDefault()" [class.erp-status-off]="action() === 'archive'" [class.erp-status-on]="action() === 'restore'"><span class="erp-status-icon material-symbols-outlined" aria-hidden="true">{{ action() === 'archive' ? 'power_settings_new' : 'check_circle' }}</span>
   <h2 id="cohort-confirm-title">{{ action() === 'archive' ? 'Deactivate' : 'Activate' }} {{ recordLabel }}?</h2>
-  <p>{{ selected()?.name }}</p>
+  <p><strong class="erp-status-name">{{ selected()?.name }}</strong></p>
   @if (formError()) { <p class="form-error" role="alert">{{ formError() }}</p> }
   <footer><button type="button" [disabled]="saving()" (click)="closeConfirm()">Cancel</button>
     <button type="button" [class.destructive]="action() === 'archive'" [class.primary]="action() === 'restore'"

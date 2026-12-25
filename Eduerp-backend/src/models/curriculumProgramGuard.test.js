@@ -63,5 +63,7 @@ test('the demo seeder never binds a student to another program\'s curriculum', (
   assert.doesNotMatch(src, /SELECT id FROM curriculum_versions WHERE status = 'published' LIMIT 1/, 'the program-blind lookup is gone');
   assert.doesNotMatch(src, /fallbackCurrId/, 'no fallback curriculum id');
   assert.match(src, /curriculumByCourse\.get\(courseIds\[cIdx\]\)/);
-  assert.match(src, /v\.course_id = \?/);
+  assert.match(src, /selectDemoCurriculum\(conn,\s*\{/);
+  assert.match(src, /semester_id:\s*semIds\[index \* 2\]/);
+  assert.match(src, /academic_year_id:\s*ayId/);
 });

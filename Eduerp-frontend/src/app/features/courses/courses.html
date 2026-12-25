@@ -280,13 +280,13 @@
     </footer>
   </form>}
 </dialog>
-<dialog #confirmDialog class="course-confirm" [attr.aria-label]="action() + ' Course'">
-  <h2>{{ action() === 'archive' ? 'Archive' : 'Restore' }} Course?</h2>
-  <p>{{ action() === 'archive' ? 'Deactivate' : 'Reactivate' }} {{ selected()?.name }}?</p>@if (formError()) { <p
+<dialog #confirmDialog class="course-confirm" [attr.aria-label]="(action() === 'archive' ? 'Deactivate' : 'Activate') + ' Course'" [class.erp-status-off]="action() === 'archive'" [class.erp-status-on]="action() === 'restore'"><span class="erp-status-icon material-symbols-outlined" aria-hidden="true">{{ action() === 'archive' ? 'power_settings_new' : 'check_circle' }}</span>
+  <h2>{{ action() === 'archive' ? 'Deactivate' : 'Activate' }} Course?</h2>
+  <p>{{ action() === 'archive' ? 'Deactivate' : 'Activate' }} <strong class="erp-status-name">{{ selected()?.name }}</strong>?</p>@if (formError()) { <p
     class="form-error" role="alert">{{ formError() }}</p> }<footer><button type="button" [disabled]="saving()"
       (click)="closeConfirm()">Cancel</button><button type="button" [class.destructive]="action() === 'archive'"
       [class.primary]="action() === 'restore'" [disabled]="saving()" (click)="perform()">{{ saving() ? 'Working...' :
-      action() === 'archive' ? 'Archive' : 'Restore' }}</button></footer>
+      action() === 'archive' ? 'Deactivate' : 'Activate' }}</button></footer>
 </dialog>
 <dialog #relatedDialog class="related-dialog" aria-labelledby="related-title">
   <header>

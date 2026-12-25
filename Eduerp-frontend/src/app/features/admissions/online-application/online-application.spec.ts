@@ -60,6 +60,7 @@ describe('OnlineApplication', () => {
     expect(api.submit).toHaveBeenCalledWith(expect.objectContaining({
       full_name: 'Applicant', date_of_birth: '2005-02-01', course_id: 1, academic_year_id: 2,
       email: 'applicant@example.test', mobile: '9876543210', current_address: 'Current address',
+      emergency_contact_name: 'Emergency contact',
       entry_type: 'standard', document_draft_id: 'draft-one', document_draft_token: 'test-only-draft-token',
     }));
     response.next({ data: receipt });

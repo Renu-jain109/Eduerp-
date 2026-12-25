@@ -133,7 +133,7 @@
             <div class="empty"><span class="material-symbols-outlined"
                 aria-hidden="true">calendar_month</span><strong>No academic years found</strong>
               <p>Adjust the filters or add an academic year.</p><button type="button" class="erp-empty-button"
-                (click)="openForm()">+ Add Academic Year</button>
+                (click)="openForm()"><span class="material-symbols-outlined" aria-hidden="true">add</span> Add Academic Year</button>
             </div>
           </td>
         </tr> }
@@ -181,7 +181,7 @@
       class="erp-empty-icon material-symbols-outlined" aria-hidden="true">add_box</span><strong>No academic years
       found</strong>
     <p>Adjust the filters or add an academic year.</p><button type="button" class="erp-empty-button"
-      (click)="openForm()">+ Add Academic Year</button>
+      (click)="openForm()"><span class="material-symbols-outlined" aria-hidden="true">add</span> Add Academic Year</button>
   </div> } @else {
   <div class="year-views" [class.timeline-view]="directoryView() === 'timeline'"
     [class.grid-view]="directoryView() === 'grid'">
@@ -336,25 +336,25 @@
       <p>Semester windows and calendar notes are not available in academic year records.</p>
     </div> }
     <div class="dialog-actions"><button type="button" (click)="closeForm()"><span class="material-symbols-outlined"
-          aria-hidden="true">close</span><span>Cancel</span></button><button class="save-button" type="submit"
+          aria-hidden="true">close</span><span>Cancel</span></button><button class="save-button" type="submit" [class.is-saving]="saving()"
         [disabled]="!serviceAvailable() || saving() || invalidCurrentStatus"><span class="material-symbols-outlined"
           aria-hidden="true">check</span><span>{{saving() ? 'Saving...' : serviceAvailable() ? 'Save Academic Year' :
           'Save unavailable'}}</span></button></div>
   </form> }
 </dialog>
-<dialog #archiveDialog class="ay-state" aria-labelledby="archive-title">
+<dialog #archiveDialog class="ay-state" aria-labelledby="archive-title" [class.erp-status-off]="true" [class.erp-status-on]="false">
   <span class="dlg-icon material-symbols-outlined" aria-hidden="true">power_settings_new</span>
   <h2 id="archive-title">Deactivate academic year?</h2>
-  <p>{{ selected()?.name }} will become inactive. You can activate it again later.</p>@if (formError()) { <p
+  <p><strong class="erp-status-name">{{ selected()?.name }}</strong> will become inactive. You can activate it again later.</p>@if (formError()) { <p
     class="error" role="alert">{{ formError() }}</p> }<div class="dialog-actions"><button type="button"
       (click)="closeArchive()">Cancel</button><button class="archive-button" type="button" [disabled]="saving()"
       (click)="archive()">{{ saving() ? 'Deactivating...' : 'Deactivate' }}</button></div>
 </dialog>
 
-<dialog #restoreDialog class="ay-state" aria-labelledby="restore-title">
+<dialog #restoreDialog class="ay-state" aria-labelledby="restore-title" [class.erp-status-off]="false" [class.erp-status-on]="true">
   <span class="dlg-icon material-symbols-outlined" aria-hidden="true">check_circle</span>
   <h2 id="restore-title">Activate academic year?</h2>
-  <p>{{ selected()?.name }} will become active again. It will not be set as the current academic year.</p>@if
+  <p><strong class="erp-status-name">{{ selected()?.name }}</strong> will become active again. It will not be set as the current academic year.</p>@if
   (formError()) { <p class="error" role="alert">{{ formError() }}</p> }<div class="dialog-actions"><button type="button"
       [disabled]="saving()" (click)="closeRestore()">Cancel</button><button class="save-button" type="button"
       [disabled]="saving() || !serviceAvailable()" (click)="restore()">{{ saving() ? 'Activating...' : 'Activate'

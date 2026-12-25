@@ -1282,7 +1282,7 @@
 </dialog>
 
 <!-- ═══ ARCHIVE DIALOG ═══ -->
-<dialog #archiveDialog aria-labelledby="archive-title">
+<dialog #archiveDialog aria-labelledby="archive-title" [class.erp-status-off]="true" [class.erp-status-on]="false"><span class="erp-status-icon material-symbols-outlined" aria-hidden="true">{{ true ? 'power_settings_new' : 'check_circle' }}</span>
   <h2 id="archive-title">Archive student?</h2>
   <p>This will mark <strong>{{ selected()?.full_name }}</strong> as inactive. The record can be restored later.</p>
   @if (formError()) { <p class="field-error form-error" role="alert">{{ formError() }}</p> }

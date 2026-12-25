@@ -394,17 +394,24 @@
       <label class="fs-form-label">Amount (₹) <em>*</em>
         <input type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="e.g. 125000" [(ngModel)]="fAmount" [disabled]="identityLocked()">
       </label>
-      <label class="fs-form-label">Effective From <em>*</em>
+      <label class="fs-form-label span2 fs-effective-date">Effective From <em>*</em>
         <input type="date" [(ngModel)]="fStart" [disabled]="identityLocked()">
       </label>
       <label class="fs-form-label span2">Description (optional)
         <textarea rows="2" maxlength="500" [(ngModel)]="fDescription"></textarea>
       </label>
     </div>
-    @if (selectedCategory(); as category) {
-      <p class="fs-hint">{{ category.name }}: {{ category.requires_program ? 'needs a specific program' : 'can apply to all programs' }}; {{ category.allow_multiple_active ? 'several active structures are allowed.' : 'only one can be active per program and year.' }}</p>
+    @if (selectedCategory() || identityLocked()) {
+      <div class="fs-info fs-structure-info">
+        <span class="material-symbols-outlined" aria-hidden="true">info</span>
+        <div>
+          @if (selectedCategory(); as category) {
+            <p>{{ category.name }}: {{ category.requires_program ? 'needs a specific program' : 'can apply to all programs' }}; {{ category.allow_multiple_active ? 'several active structures are allowed.' : 'only one can be active per program and year.' }}</p>
+          }
+          @if (identityLocked()) { <p>To change the amount of an active structure, use Schedule revision. That keeps a record of every change.</p> }
+        </div>
+      </div>
     }
-    @if (identityLocked()) { <p class="fs-hint">To change the amount of an active structure, use Schedule revision. That keeps a record of every change.</p> }
     @if (formError()) { <p class="fs-form-error" role="alert">{{ formError() }}</p> }
   </div>
   <footer class="fs-dlg-foot">
@@ -478,8 +485,10 @@
       <label class="fs-form-label">Status
         <select [(ngModel)]="categoryDraft.status"><option value="active">On</option><option value="inactive">Off</option></select>
       </label>
-      <label class="fs-check span2"><input type="checkbox" [(ngModel)]="categoryDraft.requires_program"> Every structure needs a specific program</label>
-      <label class="fs-check span2"><input type="checkbox" [(ngModel)]="categoryDraft.allow_multiple_active"> Allow several active structures for the same program and year</label>
+      <div class="fs-category-rules">
+        <label class="fs-check"><input type="checkbox" [(ngModel)]="categoryDraft.requires_program"> Every structure needs a specific program</label>
+        <label class="fs-check"><input type="checkbox" [(ngModel)]="categoryDraft.allow_multiple_active"> Allow several active structures for the same program and year</label>
+      </div>
     </div>
     <p class="fs-hint">A rule can only be tightened when the structures that already exist follow it.</p>
     @if (formError()) { <p class="fs-form-error" role="alert">{{ formError() }}</p> }

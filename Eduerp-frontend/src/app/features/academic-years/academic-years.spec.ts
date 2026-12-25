@@ -9,6 +9,7 @@ describe('AcademicYears', () => {
   const page = (data: unknown[], total: number, pageNumber = 1, limit = 10) => ({ success: true, data, pagination: { page: pageNumber, limit, total, totalPages: Math.ceil(total / limit) } });
   const row = { id: 1, name: '2026-2027', start_date: '2026-11-01', end_date: '2027-10-31', status: 'active' as const, is_current: true };
   const directory = () => http.expectOne(request => request.url.endsWith('/academic-years') && request.params.get('limit') === '10');
+  const currentLookup = (current: typeof row | null) => http.expectOne(r => r.method === 'GET' && r.params.get('is_current') === 'true').flush(page(current ? [current] : [], current ? 1 : 0, 1, 1));
   function summary(): void {
     http.expectOne(r => r.url.endsWith('/academic-years') && r.params.get('limit') === '1' && !r.params.has('status') && !r.params.has('is_current')).flush(page([], 31));
     http.expectOne(r => r.url.endsWith('/academic-years') && r.params.get('status') === 'active').flush(page([], 25));
@@ -16,6 +17,50 @@ describe('AcademicYears', () => {
   }
   beforeEach(async () => { await TestBed.configureTestingModule({ imports: [AcademicYears], providers: [provideHttpClient(), provideHttpClientTesting()] }).compileComponents(); http = TestBed.inject(HttpTestingController); vi.spyOn(TestBed.inject(SuccessToastService), 'success').mockImplementation(() => {}); fixture = TestBed.createComponent(AcademicYears); });
   afterEach(() => http.verify());
+  for (const scenario of [
+    { name: 'creates the first current year without confirmation', editing: null, current: null, confirm: false },
+    { name: 'confirms before creating a year that replaces the current year', editing: null, current: row, confirm: true },
+    { name: 'confirms before making a different existing year current', editing: { ...row, id: 2, is_current: false }, current: row, confirm: true },
+    { name: 'edits the existing current year without replacement confirmation', editing: row, current: row, confirm: false },
+  ]) {
+    it(scenario.name, () => {
+      directory().flush(page([], 0)); summary(); fixture.detectChanges();
+      const dialogs = fixture.nativeElement.querySelectorAll('dialog');
+      for (const dialog of dialogs) { dialog.showModal = vi.fn(); dialog.close = vi.fn(); }
+      const component = fixture.componentInstance;
+      if (scenario.editing) component.openForm(scenario.editing);
+      else component.form.patchValue({ name: '2028-2029', start_date: '2028-01-01', end_date: '2029-01-01', status: 'active', is_current: true });
+      component.form.controls.is_current.setValue(true);
+      component.save(); currentLookup(scenario.current);
+      expect(dialogs[3].showModal).toHaveBeenCalledTimes(scenario.confirm ? 1 : 0);
+      if (scenario.confirm) {
+        http.expectNone(r => r.method === 'POST' || r.method === 'PATCH');
+        component.confirmCurrent();
+      }
+      const request = http.expectOne(r => r.method === (scenario.editing ? 'PATCH' : 'POST'));
+      expect(request.request.body.is_current).toBe(true);
+      request.flush({ success: false, message: 'Not saved' });
+    });
+  }
+  it('does not save when the current-year lookup fails', () => {
+    directory().flush(page([], 0)); summary(); fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.form.patchValue({ name: '2028-2029', start_date: '2028-01-01', end_date: '2029-01-01', status: 'active', is_current: true });
+    component.save();
+    http.expectOne(r => r.params.get('is_current') === 'true').flush({}, { status: 503, statusText: 'Unavailable' });
+    http.expectNone(r => r.method === 'POST' || r.method === 'PATCH');
+    expect(component.formError()).toContain('Unable to verify');
+  });
+  it('sets an existing year current without replacement confirmation when none is current', () => {
+    const target = { ...row, is_current: false };
+    directory().flush(page([target], 1)); summary(); fixture.detectChanges();
+    const dialog = fixture.nativeElement.querySelectorAll('dialog')[3] as HTMLDialogElement;
+    dialog.showModal = vi.fn(); dialog.close = vi.fn();
+    fixture.componentInstance.requestCurrent(target); currentLookup(null);
+    expect(dialog.showModal).not.toHaveBeenCalled();
+    http.expectOne(r => r.method === 'PATCH' && r.url.endsWith('/academic-years/1')).flush({ success: false, message: 'Not saved' });
+    expect(fixture.componentInstance.error()).toBe('Not saved');
+  });
   it('calculates leap-year duration and warns about a mismatched year name', () => {
     directory().flush(page([row], 1)); summary();
     expect(fixture.componentInstance.listDuration({ ...row, start_date: '2027-07-01', end_date: '2028-06-30' })).toBe('12 months (366 days)');
@@ -79,6 +124,7 @@ describe('AcademicYears', () => {
     const confirmation = fixture.nativeElement.querySelectorAll('dialog')[3] as HTMLDialogElement;
     confirmation.showModal = vi.fn(); confirmation.close = vi.fn();
     button.click();
+    currentLookup(row);
     http.expectNone(r => r.method === 'PATCH');
     fixture.componentInstance.confirmCurrent();
     const update = http.expectOne(r => r.method === 'PATCH' && r.url.endsWith('/academic-years/2'));
@@ -95,6 +141,7 @@ describe('AcademicYears', () => {
     fixture.componentInstance.openForm(row);
     expect(fixture.componentInstance.form.controls.start_date.value).toBe('2026-11-01');
     fixture.componentInstance.save();
+    currentLookup(row);
     const update = http.expectOne(request => request.method === 'PATCH' && request.url.endsWith('/academic-years/1'));
     expect(update.request.body.start_date).toBe('2026-11-01'); expect(update.request.body.end_date).toBe('2027-10-31');
     update.flush({ success: false, message: 'No change' });
@@ -221,7 +268,7 @@ describe('AcademicYears', () => {
     fixture.nativeElement.querySelector('dialog').showModal = vi.fn();
     fixture.nativeElement.querySelector('dialog').close = vi.fn();
     const component = fixture.componentInstance;
-    component.openForm(row); component.form.patchValue({ name: '2026-2027' }); component.save();
+    component.openForm(row); component.form.patchValue({ name: '2026-2027' }); component.save(); currentLookup(row);
     http.expectOne(request => request.method === 'PATCH').flush({ success: true, message: 'Updated', data: row });
     directory().flush(page([{ ...row, name: '2026-2027' }], 1)); summary();
     await fixture.whenStable();
@@ -296,7 +343,7 @@ describe('AcademicYears', () => {
       component.changePage(1); directory().flush(page([action === 'restore' ? inactive : row], 11, 2));
       const dialogs = fixture.nativeElement.querySelectorAll('dialog');
       for (const dialog of dialogs) { dialog.showModal = vi.fn(); dialog.close = vi.fn(); }
-      if (action === 'edit') { component.openForm(row); component.save(); }
+      if (action === 'edit') { component.openForm(row); component.save(); currentLookup(row); }
       else if (action === 'archive') { component.confirmArchive(row); component.archive(); }
       else { component.confirmRestore(inactive); component.restore(); }
       http.expectOne(r => action === 'edit' ? r.method === 'PATCH' : action === 'archive' ? r.method === 'DELETE' : r.method === 'POST' && r.url.endsWith('/restore')).flush({ success: true, message: 'Done' });

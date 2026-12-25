@@ -843,9 +843,9 @@
 </dialog>
 
 <!-- ═══ Archive / Restore confirm dialog ═══ -->
-<dialog #confirmDialog class="directory-dialog faculty-confirm" [attr.aria-label]="action() + ' Faculty'">
+<dialog #confirmDialog class="directory-dialog faculty-confirm" [attr.aria-label]="action() + ' Faculty'" [class.erp-status-off]="action() === 'archive'" [class.erp-status-on]="action() === 'restore'"><span class="erp-status-icon material-symbols-outlined" aria-hidden="true">{{ action() === 'archive' ? 'power_settings_new' : 'check_circle' }}</span>
   <header class="dialog-header">
-    <h2>{{action() === 'archive' ? 'Deactivate' : 'Reactivate'}} Faculty?</h2>
+    <h2>{{action() === 'archive' ? 'Deactivate' : 'Activate'}} Faculty?</h2>
     <button type="button" class="dialog-close" aria-label="Close" (click)="closeConfirm()">
       <span class="material-symbols-outlined">close</span>
     </button>
@@ -859,7 +859,7 @@
     <button type="button" [disabled]="saving()"
       [class.destructive]="action() === 'archive'" [class.primary]="action() === 'restore'"
       (click)="perform()">
-      {{saving() ? 'Working…' : action() === 'archive' ? 'Deactivate' : 'Reactivate'}}
+      {{saving() ? 'Working…' : action() === 'archive' ? 'Deactivate' : 'Activate'}}
     </button>
   </footer>
 </dialog>

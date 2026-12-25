@@ -212,7 +212,7 @@
   }
 </dialog>
 
-<dialog #deleteDialog class="dlg small erp-record-editor" aria-labelledby="state-title" aria-describedby="state-desc">
+<dialog #deleteDialog class="dlg small erp-record-editor" aria-labelledby="state-title" aria-describedby="state-desc" [class.erp-status-off]="stateMode() === 'deactivate'" [class.erp-status-on]="stateMode() === 'activate'">
   <div class="erp-editor-heading"><span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">{{ stateMode() === 'deactivate' ? 'block' : 'check_circle' }}</span>
     <div><h2 id="state-title">{{ stateMode() === 'deactivate' ? 'Deactivate event?' : 'Activate event?' }}</h2><p>{{ stateMode() === 'deactivate' ? 'The event is kept and can be activated again' : 'The event is restored and published again' }}</p></div>
     <button type="button" aria-label="Close" (click)="close(deleteDialog)"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>

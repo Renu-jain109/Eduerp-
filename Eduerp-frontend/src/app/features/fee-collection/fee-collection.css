@@ -342,3 +342,69 @@ tr.is-reversed td{color:#94a3b8}tr.is-reversed .avatar{opacity:.6}tr.is-reversed
 
 /* Fill the hero while hiding the white margins in the artwork. */
 .fr-hero{box-sizing:border-box;min-height:200px;aspect-ratio:5.4 / 1;background:#f6efff url('/images/admin-images/fee-collection-hero-banner.png') center 58% / 100% 150% no-repeat}
+
+/* Fee Collection refinements, kept local to this module. */
+.tabs{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:18px!important;overflow:visible!important}
+.tabs button{min-width:0;white-space:normal!important;text-align:center}
+.toolbar{align-items:end;gap:12px}
+.search-field,.toolbar .field.inline{display:grid;align-content:start;gap:5px;flex:1 1 140px;min-width:0;font-size:12px;font-weight:700;color:#475569}
+.search-field{flex:2 1 210px}
+.toolbar .search{width:100%;height:42px;max-width:none;min-width:0}
+.toolbar .field.inline select,.toolbar .field.inline input{width:100%;min-width:0;height:42px}
+.toolbar-actions{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
+.toolbar-actions button{height:42px;min-height:42px;justify-content:center}
+.person strong{font-weight:700;line-height:1.35}
+.person small{margin-top:3px;line-height:1.35}
+.actions{align-items:center}
+.empty td{padding:44px 16px}
+.empty .material-symbols-outlined{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 12px;border-radius:16px;background:#f1e9ff;color:#7c3aed;font-size:28px}
+.empty strong{display:block;color:#334155;font-size:14px}
+.feed li{align-items:start;gap:14px;padding:15px 8px}
+.feed-ico{border-radius:12px;flex:none}
+.feed-body{min-width:0}
+.feed-body strong{font-size:14px;line-height:1.4}
+.feed-body p{margin-top:4px;line-height:1.5;color:#475569;overflow-wrap:anywhere}
+.feed-when{line-height:1.5}
+.recon-tiles{grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));align-items:stretch}
+.rtile{grid-template-rows:auto auto 1fr;gap:8px;min-height:120px}
+.rtile strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.rtile small{line-height:1.5}
+.c-chk{text-align:center;vertical-align:middle}
+.c-chk input{vertical-align:middle}
+dialog.dlg[open]{display:flex;flex-direction:column;overflow:hidden;max-height:calc(100dvh - 24px)}
+.dlg>.erp-editor-heading,.dlg>.dialog-actions{flex:none}
+.dlg>form{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.dlg-body{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.dlg form .dlg-body{flex:1}
+.dlg form .dialog-actions{flex:none}
+.dlg.erp-record-editor .erp-input-shell:not(:has(:disabled,[readonly])){background:#fdfcff}
+.dlg .hint{font-size:12px;line-height:1.45;color:#475569}
+.dlg .erp-editor-heading p{line-height:1.45}
+.details{gap:16px 20px}
+.details p{min-width:0;line-height:1.45}
+.details p>b{color:#1e293b;overflow-wrap:anywhere}
+.details p>span:first-child{font-weight:700;letter-spacing:.04em}
+.details .mode-chip{justify-self:start}
+.details .big{font-size:24px;color:#4c1d95}
+.details .sub-head{margin-top:2px;padding-top:14px;border-top:1px solid #eee8fb}
+.mini li{align-items:center;flex-wrap:wrap}
+.mini strong,.mini small{overflow-wrap:anywhere;line-height:1.4}
+.dialog-actions{flex-wrap:wrap}
+.dlg .dialog-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 18px;border:1px solid #ddd0fb;border-radius:10px;background:#fff;color:#5b21b6;font-size:13px;font-weight:700}
+.dlg .dialog-actions button.solid{border-color:transparent;background:linear-gradient(135deg,#7f2ce3,#5620b8);color:#fff}
+.dlg .dialog-actions button.danger-outline{border-color:#fda4af;background:#fff;color:#be123c}
+.dlg .dialog-actions button.danger-solid{background:#dc2626;color:#fff}
+@media(max-width:900px){.tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.toolbar-actions{flex:1 1 100%}.toolbar-actions button{flex:1 1 auto}}
+@media(max-width:760px){.search-field{flex:1 1 100%}.toolbar .field.inline{flex:1 1 calc(50% - 6px)}.dlg-body{grid-template-columns:minmax(0,1fr)}.feed-when{white-space:normal}}
+@media(max-width:480px){.tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.toolbar .field.inline{flex-basis:100%}.toolbar-actions button{flex:1 1 100%}.dialog-actions button{flex:1 1 auto}}
+
+/* Final minor readability adjustments. */
+.dlg form .dialog-actions button[type="submit"]:enabled{color:#fff;border-color:transparent}
+.fr-hero .primary:disabled,
+.dlg[aria-labelledby="fc-collect-title"] form .dialog-actions button[type="submit"]:disabled,
+.dlg[aria-labelledby="fc-edit-title"] form .dialog-actions button[type="submit"]:disabled{opacity:1;color:#5b4382;background:#eee8f7!important;border-color:#d9cce9;box-shadow:none}
+.rtile{min-height:100px;padding:11px 16px;gap:6px}
+.search-field{flex-grow:2.5;flex-basis:230px}
+.search input{font-weight:400}
+.search input::placeholder{color:#64748b;opacity:1;font-weight:400}
+@media(max-width:760px){.search-field{flex-basis:100%}}

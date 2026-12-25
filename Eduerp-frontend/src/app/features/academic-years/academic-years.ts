@@ -133,22 +133,43 @@ export class AcademicYears {
   listDuration(year: AcademicYear): string { const days = this.calendarDays(year); if (days === null) return 'Duration unavailable'; const start = new Date(year.start_date + 'T00:00:00Z'); const afterEnd = new Date(Date.parse(year.end_date + 'T00:00:00Z') + 86400000); const months = (afterEnd.getUTCFullYear() - start.getUTCFullYear()) * 12 + afterEnd.getUTCMonth() - start.getUTCMonth(); return afterEnd.getUTCDate() === start.getUTCDate() && months > 0 ? months + (months === 1 ? ' month' : ' months') + ' (' + days + ' days)' : days + ' calendar days'; }
   calendarDays(year: AcademicYear): number | null { if (!this.datesSafe(year)) return null; const start = Date.parse(year.start_date + 'T00:00:00Z'), end = Date.parse(year.end_date + 'T00:00:00Z'); return Number.isFinite(start) && Number.isFinite(end) && end >= start ? Math.round((end - start) / 86400000) + 1 : null; }
   duration(year: AcademicYear): string { const days = this.calendarDays(year); return days === null ? 'Duration unavailable' : days + ' calendar days'; }
-  requestCurrent(year: AcademicYear): void { if (this.saving() || !this.serviceAvailable() || year.is_current || year.status !== 'active') return; this.confirmFormCurrent = false; this.currentCandidate.set(year); this.formError.set(''); this.currentDialog?.nativeElement.showModal(); }
+  requestCurrent(year: AcademicYear): void {
+    if (this.saving() || !this.serviceAvailable() || year.is_current || year.status !== 'active') return;
+    this.checkCurrentReplacement(year.id, () => { this.confirmFormCurrent = false; this.currentCandidate.set(year); this.currentDialog?.nativeElement.showModal(); }, () => this.setCurrent(year), message => this.error.set(message));
+  }
   closeCurrent(): void { if (!this.saving()) this.currentDialog?.nativeElement.close(); }
   confirmCurrent(): void { if (this.confirmFormCurrent) { this.currentDialog?.nativeElement.close(); this.save(true); } else { const year = this.currentCandidate(); if (year) this.setCurrent(year); } }
   setCurrent(year: AcademicYear): void {
     if (this.saving() || !this.serviceAvailable() || year.is_current || year.status !== 'active') return;
     this.saving.set(true); this.error.set('');
     this.service.update(year.id, { is_current: true }).subscribe({
-      next: response => { this.saving.set(false); if (!response.success) { this.formError.set(response.message || 'Unable to set the current year.'); return; } this.currentDialog?.nativeElement.close(); this.notifications.success('Current academic year updated.'); this.load(); this.refreshSummary(); },
-      error: (error: HttpErrorResponse) => { this.saving.set(false); this.formError.set(this.validationMessage(error, 'Unable to set the current year.')); }
+      next: response => { this.saving.set(false); if (!response.success) { this.currentActionError(response.message || 'Unable to set the current year.'); return; } this.currentDialog?.nativeElement.close(); this.notifications.success('Current academic year updated.'); this.load(); this.refreshSummary(); },
+      error: (error: HttpErrorResponse) => { this.saving.set(false); this.currentActionError(this.validationMessage(error, 'Unable to set the current year.')); }
+    });
+  }
+  private currentActionError(message: string): void { (this.currentDialog?.nativeElement.open ? this.formError : this.error).set(message); }
+  private checkCurrentReplacement(targetId: number | null, confirm: () => void, proceed: () => void, reportError: (message: string) => void = message => this.formError.set(message)): void {
+    this.saving.set(true); this.formError.set('');
+    this.service.list({ page: 1, limit: 1, is_current: true }).subscribe({
+      next: response => {
+        this.saving.set(false);
+        const total = response.pagination?.total;
+        if (!response.success || !Array.isArray(response.data) || !Number.isInteger(total) || total < 0 || total > 1 || (total === 1 && !Number.isInteger(response.data[0]?.id))) {
+          reportError('Unable to verify the current academic year. Please try again.'); return;
+        }
+        if (total === 1 && response.data[0].id !== targetId) confirm(); else proceed();
+      },
+      error: () => { this.saving.set(false); reportError('Unable to verify the current academic year. Please try again.'); }
     });
   }
   save(currentConfirmed = false): void {
     this.form.markAllAsTouched();
     if (!this.serviceAvailable() || this.saving() || this.form.invalid || this.invalidYearName || this.formNameDateMismatch || this.invalidDateRange || this.invalidCurrentStatus) return;
     const value: AcademicYearInput = { ...this.form.getRawValue(), name: this.form.controls.name.value.trim() };
-    if (value.is_current && !this.editing()?.is_current && !currentConfirmed) { this.confirmFormCurrent = true; this.currentCandidate.set(null); this.currentDialog?.nativeElement.showModal(); return; }
+    if (value.is_current && !currentConfirmed) {
+      this.checkCurrentReplacement(this.editing()?.id ?? null, () => { this.confirmFormCurrent = true; this.currentCandidate.set(null); this.currentDialog?.nativeElement.showModal(); }, () => this.save(true));
+      return;
+    }
     this.saving.set(true); this.formError.set('');
     const editing = this.editing();
     (editing ? this.service.update(editing.id, value) : this.service.create(value)).subscribe({

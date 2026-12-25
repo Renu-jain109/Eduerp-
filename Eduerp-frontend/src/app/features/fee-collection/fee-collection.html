@@ -35,8 +35,8 @@
 <section class="panel" [attr.aria-busy]="loading()">
   <!-- filter bar -->
   <form class="toolbar" (submit)="onEnter($event)" role="search">
-    <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search</span>
-      <input type="search" name="q" [placeholder]="tab() === 'log' ? 'Search student, receipt or note...' : tab() === 'dues' ? 'Search student, enrollment ID or fee...' : 'Search student or receipt number...'" [value]="draft().search" (input)="setField('search', $any($event.target).value)"></label>
+    <label class="search-field"><span>Search</span><span class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input type="search" name="q" [placeholder]="tab() === 'log' ? 'Search student, receipt or note...' : tab() === 'dues' ? 'Search student, enrollment ID or fee...' : 'Search student or receipt number...'" [value]="draft().search" (input)="setField('search', $any($event.target).value)"></span></label>
     @if (tab() === 'desk' || tab() === 'dues') {
     <label class="field inline"><span>Program</span><select name="course" (change)="setField('course', $any($event.target).value)"><option value="" [selected]="!draft().course">All Programs</option>@for (p of options()?.programs ?? []; track p.id) {<option [value]="p.id" [selected]="'' + p.id === draft().course">{{ p.name }}</option>}</select></label>
     }
@@ -62,10 +62,10 @@
     <label class="field inline"><span>From</span><input type="date" name="from" [value]="draft().from" (change)="setField('from', $any($event.target).value)"></label>
     <label class="field inline"><span>To</span><input type="date" name="to" [value]="draft().to" (change)="setField('to', $any($event.target).value)"></label>
     }
-    <button type="submit" class="primary small search-btn"><span class="material-symbols-outlined" aria-hidden="true">filter_alt</span>Apply</button>
+    <div class="toolbar-actions"><button type="submit" class="primary small search-btn"><span class="material-symbols-outlined" aria-hidden="true">filter_alt</span>Apply</button>
     <button type="button" class="ghost" (click)="reset()"><span class="material-symbols-outlined" aria-hidden="true">refresh</span>Reset</button>
     @if (tab() === 'desk') {<button type="button" class="ghost" (click)="exportCsv()"><span class="material-symbols-outlined" aria-hidden="true">download</span>Export</button>}
-    @if (tab() === 'dues') {<button type="button" class="ghost" (click)="openDue()" [disabled]="!options()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Add Due</button>}
+    @if (tab() === 'dues') {<button type="button" class="ghost" (click)="openDue()" [disabled]="!options()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Add Due</button>}</div>
   </form>
 
   <!-- COLLECTION DESK -->

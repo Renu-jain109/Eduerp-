@@ -445,13 +445,13 @@
           'Saving...' : 'Save Subject'}}</span></button></footer>
   </form>}
 </dialog>
-<dialog #confirmDialog [attr.aria-label]="action() + ' Subject'">
-  <h2>{{action() === 'archive' ? 'Archive' : 'Restore'}} Subject?</h2>
-  <p>{{action() === 'archive' ? 'Deactivate' : 'Reactivate'}} this record?</p>@if(formError()){<p class="form-error"
+<dialog #confirmDialog [attr.aria-label]="action() + ' Subject'" [class.erp-status-off]="action() === 'archive'" [class.erp-status-on]="action() === 'restore'"><span class="erp-status-icon material-symbols-outlined" aria-hidden="true">{{ action() === 'archive' ? 'power_settings_new' : 'check_circle' }}</span>
+  <h2>{{action() === 'archive' ? 'Deactivate' : 'Activate'}} Subject?</h2>
+  <p>{{action() === 'archive' ? 'Deactivate' : 'Activate'}} this record?</p>@if(formError()){<p class="form-error"
     role="alert">{{formError()}}</p>}<footer><button type="button" [disabled]="saving()"
       (click)="closeConfirm()">Cancel</button><button type="button" [disabled]="saving()"
       [class.destructive]="action() === 'archive'" [class.primary]="action() === 'restore'"
-      (click)="perform()">{{saving() ? 'Working...' : action() === 'archive' ? 'Archive' : 'Restore'}}</button></footer>
+      (click)="perform()">{{saving() ? 'Working...' : action() === 'archive' ? 'Deactivate' : 'Activate'}}</button></footer>
 </dialog>
 <dialog #mappingConfirmDialog aria-label="Confirm curriculum mapping status">
   <h2>{{pendingMapping()?.status === 'active' ? 'Archive' : 'Restore'}} curriculum mapping?</h2>

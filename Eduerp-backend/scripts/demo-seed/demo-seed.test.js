@@ -37,3 +37,38 @@ test('seeder keeps programme-scope guards and drops the old cross-programme patt
   assert.doesNotMatch(src, /csIds\[i % 4\]/);
   assert.doesNotMatch(src, /studentIds\.slice\(0, 6\)/);
 });
+
+test('demo curriculum selection applies enrollment program, semester, publication and intake-year rules', async () => {
+  const { selectDemoCurriculum } = require('./seeder');
+  const candidates = [
+    { id: 1, course: 10, semester: 20, status: 'draft', start: 2024, version: 4 },
+    { id: 2, course: 11, semester: 20, status: 'published', start: 2024, version: 4 },
+    { id: 3, course: 10, semester: 21, status: 'published', start: 2024, version: 4 },
+    { id: 4, course: 10, semester: 20, status: 'published', start: 2027, version: 4 },
+    { id: 5, course: 10, semester: 20, status: 'published', start: 2024, version: 1 },
+    { id: 6, course: 10, semester: 20, status: 'published', start: 2025, version: 2 },
+    { id: 7, course: 10, semester: 20, mappedCourse: 11, status: 'published', start: 2026, version: 9 },
+  ];
+  const conn = { async execute(sql, params) {
+    assert.match(sql, /v\.course_id=\?/);
+    assert.match(sql, /v\.status='published'/);
+    assert.match(sql, /ay\.start_date<=intake\.start_date/);
+    assert.match(sql, /cs\.course_id=v\.course_id/);
+    assert.match(sql, /cs\.semester_id=\?/);
+    assert.match(sql, /ORDER BY ay\.start_date DESC, v\.version_number DESC/);
+    const [year, course, semester] = params;
+    assert.equal(year, 2026);
+    return [candidates.filter(c => c.course === course && (c.mappedCourse ?? c.course) === c.course && c.semester === semester && c.status === 'published' && c.start <= year)
+      .sort((a, b) => b.start - a.start || b.version - a.version)];
+  } };
+  assert.equal(await selectDemoCurriculum(conn, { course_id: 10, semester_id: 20, academic_year_id: 2026 }), 6);
+  assert.equal(await selectDemoCurriculum(conn, { course_id: 99, semester_id: 20, academic_year_id: 2026 }), null);
+});
+
+test('scope check rejects an existing demo enrollment with an inapplicable curriculum', async () => {
+  const { assertDemoScope } = require('./seeder');
+  const conn = { async query(sql) {
+    return [[{ n: sql.includes("cv.status<>'published'") ? 1 : 0 }]];
+  } };
+  await assert.rejects(() => assertDemoScope(conn), /open enrollment without a published curriculum/);
+});

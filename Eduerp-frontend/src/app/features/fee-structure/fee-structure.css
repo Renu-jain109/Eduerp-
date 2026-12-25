@@ -433,3 +433,35 @@ dialog.fs-dlg.small { width: min(460px, calc(100vw - 24px)); }
   .fs-stats, .fs-kpis { grid-template-columns: minmax(0, 1fr); }
   .fs-dlg-foot .fs-btn.left { margin-right: 0; flex: 1 1 100%; }
 }
+
+/* Final alignment refinements for the fee module. */
+.fs-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: calc(100% - 32px) !important; margin: 0 16px 18px; padding: 14px 0 0; overflow: visible; }
+.fs-tabs button { justify-content: center; min-width: 0; }
+.fs-tabs + * { margin-top: 0; }
+.fs-report-filter { display: flex; width: auto; max-width: none; }
+.fs-report-filter .fs-field { width: min(320px, 100%); }
+.fs-cards { grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); align-items: stretch; }
+.fs-card { grid-template-rows: auto 1fr auto auto; min-width: 0; }
+.fs-card-head > div { flex: 1; }
+.fs-card-head small { min-height: 2.8em; line-height: 1.4; }
+.fs-card-head strong { overflow-wrap: anywhere; }
+.fs-rules { align-content: start; }
+.fs-card-foot { align-items: stretch; }
+.fs-kpis article { height: 100%; }
+.fs-kpis strong { font-size: clamp(20px, 1.7vw, 24px); }
+.fs-report-grid { align-items: stretch; }
+.fs-bar-name { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.fs-bar-row b { font-variant-numeric: tabular-nums; }
+.fs-empty-inline { min-height: 56px; line-height: 1.5; }
+.fs-form-label :disabled { color: #475569; -webkit-text-fill-color: #475569; opacity: 1; }
+.fs-structure-info p + p { margin-top: 6px; }
+.fs-category-rules { display: grid; grid-column: 1 / -1; gap: 12px; padding: 14px; border: 1px solid #e6defa; border-radius: 12px; background: #faf8ff; }
+.fs-category-rules .fs-check { align-items: flex-start; line-height: 1.5; }
+.fs-category-rules .fs-check input { flex: none; margin: 1px 0 0; }
+@media (max-width: 760px) {
+  .fs-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 0; }
+  .fs-filters { margin-inline: 16px; }
+  .fs-report-filter { max-width: none; }
+  .fs-table td.nowrap, .fs-table .c-amt, .fs-table .c-act, .fs-table td:nth-child(6) { white-space: normal; }
+  .fs-table td > * { min-width: 0; overflow-wrap: anywhere; }
+}

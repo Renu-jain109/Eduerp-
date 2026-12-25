@@ -1,5 +1,12 @@
 const bcrypt = require('bcryptjs');
 const { calculateGrades } = require('./grade-calculation');
+const { applicableCurricula } = require('../../src/models/academicProgression.model');
+
+/** Use the same program, semester, publication and intake-year rules as enrollment. */
+async function selectDemoCurriculum(conn, placement) {
+  const [curriculum] = await applicableCurricula(conn, placement);
+  return curriculum?.id ?? null;
+}
 
 /** Demo password hash. Same algorithm and cost as the login code (bcryptjs, 12 rounds). The password comes only from the environment. */
 function demoPasswordHash() {
@@ -48,6 +55,13 @@ const SCOPE_CHECKS = [
   ['enrollment period bound to a curriculum of another programme',
     `SELECT COUNT(*) n FROM student_enrollment_periods ep JOIN students st ON st.id=ep.student_id AND st.student_id LIKE 'DEMO-STU-%'
      JOIN curriculum_versions cv ON cv.id=ep.curriculum_id WHERE cv.course_id<>ep.course_id`],
+  ['open enrollment without a published curriculum applicable to its year and semester',
+    `SELECT COUNT(*) n FROM student_enrollment_periods ep JOIN students st ON st.id=ep.student_id AND st.student_id LIKE 'DEMO-STU-%'
+     JOIN curriculum_versions cv ON cv.id=ep.curriculum_id JOIN academic_years cy ON cy.id=cv.academic_year_id
+     JOIN academic_years ey ON ey.id=ep.academic_year_id
+     WHERE ep.closed_at IS NULL AND (cv.status<>'published' OR cy.start_date>ey.start_date OR NOT EXISTS (
+       SELECT 1 FROM curriculum_version_subjects vs JOIN course_subjects cs ON cs.id=vs.mapping_id
+       WHERE vs.curriculum_id=cv.id AND cs.course_id=ep.course_id AND cs.semester_id=ep.semester_id))`],
 ];
 async function assertDemoScope(conn) {
   for (const [name, sql] of SCOPE_CHECKS) {
@@ -418,12 +432,12 @@ async function runSeed(conn, expectedDb) {
     // curriculum gets no enrollment period: it must never borrow another program's curriculum (that is how
     // students of programs 30-33 ended up on program 9's curriculum 2).
     const curriculumByCourse = new Map();
-    for (const courseId of new Set(courseIds)) {
-      const [[row]] = await conn.execute(
-        "SELECT v.id FROM curriculum_versions v JOIN academic_years y ON y.id = v.academic_year_id WHERE v.course_id = ? AND v.status = 'published' ORDER BY y.start_date DESC, v.version_number DESC LIMIT 1",
-        [courseId]
-      );
-      if (row) curriculumByCourse.set(courseId, row.id);
+    for (let index = 0; index < courseIds.length; index++) {
+      const courseId = courseIds[index];
+      const id = await selectDemoCurriculum(conn, {
+        course_id: courseId, semester_id: semIds[index * 2], academic_year_id: ayId,
+      });
+      if (id) curriculumByCourse.set(courseId, id);
     }
     let skippedNoCurriculum = 0;
     for (let i = 0; i < 45; i++) {
@@ -706,4 +720,4 @@ async function runSeed(conn, expectedDb) {
   }
 }
 
-module.exports = { runSeed, assertTargetDb, assertDemoScope, SCOPE_CHECKS };
+module.exports = { runSeed, assertTargetDb, assertDemoScope, selectDemoCurriculum, SCOPE_CHECKS };

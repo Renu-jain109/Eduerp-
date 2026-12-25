@@ -2455,3 +2455,12 @@ dialog.section-edit-dialog .batch-view-header { min-height: 68px; gap: 12px; pad
 @media (prefers-reduced-motion: reduce) {
   :host .table-panel.cohort-directory .sbx-views button { transition: none; }
 }
+
+/* Status confirmation colors, scoped to this module. */
+:host dialog.erp-status-off .erp-status-icon,:host dialog.erp-status-off .dlg-icon,:host dialog.erp-status-off .erp-editor-title-icon{background:#fef3c7;color:#92400e}
+:host dialog.erp-status-on .erp-status-icon,:host dialog.erp-status-on .dlg-icon,:host dialog.erp-status-on .erp-editor-title-icon{background:#dcfce7;color:#166534}
+:host dialog .erp-status-icon{display:inline-grid;place-items:center;width:44px;height:44px;margin-bottom:12px;border-radius:12px;font-size:22px}
+:host dialog.erp-status-off :is(footer,.dialog-actions,.actions)>button:last-child{background:#b45309!important;border-color:#b45309!important;color:#fff!important;min-height:40px}
+:host dialog.erp-status-on :is(footer,.dialog-actions,.actions)>button:last-child{background:#15803d!important;border-color:#15803d!important;color:#fff!important;min-height:40px}
+:host dialog.erp-status-off button:last-child:disabled,:host dialog.erp-status-on button:last-child:disabled{opacity:.8}
+:host dialog.erp-status-off .erp-status-name,:host dialog.erp-status-on .erp-status-name{font-weight:600}

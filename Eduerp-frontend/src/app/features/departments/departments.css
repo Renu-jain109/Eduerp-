@@ -2084,3 +2084,66 @@ dialog.department-dialog .department-form footer button {
   :host .department-dialog .department-form-row { grid-template-columns: 1fr; }
   :host .department-dialog footer button { flex: 1 1 auto; min-height: 44px; }
 }
+:host .department-directory .erp-empty-state button.erp-empty-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 22px;border:1px solid #6d28d9;border-radius:12px;background:#6d28d9;color:#fff;font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;font-size:14px;font-weight:600;box-shadow:0 8px 18px rgba(109,40,217,.25)}
+:host .department-directory .erp-empty-state button.erp-empty-button .material-symbols-outlined{font-size:20px;color:inherit}
+:host .department-directory .erp-empty-state button.erp-empty-button:hover{background:#5b21b6;border-color:#5b21b6}
+
+/* View Department dialog */
+:host dialog.department-dialog:has(.department-details){width:min(680px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:0;overflow-y:auto}
+:host dialog.department-dialog:has(.department-details) header{display:flex;align-items:center;gap:12px;padding:18px 22px}
+:host dialog.department-dialog:has(.department-details) header>div{flex:1;min-width:0}
+:host dialog.department-dialog:has(.department-details) header h2{margin:0;overflow-wrap:anywhere}
+:host dialog.department-dialog:has(.department-details) header p{margin:4px 0 0;color:#e8dcfa;font-size:12px;line-height:1.4}
+:host dialog.department-dialog:has(.department-details) .erp-editor-title-icon{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;background:#ffffff24;color:#fff;font-size:23px}
+:host dialog.department-dialog:has(.department-details) header button{flex:none;width:36px;height:36px}
+:host dialog.department-dialog .department-details{gap:16px;padding:20px 22px}
+:host dialog.department-dialog .detail-metrics>div{display:flex;align-items:center;gap:10px;min-width:0;padding:12px;text-align:left}
+:host dialog.department-dialog .detail-metrics>div>div{display:grid;gap:5px;min-width:0}
+:host dialog.department-dialog .detail-metric-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:10px;background:#ebe3fb;color:#6d28d9;font-size:20px}
+:host dialog.department-dialog .detail-metrics>div>div>span{color:#64748b;font-size:11px;font-weight:600}
+:host dialog.department-dialog .detail-metrics strong{font-size:15px;overflow-wrap:anywhere}
+:host dialog.department-dialog .detail-metrics strong.detail-status{justify-self:start;padding:4px 9px;border-radius:999px;background:#f1f5f9;color:#475569;font-size:11px}
+:host dialog.department-dialog .detail-metrics strong.detail-status.active{background:#dcfce7;color:#15803d}
+:host dialog.department-dialog .department-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}
+:host dialog.department-dialog .department-detail-grid>div{min-width:0;padding:11px 13px;border:1px solid #eee9f7;border-radius:10px;background:#faf9fd}
+:host dialog.department-dialog .department-detail-grid dt{color:#64748b;font-size:11px;font-weight:700}
+:host dialog.department-dialog .department-detail-grid dd{margin:4px 0 0;color:#1e293b;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+:host dialog.department-dialog .department-detail-section{min-width:0;padding:13px 14px;border:1px solid #eee9f7;border-radius:10px}
+:host dialog.department-dialog .department-detail-section h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;color:#241846;font-size:13px}
+:host dialog.department-dialog .department-detail-section h3 span{font-size:11px;font-weight:600;color:#64748b}
+:host dialog.department-dialog .department-detail-section p{margin:0;color:#475569;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+:host dialog.department-dialog .department-detail-section .course-chips{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+:host dialog.department-dialog .department-detail-section .course-chips span{padding:5px 10px;border-radius:8px;background:#f1eaff;color:#5b21b6;font-size:12px;font-weight:600}
+:host dialog.department-dialog .department-detail-section .course-chips small{padding:8px 10px;border-radius:8px;background:#faf8ff;color:#64748b;font-size:12px}
+:host dialog.department-dialog .detail-footer{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:14px 22px;border-top:1px solid #eee9f7;background:#fff}
+:host dialog.department-dialog .detail-footer button{min-height:42px;padding:0 14px;border:1px solid #d7c7f8;border-radius:10px;background:#fff;color:#5b21b6;font-size:13px;font-weight:700;cursor:pointer}
+:host dialog.department-dialog .detail-footer .detail-activate{border-color:#86d8b6;color:#047857}
+:host dialog.department-dialog .detail-footer .detail-deactivate{border-color:#f5c580;color:#a05a05}
+:host dialog.department-dialog .detail-footer .detail-close{margin-left:auto;border-color:#6d28d9;background:#6d28d9;color:#fff}
+:host dialog.department-dialog .detail-footer button:focus-visible{outline:2px solid #8b5cf6;outline-offset:2px}
+@media(max-width:560px){:host dialog.department-dialog .department-details{padding:16px}:host dialog.department-dialog .detail-metrics{grid-template-columns:1fr}:host dialog.department-dialog .department-detail-grid{grid-template-columns:1fr}:host dialog.department-dialog .detail-footer{padding:12px 16px}:host dialog.department-dialog .detail-footer button{flex:1 1 auto}:host dialog.department-dialog .detail-footer .detail-close{margin-left:0}}
+
+/* Department deactivation confirmation */
+:host dialog.department-deactivate{width:min(440px,calc(100vw - 32px));max-width:calc(100vw - 32px);padding:26px 26px 22px;border:1px solid #e6dcfb;border-radius:18px;background:#fff;color:#171329;box-shadow:0 24px 60px rgba(76,29,149,.22)}
+:host dialog.department-deactivate::backdrop{background:rgba(23,19,41,.38);backdrop-filter:blur(2px)}
+:host dialog.department-deactivate header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:start;margin:0;padding:0;border:0}
+:host dialog.department-deactivate .deactivate-icon{display:grid;grid-column:1;place-items:center;width:46px;height:46px;margin-bottom:14px;border-radius:13px;background:#f1eafe;color:#6d28d9;font-size:24px}
+:host dialog.department-deactivate header h2{grid-column:1;grid-row:2;margin:0;color:#171329;font:700 19px/1.3 'Plus Jakarta Sans','Inter',system-ui,sans-serif}
+:host dialog.department-deactivate header button{grid-column:2;grid-row:1;display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:9px;background:#f6f2fc;color:#5b21b6;font-size:21px;cursor:pointer}
+:host dialog.department-deactivate .detail-body{padding:8px 0 0}
+:host dialog.department-deactivate .detail-body p{margin:0;color:#5b5675;font:13.5px/1.55 'Inter',system-ui,sans-serif;overflow-wrap:anywhere}
+:host dialog.department-deactivate .detail-body .notice{margin-top:12px;color:#b91c1c}
+:host dialog.department-deactivate footer{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin:22px 0 0;padding:0;border:0;background:transparent}
+:host dialog.department-deactivate footer button{min-height:40px;padding:0 18px;border:1px solid #ddd3f6;border-radius:10px;background:#fff;color:#4c1d95;font:600 13px 'Inter',system-ui,sans-serif;cursor:pointer}
+:host dialog.department-deactivate footer button.primary{border-color:#6d28d9;background:#6d28d9;color:#fff;box-shadow:0 6px 14px rgba(109,40,217,.25)}
+:host dialog.department-deactivate button:disabled{opacity:.65;cursor:not-allowed}
+:host dialog.department-deactivate button:focus-visible{outline:2px solid #8b5cf6;outline-offset:2px}
+@media(max-width:480px){:host dialog.department-deactivate footer button{flex:1 1 100%}}
+:host dialog.designation-confirmation .confirmation-department{font-weight:600;color:#302749}
+:host dialog.department-deactivate .deactivate-icon{background:#fef3c7;color:#92400e}
+:host dialog.department-deactivate footer button.primary{border-color:#b45309;background:#b45309;color:#fff;box-shadow:0 6px 14px rgba(180,83,9,.2)}
+:host dialog.department-activate .deactivate-icon{display:inline-grid;place-items:center;flex:none;width:40px;height:40px;border-radius:11px;background:#dcfce7;color:#166534;font-size:22px}
+:host dialog.department-activate header{display:flex;align-items:center;justify-content:flex-start;gap:12px}
+:host dialog.department-activate header h2{margin:0;min-width:0}
+:host dialog.department-activate header button{margin-left:auto;flex:none}
+:host dialog.department-activate footer button.primary{min-height:40px;border-color:#15803d;background:#15803d;color:#fff}

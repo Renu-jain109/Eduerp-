@@ -1173,3 +1173,12 @@ dialog.erp-record-editor footer { position: static; margin-top: 16px; padding: 1
 :host .semester-directory .table-scroll { margin-top: 4px; }
 :host .semester-directory .table-scroll table.semester-table thead th { padding: 14px; background: #3b1a7a; color: #ffffff; font: 700 12px/1.3 'Inter', system-ui, sans-serif; letter-spacing: .05em; text-transform: uppercase; opacity: 1; }
 :host .semester-directory .table-scroll table.semester-table thead th:last-child { text-align: right; }
+
+/* Status confirmation colors, scoped to this module. */
+:host dialog.erp-status-off .erp-status-icon,:host dialog.erp-status-off .dlg-icon,:host dialog.erp-status-off .erp-editor-title-icon{background:#fef3c7;color:#92400e}
+:host dialog.erp-status-on .erp-status-icon,:host dialog.erp-status-on .dlg-icon,:host dialog.erp-status-on .erp-editor-title-icon{background:#dcfce7;color:#166534}
+:host dialog .erp-status-icon{display:inline-grid;place-items:center;width:44px;height:44px;margin-bottom:12px;border-radius:12px;font-size:22px}
+:host dialog.erp-status-off :is(footer,.dialog-actions,.actions)>button:last-child{background:#b45309!important;border-color:#b45309!important;color:#fff!important;min-height:40px}
+:host dialog.erp-status-on :is(footer,.dialog-actions,.actions)>button:last-child{background:#15803d!important;border-color:#15803d!important;color:#fff!important;min-height:40px}
+:host dialog.erp-status-off button:last-child:disabled,:host dialog.erp-status-on button:last-child:disabled{opacity:.8}
+:host dialog.erp-status-off .erp-status-name,:host dialog.erp-status-on .erp-status-name{font-weight:600}

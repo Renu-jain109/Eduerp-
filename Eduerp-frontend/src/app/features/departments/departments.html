@@ -104,7 +104,7 @@
             <div class="erp-empty-state"><span class="erp-empty-icon material-symbols-outlined"
                 aria-hidden="true">add_box</span><strong>No departments found</strong>
               <p>Create a record or change your filters.</p><button type="button" class="erp-empty-button"
-                (click)="open()">+ Add Department</button>
+                (click)="open()"><span class="material-symbols-outlined" aria-hidden="true">add</span> Add Department</button>
             </div>
           </td>
         </tr>}@else{@for(item of items();track item.id){<tr class="record-row"><td class="serial-cell" data-label="No."><span>{{ (page() - 1) * 10 + $index + 1 }}</span></td>          <td data-label="Code"><span class="dept-code-pill">{{item.code}}</span></td>
@@ -135,8 +135,7 @@
     are unavailable.</div>}@else if(!items().length){<div class="erp-empty-state"><span
       class="erp-empty-icon material-symbols-outlined" aria-hidden="true">add_box</span><strong>No departments
       found</strong>
-    <p>Create a record or change your filters.</p><button type="button" class="erp-empty-button" (click)="open()">+ Add
-      Department</button>
+    <p>Create a record or change your filters.</p><button type="button" class="erp-empty-button" (click)="open()"><span class="material-symbols-outlined" aria-hidden="true">add</span> Add Department</button>
   </div>}@else if(directoryView()
   === 'card'){<div class="department-wide-cards">@for(item of items();track item.id){<article
       class="department-wide-card">
@@ -193,36 +192,36 @@
 <dialog #formDialog [class.erp-record-editor]="mode() !== 'view'" class="department-dialog"
   [attr.aria-label]="mode() + ' Department'">
   <header class="erp-editor-heading">
-    @if (mode() !== 'view') { <span class="material-symbols-outlined erp-editor-title-icon"
-      aria-hidden="true">account_balance</span> }
+    <span class="material-symbols-outlined erp-editor-title-icon" aria-hidden="true">account_balance</span>
     <div>
       <h2>{{mode() === 'view' ? selected()?.name : mode() === 'edit' ? 'Edit Department' : 'Add Department'}}</h2>
-      @if(mode() !== 'view'){<p>Configure department code, name, Head of Department, courses &amp; status</p>}
+      @if(mode() !== 'view'){<p>Configure department code, name, Head of Department, courses &amp; status</p>}@else{<p>Department information, contacts and offered courses</p>}
     </div><button type="button" aria-label="Close" (click)="closeForm()">&times;</button>
   </header> @if (mode() === 'view') {
   <div class="department-details">
     <div class="detail-metrics">
-      <div><span>Status</span><strong>{{selected()?.status === 'active' ? 'Active' : 'Inactive'}}</strong></div>
-      <div><span>Faculty Count</span><strong>{{detailCounts().faculty ?? 'Unavailable'}}</strong></div>
-      <div><span>Student Count</span><strong>{{detailCounts().students ?? 'Unavailable'}}</strong></div>
+      <div><span class="detail-metric-icon material-symbols-outlined" aria-hidden="true">toggle_on</span><div><span>Status</span><strong class="detail-status" [class.active]="selected()?.status === 'active'">{{selected()?.status === 'active' ? 'Active' : 'Inactive'}}</strong></div></div>
+      <div><span class="detail-metric-icon material-symbols-outlined" aria-hidden="true">school</span><div><span>Faculty Count</span><strong>{{detailCounts().faculty ?? 'Unavailable'}}</strong></div></div>
+      <div><span class="detail-metric-icon material-symbols-outlined" aria-hidden="true">groups</span><div><span>Student Count</span><strong>{{detailCounts().students ?? 'Unavailable'}}</strong></div></div>
     </div>
-    <div class="detail-description">
-      <p><strong>Department code:</strong> {{selected()?.code}}</p>
-      <p><strong>Head of Department:</strong> {{selected()?.hod_name || 'Not assigned'}}</p>
-      <p><strong>Courses Offered:</strong> {{selected()?.course_count ?? 'Unavailable'}}</p>
+    <dl class="department-detail-grid">
+      <div><dt>Department code</dt><dd>{{selected()?.code}}</dd></div>
+      <div><dt>Head of Department</dt><dd>{{selected()?.hod_name || 'Not assigned'}}</dd></div>
+      <div><dt>Email</dt><dd>{{selected()?.department_email || 'Not provided'}}</dd></div>
+      <div><dt>Phone</dt><dd>{{selected()?.department_phone || 'Not provided'}}</dd></div>
+    </dl>
+    <section class="department-detail-section"><h3>Description</h3><p>{{selected()?.description || 'Not provided'}}</p></section>
+    <section class="department-detail-section"><h3>Courses Offered <span>{{selected()?.course_count ?? 'Unavailable'}}</span></h3>
       <div class="course-chips">@if(recordInfo()[selected()?.id ?? 0]?.courses; as courses){@for(course of courses;track
         course.id){<span>{{course.code || course.name}}</span>}@if(!courses.length){<small>No
           courses</small>}@if((selected()?.course_count ?? 0) > courses.length){<button type="button"
           (click)="closeForm();openRelated(selected()!, 'courses')">View all</button>}}@else{<small>Courses
           unavailable</small>}</div>
-      <p><strong>Description:</strong> {{selected()?.description || 'Not provided'}}</p>
-      <p><strong>Email:</strong> {{selected()?.department_email || 'Not provided'}}</p>
-      <p><strong>Phone:</strong> {{selected()?.department_phone || 'Not provided'}}</p>
-    </div>
+    </section>
   </div>
-  <footer class="detail-footer"><button type="button" (click)="closeForm();open(selected()!)">Edit
+  <footer class="detail-footer"><button type="button" class="detail-edit" (click)="closeForm();open(selected()!)">Edit
       Department</button>@if(selected()?.status === 'active'){<button type="button"
-      (click)="closeForm();confirm(selected()!,'archive')">Mark Inactive</button>}@else{<button type="button"
+      class="detail-deactivate" (click)="closeForm();confirm(selected()!,'archive')">Deactivate</button>}@else{<button type="button" class="detail-activate"
       (click)="closeForm();confirm(selected()!,'restore')">Activate</button>}<button type="button" class="detail-close"
       (click)="closeForm()">Close</button></footer>
   } @else {
@@ -294,13 +293,14 @@
   </form>
   }
 </dialog>
-<dialog #confirmDialog class="designation-confirmation" aria-labelledby="department-confirm-title">
+<dialog #confirmDialog class="designation-confirmation" [class.department-deactivate]="action() === 'archive'" [class.department-activate]="action() === 'restore'" aria-labelledby="department-confirm-title">
   <header>
+    <span class="deactivate-icon material-symbols-outlined" aria-hidden="true">{{ action() === 'archive' ? 'power_settings_new' : 'check_circle' }}</span>
     <h2 id="department-confirm-title">{{ action() === 'archive' ? 'Deactivate' : 'Activate' }} Department?</h2>
     <button type="button" aria-label="Close" (click)="closeConfirm()" [disabled]="saving()">&times;</button>
   </header>
   <div class="detail-body">
-    <p>Confirm status change for {{selected()?.name}}.</p>@if(formError()){<p class="notice" role="alert">
+    <p>Confirm status change for <strong class="confirmation-department">{{selected()?.name}}</strong>.</p>@if(formError()){<p class="notice" role="alert">
       {{formError()}}</p>}
   </div>
   <footer><button type="button" (click)="closeConfirm()" [disabled]="saving()">Cancel</button>

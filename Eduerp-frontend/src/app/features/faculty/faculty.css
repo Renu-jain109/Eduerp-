@@ -1314,3 +1314,12 @@ td.empty:has(.empty-compact) { padding: 22px 16px; text-align: center; }
   .fm-panel > .table-scroll :is(th, td):first-child { padding-left: 12px; }
   .fm-panel > .table-scroll :is(th, td):last-child { padding-right: 12px; }
 }
+
+/* Status confirmation colors, scoped to this module. */
+:host dialog.erp-status-off .erp-status-icon,:host dialog.erp-status-off .dlg-icon,:host dialog.erp-status-off .erp-editor-title-icon{background:#fef3c7;color:#92400e}
+:host dialog.erp-status-on .erp-status-icon,:host dialog.erp-status-on .dlg-icon,:host dialog.erp-status-on .erp-editor-title-icon{background:#dcfce7;color:#166534}
+:host dialog .erp-status-icon{display:inline-grid;place-items:center;width:44px;height:44px;margin-bottom:12px;border-radius:12px;font-size:22px}
+:host dialog.erp-status-off :is(footer,.dialog-actions,.actions)>button:last-child{background:#b45309!important;border-color:#b45309!important;color:#fff!important;min-height:40px}
+:host dialog.erp-status-on :is(footer,.dialog-actions,.actions)>button:last-child{background:#15803d!important;border-color:#15803d!important;color:#fff!important;min-height:40px}
+:host dialog.erp-status-off button:last-child:disabled,:host dialog.erp-status-on button:last-child:disabled{opacity:.8}
+:host dialog.erp-status-off .erp-status-name,:host dialog.erp-status-on .erp-status-name{font-weight:600}
