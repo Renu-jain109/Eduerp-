@@ -1411,6 +1411,8 @@ dialog.sa-view { width: min(620px, calc(100vw - 32px)); }
 /* Row actions: View, Edit, Deactivate as labelled buttons (2026-12-21) */
 .sa-actions { gap: 8px; flex-wrap: nowrap; }
 .sa-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 1px solid #e2e8f0; border-radius: 9px; background: #fff; color: #334155; font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; }
+.sa-btn.sa-btn-solid { border-color: #6d28d9; background: #6d28d9; color: #fff; }
+.sa-btn.sa-btn-solid:hover { background: #5b21b6; }
 .sa-btn .material-symbols-outlined { font-size: 17px; }
 .sa-btn:not(.sa-btn-solid):hover:not(:disabled) { border-color: #d8c4f6; background: #faf5ff; color: #5b21b6; }
 .sa-btn:disabled { opacity: .45; cursor: not-allowed; }
