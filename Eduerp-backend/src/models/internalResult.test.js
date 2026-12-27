@@ -29,6 +29,8 @@ function reset() {
     exams: { 62: { marks_obtained: 70, max_marks: 100, attendance_status: 'present' } },
     semesterResults: [],
     subjectGrades: [],
+    defaultScale: true,
+    transactions: [],
     bands: [
       { grade_letter: 'O', min: 90, max: 100.01, grade_points: 10, is_pass: 1 },
       { grade_letter: 'A', min: 70, max: 90, grade_points: 8, is_pass: 1 },
@@ -51,7 +53,7 @@ async function execute(sql, p = []) {
   if (/FROM students WHERE id = \? AND academic_year_id/.test(s)) {
     return [T.students.filter(r => r.id === p[0] && r.academic_year_id === p[1] && r.semester_id === p[2])];
   }
-  if (/FROM students st WHERE st.id = \? AND st.status = 'active'/.test(s)) return [T.students.filter(r => r.id === p[0])];
+  if (/FROM students st WHERE st.id = \? AND st.status = 'active'/.test(s)) return [T.students.filter(r => r.id === p[0] && r.status === 'active')];
   if (/FROM subject_allocations sa JOIN sections sec/.test(s)) {
     const [cs, section, year, batch] = p;
     return [T.allocations.filter(a => a.course_subject_id === cs && a.section_id === section && a.status === 'active'
@@ -68,7 +70,7 @@ async function execute(sql, p = []) {
     const ids = T.components.filter(c => c.config_id === p[0]).map(c => c.id);
     return [T.marks.filter(m => ids.includes(m.component_id) && m.student_id === p[1]).map(m => ({ ...m }))];
   }
-  if (/FROM grading_scales WHERE is_default/.test(s)) return [[{ id: 1 }]];
+  if (/FROM grading_scales WHERE is_default/.test(s)) return [T.defaultScale ? [{ id: 1 }] : []];
   if (/FROM semesters s WHERE s.id/.test(s)) return [[{ id: p[0] }]];
   if (/FROM course_subjects cs JOIN subjects s/.test(s)) return [T.courseSubjects];
   if (/FROM semester_results WHERE student_id = \? AND academic_year_id = \? AND semester_id = \? FOR UPDATE/.test(s)) {
@@ -115,7 +117,7 @@ async function execute(sql, p = []) {
   }
   throw new Error('Unexpected SQL in test: ' + s);
 }
-const conn = { execute, beginTransaction: async () => {}, commit: async () => {}, rollback: async () => {}, release() {} };
+const conn = { execute, beginTransaction: async () => { T.transactions.push('begin'); }, commit: async () => { T.transactions.push('commit'); }, rollback: async () => { T.transactions.push('rollback'); }, release() {} };
 const fakeDb = { execute, getConnection: async () => conn };
 require.cache[path.resolve(__dirname, '../config/db.js')] = { exports: fakeDb, loaded: true, id: 'db' };
 
@@ -230,6 +232,42 @@ describe('resolveInternal: allocation lookup', () => {
 });
 
 describe('generateSemesterResult with internal marks', () => {
+  for (const studentId of [99999, 1]) {
+    it(`rolls back when student ${studentId} is missing or inactive`, async () => {
+      if (studentId === 1) T.students[0].status = 'inactive';
+      await assert.rejects(results.generateSemesterResult(studentId, 32, 36, admin), { status: 404 });
+      assert.deepEqual(T.transactions, ['begin', 'rollback']);
+      assert.equal(T.semesterResults.length, 0);
+    });
+  }
+  it('rolls back when no active default grading scale exists', async () => {
+    T.defaultScale = false;
+    await assert.rejects(results.generateSemesterResult(1, 32, 36, admin), { status: 500 });
+    assert.deepEqual(T.transactions, ['begin', 'rollback']);
+    assert.equal(T.semesterResults.length, 0);
+  });
+  for (const status of ['published', 'locked']) {
+    it(`rolls back when an existing result is ${status}`, async () => {
+      T.semesterResults.push({ id: 100, student_id: 1, academic_year_id: 36, semester_id: 32, status });
+      await assert.rejects(results.generateSemesterResult(1, 32, 36, admin), { status: 409 });
+      assert.deepEqual(T.transactions, ['begin', 'rollback']);
+      assert.equal(T.semesterResults[0].status, status);
+      assert.equal(T.subjectGrades.length, 0);
+    });
+  }
+  it('commits mixed pass and fail grades with zero earned credits for the failed subject', async () => {
+    T.courseSubjects.push({ course_subject_id: 63, subject_id: 2, subject_name: 'Mathematics', credits: 3 });
+    T.exams[63] = { marks_obtained: 20, max_marks: 100, attendance_status: 'present' };
+    const r = await results.generateSemesterResult(1, 32, 36, admin);
+    assert.deepEqual(T.transactions, ['begin', 'commit']);
+    assert.equal(T.semesterResults[0].status, 'draft');
+    assert.equal(r.sgpa, 8);
+    assert.equal(r.totalCreditsRegistered, 7);
+    assert.equal(r.totalCreditsEarned, 4);
+    assert.equal(T.subjectGrades[0].result_status, 'pass');
+    assert.equal(T.subjectGrades[1].result_status, 'fail');
+    assert.equal(T.subjectGrades[1].credits_earned, 0);
+  });
   it('includes approved internal marks and grades on the combined total', async () => {
     const r = await results.generateSemesterResult(1, 32, 36, admin);
     const g = T.subjectGrades[0];

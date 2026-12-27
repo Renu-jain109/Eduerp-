@@ -1,0 +1,48 @@
+{
+  "verifiedAt": "2026-12-24T06:05:25.255Z",
+  "source": "eduerp_db",
+  "target": "eduerp_restore_verify_20261224_0610",
+  "note": "Restore used the SQL dump plus the generated-column metadata manifest. Counts and checksums compare against the source after backup; concurrent changes can affect comparison.",
+  "checks": {
+    "rowCounts": {
+      "match": true,
+      "tables": 122
+    },
+    "tables": {
+      "match": true,
+      "sourceRows": 122,
+      "targetRows": 122
+    },
+    "columns": {
+      "match": true,
+      "sourceRows": 1194,
+      "targetRows": 1194
+    },
+    "indexes": {
+      "match": true,
+      "sourceRows": 730,
+      "targetRows": 730
+    },
+    "foreignKeys": {
+      "match": true,
+      "sourceRows": 327,
+      "targetRows": 327
+    },
+    "objects": {
+      "match": true,
+      "sourceRows": 4,
+      "targetRows": 4
+    },
+    "checksums": {
+      "tables": 122,
+      "match": true,
+      "differences": []
+    },
+    "foreignKeyChecks": true,
+    "backupSha256": "df7fe6829edad81cf0ddf9964744a23a1db25a00943ac06214fe64d8dc5d0364",
+    "checkConstraints": {
+      "match": true,
+      "count": 45
+    }
+  }
+}

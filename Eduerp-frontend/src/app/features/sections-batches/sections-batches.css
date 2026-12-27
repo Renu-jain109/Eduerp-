@@ -2464,3 +2464,83 @@ dialog.section-edit-dialog .batch-view-header { min-height: 68px; gap: 12px; pad
 :host dialog.erp-status-on :is(footer,.dialog-actions,.actions)>button:last-child{background:#15803d!important;border-color:#15803d!important;color:#fff!important;min-height:40px}
 :host dialog.erp-status-off button:last-child:disabled,:host dialog.erp-status-on button:last-child:disabled{opacity:.8}
 :host dialog.erp-status-off .erp-status-name,:host dialog.erp-status-on .erp-status-name{font-weight:600}
+
+/* Keep the editor chrome outside the scrolling form content. */
+:host dialog.erp-record-editor:is(.batch-form-dialog, .section-edit-dialog)[open] {
+  display: flex; flex-direction: column; box-sizing: border-box;
+  width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: clip;
+}
+:host dialog.erp-record-editor:is(.batch-form-dialog, .section-edit-dialog) > .erp-editor-heading { flex: 0 0 auto; }
+:host dialog.erp-record-editor:is(.batch-form-dialog, .section-edit-dialog) > form {
+  display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; padding: 0;
+}
+:host dialog.erp-record-editor .cohort-editor-body {
+  min-height: 0; padding: 16px 20px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
+}
+:host dialog.erp-record-editor .cohort-editor-body > fieldset { margin: 0; padding: 0; gap: 12px 16px; }
+:host dialog.erp-record-editor:is(.batch-form-dialog, .section-edit-dialog) form > footer {
+  flex: 0 0 auto; margin: 0; padding: 12px 20px; background: #fff;
+}
+:host dialog.erp-record-editor .cohort-editor-body label > :is(.form-error, .batch-field-error) {
+  margin: 0; font-size: 12px; font-weight: 500; line-height: 1.35;
+}
+:host dialog.section-edit-dialog .section-coordinator-field { align-items: start; }
+
+/* Inherited values remain visible and distinct from editable fields. */
+:host dialog.batch-form-dialog .batch-edit-hierarchy { gap: 8px; padding: 12px; }
+:host dialog.batch-form-dialog .batch-edit-hierarchy dl {
+  grid-template-columns: minmax(0, 2fr) minmax(92px, 1fr) minmax(75px, .8fr); gap: 12px;
+}
+:host dialog.batch-form-dialog .batch-edit-hierarchy dl > div { min-width: 0; }
+:host dialog.batch-form-dialog .batch-edit-hierarchy dt { font-size: 11px; line-height: 1.3; }
+:host dialog.batch-form-dialog .batch-edit-hierarchy dd { margin-top: 3px; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+:host dialog.batch-form-dialog .batch-edit-hierarchy p { color: var(--cohort-muted); line-height: 1.35; }
+
+/* Reserve room for identifiers and actions; smaller screens scroll the table. */
+:host .visual-directory .table-scroll.batch-matrix > table.erp-serial-table { width: 100%; min-width: 1320px; table-layout: fixed !important; }
+:host .visual-directory .table-scroll.section-matrix > table.erp-serial-table { min-width: 1370px; }
+:host .table-scroll.batch-matrix:not(.section-matrix) th:nth-child(1) { width: 48px; }
+:host .table-scroll.batch-matrix:not(.section-matrix) th:nth-child(2) { width: 200px; }
+:host .table-scroll.batch-matrix:not(.section-matrix) th:nth-child(3) { width: 250px; }
+:host .table-scroll.batch-matrix:not(.section-matrix) th:nth-child(4) { width: 140px; }
+:host .table-scroll.batch-matrix:not(.section-matrix) th:nth-child(5) { width: 155px; }
+:host .table-scroll.batch-matrix:not(.section-matrix) th:nth-child(6) { width: 150px; }
+:host .table-scroll.batch-matrix:not(.section-matrix) th:nth-child(7) { width: 100px; }
+:host .table-scroll.batch-matrix:not(.section-matrix) th:nth-child(8) { width: 245px; }
+:host .table-scroll.section-matrix th:nth-child(2) { width: 190px; }
+:host .table-scroll.section-matrix th:nth-child(3) { width: 280px; }
+:host .table-scroll.section-matrix th:nth-child(4) { width: 170px; }
+:host .table-scroll.section-matrix th:nth-child(5) { width: 145px; }
+:host .table-scroll.section-matrix th:nth-child(6) { width: 110px; }
+:host .table-scroll.section-matrix th:nth-child(7) { width: 95px; }
+:host .table-scroll.section-matrix :is(th.section-actions-column, td.section-actions-column) {
+  box-sizing: border-box;
+  width: 350px !important;
+  min-width: 350px;
+}
+:host .table-scroll.batch-matrix :is(.batch-matrix-identity, .sb-section-cell, .batch-coordinator) { min-width: 0; }
+:host .table-scroll.batch-matrix :is(.batch-matrix-stack, .section-matrix-stack) { min-width: 0; }
+:host .table-scroll.batch-matrix :is(.batch-code, .section-matrix-code, .batch-division) {
+  white-space: nowrap; overflow-wrap: normal; word-break: normal;
+}
+:host .table-scroll.batch-matrix :is(.sb-coordinator, .batch-coordinator) { overflow-wrap: normal; word-break: normal; }
+:host .table-scroll.batch-matrix .section-matrix-code { overflow: visible; text-overflow: clip; }
+:host .table-scroll.section-matrix .sb-section-cell strong { white-space: nowrap; }
+:host .table-scroll.batch-matrix .batch-division {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 26px; box-sizing: border-box; line-height: 1.2;
+}
+:host .table-scroll.batch-matrix :is(.batch-capacity, .section-matrix-progress) { align-items: center; }
+:host .table-scroll.batch-matrix .batch-matrix-actions { flex-wrap: nowrap; justify-content: flex-end; white-space: nowrap; }
+:host .table-scroll.section-matrix .sb-course-line { align-items: flex-start; }
+:host .table-scroll.section-matrix .sb-course-name { overflow-wrap: anywhere; }
+
+@media (max-width: 600px) {
+  :host dialog.erp-record-editor .cohort-editor-body { padding: 14px; }
+  :host dialog.erp-record-editor:is(.batch-form-dialog, .section-edit-dialog) form > footer { padding: 10px 14px; }
+  :host dialog.batch-form-dialog .batch-edit-hierarchy dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :host dialog.batch-form-dialog .batch-edit-hierarchy dl > div:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 420px) {
+  :host dialog.batch-form-dialog .batch-edit-hierarchy dl { grid-template-columns: minmax(0, 1fr); }
+  :host dialog.batch-form-dialog .batch-edit-hierarchy dl > div:first-child { grid-column: auto; }
+}

@@ -128,8 +128,10 @@
         [checked]="items().length > 0 && bulk.ids().length === items().length"
         [disabled]="bulk.busy() || !items().length"
         (change)="$any($event.target).checked ? bulk.all(items()) : bulk.clear()"> Select
-      all</label><span>{{bulk.ids().length}} selected</span><button type="button"
-      [disabled]="bulk.busy() || !bulk.ids().length" (click)="bulk.clear()">Clear selection</button><button
+      all on this page</label><span>{{bulk.ids().length}} selected</span><button type="button"
+      [disabled]="bulk.busy() || !bulk.ids().length" (click)="bulk.clear()">Clear selection</button>
+      @if (directoryView() === 'list') { <button type="button" [disabled]="bulk.busy() || !selectedMappingSubjects().length || !!choicesError()" (click)="openBulkMapping()">Bulk Map Curriculum</button> }
+      <button
       type="button" [disabled]="bulk.busy() || !bulk.eligible(items(),'archive').length"
       (click)="runBulk('archive')">Bulk Archive</button><button type="button"
       [disabled]="bulk.busy() || !bulk.eligible(items(),'restore').length" (click)="runBulk('restore')">Bulk
@@ -445,6 +447,7 @@
           'Saving...' : 'Save Subject'}}</span></button></footer>
   </form>}
 </dialog>
+
 <dialog #confirmDialog [attr.aria-label]="action() + ' Subject'" [class.erp-status-off]="action() === 'archive'" [class.erp-status-on]="action() === 'restore'"><span class="erp-status-icon material-symbols-outlined" aria-hidden="true">{{ action() === 'archive' ? 'power_settings_new' : 'check_circle' }}</span>
   <h2>{{action() === 'archive' ? 'Deactivate' : 'Activate'}} Subject?</h2>
   <p>{{action() === 'archive' ? 'Deactivate' : 'Activate'}} this record?</p>@if(formError()){<p class="form-error"
@@ -462,29 +465,91 @@
       [class.primary]="pendingMapping()?.status !== 'active'" (click)="mappingStatus()">{{saving() ? 'Working...' :
       pendingMapping()?.status === 'active' ? 'Archive' : 'Restore'}}</button></footer>
 </dialog>
-<dialog #curriculumDialog aria-label="Manage curriculum">
-  <header>
-    <h2>Curriculum mappings</h2><button type="button" aria-label="Close" (click)="closeCurriculum()">×</button>
+<dialog #curriculumDialog class="mapping-dialog" aria-labelledby="mapping-dialog-title">
+  <header class="mapping-dialog-header">
+    <span class="material-symbols-outlined mapping-header-icon" aria-hidden="true">account_tree</span>
+    <div class="mapping-heading-copy">
+      <h2 id="mapping-dialog-title">Curriculum mappings</h2>
+      <p>Connect this subject to a course and semester.</p>
+    </div>
+    <button type="button" class="mapping-close" aria-label="Close curriculum mappings" (click)="closeCurriculum()">
+      <span class="material-symbols-outlined" aria-hidden="true">close</span>
+    </button>
   </header>
-  <div class="curriculum">
-    <h3>Curriculum mappings</h3>@if(detailLoading()){<p>Loading mappings...</p>}@else if(!mappings().length){<p>No
-      curriculum mappings.</p>}@else{@for(m of mappings();track m.id){<div class="mapping">
-      <span>{{choiceName(courses(),m.course_id)}} / {{choiceName(semesters(),m.semester_id)}} · {{m.is_elective ?
-        'Elective' : 'Compulsory'}} · {{m.status}}</span>
-      <div class="mapping-actions"><button type="button" [disabled]="saving()"
-          (click)="toggleElective(m)">{{m.is_elective ? 'Mark compulsory' : 'Mark elective'}}</button><button
-          type="button" [disabled]="saving()" (click)="confirmMapping(m)">{{m.status === 'active' ? 'Archive' :
-          'Restore'}}</button></div>
-    </div>}}<form [formGroup]="mappingForm" (ngSubmit)="addMapping()">
-      <fieldset [disabled]="saving() || choicesError() !== ''"><label>Course<select formControlName="course_id">
-            <option [ngValue]="0">Select course</option>@for(c of courses();track c.id){@if(c.status === 'active'){
-            <option [ngValue]="c.id">{{c.name}}</option>}}
-          </select></label><label>Semester<select formControlName="semester_id">
-            <option [ngValue]="0">Select semester</option>@for(s of semesters();track s.id){@if(s.status === 'active' &&
-            s.course_id === mappingForm.controls.course_id.value){<option [ngValue]="s.id">{{s.name}}</option>}}
-          </select></label><label class="check"><input type="checkbox" formControlName="is_elective">
-          Elective</label><button type="submit" [disabled]="saving()">Add mapping</button></fieldset>
+  <div class="mapping-dialog-body">
+    @if (selected(); as subject) {
+    <div class="mapping-subject">
+      <span class="material-symbols-outlined" aria-hidden="true">menu_book</span>
+      <div><small>SUBJECT</small><strong>{{ subject.name }}</strong></div>
+      <span class="mapping-subject-code">{{ subject.code }}</span>
+    </div>
+    }
+    <section class="mapping-list" aria-labelledby="mapping-list-title">
+      <div class="mapping-section-heading"><div><h3 id="mapping-list-title">Existing mappings</h3><p>Courses and semesters linked to this subject.</p></div>
+        <span class="mapping-count">{{ mappings().length }}</span>
+      </div>
+      @if (detailLoading()) {
+      <p class="mapping-state" role="status">Loading mappings...</p>
+      } @else if (!mappings().length) {
+      <div class="mapping-state mapping-empty"><span class="material-symbols-outlined" aria-hidden="true">account_tree</span>
+        <div><strong>No mappings yet</strong><p>Add a course and semester to get started.</p></div>
+      </div>
+      } @else {
+      <div class="mapping-list-items">@for (m of mappings(); track m.id) {
+        <div class="mapping-item">
+          <div class="mapping-item-details"><strong>{{ choiceName(courses(), m.course_id) }}</strong><span>{{ choiceName(semesters(), m.semester_id) }}</span>
+            <div class="mapping-badges"><span>{{ m.is_elective ? 'Elective' : 'Compulsory' }}</span><span [class.mapping-inactive]="m.status !== 'active'">{{ m.status }}</span></div>
+          </div>
+          <div class="mapping-actions"><button type="button" [disabled]="saving()" (click)="toggleElective(m)">{{ m.is_elective ? 'Mark compulsory' : 'Mark elective' }}</button>
+            <button type="button" [disabled]="saving()" (click)="confirmMapping(m)">{{ m.status === 'active' ? 'Archive' : 'Restore' }}</button></div>
+        </div>
+      }</div>
+      }
+    </section>
+    <form class="mapping-form" [formGroup]="mappingForm" (ngSubmit)="addMapping()">
+      <div class="mapping-section-heading"><div><h3>Add a mapping</h3><p>Select where this subject is taught.</p></div></div>
+      <fieldset [disabled]="saving() || choicesError() !== ''">
+        <div class="mapping-fields"><label>Course <select formControlName="course_id">
+          <option [ngValue]="0">Select course</option>@for(c of courses();track c.id){@if(c.status === 'active'){
+          <option [ngValue]="c.id">{{c.name}}</option>}}
+        </select></label><label>Semester <select formControlName="semester_id">
+          <option [ngValue]="0">Select semester</option>@for(s of semesters();track s.id){@if(s.status === 'active' &&
+          s.course_id === mappingForm.controls.course_id.value){<option [ngValue]="s.id">{{s.name}}</option>}}
+        </select></label></div>
+        <div class="mapping-form-actions"><label class="mapping-elective"><input type="checkbox" formControlName="is_elective"><span><strong>Elective subject</strong><small>Mark this mapping as elective.</small></span></label>
+          <button type="submit" class="primary mapping-submit" [disabled]="saving()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Add mapping</button></div>
+      </fieldset>
     </form>
-  </div>@if(formError()){<p class="form-error" role="alert">{{formError()}}</p>}<footer><button type="button"
-      (click)="closeCurriculum()">Close</button></footer>
+    @if(formError()){<p class="form-error mapping-error" role="alert">{{formError()}}</p>}
+  </div>
+  <footer class="mapping-dialog-footer"><button type="button" (click)="closeCurriculum()">Close</button></footer>
+</dialog>
+<dialog #bulkMappingDialog class="bulk-mapping-dialog" aria-labelledby="bulk-mapping-title" aria-describedby="bulk-mapping-help" (cancel)="bulk.busy() && $event.preventDefault()">
+  <header class="bulk-map-header">
+    <span class="material-symbols-outlined" aria-hidden="true">account_tree</span>
+    <div><h2 id="bulk-mapping-title">Bulk Map Curriculum</h2><p>Map selected subjects to one program and semester.</p></div>
+    <button type="button" aria-label="Close bulk mapping" [disabled]="bulk.busy()" (click)="closeBulkMapping()"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+  </header>
+  <form [formGroup]="bulkMappingForm" (ngSubmit)="submitBulkMapping()">
+    <div class="bulk-map-body">
+      <div class="bulk-map-summary"><div><strong>{{ selectedMappingSubjects().length }}</strong><span>active subjects</span></div><div><strong>{{ selectedMappingCredits() }}</strong><span>total credits</span></div></div>
+      <p class="bulk-map-hint">Selection applies to the current page. Only active subjects are included. @if (bulk.ids().length > selectedMappingSubjects().length) { {{ bulk.ids().length - selectedMappingSubjects().length }} inactive subject(s) excluded. }</p>
+      <fieldset class="bulk-map-fields" [disabled]="bulk.busy()">
+        <label><span>Program <span class="bulk-map-required" aria-hidden="true">*</span></span><select formControlName="course_id" (change)="resetBulkMappingSemester()" required>
+          <option [ngValue]="0">Select program</option>@for (course of courses(); track course.id) { @if (course.status === 'active') { <option [ngValue]="course.id">{{ course.name }}</option> } }
+        </select></label>
+        <label><span>Semester <span class="bulk-map-required" aria-hidden="true">*</span></span><select formControlName="semester_id" required>
+          <option [ngValue]="0">Select semester</option>@for (semester of bulkMappingSemesters(); track semester.id) { <option [ngValue]="semester.id">{{ semester.name }}</option> }
+        </select></label>
+        <label class="bulk-map-classification">Classification <select formControlName="is_elective"><option [ngValue]="false">Compulsory</option><option [ngValue]="true">Elective</option></select></label>
+      </fieldset>
+      <section class="bulk-map-review" aria-labelledby="bulk-map-review-title"><h3 id="bulk-map-review-title">Review subjects</h3>
+        <ul>@for (item of selectedMappingSubjects(); track item.id) { <li><div><strong>{{ item.code }}</strong><span>{{ item.name }}</span></div><small>{{ typeLabel(item.subject_type) }} · {{ item.credits }} credits</small></li> }</ul>
+      </section>
+      <p id="bulk-mapping-help" class="bulk-map-info"><span class="material-symbols-outlined" aria-hidden="true">info</span>Identical active mappings are kept as they are. Inactive mappings or different classifications stop the whole group so you can review them.</p>
+      @if (bulkMappingError()) { <p class="bulk-map-error" role="alert">{{ bulkMappingError() }}</p> }
+      @if (bulk.busy()) { <p role="status" class="bulk-map-progress">Mapping subjects...</p> }
+    </div>
+    <footer class="bulk-map-footer"><button type="button" [disabled]="bulk.busy()" (click)="closeBulkMapping()">Cancel</button><button type="submit" class="primary" [disabled]="bulk.busy() || !selectedMappingSubjects().length">{{ bulk.busy() ? 'Mapping...' : 'Map ' + selectedMappingSubjects().length + ' Subjects' }}</button></footer>
+  </form>
 </dialog>

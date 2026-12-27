@@ -808,18 +808,19 @@
   <footer><button type="button" (click)="close()">Close</button></footer>
   } @else {
   <form [formGroup]="form" (ngSubmit)="save()">
+    <div class="cohort-editor-body">
     <fieldset [disabled]="saving() || choicesLoading()">
       <label><span class="erp-field-label">{{ batchForm ? 'Batch Name' : 'Section Name' }} <span class="erp-required" aria-hidden="true">*</span></span>
         <span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">badge</span><input formControlName="name" maxlength="100" required
           [attr.placeholder]="batchForm ? 'e.g. Practical Batch 1' : 'e.g. Section A'"
-          [attr.aria-describedby]="batchForm && showBatchNameError() ? 'batch-name-error' : null"></span>
+          [attr.aria-describedby]="batchForm && showBatchNameError() ? 'batch-name-error' : !batchForm && form.controls.name.touched && form.controls.name.invalid ? 'section-name-error' : null"></span>
         @if (batchForm && showBatchNameError()) {
         <small id="batch-name-error" class="batch-field-error">Enter a batch name.</small>
         }
+        @if (!batchForm && form.controls.name.touched && form.controls.name.invalid) {
+        <small id="section-name-error" class="form-error">Enter a name of up to 100 characters.</small>
+        }
       </label>
-      @if (!batchForm && form.controls.name.touched && form.controls.name.invalid) {
-      <span class="form-error">Enter a name of up to 100 characters.</span>
-      }
       @if (batchForm) {
       <label><span class="erp-field-label">Batch Code @if (addingBatch) { <span class="erp-required" aria-hidden="true">*</span> }</span>
         <span class="erp-input-shell"><span class="material-symbols-outlined erp-input-icon" aria-hidden="true">tag</span><input formControlName="batch_code" maxlength="40" [required]="addingBatch" placeholder="e.g. MCA-A-B1"></span>
@@ -894,7 +895,7 @@
         <dl>
           <div>
             <dt>Course / Program</dt>
-            <dd>{{ parent.course_name ?? 'Unavailable' }}</dd>
+            <dd [attr.title]="parent.course_name ?? 'Unavailable'">{{ parent.course_name ?? 'Unavailable' }}</dd>
           </div>
           <div>
             <dt>Academic Year</dt>
@@ -966,6 +967,7 @@
     @if (choicesError()) { <p role="alert">{{ choicesError() }} <button type="button"
         (click)="loadChoices()">Retry</button></p> }
     @if (formError()) { <p class="form-error" role="alert">{{ formError() }}</p> }
+    </div>
     <footer><button type="button" [disabled]="saving()" (click)="close()"><span class="material-symbols-outlined" aria-hidden="true">close</span><span>Cancel</span></button>
       <button class="primary" type="submit" [disabled]="saving() || choicesLoading() || !!choicesError()"><span class="material-symbols-outlined" aria-hidden="true">check</span><span>{{ saving() ?
         'Saving…' : batchForm ? 'Save Batch' : 'Save' }}</span></button>
