@@ -167,3 +167,15 @@ test('a faculty member cannot add to a config someone else created, and a bad da
   assert.equal(bad.status, 400);
   assert.equal(wrote().length, 0);
 });
+
+test('pending counts only roster students; marks of students outside the class are reported, not counted', async t => {
+  // 3 roster students have marks, 7 mark rows exist in total (4 belong to students outside this allocation's class)
+  const { call, log } = await boot(t, { rows: [comp({ entered: 3, marks_total: 7 })], roster: 4 });
+  const c = (await (await call('/faculty-assessments/overview')).json()).data.components[0];
+  assert.equal(c.entered, 3);
+  assert.equal(c.pending, 1);
+  assert.equal(c.off_roster, 4);
+  assert.equal(c.can_edit_structure, false, 'any stored mark, even off-roster, blocks structure edits');
+  const sql = log.find(l => l.sql.includes('submission_status')).sql;
+  assert.match(sql, /st\.section_id = sa2\.section_id/, 'entered is restricted to the allocation roster');
+});

@@ -148,7 +148,15 @@ test('independent MySQL instance preserves curricula and progression history', {
   await control.query('UPDATE semesters SET semester_number=3 WHERE id=1');
   const [[restoreAudit]] = await db.execute("SELECT COUNT(*) AS total FROM activity_log WHERE module='curriculum-management' AND action='restored' AND entity_id=?", [draft.id]);
   assert.equal(restoreAudit.total, 1);
-  await assert.rejects(() => require('./student.model').update(1, { section_id: 3 }), { status: 409 });
+  // Current contract (student.model.update): a section move inside the same cohort is allowed for an enrolled student and the
+  // open enrollment period follows it; program, year and semester moves still need the enrollment workflow (409).
+  const Student = require('./student.model');
+  const [[beforeMove]] = await db.query('SELECT section_id FROM students WHERE id=1');
+  await Student.update(1, { section_id: 3 });
+  const [[movedPeriod]] = await db.query('SELECT section_id FROM student_enrollment_periods WHERE open_student_id=1');
+  assert.equal(Number(movedPeriod.section_id), 3, 'the open enrollment period follows the section move');
+  await assert.rejects(() => Student.update(1, { semester_id: 99 }), { status: 409 });
+  await Student.update(1, { section_id: beforeMove.section_id });
 
   const policy = {
     course_id: 1, title: 'Fixture institutional rules', qualifying_exam_type: 'end_semester',

@@ -278,6 +278,32 @@ describe('MyTimetable', () => {
     lists.forEach(r => r.flush({ success: true, data: [] }));
   });
 
+  it('week boundary: Sunday night belongs to the old week, and the first tick on Monday moves to the new week', () => {
+    vi.setSystemTime(new Date('2026-12-20T18:20:00Z')); // Sunday 23:50 campus time
+    const { c, http } = open('published', [entry(1, 7, '23:00', '23:30')]);
+    expect(c.now().date).toBe('2026-12-20');
+    expect(c.weekStart()).toBe('2026-12-14');
+    expect(c.weekEnd()).toBe('2026-12-20');
+    expect(c.isCurrentWeek()).toBe(true);
+    c.tick({ date: '2026-12-21', minutes: 0 });
+    expect(c.selectedDate()).toBe('2026-12-21');
+    expect(c.weekStart()).toBe('2026-12-21');
+    expect(c.weekEnd()).toBe('2026-12-27');
+    expect(c.isCurrentWeek()).toBe(true);
+    const lists = http.match(isList);
+    expect(lists.some(r => r.request.params.get('week_start') === '2026-12-21' && span(r) === 6)).toBe(true);
+    lists.forEach(r => r.flush({ success: true, data: [] }));
+  });
+
+  it('a week the student navigated to stays selected when the date rolls over', () => {
+    const { c, http } = open('published', [entry(1, 1, '09:00', '10:00')]);
+    c.goTo('2026-12-28');
+    http.match(isList).forEach(r => r.flush({ success: true, data: [] }));
+    c.tick({ date: '2026-12-17', minutes: 1 });
+    expect(c.selectedDate()).toBe('2026-12-28');
+    http.match(isList).forEach(r => r.flush({ success: true, data: [] }));
+  });
+
   it('Download is a real CSV of the sessions shown, disabled with an explanation when there is nothing to export', () => {
     const empty = open('published', []);
     const dl = empty.page.querySelector<HTMLButtonElement>('.toolbar .tool-btn:last-of-type')!;

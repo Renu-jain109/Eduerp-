@@ -26,6 +26,11 @@ async function boot(t, answer = () => []) {
     seen.push({ sql, args });
     return [answer(sql, args)];
   });
+  // Transactions run on a connection; route its queries through the same mock and record the lock.
+  t.mock.method(db, 'getConnection', async () => ({
+    beginTransaction: async () => {}, commit: async () => {}, rollback: async () => {}, release() {},
+    execute: (sql, args) => db.execute(sql, args),
+  }));
   t.mock.method(messages, 'create', async (auth, input, extra) => { sent.push({ kind: 'create', auth, input, extra }); return { id: 500, status: 'sent', ...(globalThis.__dup ? { duplicate: true } : {}) }; });
   t.mock.method(messages, 'reply', async (auth, id, input, extra) => { sent.push({ kind: 'reply', auth, id, input, extra }); return { id: 501, status: 'sent' }; });
   const server = app.listen(0, '127.0.0.1');
@@ -258,7 +263,7 @@ test('marking read touches only the signed-in user rows', async (t) => {
 
 test('attachments: sender only, checked file types, a limit of three, and download only for people in the message', async (t) => {
   let own = true, count = 0, member = true;
-  const { call, writes } = await boot(t, sql => {
+  const { call, writes, seen } = await boot(t, sql => {
     if (sql.includes('FROM messages WHERE id = ? AND sender_user_id')) return own ? [{ id: 500 }] : [];
     if (sql.includes('COUNT(*) AS n FROM message_attachments')) return [{ n: count }];
     if (sql.includes('FROM message_attachments a JOIN messages m')) return member ? [{ original_filename: 'p.pdf', mime_type: 'application/pdf', contents: PDF }] : [];
@@ -271,6 +276,8 @@ test('attachments: sender only, checked file types, a limit of three, and downlo
   assert.equal((await up('?filename=run.exe', PDF)).status, 415);
   assert.equal((await up('?filename=fake.pdf', Buffer.from('<html>'))).status, 415);
   assert.equal((await up('?filename=empty.pdf', Buffer.alloc(0))).status, 400);
+  // The 3-file limit is counted under a row lock on the message, so parallel uploads cannot pass it.
+  assert.ok(seen.some(s => /FROM messages WHERE id = \? AND sender_user_id[\s\S]*FOR UPDATE/.test(s.sql)));
   count = 3;
   assert.equal((await up('?filename=p.pdf', PDF)).status, 409);
   count = 0; own = false;

@@ -18,8 +18,8 @@ const ActivityLog = require('./activityLog.model');
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const EDITABLE = ['pending', 'rejected'];
 
-async function audit(actor, action, id, label, description) {
-  await ActivityLog.recordInTransaction(db, { userId: actor.id, performerName: actor.name, role: actor.role, module: 'study_materials',
+async function audit(actor, action, id, label, description, executor = db) {
+  await ActivityLog.recordInTransaction(executor, { userId: actor.id, performerName: actor.name, role: actor.role, module: 'study_materials',
     action, entityId: id, entityLabel: label, description });
 }
 
@@ -56,6 +56,34 @@ async function ownAllocation(userId, allocationId) {
   const [[r]] = await db.execute(`${ALLOC_SELECT} WHERE a.id = ? AND a.faculty_id = ? AND a.status = 'active'`, [allocationId, fid]);
   if (!r) throw fail(404, 'Class not found.');
   return shapeAlloc(r);
+}
+
+async function transaction(work) {
+  const conn = await db.getConnection();
+  try { await conn.beginTransaction(); const result = await work(conn); await conn.commit(); return result; }
+  catch (error) { await conn.rollback(); throw error; } finally { conn.release(); }
+}
+
+async function lockAllocation(conn, userId, allocationId) {
+  const [[row]] = await conn.execute(`SELECT a.id AS allocation_id, cs.subject_id, cs.course_id, sm.semester_number, sec.academic_year_id
+    FROM subject_allocations a JOIN faculty f ON f.id=a.faculty_id JOIN users u ON u.identity_id=f.identity_id
+    JOIN course_subjects cs ON cs.id=a.course_subject_id JOIN semesters sm ON sm.id=cs.semester_id JOIN sections sec ON sec.id=a.section_id
+    WHERE a.id=? AND u.id=? AND a.status='active' AND f.status='active' AND f.employment_status='active' FOR UPDATE`, [allocationId, userId]);
+  if (!row) throw fail(404, 'Class not found.');
+  return row;
+}
+
+async function lockMaterial(conn, userId, id) {
+  const [[row]] = await conn.execute('SELECT * FROM study_materials WHERE id = ? AND uploaded_by = ? FOR UPDATE', [id, userId]);
+  if (!row) throw fail(404, 'Study material not found.');
+  return row;
+}
+
+function matchAllocation(a, m) {
+  if (Number(a.subject_id) !== Number(m.subject_id) || Number(a.course_id) !== Number(m.course_id) ||
+      Number(a.semester_number) !== Number(m.semester_number) || Number(a.academic_year_id) !== Number(m.academic_year_id)) {
+    throw fail(400, 'The class does not match this material.');
+  }
 }
 
 /** Official syllabus units of the allocation with the number of this faculty member's materials in each. */
@@ -120,9 +148,9 @@ async function get(userId, id) {
   return material;
 }
 
-async function checkUnit(unitId, allocationId) {
+async function checkUnit(unitId, allocationId, executor = db) {
   if (!unitId) return null;
-  const [[u]] = await db.execute('SELECT id FROM syllabus_units WHERE id = ? AND allocation_id = ?', [unitId, allocationId]);
+  const [[u]] = await executor.execute('SELECT id FROM syllabus_units WHERE id = ? AND allocation_id = ? FOR UPDATE', [unitId, allocationId]);
   if (!u) throw fail(400, 'Choose a syllabus unit of this class.');
   return Number(unitId);
 }
@@ -148,39 +176,42 @@ function clean(d, partial = false) {
 }
 
 async function create(actor, input) {
-  const a = await ownAllocation(actor.id, input.allocation_id);
   const d = clean(input);
   if (d.visibility !== 'class') throw fail(400, 'Select an assigned class for this material.');
-  const unitId = await checkUnit(d.unit_id, a.allocation_id);
-  const [r] = await db.execute(
+  const id = await transaction(async conn => {
+  const a = await lockAllocation(conn, actor.id, input.allocation_id);
+  const unitId = await checkUnit(d.unit_id, a.allocation_id, conn);
+  const [r] = await conn.execute(
     `INSERT INTO study_materials (title, description, material_type, allocation_id, unit_id, subject_id, course_id, semester_number, academic_year_id, status, uploaded_by)
      VALUES (?,?,?,?,?,?,?,?,?, 'pending', ?)`,
     [d.title, d.description ?? null, d.material_type, d.visibility === 'class' ? a.allocation_id : null, unitId, a.subject_id, a.course_id,
       a.semester_number, a.academic_year_id, actor.id]);
-  await audit(actor, 'created', r.insertId, d.title, 'Study material submitted for approval.');
-  return own(actor.id, r.insertId);
+  await audit(actor, 'created', r.insertId, d.title, 'Study material submitted for approval.', conn);
+  return r.insertId;
+  });
+  return own(actor.id, id);
 }
 
 async function publish(actor, id) {
-  const material = await get(actor.id, id);
+  await transaction(async conn => {
+  const material = await lockMaterial(conn, actor.id, id);
   if (!material.allocation_id) throw fail(409, 'Assign this material to an active class before publishing.');
-  await ownAllocation(actor.id, material.allocation_id);
-  if (!material.original_filename) throw fail(409, 'Upload a file before publishing.');
+  matchAllocation(await lockAllocation(conn, actor.id, material.allocation_id), material);
   if (!['pending', 'rejected'].includes(material.status)) throw fail(409, 'Only unpublished materials can be published.');
-  const [result] = await db.execute(`UPDATE study_materials m SET m.status='published', m.published_at=UTC_TIMESTAMP(), m.review_note=NULL
-    WHERE m.id=? AND m.uploaded_by=? AND m.status IN ('pending','rejected')
-      AND EXISTS (SELECT 1 FROM subject_allocations a JOIN faculty f ON f.id=a.faculty_id JOIN users u ON u.identity_id=f.identity_id
-        WHERE a.id=m.allocation_id AND a.status='active' AND f.status='active' AND f.employment_status='active' AND u.id=?)`, [id, actor.id, actor.id]);
+  const [[file]] = await conn.execute('SELECT material_id FROM study_material_files WHERE material_id=? FOR UPDATE', [id]);
+  if (!file) throw fail(409, 'Upload a file before publishing.');
+  const [result] = await conn.execute(`UPDATE study_materials SET status='published', published_at=UTC_TIMESTAMP(), review_note=NULL
+    WHERE id=? AND uploaded_by=? AND status IN ('pending','rejected')`, [id, actor.id]);
   if (!result.affectedRows) throw fail(409, 'The material or its class is no longer available.');
-  await audit(actor, 'published', id, material.title, 'Study material published by its author.');
+  await audit(actor, 'published', id, material.title, 'Study material published by its author.', conn);
+  });
   return own(actor.id, id);
 }
 
 /** Edit own pending/rejected material. A rejected one goes back to pending (resubmitted). */
 async function update(actor, id, input) {
-  await resolveFaculty(actor.id);
-  const [[m]] = await db.execute('SELECT * FROM study_materials WHERE id = ? AND uploaded_by = ?', [id, actor.id]);
-  if (!m) throw fail(404, 'Study material not found.');
+  await transaction(async conn => {
+  const m = await lockMaterial(conn, actor.id, id);
   if (!EDITABLE.includes(m.status)) throw fail(409, 'Only pending or rejected materials can be edited. Archive a published one instead.');
   const d = clean(input, true);
   if (d.visibility && d.visibility !== 'class') throw fail(400, 'Select an assigned class for this material.');
@@ -188,11 +219,8 @@ async function update(actor, id, input) {
   for (const k of ['title', 'description', 'material_type']) if (d[k] !== undefined) { sets.push(`${k} = ?`); params.push(d[k]); }
   const allocationId = m.allocation_id ? Number(m.allocation_id) : Number(input.allocation_id || 0);
   if (!allocationId) throw fail(409, 'Assign this material to an active class before editing.');
-  const assigned = await ownAllocation(actor.id, allocationId);
-  if (Number(assigned.subject_id) !== Number(m.subject_id) || Number(assigned.course_id) !== Number(m.course_id) ||
-      Number(assigned.semester_number) !== Number(m.semester_number) || Number(assigned.academic_year_id) !== Number(m.academic_year_id)) {
-    throw fail(400, 'The class does not match this material.');
-  }
+  const assigned = await lockAllocation(conn, actor.id, allocationId);
+  matchAllocation(assigned, m);
   if (d.visibility !== undefined || d.unit_id !== undefined) {
     const a = assigned;
     if (Number(a.subject_id) !== Number(m.subject_id) || Number(a.course_id) !== Number(m.course_id) ||
@@ -200,22 +228,37 @@ async function update(actor, id, input) {
       throw fail(400, 'The class does not match this material.');
     }
     if (d.visibility !== undefined) { sets.push('allocation_id = ?'); params.push(d.visibility === 'class' ? a.allocation_id : null); }
-    if (d.unit_id !== undefined) { sets.push('unit_id = ?'); params.push(await checkUnit(d.unit_id, a.allocation_id)); }
+    if (d.unit_id !== undefined) { sets.push('unit_id = ?'); params.push(await checkUnit(d.unit_id, a.allocation_id, conn)); }
   }
   if (m.status === 'rejected') sets.push("status = 'pending'", 'review_note = NULL', 'reviewed_by = NULL', 'reviewed_at = NULL');
   if (!sets.length) throw fail(400, 'Nothing to update.');
-  await db.execute(`UPDATE study_materials SET ${sets.join(', ')} WHERE id = ? AND uploaded_by = ?`, [...params, id, actor.id]);
-  await audit(actor, 'updated', id, m.title, m.status === 'rejected' ? 'Study material edited and resubmitted.' : 'Study material edited.');
+  const [result] = await conn.execute(`UPDATE study_materials SET ${sets.join(', ')} WHERE id = ? AND uploaded_by = ?`, [...params, id, actor.id]);
+  if (!result.affectedRows) throw fail(409, 'The material is no longer available.');
+  await audit(actor, 'updated', id, m.title, m.status === 'rejected' ? 'Study material edited and resubmitted.' : 'Study material edited.', conn);
+  });
   return own(actor.id, id);
 }
 
 async function upload(actor, id, filename, mime, body) {
-  const m = await get(actor.id, id);
-  if (!EDITABLE.includes(m.status)) throw fail(409, 'The file of a published material cannot be replaced. Upload a new material instead.');
   SM.inspectFile(filename, mime, body);
-  await SM.saveFile(id, filename, mime, body);
-  if (m.status === 'rejected') await db.execute("UPDATE study_materials SET status = 'pending', review_note = NULL, reviewed_by = NULL, reviewed_at = NULL WHERE id = ? AND uploaded_by = ?", [id, actor.id]);
-  await audit(actor, 'updated', id, m.title, 'Study material file uploaded.');
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [[m]] = await conn.execute(`SELECT m.id, m.status, m.title FROM study_materials m
+      JOIN subject_allocations a ON a.id=m.allocation_id
+      JOIN faculty f ON f.id=a.faculty_id JOIN users u ON u.identity_id=f.identity_id
+      WHERE m.id=? AND m.uploaded_by=? AND u.id=? AND a.status='active'
+        AND f.status='active' AND f.employment_status='active' FOR UPDATE`, [id, actor.id, actor.id]);
+    if (!m) throw fail(404, 'Study material not found.');
+    if (!EDITABLE.includes(m.status)) throw fail(409, 'The file of a published material cannot be replaced. Upload a new material instead.');
+    await SM.saveFile(id, filename, mime, body, conn);
+    if (m.status === 'rejected') {
+      const [updated] = await conn.execute("UPDATE study_materials SET status = 'pending', review_note = NULL, reviewed_by = NULL, reviewed_at = NULL WHERE id = ? AND uploaded_by = ? AND status = 'rejected'", [id, actor.id]);
+      if (!updated.affectedRows) throw fail(409, 'The material is no longer available.');
+    }
+    await audit(actor, 'updated', id, m.title, 'Study material file uploaded.', conn);
+    await conn.commit();
+  } catch (error) { await conn.rollback(); throw error; } finally { conn.release(); }
   return own(actor.id, id);
 }
 
@@ -226,20 +269,30 @@ async function file(actor, id, action) {
 
 /** Stop sharing a published material (students no longer see it). Admin can restore it. */
 async function archive(actor, id) {
-  const m = await get(actor.id, id);
+  await transaction(async conn => {
+  const m = await lockMaterial(conn, actor.id, id);
+  if (!m.allocation_id) throw fail(404, 'Study material not found.');
+  matchAllocation(await lockAllocation(conn, actor.id, m.allocation_id), m);
   if (m.status !== 'published') throw fail(409, 'Only published materials can be archived.');
-  await db.execute("UPDATE study_materials SET status = 'archived' WHERE id = ? AND uploaded_by = ?", [id, actor.id]);
-  await audit(actor, 'archived', id, m.title, 'Study material unshared by its author.');
+  const [result] = await conn.execute("UPDATE study_materials SET status = 'archived' WHERE id = ? AND uploaded_by = ? AND status = 'published'", [id, actor.id]);
+  if (!result.affectedRows) throw fail(409, 'The material is no longer available.');
+  await audit(actor, 'archived', id, m.title, 'Study material unshared by its author.', conn);
+  });
   return own(actor.id, id);
 }
 
 async function remove(actor, id) {
-  const m = await get(actor.id, id);
+  await transaction(async conn => {
+  const m = await lockMaterial(conn, actor.id, id);
+  if (!m.allocation_id) throw fail(404, 'Study material not found.');
+  matchAllocation(await lockAllocation(conn, actor.id, m.allocation_id), m);
   if (!EDITABLE.includes(m.status)) throw fail(409, 'Only pending or rejected materials can be deleted.');
-  await db.execute('DELETE FROM study_material_access WHERE material_id = ?', [id]);
-  await db.execute('DELETE FROM study_material_files WHERE material_id = ?', [id]);
-  await db.execute('DELETE FROM study_materials WHERE id = ? AND uploaded_by = ?', [id, actor.id]);
-  await audit(actor, 'deleted', id, m.title, 'Study material deleted by its author.');
+  await conn.execute('DELETE FROM study_material_access WHERE material_id = ?', [id]);
+  await conn.execute('DELETE FROM study_material_files WHERE material_id = ?', [id]);
+  const [result] = await conn.execute('DELETE FROM study_materials WHERE id = ? AND uploaded_by = ?', [id, actor.id]);
+  if (!result.affectedRows) throw fail(409, 'The material is no longer available.');
+  await audit(actor, 'deleted', id, m.title, 'Study material deleted by its author.', conn);
+  });
 }
 
 module.exports = { allocations, units, list, get, create, update, upload, file, publish, archive, remove, TYPES: SM.TYPES, MIME_LIST: SM.MIME_LIST, MAX_BYTES: SM.MAX_BYTES, FILE_TYPES: SM.FILE_TYPES };

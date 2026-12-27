@@ -54,3 +54,260 @@
   .matrix-heading { align-items: flex-start; }
   .progression-tabs button { font-size: .72rem; }
 }
+
+/* Student progression dialog (2026-12-21): purple header, scrolling body, fixed footer, stat tiles. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.student-progress-dialog { width: min(820px, calc(100vw - 28px)); max-height: min(90vh, 880px); padding: 0; overflow: hidden; border: 1px solid #e0d2f4; border-radius: 18px; background: #f8f5fd; box-shadow: 0 24px 60px #1f0d3a40; font-family: var(--font-family, 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif); }
+.student-progress-dialog[open] { display: flex; flex-direction: column; }
+.student-progress-dialog > .spd-header { flex: none; flex-wrap: nowrap; justify-content: flex-start; gap: 14px; margin: 0; padding: 18px 22px; border: 0; background: linear-gradient(115deg, #281148, #6220b2); color: #fff; }
+.spd-avatar { display: grid; flex: 0 0 46px; height: 46px; place-items: center; border-radius: 13px; background: #ffffff26; color: #fff; font-size: 24px; }
+.spd-title { flex: 1; min-width: 0; }
+.spd-eyebrow { color: #e3cbff; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.spd-title h2 { margin: 3px 0 2px; color: #fff; font-size: 20px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.student-progress-dialog > .spd-header p { margin: 0; color: #eadff8; font-size: 13px; overflow-wrap: anywhere; }
+.spd-close { display: grid; flex: 0 0 38px; height: 38px; min-height: 38px; padding: 0; place-items: center; border: 0; border-radius: 10px; background: #ffffff24; color: #fff; cursor: pointer; }
+.spd-close:hover:not(:disabled) { background: #ffffff3a; }
+.spd-close .material-symbols-outlined { font-size: 20px; }
+.spd-body { display: grid; gap: 14px; min-height: 0; overflow-y: auto; padding: 18px 22px 22px; }
+.spd-body > .academic-editor-section { margin: 0; padding: 16px 18px; border: 1px solid #e8ddf3; border-radius: 14px; background: #fff; box-shadow: 0 2px 8px #2a124a0a; }
+.spd-body > .academic-editor-section > p, .spd-body > .academic-editor-section > h3 + p { color: #5b5675; font-size: 13px; }
+.spd-body h3 { margin: 0; color: #17132c; font-size: 16px; font-weight: 600; }
+.spd-section-head { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; }
+.spd-section-head > .material-symbols-outlined { display: grid; flex: 0 0 32px; height: 32px; place-items: center; border-radius: 9px; background: #f0e5fd; color: #6d28d9; font-size: 18px; }
+.spd-section-head h3 { margin: 0 auto 0 0; }
+.spd-pill { padding: 4px 11px; border-radius: 999px; background: #fdecee; color: #9b1c3e; font-size: 12px; font-weight: 700; }
+.spd-pill.is-ok { background: #e3f5e9; color: #166044; }
+.spd-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 12px; }
+.spd-stats > div { padding: 11px 13px; border: 1px solid #eee5f8; border-radius: 12px; background: #faf7fe; }
+.spd-stats dt { color: #5b5675; font-size: 12px; font-weight: 600; }
+.spd-stats dd { margin: 4px 0 0; color: #17132c; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+.spd-ok { display: flex; align-items: center; gap: 7px; padding: 10px 12px; border-radius: 10px; background: #e9f7ef; color: #166044; font-size: 13px; font-weight: 600; }
+.spd-reasons { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.spd-reasons .academic-notice { display: flex; align-items: flex-start; gap: 9px; margin: 0; padding: 10px 12px; border: 1px solid #f6d3dc; border-left: 3px solid #d63b63; border-radius: 10px; background: #fff5f7; color: #7d1d38; font-size: 13px; line-height: 1.45; }
+.spd-reasons .material-symbols-outlined { flex: none; margin-top: 1px; color: #d63b63; font-size: 18px; }
+.spd-body .progression-evidence { margin-top: 8px; border: 1px solid #ece3f6; border-radius: 10px; background: #fdfbff; }
+.spd-body .progression-evidence > summary { padding: 9px 12px; color: #2b1d40; font-size: 13px; font-weight: 600; cursor: pointer; }
+.spd-body .progression-evidence > p { margin: 0; padding: 0 12px 9px; font-size: 12.5px; }
+.spd-body .history-timeline { margin-top: 6px; }
+.spd-body .history-timeline time { color: #6b6680; font-size: 12px; }
+.spd-body .history-timeline strong { color: #17132c; font-size: 14px; font-weight: 600; }
+.spd-body .history-timeline p { color: #5b5675; font-size: 13px; }
+.spd-current { display: inline-block; margin-top: 4px; padding: 3px 9px; border-radius: 999px; background: #f0e5fd; color: #5b1fb8; font-size: 11.5px; font-weight: 700; }
+.spd-exam { display: grid; gap: 2px; margin: 0 0 8px; padding: 10px 12px; border: 1px solid #ece3f6; border-radius: 10px; background: #fdfbff; }
+.spd-exam strong { color: #17132c; font-size: 13.5px; }
+.spd-exam span { color: #5b5675; font-size: 12.5px; }
+.spd-empty { padding: 12px 14px; border: 1px dashed #d9c8f2; border-radius: 10px; background: #faf7fe; color: #5b5675; font-size: 13px; }
+.student-progress-dialog > .spd-footer { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin: 0; padding: 14px 22px; border-top: 1px solid #e8def4; background: #fff; }
+.student-progress-dialog > .spd-footer:empty { display: none; }
+.student-progress-dialog > .spd-footer button { min-height: 38px; }
+@media (max-width: 600px) {
+  .student-progress-dialog > .spd-header { padding: 14px 16px; }
+  .spd-avatar { display: none; }
+  .spd-body { padding: 14px 16px; }
+  .spd-stats { grid-template-columns: minmax(0, 1fr); }
+  .student-progress-dialog > .spd-footer { padding: 12px 16px; }
+  .student-progress-dialog > .spd-footer button { flex: 1 1 auto; }
+}
+
+/* ===== Readability layer (Admin Academic Progression, all four tabs) =====
+ * Dashboard sans for content and controls; the serif hero heading is untouched. */
+:host { --ap-sans: var(--font-family, 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif); --ap-ink: #17132c; --ap-mute: #5b5675; --ap-line: #e6dcf3; --ap-pri: #6d28d9; --ap-deep: #3b1a7a; }
+:host :is(.academic-panel, .progression-tabs, .progression-sidebar, .academic-dialog) { font-family: var(--ap-sans); }
+:host :is(.academic-panel, .progression-sidebar) :is(button, input, select, textarea) { font-family: var(--ap-sans); }
+.academic-heading h2, .progression-policy-panel > header h2 { color: var(--ap-ink); font-size: 21px; font-weight: 700; line-height: 1.3; }
+.academic-heading p, .progression-policy-panel > header p { color: var(--ap-mute); font-size: 13.5px; }
+.matrix-actions > span { color: var(--ap-mute); font-size: 13px; font-weight: 600; }
+
+/* Tabs */
+.progression-tabs button { min-height: 44px; font-size: 14px; font-weight: 600; }
+
+/* Filters and search */
+.progression-directory .academic-fields label { color: #3f3a55; font-size: 13px; font-weight: 600; }
+.progression-directory .academic-fields select, .academic-search input { font-size: 14px; color: var(--ap-ink); }
+.progression-directory .academic-fields select { min-height: 42px; }
+.academic-search label { min-height: 44px; }
+.filter-reset { min-height: 42px; font-size: 13px; font-weight: 600; }
+
+/* Disabled-state explanations */
+.disabled-hint, .ready-hint { display: inline-flex; align-items: center; gap: 6px; color: #5b5675; font-size: 13px; line-height: 1.35; }
+.disabled-hint .material-symbols-outlined, .ready-hint .material-symbols-outlined { flex: none; font-size: 17px; color: #7c5ab8; }
+.ready-hint { color: #166044; font-weight: 600; }.ready-hint .material-symbols-outlined { color: #16a34a; }
+.selected-pill { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 999px; background: #f0e5fd; color: #4c1d95; font-size: 13px; font-weight: 700; }
+.progression-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; font-size: 13.5px; }
+.progression-toolbar > .primary { margin-left: auto; }
+.workflow-footer { align-items: center; }
+.workflow-footer > .disabled-hint, .workflow-footer > .selected-pill { margin-right: auto; }
+
+/* Tables: deep purple header that spans the whole scrolled width */
+.progression-directory .academic-table { overflow-x: auto; border: 1px solid var(--ap-line); border-radius: 12px; background: #fff; -webkit-overflow-scrolling: touch; }
+.progression-directory .academic-table:focus-visible { outline: 3px solid #c4b5fd; outline-offset: 2px; }
+.progression-directory .academic-table table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.progression-directory .academic-table thead tr { background: var(--ap-deep); }
+.progression-directory .academic-table thead th { padding: 13px 14px; background: var(--ap-deep); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; vertical-align: middle; }
+.progression-directory .academic-table tbody td { padding: 12px 14px; border-top: 1px solid #f0eaf8; color: #2b2540; font-size: 13.5px; line-height: 1.4; vertical-align: middle; }
+.progression-directory .academic-table tbody tr:nth-child(even) { background: #fcfaff; }
+.progression-directory .academic-table tbody tr:hover { background: #f7f2ff; }
+.progression-directory .academic-table tbody td strong { color: var(--ap-ink); font-size: 14px; font-weight: 600; }
+.progression-directory .academic-table tbody td small { color: #5f5a74; font-size: 12.5px; }
+.matrix-table table { min-width: 1500px; }
+.col-check { width: 44px; }
+.col-student { min-width: 170px; }
+.col-program { min-width: 220px; max-width: 280px; white-space: normal; }
+.col-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+th.col-num { text-align: right; }
+.mono { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.student-cell { display: inline-flex; align-items: center; gap: 9px; }
+.student-cell strong { white-space: nowrap; }
+.na { color: #6b6680; font-size: 12.5px; font-style: italic; }
+.col-num small { color: #6b6680; }
+.term-chip { white-space: nowrap; font-size: 12.5px; }
+.reason-count { display: block; margin-top: 4px; color: #8a3b12 !important; font-size: 12px !important; font-weight: 600; }
+
+/* Status badges: icon + text, colour is not the only signal */
+.progression-directory .academic-badge { gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.progression-directory .academic-badge .material-symbols-outlined { font-size: 15px; }
+.progression-directory .academic-badge[data-state='eligible'] { background: #e3f5e9; color: #166044; }
+.progression-directory .academic-badge[data-state='blocked'] { background: #fdecee; color: #9b1c3e; }
+.progression-directory .academic-badge[data-state='review'] { background: #fff3dc; color: #8a4b08; }
+.view-student { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 12px; border: 1px solid #ddcff2; border-radius: 9px; background: #fff; color: #4c1d95; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.view-student:hover { background: #f4edfd; border-color: var(--ap-pri); }
+.view-student .material-symbols-outlined { font-size: 17px; }
+
+/* Promotion Workflow stepper */
+.workflow-stepper { gap: 8px; padding: 16px; }
+.workflow-stepper li { gap: 9px; color: #6b6680; font-size: 13px; }
+.workflow-stepper li > .step-dot { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border: 2px solid #ddd0f1; border-radius: 50%; background: #fff; color: #7d6f95; }
+.workflow-stepper li > .step-dot .material-symbols-outlined { font-size: 17px; }
+.workflow-stepper .step-copy { display: grid; min-width: 0; line-height: 1.2; }
+.workflow-stepper .step-copy small { color: #8a829e; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.workflow-stepper .step-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; }
+.workflow-stepper li[data-state='current'] { color: #4c1d95; }
+.workflow-stepper li[data-state='current'] > .step-dot { border-color: var(--ap-pri); background: var(--ap-pri); color: #fff; box-shadow: 0 0 0 4px #ede3fd; }
+.workflow-stepper li[data-state='current'] .step-copy strong { font-weight: 700; }
+.workflow-stepper li[data-state='complete'] { color: #166044; }
+.workflow-stepper li[data-state='complete'] > .step-dot { border-color: #86d3a6; background: #e7f7ed; color: #128057; }
+.workflow-stepper li[data-state='complete']:not(:last-child)::after { background: #86d3a6; height: 2px; }
+.workflow-intro h3 { color: var(--ap-ink); font-size: 17px; font-weight: 700; }
+.workflow-intro p { color: var(--ap-mute); font-size: 13.5px; }
+.workflow-intro > strong { font-size: 14px; }
+.workflow-person small, .workflow-facts { font-size: 13px; }
+.workflow-reason { font-size: 13px; }
+.workflow-timeline h3 { color: var(--ap-ink); font-size: 16px; }
+.workflow-timeline .progression-steps strong { font-size: 13.5px; }
+.workflow-timeline .progression-steps small { color: var(--ap-mute); font-size: 12.5px; }
+
+/* Academic History */
+.history-directory-intro { color: #4c1d95; }
+.history-directory-intro p { font-size: 13.5px; }
+.history-directory table { min-width: 960px; }
+
+/* Policies & Rules */
+.progression-policy-panel { font-family: var(--ap-sans); }
+.policy-group { padding: 18px; border-color: var(--ap-line); background: #fff; box-shadow: 0 1px 3px #2a124a0a; }
+.policy-group header h3, .policy-directory h3 { color: var(--ap-ink); font-size: 16px; font-weight: 700; }
+.policy-group header p, .policy-directory header p { color: var(--ap-mute); font-size: 13px; }
+.policy-group label { display: grid; gap: 6px; align-content: start; color: #3f3a55; font-size: 13px; font-weight: 600; }
+.policy-group :is(input:not([type=checkbox]), select) { font-size: 14px; color: var(--ap-ink); }
+.policy-group :is(input, select)[aria-invalid='true'] { border-color: #d63b63; box-shadow: 0 0 0 3px #fde3ea; }
+.req { color: #c0264d; font-weight: 700; }
+.field-error { color: #b4234a; font-size: 12.5px; font-weight: 600; }
+.policy-rollover .policy-helper { color: var(--ap-mute); font-size: 13px; }
+.policy-rollover .rollover-option, .policy-rollover .rollover-confirm { align-items: center; gap: 9px; font-size: 13.5px; }
+.policy-rollover .rollover-confirm { border: 1px solid #ddcdf6; font-weight: 600; }
+.progression-policy-panel .policy-form-footer { align-items: center; padding: 14px 16px; border: 1px solid var(--ap-line); border-radius: 12px; background: #fcfaff; }
+.policy-save-state { display: grid; gap: 4px; }
+.policy-save-state p { margin: 0; color: var(--ap-mute); font-size: 12.5px; }
+.policy-table th { background: var(--ap-deep); color: #fff; font-size: 12px; }
+.policy-table td { font-size: 13.5px; }
+.policy-empty { margin-top: 6px; padding: 28px 16px; border: 1px dashed #d9c8f2; border-radius: 12px; background: #fcfaff; }
+.policy-empty h3 { color: var(--ap-ink); font-size: 16px; }
+.policy-empty p { color: var(--ap-mute); font-size: 13.5px; }
+.policy-directory .academic-state { padding: 14px; border-radius: 10px; background: #faf7fe; color: var(--ap-mute); font-size: 13.5px; }
+
+/* Side rail */
+.progression-sidebar h2 { font-size: 16px; }
+.progression-sidebar dl dt, .progression-sidebar dl dd, .progression-alerts button, .progression-alerts p { font-size: 13px; }
+.progression-quick button { font-size: 13px; }
+
+@media (max-width: 1100px) {
+  .workflow-stepper { grid-template-columns: repeat(5, minmax(120px, 1fr)); overflow-x: auto; }
+  .workflow-stepper li:not(:last-child)::after { display: none; }
+}
+@media (max-width: 590px) {
+  .academic-heading h2, .progression-policy-panel > header h2 { font-size: 19px; }
+  .progression-toolbar > .primary { width: 100%; margin-left: 0; }
+  .workflow-stepper { grid-template-columns: repeat(5, minmax(112px, 1fr)); }
+  .workflow-stepper li { font-size: 12px; }
+  .workflow-footer > .disabled-hint, .workflow-footer > .selected-pill { flex-basis: 100%; }
+  .progression-policy-panel .policy-form-footer { padding: 12px; }
+}
+/* Older stepper rules style every "li > span" as a circle; keep that only for the dot. */
+.workflow-stepper li[data-state] > .step-copy { display: grid; place-items: start; width: auto; height: auto; border: 0; border-radius: 0; background: none; color: inherit; box-shadow: none; font-size: inherit; }
+.workflow-stepper li[data-state] > .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); border: 0; }
+
+/* Final fixes 2026-12-21: inline required asterisk, rollover checkbox beside its text, student table. */
+.field-label { display: inline-flex; align-items: baseline; gap: 3px; color: inherit; font: inherit; }
+.field-label .req { line-height: 1; }
+.policy-rollover label.academic-check.rollover-option,
+.policy-rollover label.academic-check.rollover-confirm {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+}
+.policy-rollover label.academic-check > input[type='checkbox'] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 1px 0 0;
+  cursor: pointer;
+  accent-color: #6d28d9;
+}
+.policy-rollover label.academic-check > span { flex: 1; min-width: 0; line-height: 1.45; }
+.policy-rollover label.academic-check:has(> input:focus-visible) { outline: 2px solid #8b5cf6; outline-offset: 2px; }
+
+/* Student progression table: identity pinned on the left, Review pinned on the right on wide screens */
+.matrix-table { position: relative; overflow-x: auto; }
+.matrix-table table { min-width: 1380px; }
+.matrix-table .student-id { display: grid; gap: 2px; min-width: 0; }
+.matrix-table .student-id strong { color: #17132c; font-size: 14px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.matrix-table .student-id small { color: #6b6680; font-size: 12px; }
+.matrix-table .col-student { min-width: 210px; }
+.matrix-table td.col-check, .matrix-table td.col-student, .matrix-table td.col-actions { background: #fff; }
+.matrix-table tbody tr:hover td.col-check, .matrix-table tbody tr:hover td.col-student, .matrix-table tbody tr:hover td.col-actions { background: #faf7ff; }
+.matrix-table .reason-count { display: block; margin-top: 4px; color: #9b1c3e; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.matrix-table .academic-badge { white-space: nowrap; }
+.matrix-table .view-student { white-space: nowrap; }
+/* Sticky columns. Cause of the misaligned header: the checkbox column was pinned at left 0 and the student column at a
+   hard-coded left 44px, but automatic table layout gives the checkbox column extra width when the table is wider than
+   its minimum, so the header and body of the student column landed at different offsets over the next column.
+   Now only the student column is pinned, with left 0: it keeps its natural place and sticks only once scrolled. */
+.matrix-table table { border-collapse: separate; border-spacing: 0; }
+.matrix-table :is(th, td).col-check { width: 48px; min-width: 48px; text-align: center; }
+.matrix-table tbody td { background: #fff; }
+.matrix-table tbody tr:hover td { background: #faf7ff; }
+/* No pinned columns: every column, including Student, scrolls normally with the table. */
+@media (max-width: 599px) {
+  .matrix-table .col-student { min-width: 170px; }
+}
+
+/* Promotion / graduation / reassign dialog: same look as the student popup. */
+.workflow-dialog { width: min(780px, calc(100vw - 28px)); }
+.workflow-dialog .workflow-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; margin: 0; }
+.workflow-dialog .workflow-fields label { gap: 6px; color: #5b5675; font-size: 12.5px; font-weight: 600; }
+.workflow-dialog .workflow-fields select { width: 100%; min-height: 40px; border-radius: 10px; color: #17132c; font-size: 13.5px; }
+.workflow-dialog .workflow-fields select:disabled { background: #f6f3fb; color: #9a92ad; cursor: not-allowed; }
+.workflow-hint { display: flex; align-items: center; gap: 7px; margin: 12px 0 0; padding: 9px 12px; border-radius: 10px; background: #f5effe; color: #4a2d78; font-size: 12.5px; }
+.workflow-hint .material-symbols-outlined { font-size: 17px; color: #6d28d9; }
+.workflow-dialog .progression-evidence { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 10px 12px; }
+.workflow-dialog .progression-evidence > p { grid-column: 1 / -1; margin: 0; padding: 0; font-size: 12.5px; color: #5b5675; }
+.workflow-dialog .progression-confirm { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; margin-top: 12px; cursor: pointer; }
+.workflow-dialog .progression-confirm input { flex: none; width: 18px; height: 18px; margin-top: 1px; accent-color: #6d28d9; }
+.workflow-dialog > .spd-footer button { min-width: 96px; }
+@media (max-width: 600px) {
+  .workflow-dialog .workflow-fields { grid-template-columns: minmax(0, 1fr); }
+}

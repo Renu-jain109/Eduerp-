@@ -67,6 +67,8 @@ export class Notices {
   readonly recipientSearching = signal(false);
   readonly reviseTargeting = signal(false);
   readonly revisionNote = signal('');
+  readonly targetDropdown = signal<'dept' | 'course' | null>(null);
+  readonly showAllTargetChips = signal(false);
 
   readonly items = signal<Notice[]>([]);
   readonly loading = signal(false);
@@ -239,6 +241,24 @@ export class Notices {
     this.selectedIdentities.update(list => list.filter(x => x.id !== id));
   }
 
+  toggleTargetDropdown(which: 'dept' | 'course'): void {
+    this.targetDropdown.update(cur => cur === which ? null : which);
+  }
+
+  selectedChips(): { key: string; label: string; kind: 'dept' | 'course' | 'id'; id: number }[] {
+    return [
+      ...this.selectedDepartmentIds().map(id => ({ key: `d-${id}`, label: this.departmentName(id), kind: 'dept' as const, id })),
+      ...this.selectedCourseIds().map(id => ({ key: `c-${id}`, label: this.courseName(id), kind: 'course' as const, id })),
+      ...this.selectedIdentities().map(p => ({ key: `i-${p.id}`, label: p.label, kind: 'id' as const, id: p.id })),
+    ];
+  }
+
+  removeChip(kind: 'dept' | 'course' | 'id', id: number): void {
+    if (kind === 'dept') this.toggleDepartmentTarget(id);
+    else if (kind === 'course') this.toggleCourseTarget(id);
+    else this.removeIdentityTarget(id);
+  }
+
   canEditTargeting(): boolean {
     const ed = this.editing();
     if (!ed) return true;
@@ -253,6 +273,8 @@ export class Notices {
     this.formError.set('');
     this.reviseTargeting.set(false);
     this.revisionNote.set('');
+    this.targetDropdown.set(null);
+    this.showAllTargetChips.set(false);
     this.deptSearch.set('');
     this.courseSearch.set('');
     this.recipientSearch.set('');
@@ -292,7 +314,7 @@ export class Notices {
     }
     this.noticeDialog?.nativeElement.showModal();
   }
-  closeForm(): void { if (!this.saving()) this.noticeDialog?.nativeElement.close(); }
+  closeForm(): void { if (!this.saving()) { this.targetDropdown.set(null); this.noticeDialog?.nativeElement.close(); } }
 
   openView(notice: Notice): void {
     this.viewing.set(notice);

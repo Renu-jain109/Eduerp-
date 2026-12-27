@@ -1,32 +1,112 @@
-<div class="sx-page">
-  <section class="sx-hero"><div>
-    <span class="sx-tag"><span class="material-symbols-outlined" aria-hidden="true">contact_support</span>STUDENT SERVICES</span>
-    <h1>Academic Requests</h1><p>Ask for certificates, leave, rechecks and other services, and track their status.</p>
-  </div><button type="button" class="sx-btn light" (click)="openForm()" [disabled]="!types().length">New Request</button></section>
+<div class="sx-page ar-page">
+  <section class="ar-hero" aria-labelledby="ar-title">
+    <img class="ar-hero-art" src="images/student-images/academic-requests-hero-banner.png" alt="" aria-hidden="true">
+    <div class="ar-hero-copy">
+      <span class="sx-tag"><span class="material-symbols-outlined" aria-hidden="true">contact_support</span>STUDENT SERVICES</span>
+      <h1 id="ar-title">Academic Requests</h1>
+      <p>Ask for certificates, leave, rechecks and other services, and track their status.</p>
+    </div>
+  </section>
 
   @if (toast()) { <p class="sx-note" role="status">{{ toast() }}</p> }
 
   @if (loading()) { <div class="sx-card sx-state">Loading your requests...</div> }
   @else if (error()) { <div class="sx-card sx-state" role="alert"><b>{{ error() }}</b><button type="button" class="sx-btn" (click)="load()">Retry</button></div> }
   @else {
-    <section class="sx-kpis">
-      <div class="sx-kpi"><small>Total</small><b>{{ summary()['total'] ?? 0 }}</b></div>
-      <div class="sx-kpi"><small>Open</small><b>{{ summary()['open'] ?? 0 }}</b></div>
-      <div class="sx-kpi"><small>Approved</small><b>{{ summary()['approved'] ?? 0 }}</b></div>
-      <div class="sx-kpi"><small>Rejected</small><b>{{ summary()['rejected'] ?? 0 }}</b></div>
+    <section class="ar-kpis" aria-label="Request summary">
+      <div class="ar-kpi"><span class="ar-ico"><span class="material-symbols-outlined" aria-hidden="true">description</span></span>
+        <div><small>Total</small><b>{{ summary()['total'] ?? 0 }}</b></div><span class="material-symbols-outlined ar-deco" aria-hidden="true">article</span></div>
+      <div class="ar-kpi"><span class="ar-ico"><span class="material-symbols-outlined" aria-hidden="true">schedule</span></span>
+        <div><small>Open</small><b>{{ summary()['open'] ?? 0 }}</b></div><span class="material-symbols-outlined ar-deco" aria-hidden="true">eco</span></div>
+      <div class="ar-kpi"><span class="ar-ico ok"><span class="material-symbols-outlined" aria-hidden="true">check_box</span></span>
+        <div><small>Approved</small><b>{{ summary()['approved'] ?? 0 }}</b></div><span class="material-symbols-outlined ar-deco" aria-hidden="true">verified_user</span></div>
+      <div class="ar-kpi"><span class="ar-ico bad"><span class="material-symbols-outlined" aria-hidden="true">close</span></span>
+        <div><small>Rejected</small><b>{{ summary()['rejected'] ?? 0 }}</b></div><span class="material-symbols-outlined ar-deco" aria-hidden="true">contract_delete</span></div>
     </section>
-    <section class="sx-card">
-      <h2>My Requests</h2>
-      @if (!rows().length) { <div class="sx-state">You have not raised any requests yet.</div> }
-      @else {
-        <div class="sx-table-wrap"><table class="sx-table"><thead><tr><th>Request</th><th>Type</th><th>Submitted</th><th>Status</th><th></th></tr></thead><tbody>
-          @for (r of rows(); track r.id) {
-            <tr><td><b>{{ r.subject }}</b><small>{{ label(r.priority) }} priority</small></td><td>{{ r.type_name }}</td><td>{{ r.submitted_at }}</td>
-              <td><span [class]="'sx-chip ' + chip(r.status)">{{ label(r.status) }}</span></td>
-              <td><button type="button" class="sx-btn light" (click)="view(r)">View</button></td></tr>
-          }
-        </tbody></table></div>
-      }
+
+    <section class="ar-split">
+      <div class="sx-card ar-list" aria-labelledby="ar-list-title">
+        <div class="ar-head">
+          <h2 id="ar-list-title"><span class="material-symbols-outlined" aria-hidden="true">assignment</span>My Requests</h2>
+          <button type="button" class="ar-new" (click)="openForm()" [disabled]="!types().length"><span class="material-symbols-outlined" aria-hidden="true">add</span>New Request</button>
+        </div>
+
+        @if (!rows().length) { <div class="sx-state">You have not raised any requests yet.</div> }
+        @else {
+          <div class="ar-tabs" role="tablist" aria-label="Filter requests">
+            @for (t of tabs(); track t.id) {
+              <button type="button" role="tab" [attr.aria-selected]="tab() === t.id" [class.on]="tab() === t.id" (click)="tab.set(t.id)">{{ t.label }} ({{ t.count }})</button>
+            }
+          </div>
+
+          <div class="ar-filters">
+            <div class="ar-search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+              <input type="search" placeholder="Search by request ID, title or keyword..." aria-label="Search requests" [value]="search()" (input)="search.set($any($event.target).value)" /></div>
+            <label class="ar-sel"><span>Request Type</span>
+              <select [value]="typeFilter()" (change)="typeFilter.set($any($event.target).value)">
+                <option value="">All Types</option>@for (n of typeNames(); track n) { <option [value]="n">{{ n }}</option> }
+              </select></label>
+            <label class="ar-sel"><span>Status</span>
+              <select [value]="statusFilter()" (change)="statusFilter.set($any($event.target).value)">
+                <option value="">All Statuses</option>@for (s of statuses(); track s) { <option [value]="s">{{ label(s) }}</option> }
+              </select></label>
+          </div>
+
+          <div class="sx-table-wrap ar-table"><table class="sx-table"><caption class="ar-sr">My requests</caption>
+            <thead><tr>
+              <th scope="col" [attr.aria-sort]="ariaSort('id')"><button type="button" (click)="sort('id')">Request ID<span class="material-symbols-outlined" aria-hidden="true">unfold_more</span></button></th>
+              <th scope="col" [attr.aria-sort]="ariaSort('subject')"><button type="button" (click)="sort('subject')">Request Title<span class="material-symbols-outlined" aria-hidden="true">unfold_more</span></button></th>
+              <th scope="col" [attr.aria-sort]="ariaSort('type')"><button type="button" (click)="sort('type')">Type<span class="material-symbols-outlined" aria-hidden="true">unfold_more</span></button></th>
+              <th scope="col" [attr.aria-sort]="ariaSort('submitted')"><button type="button" (click)="sort('submitted')">Submitted On<span class="material-symbols-outlined" aria-hidden="true">unfold_more</span></button></th>
+              <th scope="col" [attr.aria-sort]="ariaSort('status')"><button type="button" (click)="sort('status')">Status<span class="material-symbols-outlined" aria-hidden="true">unfold_more</span></button></th>
+              <th scope="col">Action</th></tr></thead>
+            <tbody>
+              @for (r of visible(); track r.id) {
+                <tr [class.on]="detail()?.id === r.id">
+                  <td><b class="ar-id">{{ ref(r) }}</b></td><td>{{ r.subject }}</td><td>{{ r.type_name }}</td><td>{{ date(r.submitted_at) }}</td>
+                  <td><span [class]="'ar-chip ' + chip(r.status)"><span class="material-symbols-outlined" aria-hidden="true">{{ chipIcon(r.status) }}</span>{{ label(r.status) }}</span></td>
+                  <td><button type="button" class="ar-view" (click)="view(r)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span>View details</button></td></tr>
+              } @empty { <tr><td colspan="6" class="ar-none">No requests match your filters.</td></tr> }
+            </tbody></table></div>
+        }
+      </div>
+
+      <aside class="sx-card ar-detail" aria-labelledby="ar-detail-title" aria-live="polite">
+        <h2 id="ar-detail-title" class="ar-dtitle"><span class="material-symbols-outlined" aria-hidden="true">description</span>Request Details</h2>
+        @if (detailLoading() && !detail()) { <div class="sx-state">Loading request...</div> }
+        @else if (detailError()) { <p class="sx-note bad" role="alert">{{ detailError() }}</p> }
+        @if (detail(); as d) {
+          <div class="ar-dhead">
+            <div><h3>{{ d.subject }}</h3>
+              <p class="ar-meta"><span><span class="material-symbols-outlined" aria-hidden="true">sell</span>Request ID: {{ ref(d) }}</span><i>|</i>
+                <span><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Submitted: {{ date(d.submitted_at) }}</span></p>
+              <p class="ar-meta sm">{{ d.type_name }} | {{ label(d.priority) }} priority{{ d.is_overdue ? ' | Past expected time' : '' }}</p></div>
+            <span [class]="'ar-chip ' + chip(d.status)"><span class="material-symbols-outlined" aria-hidden="true">{{ chipIcon(d.status) }}</span>{{ label(d.status) }}</span>
+          </div>
+
+          <h4>Request Description</h4>
+          <p class="ar-desc">{{ d.description || 'No description was given.' }}</p>
+
+          <h4 class="ar-h4i"><span class="material-symbols-outlined" aria-hidden="true">history</span>Request History</h4>
+          @if ((d.events ?? []).length) {
+            <ol class="ar-timeline">
+              @for (e of d.events ?? []; track $index; let last = $last) {
+                <li [class]="eventTone(e.action)">
+                  <span class="ar-node"><span class="material-symbols-outlined" aria-hidden="true">{{ eventTone(e.action) === 'bad' ? 'close' : eventTone(e.action) === 'soft' ? '' : 'check' }}</span></span>
+                  <div class="ar-when"><b>{{ label(e.action) }}</b><small>{{ dateTime(e.at) }}{{ e.by ? ' by ' + e.by : '' }}</small></div>
+                  <div class="ar-note" [class.decision]="last && d.decision_note && (d.status === 'rejected' || d.status === 'approved')">
+                    @if (last && d.decision_note && (d.status === 'rejected' || d.status === 'approved')) { <b>Administrative Decision:</b> {{ d.decision_note }} }
+                    @else { {{ e.note || '' }} }
+                  </div>
+                </li>
+              }
+            </ol>
+          } @else { <p class="ar-muted">No history has been recorded yet.</p> }
+          @if (d.decision_note && !(d.events ?? []).length) { <p class="ar-decision"><b>Administrative Decision:</b> {{ d.decision_note }}</p> }
+
+          @if (isOpen(d)) { <div class="ar-actions"><button type="button" class="sx-btn light" (click)="cancel(d)">Cancel Request</button></div> }
+        } @else if (!detailLoading() && !detailError()) { <p class="ar-muted">Select a request to see its details.</p> }
+      </aside>
     </section>
   }
 
@@ -45,21 +125,6 @@
       @if (formError()) { <p class="sx-error" role="alert">{{ formError() }}</p> }
       <div class="sx-actions"><button type="button" class="sx-btn light" (click)="formOpen.set(false)">Cancel</button>
         <button type="button" class="sx-btn" [disabled]="saving()" (click)="save()">{{ saving() ? 'Submitting...' : 'Submit' }}</button></div>
-    </div>
-  }
-
-  @if (detail(); as d) {
-    <div class="sx-backdrop" (click)="detail.set(null)"></div>
-    <div class="sx-modal" role="dialog" aria-modal="true" [attr.aria-label]="d.subject">
-      <h2>{{ d.subject }}</h2>
-      <small>{{ d.request_number || '' }} | {{ d.type_name }} | <span [class]="'sx-chip ' + chip(d.status)">{{ label(d.status) }}</span>{{ d.is_overdue ? ' | Past expected time' : '' }}</small>
-      @if (d.description) { <p>{{ d.description }}</p> }
-      @if (d.decision_note) { <p class="sx-note"><b>Decision note:</b> {{ d.decision_note }}</p> }
-      <ul class="sx-list">@for (e of d.events ?? []; track $index) { <li><b>{{ label(e.action) }}</b> <small>{{ e.at }}{{ e.by ? ' by ' + e.by : '' }}</small>@if (e.note) {<br />{{ e.note }}}</li> }</ul>
-      <div class="sx-actions">
-        @if (isOpen(d)) { <button type="button" class="sx-btn light" (click)="cancel(d)">Cancel Request</button> }
-        <button type="button" class="sx-btn" (click)="detail.set(null)">Close</button>
-      </div>
     </div>
   }
 </div>

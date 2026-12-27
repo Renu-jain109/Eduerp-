@@ -439,14 +439,20 @@ async function reply(auth, threadId, input, key) {
 async function addAttachment(userId, messageId, filename, contents) {
   await ensureTables();
   const file = fileData(filename, contents);
-  const [[m]] = await db.execute("SELECT id FROM messages WHERE id = ? AND sender_user_id = ? AND status = 'sent'", [messageId, userId]);
-  if (!m) throw fail(404, 'Message not found.');
-  const [[n]] = await db.execute('SELECT COUNT(*) AS n FROM message_attachments WHERE message_id = ?', [messageId]);
-  if (Number(n.n) >= MAX_ATTACHMENTS) throw fail(409, `A message can have up to ${MAX_ATTACHMENTS} attachments.`);
-  const [ins] = await db.execute(
-    'INSERT INTO message_attachments (message_id, uploaded_by, original_filename, mime_type, byte_size, contents) VALUES (?, ?, ?, ?, ?, ?)',
-    [messageId, userId, file.name, file.mime, file.size, file.contents]);
-  return { id: ins.insertId, filename: file.name, byte_size: file.size };
+  // Lock the message row so parallel uploads are counted one at a time and the limit holds.
+  const c = await db.getConnection();
+  try {
+    await c.beginTransaction();
+    const [[m]] = await c.execute("SELECT id FROM messages WHERE id = ? AND sender_user_id = ? AND status = 'sent' FOR UPDATE", [messageId, userId]);
+    if (!m) throw fail(404, 'Message not found.');
+    const [[n]] = await c.execute('SELECT COUNT(*) AS n FROM message_attachments WHERE message_id = ?', [messageId]);
+    if (Number(n.n) >= MAX_ATTACHMENTS) throw fail(409, `A message can have up to ${MAX_ATTACHMENTS} attachments.`);
+    const [ins] = await c.execute(
+      'INSERT INTO message_attachments (message_id, uploaded_by, original_filename, mime_type, byte_size, contents) VALUES (?, ?, ?, ?, ?, ?)',
+      [messageId, userId, file.name, file.mime, file.size, file.contents]);
+    await c.commit();
+    return { id: ins.insertId, filename: file.name, byte_size: file.size };
+  } catch (error) { await c.rollback(); throw error; } finally { c.release(); }
 }
 
 async function attachmentFile(userId, attachmentId) {

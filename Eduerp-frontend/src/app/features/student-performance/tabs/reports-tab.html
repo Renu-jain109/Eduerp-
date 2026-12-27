@@ -22,8 +22,8 @@
       </label>
     }
     @if (needsProgram()) {
-      <label class="field">Program
-        <select name="course" [(ngModel)]="courseId" (ngModelChange)="onCourseChange()">
+<label class="field program-field">Program
+        <select name="course" [attr.title]="courseName()" [(ngModel)]="courseId" (ngModelChange)="onCourseChange()">
           <option value="">Select program</option>
           @for (c of lookups.courses(); track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }
         </select>
@@ -66,15 +66,17 @@
   <section class="card"><div class="state" role="status">Generating report from published records...</div></section>
 } @else if (report(); as r) {
   <section class="card" aria-label="Report preview">
-    <div class="actions no-print" style="justify-content: flex-end; margin-bottom: 8px">
+<div class="report-head">
+    <h2>{{ r.title }}</h2>
+<div class="actions no-print report-actions">
       <button type="button" class="secondary" (click)="exportCsv()" [disabled]="r.rows.length === 0">Export CSV</button>
       <button type="button" class="secondary" (click)="print()" title="Opens the print dialog. Choose Save as PDF as the printer to get a PDF.">Download PDF</button>
       <button type="button" class="primary" (click)="print()">Print Report</button>
     </div>
-    <h2>{{ r.title }}</h2>
-    <p class="muted">@for (f of r.filters; track f) { <span>{{ f }} · </span> } Generated {{ r.generatedAt }}</p>
+</div>
+<p class="report-meta">@for (f of r.filters; track f) { <span class="meta-item">@if (metaLabel(f)) { <span class="meta-label">{{ metaLabel(f) }}</span> } <span class="meta-value">{{ metaValue(f) }}</span></span> } <span class="meta-item"><span class="meta-label">Generated</span> <span class="meta-value">{{ r.generatedAt }}</span></span></p>
     <div class="stats">
-      @for (s of r.stats; track s.label) { <div class="stat"><span>{{ s.label }}</span><strong>{{ s.value }}</strong></div> }
+      @for (s of r.stats; track s.label) { <div class="stat"><span class="material-symbols-outlined stat-ico" aria-hidden="true">{{ statIcon(s.label) }}</span><span>{{ s.label }}</span><strong>{{ s.value }}</strong></div> }
     </div>
     @if (r.truncated) { <p class="banner info" style="margin-top: 12px">Only the first {{ r.rows.length }} rows are included. Narrow the filters for a complete report.</p> }
     @if (r.rows.length === 0) {
@@ -82,10 +84,10 @@
     } @else {
       <div class="table-scroll" style="margin-top: 12px">
         <table>
-          <thead><tr>@for (c of r.columns; track c) { <th scope="col">{{ c }}</th> }</tr></thead>
+          <thead><tr>@for (c of r.columns; track c; let ci = $index) { <th scope="col" [class.num]="numericCols()[ci]">{{ c }}</th> }</tr></thead>
           <tbody>
             @for (row of pageRows(); track $index) {
-              <tr>@for (cell of row; track $index) { <td>{{ cell === null ? '-' : cell }}</td> }</tr>
+              <tr>@for (cell of row; track $index; let ci = $index) { @if (cell !== null && isStatusColumn(r.columns[ci])) { <td><span class="chip" [class.ok]="statusTone(cell) === 'ok'" [class.warn]="statusTone(cell) === 'warn'" [class.bad]="statusTone(cell) === 'bad'" [attr.title]="cell">{{ cell }}</span></td> } @else { <td [class]="cellClass(r.columns[ci], cell)" [class.num]="numericCols()[ci]" [class.cell-empty]="cell === null" [attr.title]="cell === null ? null : cell">{{ cell === null ? '–' : cell }}</td> } }</tr>
             }
           </tbody>
         </table>

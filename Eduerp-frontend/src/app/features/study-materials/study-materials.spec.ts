@@ -77,4 +77,33 @@ describe('StudyMaterials', () => {
     c.toggleAll();
     expect(c.selectedIds()).toEqual([]);
   });
-});
+
+  describe('Access Analytics layouts', () => {
+    const base = { views: 3, downloads: 1, readers: 2, daily: [] as any[], top: [] as any[], by_type: [] as any[] };
+    function show(data: any) {
+      const fixture = create();
+      fixture.componentInstance.analytics.set({ ...base, ...data });
+      fixture.componentInstance.tab.set('analytics');
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+    it('zero data shows compact empty states', () => {
+      const el = show({});
+      expect(el.querySelectorAll('.an-empty').length).toBe(3);
+      expect(el.querySelector('.day-card')).toBeNull();
+      expect(el.textContent).toContain('last 14 days');
+    });
+    it('one day and one material render the single-day summary and a ranked row', () => {
+      const el = show({ daily: [{ day: '2026-12-20', views: 3, downloads: 1 }], top: [{ id: 1, title: 'Unit 1', subject_name: 'DS', views: 3, downloads: 1 }], by_type: [{ material_type: 'notes', total: 1 }] });
+      expect(el.querySelector('.day-card')).not.toBeNull();
+      expect(el.querySelectorAll('.rank li').length).toBe(1);
+      expect(el.querySelector('.dist li b')?.textContent).toBe('1');
+      expect((el.querySelector('.dist .m-track i') as HTMLElement).style.width).toBe('100%');
+    });
+    it('several days render bars and several types share proportions', () => {
+      const el = show({ daily: [{ day: '2026-12-19', views: 1, downloads: 0 }, { day: '2026-12-20', views: 2, downloads: 1 }], by_type: [{ material_type: 'notes', total: 3 }, { material_type: 'syllabus', total: 1 }] });
+      expect(el.querySelectorAll('.bar').length).toBe(2);
+      const w = Array.from(el.querySelectorAll('.dist .m-track i')).map(e => (e as HTMLElement).style.width);
+      expect(w).toEqual(['75%', '25%']);
+    });
+  });});

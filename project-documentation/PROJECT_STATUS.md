@@ -63,3 +63,5 @@ node --test src/routes/studentPortal.routes.test.js src/routes/studentDashboard.
 Update the existing details for a roadmap task ID with the completed behavior, date, and verification result. Close the roadmap checkbox once its acceptance criteria pass through the relevant portal and API.
 
 At 100 distinct task entries, keep 50 in this file. Prioritize open tasks needed next, then the most recently completed tasks. Create `project-documentation/PROJECT_STATUS_ARCHIVE.md` on the first rollover and append each archived batch under its archive date. Preserve task IDs, status, dates, and verification details. If an archived task becomes active again, move its details back here. The [milestone checklist](MILESTONE_TASKLIST.md) remains the full task list.
+
+- Deployment hardening checkpoint: see project-documentation/deployment-checkpoint.md (2026-12-20).

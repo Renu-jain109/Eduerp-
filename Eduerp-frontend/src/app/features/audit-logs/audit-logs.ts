@@ -27,6 +27,8 @@ export class AuditLogs implements OnInit {
   readonly todayActivities = signal<number | null>(null);
   readonly totalPerformers = signal<number | null>(null);
   readonly failedActivities = signal<number | null>(null);
+  /** True only when at least one failed operation is recorded; drives the alert styling of the Failed Operations card. */
+  readonly hasFailures = computed(() => (this.failedActivities() ?? 0) > 0);
   readonly exporting = signal(false);
   readonly exportError = signal('');
 

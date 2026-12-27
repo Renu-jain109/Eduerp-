@@ -22,7 +22,7 @@ const PAGE = 15;
   selector: 'app-reports-tab',
   imports: [FormsModule, StudentPicker],
   templateUrl: './reports-tab.html',
-  styleUrl: './perf-shared.css',
+  styleUrls: ['./perf-shared.css', './reports-tab.css'],
 })
 export class ReportsTab {
   private readonly api = inject(StudentPerformanceService);
@@ -119,6 +119,53 @@ export class ReportsTab {
   private overviewRows(rows: OverviewRow[]): Cell[][] {
     return rows.map((r) => [r.studentCode, r.name, r.program, r.semester, r.section, r.sgpa, r.cgpa, r.attendancePct, r.backlogs, STATUS_LABELS[r.performanceStatus]]);
   }
+  /** Presentation only: status-like columns are shown as badges, numbers are right-aligned. */
+  isStatusColumn(column: string): boolean { return /^(status|result)$/i.test(column.trim()); }
+  /** Presentation helpers for the Progress Reports table and header (no calculation of report data). */
+  courseName(): string { return this.lookups.courses().find((c) => c.id === this.courseId)?.name ?? ''; }
+  metaLabel(filter: string): string { const i = filter.indexOf(':'); return i > 0 ? filter.slice(0, i).trim() : ''; }
+  metaValue(filter: string): string { const i = filter.indexOf(':'); return i > 0 ? filter.slice(i + 1).trim() : filter; }
+  cellClass(column: string, cell: unknown): string {
+    const c = column.trim().toLowerCase();
+    if (c === 'student id') return 'cell-id';
+    if (c === 'name') return 'cell-name';
+    if (c === 'program') return 'cell-program';
+    if (/^(sgpa|cgpa)$/.test(c)) return 'num cell-gpa';
+    if (/^attendance/.test(c)) {
+      const value = typeof cell === 'number' ? cell : parseFloat(String(cell ?? ''));
+      if (cell === null || cell === undefined || cell === '' || Number.isNaN(value)) return 'num att-na';
+      return value >= 75 ? 'num att-good' : 'num att-low';
+    }
+    return this.isNumeric(cell) ? 'num' : '';
+  }
+  /** Presentation only: a column is numeric when its non-empty cells are all numbers, so empty cells align with their column. */
+  readonly numericCols = computed<boolean[]>(() => {
+    const r = this.report();
+    if (!r) return [];
+    return r.columns.map((col, ci) => {
+      if (this.isStatusColumn(col)) return false;
+      const filled = r.rows.map((row) => row[ci]).filter((cell) => cell !== null && cell !== undefined && cell !== '');
+      return filled.length > 0 && filled.every((cell) => this.isNumeric(cell));
+    });
+  });
+  isNumeric(cell: unknown): boolean { return typeof cell === 'number' || (typeof cell === 'string' && /^-?\d+(\.\d+)?%?$/.test(cell.trim())); }
+  statusTone(cell: unknown): 'ok' | 'warn' | 'bad' | 'neutral' {
+    const text = String(cell ?? '').toLowerCase();
+    if (/fail|backlog/.test(text)) return 'bad';
+    if (/low|absent|supplement|attention|due/.test(text)) return 'warn';
+    if (/pass|good|no flag|no_flag|resolved/.test(text)) return 'ok';
+    return 'neutral';
+  }
+  statIcon(label: string): string {
+    const text = label.toLowerCase();
+    if (/attend/.test(text)) return 'event_available';
+    if (/backlog|fail/.test(text)) return 'assignment_late';
+    if (/gpa|average|avg|percent|%/.test(text)) return 'trending_up';
+    if (/pass|clear|good/.test(text)) return 'task_alt';
+    if (/student|count|total|record|row/.test(text)) return 'groups';
+    return 'analytics';
+  }
+
   private readonly overviewCols = ['Student ID', 'Name', 'Program', 'Semester', 'Section', 'SGPA', 'CGPA', 'Attendance %', 'Backlogs', 'Status'];
 
   async generate(): Promise<void> {

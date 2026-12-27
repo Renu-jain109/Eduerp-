@@ -134,6 +134,10 @@ export class StudyMaterials {
     return { label: ext ? ext.slice(0, 3).toUpperCase() : 'FILE', cls: 'f-other' };
   }
   barHeight(v: number) { return `${Math.max(2, Math.round((v / this.maxDaily()) * 100))}%`; }
+  readonly typeTotal = computed(() => (this.analytics()?.by_type ?? []).reduce((s, t) => s + t.total, 0));
+  pct(v: number, total: number) { return total > 0 ? `${Math.round((v / total) * 100)}%` : '0%'; }
+  weekday(d: string) { return new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }); }
+  monthYear(d: string) { return new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }); }
   dayLabel(d: string) { return d.slice(8, 10) + '/' + d.slice(5, 7); }
   private pageList(p: Pagination): (number | '...')[] {
     const total = p.totalPages, cur = p.page;
@@ -211,10 +215,13 @@ export class StudyMaterials {
     this.applied.set({}); this.uploaderFilter.set(null); this.page.set(1); this.loadLibrary();
   }
   setStatusPill(status: string) { this.setDraft('status', status); this.applyFilters(); }
+  facultyTotals() {
+    return this.faculty().reduce((s, f) => ({ uploads: s.uploads + f.uploads, published: s.published + f.published, pending: s.pending + f.pending, rejected: s.rejected + f.rejected }), { uploads: 0, published: 0, pending: 0, rejected: 0 });
+  }
   tabTitle() { return { library: 'Study Materials Library', queue: 'Approval Queue', faculty: 'Faculty Uploads', analytics: 'Access Analytics' }[this.tab()]; }
   tabSubtitle() {
     return { library: 'Search and review study materials, notes and question papers.', queue: 'Review materials waiting to be published.',
-      faculty: 'See how much each faculty member has uploaded.', analytics: 'Views and downloads over the last 30 days.' }[this.tab()];
+      faculty: 'See how much each faculty member has uploaded.', analytics: 'Totals and Most accessed cover the last 30 days. The daily chart covers the last 14 days (UTC dates).' }[this.tab()];
   }
   filterByUploader(row: FacultyUploadRow) {
     this.uploaderFilter.set({ id: row.user_id, name: row.name });

@@ -1,6 +1,6 @@
-import { CommonModule } from '@angular/common';
+﻿import { CommonModule } from '@angular/common';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { API_BASE_URL } from '../../core/api-config';
@@ -32,6 +32,8 @@ export class Messages {
   private readonly url = `${API_BASE_URL}/messages`;
   private searchSeq = 0;
   private readonly opts = { withCredentials: true };
+  private previousOverflow: string | null = null;
+  private viewTrigger: HTMLElement | null = null;
 
   readonly isAdmin = computed(() => this.auth.user()?.role === 'admin');
   /** Request key sent with a new message or reply, so a retry or double click cannot create a second message. */
@@ -73,6 +75,12 @@ export class Messages {
   readonly threadNote = signal('');
   readonly acting = signal(false);
   readonly confirmDelete = signal(false);
+  readonly inlineOptions = signal<{ subject: string; priority: string; recipients: Recipient[]; skipped: number } | null>(null);
+  readonly inlineLoading = signal(false);
+  readonly inlineError = signal('');
+  inlineMode: 'reply' | 'all' = 'reply';
+  inlineBody = '';
+  private inlineSequence = 0;
 
   // templates
   readonly templates = signal<Template[]>([]);
@@ -86,7 +94,22 @@ export class Messages {
   readonly composeTemplates = signal<Template[]>([]);
   saveAsName = ''; readonly showSaveAs = signal(false);
 
-  constructor() { this.load(); this.loadSummary(); }
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.restoreViewPage());
+    this.load(); this.loadSummary();
+  }
+  private lockViewPage(): void {
+    if (this.previousOverflow !== null) return;
+    this.viewTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    this.previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+  }
+  private restoreViewPage(): void {
+    if (this.previousOverflow === null) return;
+    document.body.style.overflow = this.previousOverflow;
+    this.previousOverflow = null;
+    this.viewTrigger?.focus(); this.viewTrigger = null;
+  }
 
   // ---- helpers ----
   when(v: string | null | undefined): Date | null {
@@ -97,6 +120,18 @@ export class Messages {
   fmt(v: string | null | undefined) {
     const d = this.when(v);
     return d ? d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
+  }
+  initials(name: string): string { return (name || '?').trim().split(/\s+/).slice(0, 2).map(part => part.charAt(0).toUpperCase()).join('') || '?'; }
+  dateLabel(value: string | null | undefined): string {
+    const date = this.when(value);
+    return date ? date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
+  }
+  isDirectConversation(): boolean {
+    return this.viewing()?.recipient_count === 1 && this.thread().length > 0 && this.thread().every(message => message.recipient_count === 1);
+  }
+  timeLabel(value: string | null | undefined): string {
+    const date = this.when(value);
+    return date ? date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '-';
   }
   private message(e: unknown, fallback: string) {
     const err = e as HttpErrorResponse;
@@ -215,18 +250,25 @@ export class Messages {
     this.suggestions.set([]); this.recipientSearch = ''; ++this.searchSeq; this.searching.set(false);
   }
   removeRecipient(id: number): void { this.selected.update(x => x.filter(r => r.id !== id)); }
-  submit(status: Status): void {
-    const c = this.composing();
+  submit(status: Status, inline = false): void {
+    const detail = this.viewing();
+    const options = this.inlineOptions();
+    const c: ComposeMode | null = inline && detail && options ? { kind: 'reply', id: detail.id, mode: this.inlineMode } : inline ? null : this.composing();
     if (!c || this.saving()) return;
-    this.formError.set('');
-    if (!this.subject.trim() || !this.body.trim() || !this.selected().length) { this.formError.set('Add a subject, message and at least one recipient.'); return; }
+    const setError = (message: string) => inline ? this.inlineError.set(message) : this.formError.set(message);
+    setError('');
+    const subject = inline ? options!.subject : this.subject;
+    const body = inline ? this.inlineBody : this.body;
+    const recipients = inline ? options!.recipients : this.selected();
+    const priority = inline ? options!.priority : this.priority;
+    if (!subject.trim() || !body.trim() || !recipients.length) { setError('Add a subject, message and at least one recipient.'); return; }
     let scheduledAt: string | null = null;
     if (status === 'scheduled') {
       const date = new Date(this.scheduledAt);
       if (!this.scheduledAt || !Number.isFinite(date.getTime()) || date.getTime() <= Date.now()) { this.formError.set('Choose a future date and time.'); return; }
       scheduledAt = date.toISOString();
     }
-    const payload = { subject: this.subject, body: this.body, priority: this.priority, status, recipientIds: this.selected().map(r => r.id), scheduledAt };
+    const payload = { subject, body, priority, status, recipientIds: recipients.map(r => r.id), scheduledAt };
     this.saving.set(true);
     const keyed = () => ({ ...this.opts, headers: { 'Idempotency-Key': this.requestKey(JSON.stringify([c, payload])) } });
     const req = c.kind === 'edit' ? this.http.put(`${this.url}/${c.id}`, payload, this.opts)
@@ -234,11 +276,17 @@ export class Messages {
         : this.http.post(this.url, payload, keyed());
     req.subscribe({
       next: () => {
-        this.saving.set(false); this.composing.set(null); this.idem = null;
+        this.saving.set(false); this.idem = null;
+        if (inline) {
+          this.inlineBody = ''; this.inlineError.set('');
+          this.loadThread(detail!.id, true); this.loadSummary();
+          this.toast.success('Reply sent.'); return;
+        }
+        this.composing.set(null);
         this.toast.success(status === 'sent' ? (c.kind === 'reply' ? 'Reply sent.' : 'Message sent.') : status === 'scheduled' ? 'Message scheduled.' : 'Draft saved.');
         this.setTab(status === 'draft' ? 'draft' : status === 'scheduled' ? 'scheduled' : 'sent'); this.loadSummary();
       },
-      error: (e: HttpErrorResponse) => { this.saving.set(false); this.formError.set(this.message(e, 'Unable to save message.')); },
+      error: (e: HttpErrorResponse) => { this.saving.set(false); setError(this.message(e, 'Unable to save message.')); },
     });
   }
   /** The same content keeps the same key, so a retry after a lost response is recognised. Changed content gets a new key. */
@@ -262,11 +310,9 @@ export class Messages {
     this.viewing.set(null); this.thread.set([]); this.threadNote.set(''); this.viewError.set(''); this.confirmDelete.set(false); this.viewLoading.set(true);
     this.http.get<{ data: Detail }>(`${this.url}/${row.id}`, this.opts).subscribe({
       next: r => {
-        this.viewLoading.set(false); this.viewing.set(r.data);
-        this.http.get<{ data: { messages: ThreadMessage[] } }>(`${this.url}/${row.id}/thread`, this.opts).subscribe({
-          next: t => this.thread.set(t.data.messages),
-          error: (e: HttpErrorResponse) => this.threadNote.set('Conversation history could not be loaded.'),
-        });
+        this.viewLoading.set(false); this.lockViewPage(); this.viewing.set(r.data);
+        this.loadThread(row.id, true);
+        if (this.canReply(r.data)) this.prepareInline(r.data, 'reply');
         if (this.tab() === 'inbox' && !row.read_at) {
           this.http.post(`${this.url}/${row.id}/read`, null, this.opts).subscribe({ next: () => { this.load(this.pagination().page); this.loadSummary(); }, error: () => this.error.set('Unable to mark the message as read.') });
         }
@@ -274,7 +320,25 @@ export class Messages {
       error: (e: HttpErrorResponse) => { this.viewLoading.set(false); this.error.set(this.message(e, 'Unable to open the message.')); },
     });
   }
-  closeView(): void { this.viewing.set(null); this.viewError.set(''); this.confirmDelete.set(false); }
+  private loadThread(id: number, scroll: boolean): void {
+    this.http.get<{ data: { messages: ThreadMessage[] } }>(`${this.url}/${id}/thread`, this.opts).subscribe({
+      next: result => { if (this.viewing()?.id !== id) return; this.thread.set(result.data.messages); if (scroll) setTimeout(() => { const el = document.querySelector<HTMLElement>('.view-dialog .dialog-body'); if (el) el.scrollTop = el.scrollHeight; }); },
+      error: () => this.threadNote.set('Conversation history could not be loaded.'),
+    });
+  }
+  prepareInline(d: Detail, mode: 'reply' | 'all'): void {
+    if (this.saving()) return;
+    const sequence = ++this.inlineSequence;
+    this.inlineMode = mode; this.inlineOptions.set(null); this.inlineError.set(''); this.inlineLoading.set(true);
+    this.http.get<{ data: { subject: string; priority: string; recipients: Recipient[]; skipped: number } }>(`${this.url}/${d.id}/reply-options`, { params: { mode }, ...this.opts }).subscribe({
+      next: result => { if (sequence !== this.inlineSequence || this.viewing()?.id !== d.id) return; this.inlineOptions.set(result.data); this.inlineLoading.set(false); },
+      error: (e: HttpErrorResponse) => { if (sequence !== this.inlineSequence || this.viewing()?.id !== d.id) return; this.inlineLoading.set(false); this.inlineError.set(this.message(e, 'Unable to prepare the reply.')); },
+    });
+  }
+  inlineKey(event: KeyboardEvent): void {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); if (!this.inlineLoading() && this.inlineOptions()?.recipients.length && this.inlineBody.trim()) this.submit('sent', true); }
+  }
+  closeView(): void { this.restoreViewPage(); ++this.inlineSequence; this.inlineOptions.set(null); this.inlineLoading.set(false); this.inlineBody = ''; this.inlineError.set(''); this.viewing.set(null); this.viewError.set(''); this.confirmDelete.set(false); }
   canReply(d: Detail) { return d.status === 'sent'; }
   canReplyAll(d: Detail) { return this.isAdmin() && d.status === 'sent'; }
   private act(req: Observable<unknown>, done: string, d: Detail) {

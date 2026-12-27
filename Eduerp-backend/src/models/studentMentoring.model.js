@@ -143,9 +143,27 @@ async function checkMentor(c, mentorId) {
   if (!rows.length) throw fail(400, 'Select an active faculty mentor.');
 }
 
-async function createCase(input, actor) {
+async function lockFacultyAllocation(c, studentId, facultyId) {
+  const [rows] = await c.execute(`SELECT ma.id FROM mentor_allocations ma JOIN students s ON s.id=ma.student_id
+    WHERE ma.student_id=? AND ma.faculty_id=? AND ma.status IN ('pending','active') AND s.status='active' AND s.enrollment_status='enrolled' FOR UPDATE`, [studentId, facultyId]);
+  if (!rows.length) throw fail(404, 'Mentee not found.');
+}
+
+function requireUpdated(result, message) {
+  if (result.affectedRows !== 1) throw fail(404, message);
+}
+
+async function createCase(input, actor, scope = {}) {
   if (input.next_follow_up && input.next_follow_up < today()) throw fail(400, 'The first follow-up date cannot be in the past.');
-  return tx(async (c) => {
+  return tx(c => createCaseIn(c, input, actor, scope));
+}
+
+async function createCaseIn(c, input, actor, scope = {}) {
+  if (input.next_follow_up && input.next_follow_up < today()) throw fail(400, 'The first follow-up date cannot be in the past.');
+    if (scope.facultyId != null) {
+      if (Number(input.mentor_id) !== Number(scope.facultyId)) throw fail(404, 'Mentee not found.');
+      await lockFacultyAllocation(c, input.student_id, scope.facultyId);
+    }
     const [students_] = await c.execute(`SELECT s.id, s.academic_year_id FROM students s JOIN institutional_identities si ON si.id = s.identity_id WHERE s.id = ? AND ${ELIGIBLE_STUDENT}`, [input.student_id]);
     if (!students_.length) throw fail(400, 'Select an enrolled, active student.');
     await checkMentor(c, input.mentor_id);
@@ -156,9 +174,9 @@ async function createCase(input, actor) {
     if (open.length) throw fail(409, 'This student already has an open mentoring case.');
     const [res] = await c.execute(`INSERT INTO mentoring_cases (student_id, mentor_id, academic_year_id, category, title, description, opened_on, next_follow_up, created_by, updated_by)
       VALUES (?,?,?,?,?,?,CURDATE(),?,?,?)`, [input.student_id, input.mentor_id, yearId, input.category, input.title, input.description || null, input.next_follow_up || null, actor?.id || null, actor?.id || null]);
+    requireUpdated(res, 'Mentoring case could not be created.');
     await record(c, { id: res.insertId, student_id: input.student_id, title: input.title }, 'case_opened', `Mentoring case opened: ${input.title}.`, actor);
     return res.insertId;
-  });
 }
 
 const CASE_EDITABLE = ['mentor_id', 'category', 'title', 'description', 'next_follow_up'];
@@ -185,17 +203,19 @@ const TRANSITIONS = {
   close: { from: ['active'], to: 'closed', action: 'closed', text: 'Case closed without resolution.', error: 'Only an active case can be closed.' },
 };
 
-async function transition(id, name, input, actor) {
+async function transition(id, name, input, actor, scope = {}) {
   const t = TRANSITIONS[name];
   return tx(async (c) => {
-    const [rows] = await c.execute('SELECT id, student_id, title, status FROM mentoring_cases WHERE id = ? FOR UPDATE', [id]);
+    const [rows] = await c.execute(`SELECT id, student_id, title, status FROM mentoring_cases WHERE id = ?${scope.facultyId != null ? ' AND mentor_id = ?' : ''} FOR UPDATE`, scope.facultyId != null ? [id, scope.facultyId] : [id]);
     if (!rows.length) throw fail(404, 'Mentoring case not found.');
     if (!t.from.includes(rows[0].status)) throw fail(409, t.error);
     if (name === 'reopen') {
-      await c.execute(`UPDATE mentoring_cases SET status = 'active', resolved_on = NULL, resolution_note = NULL, updated_by = ? WHERE id = ?`, [actor?.id || null, id]);
+      const [result] = await c.execute(`UPDATE mentoring_cases SET status = 'active', resolved_on = NULL, resolution_note = NULL, updated_by = ? WHERE id = ?`, [actor?.id || null, id]);
+      requireUpdated(result, 'Mentoring case not found.');
     } else {
-      await c.execute(`UPDATE mentoring_cases SET status = ?, resolved_on = CURDATE(), resolution_note = ?, next_follow_up = NULL, updated_by = ? WHERE id = ?`,
+      const [result] = await c.execute(`UPDATE mentoring_cases SET status = ?, resolved_on = CURDATE(), resolution_note = ?, next_follow_up = NULL, updated_by = ? WHERE id = ?`,
         [t.to, input?.note || null, actor?.id || null, id]);
+      requireUpdated(result, 'Mentoring case not found.');
       await c.execute(`UPDATE mentoring_sessions SET status = 'cancelled' WHERE case_id = ? AND status = 'scheduled'`, [id]);
       await c.execute(`UPDATE mentoring_action_plans SET status = 'cancelled' WHERE case_id = ? AND status = 'open' AND ? = 'closed'`, [id, t.to]);
     }
@@ -236,31 +256,45 @@ async function getSession(id, conn = db) {
   return rows[0];
 }
 
-async function createSession(input, actor) {
+async function createSession(input, actor, scope = {}) {
+  if ((input.status || 'completed') === 'completed' && input.session_date > today()) throw fail(400, 'A future session cannot be marked as completed. Save it as scheduled.');
+  return tx(c => createSessionIn(c, input, actor, scope));
+}
+
+async function createSessionIn(c, input, actor, scope = {}) {
   const status = input.status || 'completed';
   if (status === 'completed' && input.session_date > today()) throw fail(400, 'A future session cannot be marked as completed. Save it as scheduled.');
-  return tx(async (c) => {
-    const [rows] = await c.execute('SELECT id, student_id, title, status FROM mentoring_cases WHERE id = ? FOR UPDATE', [input.case_id]);
+    if (scope.facultyId != null && scope.studentId != null) await lockFacultyAllocation(c, scope.studentId, scope.facultyId);
+    const [rows] = await c.execute(`SELECT id, student_id, title, status FROM mentoring_cases WHERE id = ?${scope.facultyId != null ? ' AND mentor_id = ?' : ''} FOR UPDATE`, scope.facultyId != null ? [input.case_id, scope.facultyId] : [input.case_id]);
     if (!rows.length) throw fail(404, 'Mentoring case not found.');
+    if (scope.studentId != null && Number(rows[0].student_id) !== Number(scope.studentId)) throw fail(404, 'Mentoring case not found.');
     if (rows[0].status !== 'active') throw fail(409, 'Sessions can only be added to an active case.');
     const [res] = await c.execute(`INSERT INTO mentoring_sessions (case_id, session_date, session_time, mode, duration_minutes, summary, status, created_by) VALUES (?,?,?,?,?,?,?,?)`,
       [input.case_id, input.session_date, input.session_time || null, input.mode || 'in_person', input.duration_minutes ?? null, input.summary || null, status, actor?.id || null]);
+    requireUpdated(res, 'Session could not be created.');
     if (input.next_follow_up !== undefined) await c.execute('UPDATE mentoring_cases SET next_follow_up = ?, updated_by = ? WHERE id = ?', [input.next_follow_up || null, actor?.id || null, input.case_id]);
     await record(c, rows[0], 'session_logged', status === 'scheduled' ? `Session scheduled for ${input.session_date}.` : `Session on ${input.session_date} recorded.`, actor);
     return res.insertId;
+}
+
+async function createCaseAndSession(caseInput, sessionInput, actor, scope) {
+  return tx(async c => {
+    const caseId = await createCaseIn(c, caseInput, actor, scope);
+    return createSessionIn(c, { ...sessionInput, case_id: caseId }, actor, scope);
   });
 }
 
-async function updateSession(id, input, actor) {
+async function updateSession(id, input, actor, scope = {}) {
   return tx(async (c) => {
-    const [rows] = await c.execute(`SELECT ms.*, DATE_FORMAT(ms.session_date, '%Y-%m-%d') AS d, mc.student_id, mc.title FROM mentoring_sessions ms JOIN mentoring_cases mc ON mc.id = ms.case_id WHERE ms.id = ? FOR UPDATE`, [id]);
+    const [rows] = await c.execute(`SELECT ms.*, DATE_FORMAT(ms.session_date, '%Y-%m-%d') AS d, mc.student_id, mc.title FROM mentoring_sessions ms JOIN mentoring_cases mc ON mc.id = ms.case_id WHERE ms.id = ?${scope.facultyId != null ? ' AND mc.mentor_id = ?' : ''} FOR UPDATE`, scope.facultyId != null ? [id, scope.facultyId] : [id]);
     if (!rows.length) throw fail(404, 'Session not found.');
     const cur = rows[0];
     const next = { session_date: input.session_date ?? cur.d, status: input.status ?? cur.status };
     if (next.status === 'completed' && next.session_date > today()) throw fail(400, 'A future session cannot be marked as completed.');
     const keys = ['session_date', 'session_time', 'mode', 'duration_minutes', 'summary', 'status'].filter((k) => input[k] !== undefined);
     if (!keys.length) return id;
-    await c.execute(`UPDATE mentoring_sessions SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, [...keys.map((k) => (input[k] === '' ? null : input[k])), id]);
+    const [result] = await c.execute(`UPDATE mentoring_sessions SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, [...keys.map((k) => (input[k] === '' ? null : input[k])), id]);
+    requireUpdated(result, 'Session not found.');
     if (input.next_follow_up !== undefined) await c.execute('UPDATE mentoring_cases SET next_follow_up = ?, updated_by = ? WHERE id = ?', [input.next_follow_up || null, actor?.id || null, cur.case_id]);
     await record(c, { id: cur.case_id, student_id: cur.student_id, title: cur.title }, 'session_updated', input.status ? `Session on ${next.session_date} marked ${next.status}.` : `Session on ${next.session_date} updated.`, actor);
     return id;
@@ -295,21 +329,22 @@ async function getPlan(id, conn = db) {
   return shapePlan(rows[0]);
 }
 
-async function createPlan(input, actor) {
+async function createPlan(input, actor, scope = {}) {
   return tx(async (c) => {
-    const [rows] = await c.execute('SELECT id, student_id, title, status FROM mentoring_cases WHERE id = ? FOR UPDATE', [input.case_id]);
+    const [rows] = await c.execute(`SELECT id, student_id, title, status FROM mentoring_cases WHERE id = ?${scope.facultyId != null ? ' AND mentor_id = ?' : ''} FOR UPDATE`, scope.facultyId != null ? [input.case_id, scope.facultyId] : [input.case_id]);
     if (!rows.length) throw fail(404, 'Mentoring case not found.');
     if (rows[0].status !== 'active') throw fail(409, 'Action plans can only be added to an active case.');
     const [res] = await c.execute(`INSERT INTO mentoring_action_plans (case_id, title, details, due_date, created_by) VALUES (?,?,?,?,?)`,
       [input.case_id, input.title, input.details || null, input.due_date || null, actor?.id || null]);
+    requireUpdated(res, 'Action plan could not be created.');
     await record(c, rows[0], 'plan_added', `Action added: ${input.title}.`, actor);
     return res.insertId;
   });
 }
 
-async function updatePlan(id, input, actor) {
+async function updatePlan(id, input, actor, scope = {}) {
   return tx(async (c) => {
-    const [rows] = await c.execute(`SELECT p.*, mc.student_id, mc.title AS case_title FROM mentoring_action_plans p JOIN mentoring_cases mc ON mc.id = p.case_id WHERE p.id = ? FOR UPDATE`, [id]);
+    const [rows] = await c.execute(`SELECT p.*, mc.student_id, mc.title AS case_title FROM mentoring_action_plans p JOIN mentoring_cases mc ON mc.id = p.case_id WHERE p.id = ?${scope.facultyId != null ? ' AND mc.mentor_id = ?' : ''} FOR UPDATE`, scope.facultyId != null ? [id, scope.facultyId] : [id]);
     if (!rows.length) throw fail(404, 'Action plan not found.');
     const cur = rows[0];
     const keys = ['title', 'details', 'due_date', 'status'].filter((k) => input[k] !== undefined);
@@ -317,7 +352,8 @@ async function updatePlan(id, input, actor) {
     const sets = keys.map((k) => `${k} = ?`);
     const values = keys.map((k) => (input[k] === '' ? null : input[k]));
     if (input.status) { sets.push('completed_at = ?'); values.push(input.status === 'done' ? new Date() : null); }
-    await c.execute(`UPDATE mentoring_action_plans SET ${sets.join(', ')} WHERE id = ?`, [...values, id]);
+    const [result] = await c.execute(`UPDATE mentoring_action_plans SET ${sets.join(', ')} WHERE id = ?`, [...values, id]);
+    requireUpdated(result, 'Action plan not found.');
     await record(c, { id: cur.case_id, student_id: cur.student_id, title: cur.case_title }, 'plan_updated', input.status ? `Action "${cur.title}" marked ${input.status}.` : `Action "${cur.title}" updated.`, actor);
     return id;
   });
@@ -373,5 +409,5 @@ async function activity(o = {}) {
 module.exports = {
   CATEGORIES, CASE_STATUSES, MODES, SESSION_STATUSES, PLAN_STATUSES, ACTIONS,
   summary, list, getCase, detail, options, students, createCase, updateCase, transition,
-  listSessions, getSession, createSession, updateSession, listPlans, getPlan, createPlan, updatePlan, reports, activity,
+  listSessions, getSession, createSession, createCaseAndSession, updateSession, listPlans, getPlan, createPlan, updatePlan, reports, activity,
 };

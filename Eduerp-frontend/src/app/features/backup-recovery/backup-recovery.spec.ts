@@ -34,7 +34,7 @@ describe('BackupRecovery', () => {
     flushInitial([backup, failed]);
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelectorAll('.stats article').length).toBe(4);
+    expect(el.querySelectorAll('.br-stats article').length).toBe(4);
     expect(el.textContent).toContain('Total Backups');
     expect(el.textContent).toContain('BKP-1007');
     expect(el.textContent).toContain('Successful');
@@ -147,7 +147,7 @@ describe('BackupRecovery', () => {
     http.expectOne(r => r.url.endsWith('/backup-recovery/activity')).flush({ success: true, data: [], pagination: page });
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
-    expect(el.textContent).toContain('Live restore is not available here');
+    expect(el.textContent).toContain('Live restore is disabled here');
     expect(el.textContent).toContain('Not ready');
     c.acknowledged.set(true);
     expect(c.canRestoreTest()).toBe(false);
@@ -178,8 +178,8 @@ describe('BackupRecovery', () => {
     fixture.detectChanges();
     const result = (fixture.nativeElement as HTMLElement).querySelector('.result');
     expect(result?.classList.contains('fail')).toBe(true);
-    expect(result?.textContent).toContain('restore test failed');
-    expect(result?.textContent).toContain('Live database changed: no');
+    expect(result?.textContent).toContain('Restore test failed');
+    expect(result?.textContent).toContain('Live database modified: No');
   });
 
   it('formats sizes and durations', () => {

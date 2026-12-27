@@ -61,7 +61,7 @@ export class OnlineApplication {
     guardian_email: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
     guardian_mobile: ['', [Validators.required, phone, Validators.maxLength(32)]],
     emergency_contact_name: ['', [Validators.required, requiredText, Validators.maxLength(150)]],
-    emergency_contact_mobile: ['', [Validators.required, phone, Validators.maxLength(32)]],
+    emergency_contact_mobile: ['', [Validators.required, phone, Validators.maxLength(10), Validators.minLength(10)]],
   });
 
   readonly steps = ['Personal', 'Academic', 'Contact & guardian', 'Documents', 'Review'];

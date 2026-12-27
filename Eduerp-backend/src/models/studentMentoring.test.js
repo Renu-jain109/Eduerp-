@@ -10,7 +10,14 @@ const calls = [];
 const events = [];
 let handler = () => [[]];
 const conn = {
-  execute: async (sql, params = []) => { calls.push({ sql, params }); return handler(sql, params); },
+  execute: async (sql, params = []) => {
+    calls.push({ sql, params });
+    const result = handler(sql, params);
+    if (/^\s*(INSERT|UPDATE|DELETE)\b/i.test(sql) && result[0] && !Array.isArray(result[0]) && result[0].affectedRows === undefined) {
+      result[0].affectedRows = 1;
+    }
+    return result;
+  },
   beginTransaction: async () => events.push('begin'),
   commit: async () => events.push('commit'),
   rollback: async () => events.push('rollback'),

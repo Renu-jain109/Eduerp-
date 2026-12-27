@@ -9,6 +9,7 @@ export interface StudentMaterial {
   title: string;
   description: string | null;
   subject_id?: number;
+  subject_code?: string | null;
   subject_name: string;
   original_filename: string;
   material_type?: string | null;
@@ -55,7 +56,22 @@ export class StudyMaterials {
   readonly sort = signal<'latest' | 'title'>('latest');
 
   readonly semesters = computed(() => [...new Set(this.rows().map(r => r.semester_number).filter((n): n is number => !!n))].sort((a, b) => a - b));
-  readonly subjects = computed(() => [...new Set(this.rows().map(r => r.subject_name))].sort());
+  /** Why a link could not be applied (for example a legacy name that matches several subjects). */
+  readonly filterNotice = signal('');
+  /** Legacy "?subject=<name>" links are resolved once the materials are loaded. */
+  private pendingLegacyName = '';
+
+  /** The stable filter key of a material: its subject id, or the name only when the server sent no id. */
+  subjectKey(r: StudentMaterial): string { return r.subject_id != null ? String(r.subject_id) : `name:${r.subject_name}`; }
+
+  /** One entry per subject (by id). A code is added to the label only when two subjects share a name. */
+  readonly subjects = computed(() => {
+    const byKey = new Map<string, { key: string; name: string; code: string }>();
+    for (const r of this.rows()) { const key = this.subjectKey(r); if (!byKey.has(key)) byKey.set(key, { key, name: r.subject_name, code: r.subject_code ?? '' }); }
+    const all = [...byKey.values()];
+    return all.map(s => ({ key: s.key, label: s.code && all.filter(o => o.name === s.name).length > 1 ? `${s.name} (${s.code})` : s.name }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  });
   readonly types = computed(() => [...new Set(this.rows().map(r => r.material_type).filter((t): t is string => !!t))]);
   readonly formats = computed(() => {
     const map = new Map<string, number>();
@@ -67,15 +83,17 @@ export class StudyMaterials {
     const q = this.search().trim().toLowerCase();
     const t = this.typeFilter(), s = this.subjectFilter(), f = this.formatFilter(), sem = this.semesterFilter();
     const list = this.rows().filter(r =>
-      (!t || r.material_type === t) && (!s || r.subject_name === s) && (!f || this.ext(r) === f) && (!sem || String(r.semester_number) === sem) &&
+      (!t || r.material_type === t) && (!s || this.subjectKey(r) === s) && (!f || this.ext(r) === f) && (!sem || String(r.semester_number) === sem) &&
       (!q || `${r.title} ${r.subject_name} ${r.description ?? ''} ${r.original_filename}`.toLowerCase().includes(q)));
     return this.sort() === 'title' ? [...list].sort((a, b) => a.title.localeCompare(b.title)) : list;
   });
 
   constructor() {
-    // "?subject=<name>" comes from My Subjects, so the list opens on that subject's materials.
-    const subject = inject(ActivatedRoute, { optional: true })?.snapshot.queryParamMap.get('subject');
-    if (subject) this.subjectFilter.set(subject);
+    // My Subjects links with "?subjectId=<id>". A legacy "?subject=<name>" is applied only when exactly one subject has that name.
+    const params = inject(ActivatedRoute, { optional: true })?.snapshot.queryParamMap;
+    const id = params?.get('subjectId');
+    if (id && /^\d+$/.test(id)) this.subjectFilter.set(id);
+    else if (params?.get('subject')) this.pendingLegacyName = params.get('subject')!;
     this.load();
   }
 
@@ -84,9 +102,18 @@ export class StudyMaterials {
     this.error.set('');
     this.loadFailed.set(false);
     this.http.get<{ data: StudentMaterial[] }>(this.base, { withCredentials: true }).subscribe({
-      next: r => { this.rows.set(r.data ?? []); this.loading.set(false); },
+      next: r => { this.rows.set(r.data ?? []); this.loading.set(false); this.applyLegacyName(); },
       error: () => { this.loading.set(false); this.loadFailed.set(true); this.error.set('Unable to load study materials. Please check your connection and try again.'); }
     });
+  }
+
+  private applyLegacyName(): void {
+    const name = this.pendingLegacyName;
+    if (!name) return;
+    this.pendingLegacyName = '';
+    const keys = [...new Set(this.rows().filter(r => r.subject_name === name).map(r => this.subjectKey(r)))];
+    if (keys.length === 1) this.subjectFilter.set(keys[0]);
+    else if (keys.length > 1) this.filterNotice.set(`More than one of your subjects is named "${name}". Pick the right one from the Subject list.`);
   }
 
   download(id: number, filename: string): void {
@@ -103,6 +130,25 @@ export class StudyMaterials {
         this.downloading.set(null);
       },
       error: () => { this.downloading.set(null); this.error.set('Unable to download this material.'); }
+    });
+  }
+
+  /** Only formats a browser can show by itself get a Preview button; Office files are download-only. */
+  canPreview(r: StudentMaterial): boolean {
+    return ['PDF', 'PNG', 'JPG', 'JPEG', 'TXT'].includes(this.ext(r));
+  }
+
+  preview(id: number): void {
+    this.downloading.set(id);
+    this.error.set('');
+    this.http.get(`${this.base}/${id}/preview`, { withCredentials: true, responseType: 'blob' }).subscribe({
+      next: data => {
+        const url = URL.createObjectURL(data);
+        window.open(url, '_blank', 'noopener');
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        this.downloading.set(null);
+      },
+      error: () => { this.downloading.set(null); this.error.set('Unable to preview this material.'); }
     });
   }
 

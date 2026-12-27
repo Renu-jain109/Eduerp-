@@ -21,7 +21,7 @@ module.exports = {
     query('sortOrder').optional({ values: 'falsy' }).isIn(['asc', 'desc'])],
   paged: [...filters, ...paging],
   performers: [...filters, ...paging, query('kind').optional({ values: 'falsy' }).isIn(['top', 'low'])],
-  runs: [...paging, optId(query('academic_year_id')), query('report_type').optional({ values: 'falsy' }).isIn(REPORT_TYPES)],
+  runs: [...filters, ...paging, query('report_type').optional({ values: 'falsy' }).isIn(REPORT_TYPES)],
   generate: [
     body('report_type').isIn(REPORT_TYPES).withMessage('Select a supported report.'),
     body('format').isIn(FORMATS).withMessage('Select a supported format.'),

@@ -7,6 +7,7 @@
 <header class="ss-hero">
   <span class="ss-hero-icon"><span class="material-symbols-outlined" aria-hidden="true">settings</span></span>
   <div>
+    <span class="ss-eyebrow">System &amp; Security</span>
     <h1>System Settings</h1>
     <p>Configure platform preferences, institutional controls, and operational defaults.</p>
   </div>
@@ -23,40 +24,46 @@
 } @else if (data(); as d) {
 
   <section class="ss-status" aria-label="Configuration summary">
-    <article>
+    <article class="ss-stat ss-stat-health">
       <div class="ss-status-head">
-        <span class="ss-status-icon"><span class="material-symbols-outlined" aria-hidden="true">settings</span></span>
+        <span class="ss-status-icon"><span class="material-symbols-outlined" aria-hidden="true">monitor_heart</span></span>
         <div><strong>Configuration Health</strong><small>System configuration status</small></div>
+      </div>
+      <div class="ss-stat-main">
+        <span class="ss-health-value">{{ d.summary.health.percent }}<sup>%</sup></span>
         <span class="ss-pill" [class]="'ss-pill ' + d.summary.health.status" [title]="missingChecks()">{{ healthLabel(d.summary.health.status) }}</span>
       </div>
-      <div class="ss-health">
-        <span class="ss-health-value">{{ d.summary.health.percent }}%</span>
-        <span class="ss-meter" role="progressbar" aria-label="Configuration health" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="d.summary.health.percent"><i [style.width.%]="d.summary.health.percent"></i></span>
-      </div>
+      <span class="ss-meter" role="progressbar" aria-label="Configuration health" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="d.summary.health.percent"><i [style.width.%]="d.summary.health.percent"></i></span>
     </article>
-    <article>
+    <article class="ss-stat">
       <div class="ss-status-head">
         <span class="ss-status-icon"><span class="material-symbols-outlined" aria-hidden="true">shield</span></span>
         <div><strong>Security Policies</strong><small>Access, roles &amp; security controls</small></div>
+      </div>
+      <div class="ss-stat-main">
+        <p class="ss-status-line"><b>{{ d.summary.security_policies }}</b><span>Policies Configured</span></p>
         <span class="ss-pill active">Active</span>
       </div>
-      <p class="ss-status-line"><b>{{ d.summary.security_policies }}</b> Policies Configured</p>
     </article>
-    <article>
+    <article class="ss-stat">
       <div class="ss-status-head">
         <span class="ss-status-icon"><span class="material-symbols-outlined" aria-hidden="true">notifications</span></span>
         <div><strong>Notification Rules</strong><small>System &amp; user notifications</small></div>
+      </div>
+      <div class="ss-stat-main">
+        <p class="ss-status-line"><b>{{ d.summary.notification_rules }}</b><span>Rules Enabled</span></p>
         <span class="ss-pill" [class]="'ss-pill ' + (d.summary.notification_rules ? 'active' : 'incomplete')">{{ d.summary.notification_rules ? 'Active' : 'Off' }}</span>
       </div>
-      <p class="ss-status-line"><b>{{ d.summary.notification_rules }}</b> Rules Enabled</p>
     </article>
-    <article>
+    <article class="ss-stat">
       <div class="ss-status-head">
         <span class="ss-status-icon"><span class="material-symbols-outlined" aria-hidden="true">database</span></span>
         <div><strong>Backup Status</strong><small>Data backup &amp; recovery</small></div>
-        <span class="ss-pill" [class]="'ss-pill backup-' + d.summary.backup.status">{{ backupLabel(d.summary.backup.status) }}</span>
       </div>
-      <p class="ss-status-line ss-last"><span class="material-symbols-outlined" aria-hidden="true">schedule</span> Last Backup: {{ formatDateTime(d.summary.backup.last_backup_at) }}</p>
+      <div class="ss-stat-main">
+        <span class="ss-pill ss-pill-lg" [class]="'ss-pill ss-pill-lg backup-' + d.summary.backup.status">{{ backupLabel(d.summary.backup.status) }}</span>
+        <p class="ss-status-line ss-last"><span class="material-symbols-outlined" aria-hidden="true">schedule</span><span class="ss-last-text"><small>Last Backup</small><strong>{{ formatDateTime(d.summary.backup.last_backup_at) }}</strong></span></p>
+      </div>
     </article>
   </section>
 
@@ -66,7 +73,8 @@
       <ul>
         @for (item of navItems; track item.id) {
           <li><button type="button" [class.on]="active() === item.id" [attr.aria-current]="active() === item.id ? 'true' : null" (click)="goTo(item.id)">
-            <span class="material-symbols-outlined" aria-hidden="true">{{ item.icon }}</span> {{ item.label }}
+            <span class="material-symbols-outlined" aria-hidden="true">{{ item.icon }}</span> <span class="ss-nav-label">{{ item.label }}</span>
+            @if (navDirty(item.id)) { <i class="ss-dot" title="Unsaved changes"></i><span class="sr-only">Unsaved changes</span> }
           </button></li>
         }
       </ul>
@@ -74,11 +82,19 @@
 
     <div class="ss-content">
 
+      @if (dirtyLabels().length) {
+        <div class="ss-unsaved" role="status">
+          <span class="material-symbols-outlined" aria-hidden="true">edit_note</span>
+          <span>Unsaved changes in: <strong>{{ dirtyLabels().join(', ') }}</strong>. Save or discard them in each section before leaving the page.</span>
+        </div>
+      }
+
       <!-- Institution profile -->
+@if (active() === 'institution') {
       <section class="ss-card ss-wide" id="ss-institution" aria-labelledby="ss-institution-title">
         <header class="ss-card-head">
           <span class="ss-card-icon"><span class="material-symbols-outlined" aria-hidden="true">account_balance</span></span>
-          <div><h2 id="ss-institution-title">Institution Profile</h2><p>Manage your institution's basic information, branding, and regional settings.</p></div>
+          <div><h2 tabindex="-1" id="ss-institution-title">Institution Profile</h2><p>Manage your institution's basic information, branding, and regional settings.</p></div>
           <span class="ss-pill" [class]="'ss-pill ' + (d.configured.institution ? 'active' : 'incomplete')">{{ d.configured.institution ? 'Configured' : 'Not configured' }}</span>
         </header>
         <div class="ss-card-body ss-profile">
@@ -105,8 +121,8 @@
             @if (logoError()) { <p class="ss-error" role="alert">{{ logoError() }}</p> }
 
             <div class="ss-fields three">
-              <label>Institution Name <em>*</em><input type="text" maxlength="150" placeholder="Enter institution name" [(ngModel)]="draft.institution.name"></label>
-              <label>Institution Code <em>*</em><input type="text" maxlength="30" placeholder="e.g. EIS001" [(ngModel)]="draft.institution.code"></label>
+              <label><span class="ss-lbl">Institution Name <em>*</em></span><input type="text" maxlength="150" placeholder="Enter institution name" [(ngModel)]="draft.institution.name"></label>
+              <label><span class="ss-lbl">Institution Code <em>*</em></span><input type="text" maxlength="30" placeholder="e.g. EIS001" [(ngModel)]="draft.institution.code"></label>
               <label>Institution Type
                 <select [(ngModel)]="draft.institution.type">
                   <option value="school">School</option><option value="college">College</option>
@@ -158,24 +174,24 @@
           </button>
         </footer>
       </section>
+}
 
-      <div class="ss-pair">
 
         <!-- Access & security -->
+@if (active() === 'security') {
         <section class="ss-card" id="ss-security" aria-labelledby="ss-security-title">
           <header class="ss-card-head">
             <span class="ss-card-icon"><span class="material-symbols-outlined" aria-hidden="true">shield</span></span>
-            <div><h2 id="ss-security-title">Access &amp; Security</h2><p>Manage authentication, roles, and access controls.</p></div>
+            <div><h2 tabindex="-1" id="ss-security-title">Access &amp; Security</h2><p>Manage authentication, roles, and access controls.</p></div>
             <span class="ss-pill" [class]="'ss-pill ' + (d.configured.security ? 'active' : 'incomplete')">{{ d.configured.security ? 'Active' : 'Defaults' }}</span>
-            <button type="button" class="ss-chevron" [attr.aria-expanded]="!isCollapsed('security')" aria-label="Toggle Access and Security" (click)="toggleCollapse('security')"><span class="material-symbols-outlined" aria-hidden="true">{{ isCollapsed('security') ? 'chevron_right' : 'expand_more' }}</span></button>
           </header>
           @if (!isCollapsed('security')) {
             <div class="ss-card-body">
               <div class="ss-row">
                 <div><strong>Two-Factor Authentication (2FA)</strong><small>Not available yet. It needs a second sign-in factor that is not built.</small></div>
-                <span class="ss-switch disabled"><input type="checkbox" disabled aria-label="Two-factor authentication unavailable"><i></i></span>
+                <span class="ss-pill incomplete">Unavailable</span><span class="ss-switch disabled"><input type="checkbox" disabled aria-label="Two-factor authentication unavailable"><i></i></span>
               </div>
-              <div class="ss-fields two">
+              <div class="ss-fields two compact">
                 <label>Session Timeout
                   <select [(ngModel)]="draft.security.session_timeout_minutes">
                     @for (minutes of d.options.session_minutes; track minutes) { <option [ngValue]="minutes">{{ sessionLabel(minutes) }}</option> }
@@ -202,14 +218,15 @@
             </footer>
           }
         </section>
+}
 
         <!-- Notification preferences -->
+@if (active() === 'notifications') {
         <section class="ss-card" id="ss-notifications" aria-labelledby="ss-notifications-title">
           <header class="ss-card-head">
             <span class="ss-card-icon"><span class="material-symbols-outlined" aria-hidden="true">notifications</span></span>
-            <div><h2 id="ss-notifications-title">Notification Preferences</h2><p>Configure system and communication notifications.</p></div>
+            <div><h2 tabindex="-1" id="ss-notifications-title">Notification Preferences</h2><p>Configure system and communication notifications.</p></div>
             <span class="ss-pill" [class]="'ss-pill ' + (d.configured.notifications ? 'active' : 'incomplete')">{{ d.configured.notifications ? 'Active' : 'Defaults' }}</span>
-            <button type="button" class="ss-chevron" [attr.aria-expanded]="!isCollapsed('notifications')" aria-label="Toggle Notification Preferences" (click)="toggleCollapse('notifications')"><span class="material-symbols-outlined" aria-hidden="true">{{ isCollapsed('notifications') ? 'chevron_right' : 'expand_more' }}</span></button>
           </header>
           @if (!isCollapsed('notifications')) {
             <div class="ss-card-body">
@@ -237,18 +254,19 @@
             </footer>
           }
         </section>
+}
 
         <!-- Academic defaults -->
+@if (active() === 'academic') {
         <section class="ss-card" id="ss-academic" aria-labelledby="ss-academic-title">
           <header class="ss-card-head">
             <span class="ss-card-icon"><span class="material-symbols-outlined" aria-hidden="true">school</span></span>
-            <div><h2 id="ss-academic-title">Academic Defaults</h2><p>Set default academic and operational parameters.</p></div>
+            <div><h2 tabindex="-1" id="ss-academic-title">Academic Defaults</h2><p>Set default academic and operational parameters.</p></div>
             <span class="ss-pill" [class]="'ss-pill ' + (d.configured.academic ? 'active' : 'incomplete')">{{ d.configured.academic ? 'Configured' : 'Not configured' }}</span>
-            <button type="button" class="ss-chevron" [attr.aria-expanded]="!isCollapsed('academic')" aria-label="Toggle Academic Defaults" (click)="toggleCollapse('academic')"><span class="material-symbols-outlined" aria-hidden="true">{{ isCollapsed('academic') ? 'chevron_right' : 'expand_more' }}</span></button>
           </header>
           @if (!isCollapsed('academic')) {
             <div class="ss-card-body">
-              <div class="ss-fields two">
+              <div class="ss-fields two compact">
                 <label>Default Academic Year
                   <select [(ngModel)]="draft.academic.default_academic_year_id">
                     <option [ngValue]="null">Not set</option>
@@ -283,24 +301,27 @@
             </footer>
           }
         </section>
+}
 
         <!-- Email & integrations -->
+@if (active() === 'email') {
         <section class="ss-card" id="ss-email" aria-labelledby="ss-email-title">
           <header class="ss-card-head">
             <span class="ss-card-icon"><span class="material-symbols-outlined" aria-hidden="true">mail</span></span>
-            <div><h2 id="ss-email-title">Email &amp; Integrations</h2><p>Configure email settings and third-party integrations.</p></div>
+            <div><h2 tabindex="-1" id="ss-email-title">Email &amp; Integrations</h2><p>Configure email settings and third-party integrations.</p></div>
             <span class="ss-pill" [class]="'ss-pill ' + (d.configured.email ? 'active' : 'incomplete')">{{ d.configured.email ? 'Configured' : 'Not configured' }}</span>
-            <button type="button" class="ss-chevron" [attr.aria-expanded]="!isCollapsed('email')" aria-label="Toggle Email and Integrations" (click)="toggleCollapse('email')"><span class="material-symbols-outlined" aria-hidden="true">{{ isCollapsed('email') ? 'chevron_right' : 'expand_more' }}</span></button>
           </header>
           @if (!isCollapsed('email')) {
             <div class="ss-card-body">
+              <h3 class="ss-sub">Email Settings</h3>
+              <p class="ss-sub-note">Outgoing mail server used for system emails.</p>
               <div class="ss-fields two">
                 <label>SMTP Provider
                   <select [ngModel]="draft.email.provider" (ngModelChange)="setProvider($event)">
                     <option value="custom">Custom SMTP</option><option value="gmail">Gmail</option><option value="outlook">Outlook / Microsoft 365</option>
                   </select>
                 </label>
-                <label>SMTP Host <em>*</em><input type="text" maxlength="255" placeholder="smtp.example.com" [(ngModel)]="draft.email.host"></label>
+                <label><span class="ss-lbl">SMTP Host <em>*</em></span><input type="text" maxlength="255" placeholder="smtp.example.com" [(ngModel)]="draft.email.host"></label>
                 <label>Port
                   <select [(ngModel)]="draft.email.port">
                     @for (port of d.options.smtp_ports; track port) { <option [ngValue]="port">{{ port }}</option> }
@@ -316,7 +337,7 @@
                   }
                 </div>
                 <label>Sender Name<input type="text" maxlength="100" placeholder="e.g. Institution Office" [(ngModel)]="draft.email.from_name"></label>
-                <label>Sender Email <em>*</em><input type="email" maxlength="190" placeholder="no-reply@example.com" [(ngModel)]="draft.email.from_email"></label>
+                <label><span class="ss-lbl">Sender Email <em>*</em></span><input type="email" maxlength="190" placeholder="no-reply@example.com" [(ngModel)]="draft.email.from_email"></label>
               </div>
               <div class="ss-inline-actions">
                 <button type="button" class="ss-btn ss-btn-line" [disabled]="testing()" (click)="testEmail()">
@@ -330,7 +351,7 @@
                 <button type="button" class="ss-btn ss-btn-solid" [disabled]="!isDirty('email') || saving() === 'email'" (click)="save('email')">{{ saving() === 'email' ? 'Saving…' : 'Save Email Settings' }}</button>
               </div>
 
-              <h3 class="ss-sub">Integrations</h3>
+              <h3 class="ss-sub split">Integrations</h3><p class="ss-sub-note">Third-party services. Switching one on only records its identifier.</p>
               <div class="ss-integrations">
                 <div class="ss-integration" [class.on]="draft.integrations.google_workspace.enabled">
                   <div class="ss-int-head"><span class="material-symbols-outlined" aria-hidden="true">workspaces</span><strong>Google Workspace</strong>
@@ -365,15 +386,15 @@
             </footer>
           }
         </section>
-      </div>
+}
 
       <!-- Backup & maintenance -->
+@if (active() === 'backup') {
       <section class="ss-card ss-wide" id="ss-backup" aria-labelledby="ss-backup-title">
         <header class="ss-card-head">
           <span class="ss-card-icon"><span class="material-symbols-outlined" aria-hidden="true">database</span></span>
-          <div><h2 id="ss-backup-title">Backup &amp; Maintenance</h2><p>Manage data backups, retention, and system maintenance.</p></div>
+          <div><h2 tabindex="-1" id="ss-backup-title">Backup &amp; Maintenance</h2><p>Manage data backups, retention, and system maintenance.</p></div>
           <span class="ss-pill" [class]="'ss-pill backup-' + d.summary.backup.status">{{ backupLabel(d.summary.backup.status) }}</span>
-          <button type="button" class="ss-chevron" [attr.aria-expanded]="!isCollapsed('backup')" aria-label="Toggle Backup and Maintenance" (click)="toggleCollapse('backup')"><span class="material-symbols-outlined" aria-hidden="true">{{ isCollapsed('backup') ? 'chevron_right' : 'expand_more' }}</span></button>
         </header>
         @if (!isCollapsed('backup')) {
           <div class="ss-card-body">
@@ -414,7 +435,7 @@
                         <td>{{ run.trigger_type === 'manual' ? 'Manual' : 'Scheduled' }}</td>
                         <td><span class="ss-pill" [class]="'ss-pill run-' + run.status">{{ run.status }}</span></td>
                         <td>{{ size(run.size_bytes) }}</td>
-                        <td>{{ run.error_message || (run.status === 'completed' && !run.file_available ? 'File removed by retention' : '') }}</td>
+                        <td class="ss-note">{{ run.error_message || (run.status === 'completed' && !run.file_available ? 'File removed by retention' : '') }}</td>
                       </tr>
                     }
                   </tbody>
@@ -429,6 +450,7 @@
           </footer>
         }
       </section>
+}
     </div>
   </div>
 }

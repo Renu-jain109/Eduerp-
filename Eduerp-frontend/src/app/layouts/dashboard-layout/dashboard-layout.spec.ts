@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Event as RouterEvent, NavigationCancel, NavigationEnd, Router, provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { AuthService, AuthUser } from '../../core/services/auth.service';
+import { AcademicYearService } from '../../core/services/academic-year.service';
 import { DashboardLayout } from './dashboard-layout';
 import { routes } from '../../app.routes';
 
@@ -12,6 +13,7 @@ describe('DashboardLayout', () => {
   const user = signal<AuthUser | null>(null);
   const auth = { user, logout: vi.fn() };
   beforeEach(async () => {
+    localStorage.clear();
     user.set({ id: 1, name: 'Test User', role: 'student' });
     await TestBed.configureTestingModule({
       imports: [DashboardLayout],
@@ -76,6 +78,100 @@ describe('DashboardLayout', () => {
     expect(group.querySelector('.section-items')).toBeNull();
   });
 
+  describe('admin sidebar state', () => {
+    const adminLayout = () => {
+      user.set({ id: 4, name: 'Admin User', role: 'admin' });
+      const fixture = TestBed.createComponent(DashboardLayout);
+      fixture.componentInstance.mobile.set(false);
+      fixture.detectChanges();
+      return fixture;
+    };
+    const toggle = (html: HTMLElement, label: string) => html.querySelector<HTMLButtonElement>(`.section-toggle[aria-label="${label}"]`)!;
+
+    beforeEach(() => TestBed.inject(Router).resetConfig(routes));
+
+    it('keeps a closed Overview closed when a new page creates a new layout, and after navigation', () => {
+      const first = adminLayout();
+      toggle(first.nativeElement, 'OVERVIEW').click();
+      toggle(first.nativeElement, 'FEES & FINANCE').click();
+      first.detectChanges();
+      first.destroy();
+
+      const routerEvents = new Subject<RouterEvent>();
+      vi.spyOn(TestBed.inject(Router), 'events', 'get').mockReturnValue(routerEvents);
+      const next = adminLayout();
+      routerEvents.next(new NavigationEnd(1, '/admin/fee-structure', '/admin/fee-structure'));
+      next.detectChanges();
+      expect(toggle(next.nativeElement, 'OVERVIEW').getAttribute('aria-expanded')).toBe('false');
+      expect(toggle(next.nativeElement, 'FEES & FINANCE').getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('restores collapsed and open categories after a refresh and ignores invalid saved data', () => {
+      localStorage.setItem('eduerp.admin-sidebar.v1.4', JSON.stringify({ collapsed: true, groups: ['COMMUNICATION'], scroll: 120 }));
+      const restored = adminLayout();
+      expect(restored.componentInstance.collapsed()).toBe(true);
+      expect([...restored.componentInstance.expandedGroups()]).toEqual(['COMMUNICATION']);
+      restored.destroy();
+
+      TestBed.resetTestingModule();
+      localStorage.setItem('eduerp.admin-sidebar.v1.4', '{not json');
+      TestBed.configureTestingModule({
+        imports: [DashboardLayout],
+        providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: AuthService, useValue: auth }],
+      });
+      const fallback = adminLayout();
+      expect(fallback.componentInstance.collapsed()).toBe(false);
+      expect(fallback.componentInstance.expandedGroups().has('OVERVIEW')).toBe(true);
+    });
+
+    it('opens a flyout for a collapsed category without expanding the sidebar, and closes it on Escape', async () => {
+      const fixture = adminLayout();
+      fixture.componentInstance.collapsed.set(true);
+      fixture.detectChanges();
+      const html = fixture.nativeElement as HTMLElement;
+      const fees = toggle(html, 'FEES & FINANCE');
+      fees.dispatchEvent(new MouseEvent('mouseenter'));
+      fixture.detectChanges();
+      expect(html.querySelector('.nav-tooltip')?.textContent).toContain('Fees & Finance');
+
+      fees.click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.collapsed()).toBe(true);
+      expect(html.querySelector('.sidebar .section-items')).toBeNull();
+      const flyout = html.querySelector<HTMLElement>('.nav-flyout')!;
+      expect(flyout.querySelector('.flyout-title')?.textContent).toContain('Fees & Finance');
+      expect(flyout.querySelectorAll('.flyout-item').length).toBe(3);
+      expect(fees.getAttribute('aria-expanded')).toBe('true');
+      expect(html.querySelector('.nav-tooltip')).toBeNull();
+
+      flyout.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      expect(html.querySelector('.nav-flyout')).toBeNull();
+      expect(document.activeElement).toBe(fees);
+
+      fees.click();
+      fixture.detectChanges();
+      document.body.click();
+      fixture.detectChanges();
+      expect(html.querySelector('.nav-flyout')).toBeNull();
+      expect(fixture.componentInstance.collapsed()).toBe(true);
+    });
+
+    it('marks the closed category of the current page without opening it', () => {
+      localStorage.setItem('eduerp.admin-sidebar.v1.4', JSON.stringify({ collapsed: false, groups: [], scroll: 0 }));
+      const routerEvents = new Subject<RouterEvent>();
+      vi.spyOn(TestBed.inject(Router), 'events', 'get').mockReturnValue(routerEvents);
+      const fixture = adminLayout();
+      routerEvents.next(new NavigationEnd(1, '/admin/fee-structure', '/admin/fee-structure'));
+      vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue('/admin/fee-structure');
+      fixture.componentInstance.currentPath.set('/admin/fee-structure');
+      fixture.detectChanges();
+      const fees = toggle(fixture.nativeElement, 'FEES & FINANCE');
+      expect(fees.getAttribute('aria-expanded')).toBe('false');
+      expect(fees.classList).toContain('has-active');
+    });
+  });
+
   it('toggles the desktop sidebar and mobile drawer', () => {
     const fixture = TestBed.createComponent(DashboardLayout); const component = fixture.componentInstance;
     component.mobile.set(false); component.toggleSidebar(); expect(component.collapsed()).toBe(true);
@@ -126,7 +222,7 @@ describe('DashboardLayout', () => {
   it('loads the official current year and preserves a viewing selection across layouts', () => {
     user.set({ id: 4, name: 'Admin User', role: 'admin' });
     const http = TestBed.inject(HttpTestingController);
-    const flushPermissions = () => http.match(req => req.url.endsWith('/permissions/me')).forEach(req => req.flush({ success: true, data: { role: 'admin', enforced: false, groups: {}, protectedGroups: [] } }));
+    const flushPermissions = () => { http.match(req => req.url.endsWith('/permissions/me')).forEach(req => req.flush({ success: true, data: { role: 'admin', enforced: false, groups: {}, protectedGroups: [] } })); http.match(req => req.url.endsWith('/notifications')).forEach(req => req.flush({ success: true, data: [], total: 0, unread_count: 0 })); };
     const years = [{ id: 1, name: '2025�26' }, { id: 2, name: '2026�27', is_current: true }];
     const flushYears = () => http.expectOne(req => req.url.endsWith('/academic-years') && req.method === 'GET')
       .flush({ success: true, data: years, pagination: { page: 1, totalPages: 1 } });
@@ -149,13 +245,31 @@ describe('DashboardLayout', () => {
     http.verify();
   });
 
+  it('shows a student\'s own enrolment year in the header and drops it when a different user signs in', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const years = TestBed.inject(AcademicYearService);
+    const fixture = TestBed.createComponent(DashboardLayout);
+    fixture.detectChanges();
+    http.match(() => true);
+    const label = () => fixture.componentInstance.yearLabel();
+    expect(label()).toBe('My enrollment');
+    years.ownYearName.set('2026-27'); fixture.detectChanges();
+    expect(label()).toBe('2026-27');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.year-copy strong')?.textContent).toContain('2026-27');
+    // Moving between student pages leaves the year alone; another account must not inherit it.
+    years.setViewingUser(years['viewingUserId'] as number | null); fixture.detectChanges();
+    expect(label()).toBe('2026-27');
+    years.setViewingUser(999); fixture.detectChanges();
+    expect(label()).toBe('My enrollment');
+  });
+
   it('debounces record search, handles keyboard selection and Escape, and reports request errors', async () => {
     vi.useFakeTimers();
     try {
       user.set({ id: 4, name: 'Admin User', role: 'admin' });
       const fixture = TestBed.createComponent(DashboardLayout);
       const http = TestBed.inject(HttpTestingController);
-    const flushPermissions = () => http.match(req => req.url.endsWith('/permissions/me')).forEach(req => req.flush({ success: true, data: { role: 'admin', enforced: false, groups: {}, protectedGroups: [] } }));
+    const flushPermissions = () => { http.match(req => req.url.endsWith('/permissions/me')).forEach(req => req.flush({ success: true, data: { role: 'admin', enforced: false, groups: {}, protectedGroups: [] } })); http.match(req => req.url.endsWith('/notifications')).forEach(req => req.flush({ success: true, data: [], total: 0, unread_count: 0 })); };
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       fixture.detectChanges();
       http.expectOne(req => req.url.endsWith('/academic-years')).flush({ success: true, data: [], pagination: { page: 1, totalPages: 0 } });
@@ -194,17 +308,22 @@ describe('DashboardLayout', () => {
   });
 
   it('loads the notification bell feed and keeps the authenticated profile', () => {
+    user.set({ id: 4, name: 'Test User', role: 'admin' });
     const fixture = TestBed.createComponent(DashboardLayout);
     const http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     const html = fixture.nativeElement as HTMLElement;
-    html.querySelector<HTMLButtonElement>('.notification')!.click();
-    fixture.detectChanges();
-    http.expectOne(req => req.url.endsWith('/notifications') && req.params.get('limit') === '6')
-      .flush({ success: true, data: [
+    const feed = { success: true, data: [
         { id: 'event:3', category: 'event', title: 'Fee reminder', message: 'Semester fee is due.', created_at: '2026-01-02T10:00:00Z', read_at: null, navigation_path: null },
         { id: 'notice:1', category: 'notice', title: 'Welcome', message: 'Welcome to EduERP.', created_at: '2026-01-01T09:00:00Z', read_at: '2026-01-01T09:30:00Z', navigation_path: null },
-      ], total: 2, unread_count: 1 });
+      ], total: 2, unread_count: 1 };
+    // The unread count is requested as soon as the signed-in user is known, then again when the bell is opened.
+    http.expectOne(req => req.url.endsWith('/notifications') && req.params.get('limit') === '6').flush(feed);
+    fixture.detectChanges();
+    expect(html.querySelector('.notification-badge')?.textContent).toContain('1');
+    html.querySelector<HTMLButtonElement>('.notification')!.click();
+    fixture.detectChanges();
+    http.expectOne(req => req.url.endsWith('/notifications') && req.params.get('limit') === '6').flush(feed);
     fixture.detectChanges();
     expect(html.querySelector('.notification-badge')?.textContent).toContain('1');
     expect(html.querySelector('.notification-popover')?.textContent).toContain('Fee reminder');
@@ -215,8 +334,100 @@ describe('DashboardLayout', () => {
     html.querySelector<HTMLButtonElement>('.profile-button')!.click();
     fixture.detectChanges();
     expect(html.querySelector('.notification-popover')).toBeNull();
-    expect(html.querySelector('.profile-menu')?.textContent).toContain('Test User');
-    expect(html.querySelector('.profile-menu')?.textContent).toContain('Sign out');
+    expect(html.querySelector('.admin-profile-menu')?.textContent).toContain('Test User');
+    expect(html.querySelector('.admin-profile-menu')?.textContent).toContain('Sign Out');
+  });
+
+  const bellFeed = (title: string, unread: number) => ({ success: true, data: [
+    { id: 'event:1', category: 'event', title, message: 'Details', created_at: '2026-01-02T10:00:00Z', read_at: null, navigation_path: null },
+  ], total: 1, unread_count: unread });
+  const flushNonBell = (http: HttpTestingController) => {
+    http.match(req => req.url.endsWith('/permissions/me')).forEach(req => req.flush({ success: true, data: { role: 'admin', enforced: false, groups: {}, protectedGroups: [] } }));
+    http.match(req => req.url.endsWith('/academic-years')).forEach(req => req.flush({ success: true, data: [], pagination: { page: 1, totalPages: 0 } }));
+  };
+
+  it.each([['admin', true], ['faculty', false], ['student', false]] as const)(
+    'shows the header bell with its own unread count for %s; only admin has a separate Notifications module', (role, isAdmin) => {
+      user.set({ id: 11, name: 'Test User', role });
+      const fixture = TestBed.createComponent(DashboardLayout);
+      const http = TestBed.inject(HttpTestingController);
+      fixture.detectChanges();
+      http.expectOne(req => req.url.endsWith('/notifications') && req.params.get('limit') === '6' && req.withCredentials).flush(bellFeed('Hello', 2));
+      flushNonBell(http);
+      fixture.detectChanges();
+      const html = fixture.nativeElement as HTMLElement;
+      expect(html.querySelector('.notification')).toBeTruthy();
+      expect(html.querySelector('.notification-badge')?.textContent).toContain('2');
+      html.querySelector<HTMLButtonElement>('.notification')!.click();
+      fixture.detectChanges();
+      http.expectOne(req => req.url.endsWith('/notifications')).flush(bellFeed('Hello', 2));
+      fixture.detectChanges();
+      expect(html.querySelector('.notification-popover')?.textContent).toContain('Hello');
+      expect(!!html.querySelector('.notification-popover a[href="/admin/notifications"]')).toBe(isAdmin);
+      expect(html.querySelector('.notification-popover a[href$="/notifications"]') !== null).toBe(isAdmin);
+      const paths = fixture.componentInstance.sections().flatMap(section => section.items.map(item => item.path));
+      expect(paths.some(path => path?.endsWith('/notifications'))).toBe(isAdmin);
+    });
+
+  it('drops the previous account\'s notifications and count when another user signs in', () => {
+    user.set({ id: 21, name: 'First User', role: 'faculty' });
+    const fixture = TestBed.createComponent(DashboardLayout);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne(req => req.url.endsWith('/notifications')).flush(bellFeed('First user only', 5));
+    flushNonBell(http);
+    fixture.detectChanges();
+    const html = fixture.nativeElement as HTMLElement;
+    expect(html.querySelector('.notification-badge')?.textContent).toContain('5');
+
+    user.set({ id: 22, name: 'Second User', role: 'student' });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.navbarNotificationItems()).toEqual([]);
+    expect(html.querySelector('.notification-badge')).toBeNull();
+    http.expectOne(req => req.url.endsWith('/notifications')).flush(bellFeed('Second user only', 1));
+    flushNonBell(http);
+    fixture.detectChanges();
+    expect(html.querySelector('.notification-badge')?.textContent).toContain('1');
+    html.querySelector<HTMLButtonElement>('.notification')!.click();
+    fixture.detectChanges();
+    http.expectOne(req => req.url.endsWith('/notifications')).flush(bellFeed('Second user only', 1));
+    fixture.detectChanges();
+    expect(html.querySelector('.notification-popover')?.textContent).toContain('Second user only');
+    expect(html.querySelector('.notification-popover')?.textContent).not.toContain('First user only');
+  });
+
+  it('ignores a late response that belongs to the previous account', () => {
+    user.set({ id: 31, name: 'First User', role: 'student' });
+    const fixture = TestBed.createComponent(DashboardLayout);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    const stale = http.expectOne(req => req.url.endsWith('/notifications'));
+    user.set({ id: 32, name: 'Second User', role: 'student' });
+    fixture.detectChanges();
+    expect(stale.cancelled).toBe(true);
+    http.expectOne(req => req.url.endsWith('/notifications')).flush(bellFeed('Second', 0));
+    flushNonBell(http);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.navbarNotificationItems()[0]?.title).toBe('Second');
+  });
+
+  it('shows empty and error states in the bell, and Retry reloads it', () => {
+    user.set({ id: 41, name: 'Test User', role: 'student' });
+    const fixture = TestBed.createComponent(DashboardLayout);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne(req => req.url.endsWith('/notifications')).flush({ message: 'down' }, { status: 500, statusText: 'Server Error' });
+    flushNonBell(http);
+    const html = fixture.nativeElement as HTMLElement;
+    html.querySelector<HTMLButtonElement>('.notification')!.click();
+    fixture.detectChanges();
+    http.expectOne(req => req.url.endsWith('/notifications')).flush({ message: 'down' }, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    expect(html.querySelector('.notification-popover')?.textContent).toContain('unavailable');
+    html.querySelector<HTMLButtonElement>('.notification-popover .navbar-option')!.click();
+    http.expectOne(req => req.url.endsWith('/notifications')).flush({ success: true, data: [], total: 0, unread_count: 0 });
+    fixture.detectChanges();
+    expect(html.querySelector('.notification-popover')?.textContent).toContain('No notifications to display.');
   });
 
   it('shows the admin profile card with real account data and supported actions', () => {

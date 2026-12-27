@@ -45,6 +45,29 @@ router.post('/requests/:id/cancel', writes, [id, body('note').optional({ values:
 router.get('/mentoring', handle((req) => m.mentoring(req.auth.id)));
 
 router.get('/fees', handle((req) => m.fees(req.auth.id)));
+
+// My Fees workspace: read-only, student from the session, see models/studentFees.model.js.
+const feesModel = require('../models/studentFees.model');
+const paging = [query('page').optional().isInt({ min: 1, max: 100000 }).toInt(), query('limit').optional().isInt({ min: 1, max: 100 }).toInt(),
+  query('receiptsOnly').optional().isIn(['true', 'false'])];
+router.get('/fees/overview', handle((req) => feesModel.overview(req.auth.id)));
+router.get('/fees/payments', paging, handle((req) => feesModel.payments(req.auth.id, { page: req.query.page, limit: req.query.limit, receiptsOnly: req.query.receiptsOnly === 'true' })));
+router.get('/fees/receipts/:id', [id], handle((req) => feesModel.receipt(req.auth.id, req.params.id)));
+router.get('/fees/receipts/:id/download', [id], async (req, res, next) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) return res.status(400).json({ success: false, message: 'Invalid receipt.' });
+  try {
+    const r = await feesModel.receipt(req.auth.id, req.params.id);
+    res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Type': 'text/html; charset=utf-8',
+      'Content-Disposition': `attachment; filename="receipt-${String(r.receipt_no).replace(/[^A-Za-z0-9_-]/g, '')}.html"`,
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" });
+    res.send(feesModel.receiptHtml(r));
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ success: false, message: e.message });
+    if (e.code === 'ER_NO_SUCH_TABLE') return res.status(503).json({ success: false, message: 'This service is not set up yet.' });
+    next(e);
+  }
+});
 router.get('/payments', [query('page').optional().isInt({ min: 1, max: 100000 }).toInt(), query('limit').optional().isInt({ min: 1, max: 100 }).toInt()],
   handle((req) => m.payments(req.auth.id, { page: req.query.page, limit: req.query.limit })));
 

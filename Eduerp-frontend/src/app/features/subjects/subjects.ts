@@ -18,6 +18,7 @@ export class Subjects implements OnInit {
   }
   readonly bulk = new BulkSelection();
  @ViewChild('formDialog') formDialog?:ElementRef<HTMLDialogElement>;@ViewChild('confirmDialog') confirmDialog?:ElementRef<HTMLDialogElement>;@ViewChild('curriculumDialog') curriculumDialog?:ElementRef<HTMLDialogElement>;@ViewChild('mappingConfirmDialog') mappingConfirmDialog?:ElementRef<HTMLDialogElement>;
+ @ViewChild('bulkMappingDialog') bulkMappingDialog?:ElementRef<HTMLDialogElement>;
  private readonly http=inject(HttpClient);private readonly fb=inject(FormBuilder);private readonly subjects=inject(SubjectService);private readonly toast=inject(SuccessToastService);
  readonly directoryView=signal<'list'|'grid'|'card'>('list');readonly items=signal<Item[]>([]);readonly departments=signal<Choice[]>([]);readonly courses=signal<Choice[]>([]);readonly semesters=signal<Choice[]>([]);readonly choicesError=signal('');readonly error=signal('');readonly formError=signal('');readonly loading=signal(false);readonly saving=signal(false);readonly detailLoading=signal(false);
  readonly totals=signal<{all:number|null;active:number|null;inactive:number|null}>({all:null,active:null,inactive:null});readonly summaryLoading=signal(true);readonly summaryError=signal(false);readonly search=signal('');readonly status=signal('');readonly department=signal('');readonly sort=signal('name');readonly page=signal(1);readonly total=signal<number|null>(null);readonly pages=signal(0);
@@ -82,6 +83,25 @@ selectCurriculumSubject(item: Item): void {
  readonly pendingMapping=signal<CurriculumMapping|null>(null);
  readonly form=this.fb.nonNullable.group({code:[''],name:[''],department_id:[0],description:[''],credits:[0],subject_type:['theory']});
  readonly mappingForm=this.fb.nonNullable.group({course_id:[0],semester_id:[0],is_elective:[false]});
+ readonly bulkMappingForm=this.fb.nonNullable.group({course_id:[0],semester_id:[0],is_elective:[false]});
+ readonly bulkMappingError=signal('');
+ readonly selectedMappingSubjects=computed(()=>this.items().filter(item=>this.bulk.selected(item.id)&&item.status==='active'));
+ readonly selectedMappingCredits=computed(()=>Math.round(this.selectedMappingSubjects().reduce((total,item)=>total+Number(item.credits||0),0)*100)/100);
+ bulkMappingSemesters():Choice[]{const course=Number(this.bulkMappingForm.controls.course_id.value);return this.semesters().filter(semester=>semester.status==='active'&&Number(semester.course_id)===course);}
+ resetBulkMappingSemester():void{this.bulkMappingForm.controls.semester_id.setValue(0);this.bulkMappingError.set('');}
+ openBulkMapping():void{if(this.bulk.busy()||!this.selectedMappingSubjects().length)return;this.bulkMappingForm.reset({course_id:0,semester_id:0,is_elective:false});this.bulkMappingError.set('');this.bulkMappingDialog?.nativeElement.showModal();}
+ closeBulkMapping():void{if(!this.bulk.busy())this.bulkMappingDialog?.nativeElement.close();}
+ submitBulkMapping():void{
+  if(this.bulk.busy())return;
+  const selected=this.selectedMappingSubjects(),value=this.bulkMappingForm.getRawValue();
+  if(!selected.length||selected.length>50){this.bulkMappingError.set('Select between 1 and 50 active subjects on this page.');return;}
+  if(!this.courses().some(course=>course.status==='active'&&Number(course.id)===Number(value.course_id))||!this.bulkMappingSemesters().some(semester=>Number(semester.id)===Number(value.semester_id))){this.bulkMappingError.set('Select an active program and a matching active semester.');return;}
+  this.bulkMappingError.set('');this.bulk.busy.set(true);
+  this.subjects.bulkMap({subject_ids:selected.map(item=>item.id),course_id:Number(value.course_id),semester_id:Number(value.semester_id),is_elective:value.is_elective}).subscribe({
+   next:result=>{this.bulk.busy.set(false);if(!result.success){this.bulkMappingError.set(result.message||'Unable to map subjects.');return;}this.bulkMappingDialog?.nativeElement.close();this.load();this.bulk.report.set(`${result.data.created.length} mapped; ${result.data.already_present.length} already mapped.`);},
+   error:(error:HttpErrorResponse)=>{this.bulk.busy.set(false);const conflicts=Array.isArray(error.error?.conflicts)?error.error.conflicts as {subject_id:number;reason:string}[]:[];const details=conflicts.map(conflict=>{const subject=selected.find(item=>item.id===conflict.subject_id);return `${subject?.code||conflict.subject_id}: ${conflict.reason==='inactive_mapping'?'mapping is inactive':conflict.reason==='classification_conflict'?'classification differs':'subject is unavailable'}`;}).join('; ');this.bulkMappingError.set((error.error?.message||'Unable to map subjects. Check the connection and retry.')+(details?' '+details+'. Review these subjects individually in Manage Curriculum.':''));}
+  });
+ }
  readonly singular='Subject';readonly title='Subjects';
  ngOnInit():void{const p=new URLSearchParams(window.location.search);const department=p.get('department_id'),course=p.get('course_id'),semester=p.get('semester_id');if(department&&/^\d+$/.test(department))this.department.set(department);if(course&&/^\d+$/.test(course))this.courseFilter.set(course);if(semester&&/^\d+$/.test(semester))this.semesterFilter.set(semester);this.load();this.refreshSummary();this.loadChoices();}
  private list(query:Record<string,string|number>):Observable<Page>{return this.subjects.list(query);}

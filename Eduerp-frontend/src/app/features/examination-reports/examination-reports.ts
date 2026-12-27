@@ -14,10 +14,10 @@ const EMPTY_PAGE: Pagination = { page: 1, limit: 10, total: 0, totalPages: 1 };
 const AVATARS = ['#6d28d9', '#4f46e5', '#7c3aed', '#5b21b6', '#4338ca', '#8b5cf6'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const REPORT_NAMES: Record<ReportType, { title: string; text: string; icon: string }> = {
-  overview: { title: 'Overview summary', text: 'Total exams, reports generated, subjects needing attention and the overall pass rate.', icon: 'dashboard' },
+  overview: { title: 'Overview summary', text: 'Total exams, reports prepared, subjects needing attention and the overall pass rate.', icon: 'dashboard' },
   subject: { title: 'Subject-wise report', text: 'Appeared, passed, failed, supplementary, average, highest and lowest score for every subject.', icon: 'menu_book' },
   program: { title: 'Program reports', text: 'Exams, students, pass rate and average score for every program.', icon: 'school' },
-  performers: { title: 'Top & low performers', text: 'The best and the weakest students by average score.', icon: 'emoji_events' },
+  performers: { title: 'Provisional performers', text: 'Ranked by approved marks; completeness and eligibility are not verified.', icon: 'emoji_events' },
 };
 const COLUMNS: Record<ReportType, { key: string; label: string }[]> = {
   overview: [{ key: 'metric', label: 'Metric' }, { key: 'value', label: 'Value' }],
@@ -28,15 +28,15 @@ const COLUMNS: Record<ReportType, { key: string; label: string }[]> = {
   ],
   program: [
     { key: 'name', label: 'Program' }, { key: 'department_name', label: 'Department' }, { key: 'exams', label: 'Exams' }, { key: 'subjects', label: 'Subjects' }, { key: 'students', label: 'Students' },
-    { key: 'appeared', label: 'Appeared' }, { key: 'passed', label: 'Passed' }, { key: 'failed', label: 'Failed' }, { key: 'pass_rate', label: 'Pass Rate (%)' }, { key: 'avg_score', label: 'Avg Score (%)' },
+    { key: 'appeared', label: 'Appeared attempts' }, { key: 'passed', label: 'Passed attempts' }, { key: 'failed', label: 'Failed attempts' }, { key: 'pass_rate', label: 'Pass Rate (%)' }, { key: 'avg_score', label: 'Avg Score (%)' },
   ],
   performers: [
-    { key: 'group', label: 'Group' }, { key: 'rank', label: 'Rank' }, { key: 'student_name', label: 'Student' }, { key: 'enrollment_id', label: 'Enrollment ID' }, { key: 'course_name', label: 'Program' },
+    { key: 'group', label: 'Group (provisional)' }, { key: 'rank', label: 'Rank (provisional)' }, { key: 'student_name', label: 'Student' }, { key: 'enrollment_id', label: 'Enrollment ID' }, { key: 'course_name', label: 'Program' },
     { key: 'subjects', label: 'Subjects' }, { key: 'avg_score', label: 'Avg Score (%)' }, { key: 'lowest', label: 'Lowest (%)' }, { key: 'highest', label: 'Highest (%)' }, { key: 'failed', label: 'Failed' },
   ],
 };
 
-const csvCell = (v: unknown) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; };
+const csvCell = (v: unknown) => { let s = String(v ?? ''); if (/^[\t\r\n]|^[\s\u0000-\u001f]*[=+\-@]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; };
 const htmlEsc = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 @Component({
@@ -90,10 +90,14 @@ export class ExaminationReports {
   readonly pagination = signal<Pagination>(EMPTY_PAGE);
   readonly detail = signal<SubjectRow | null>(null);
   readonly detailBands = signal<number[] | null>(null);
+  readonly detailBandsError = signal('');
 
   readonly programsForDept = computed(() => (this.options()?.programs ?? []).filter(p => !this.draft().dept || String(p.department_id) === this.draft().dept));
   readonly examChoices = computed(() => (this.options()?.examinations ?? []).filter(e =>
-    (!this.draft().year || String(e.academic_year_id) === this.draft().year) && (!this.draft().course || String(e.course_id) === this.draft().course)));
+    (!this.draft().year || String(e.academic_year_id) === this.draft().year) && (!this.draft().course || String(e.course_id) === this.draft().course) &&
+    (!this.draft().dept || (this.options()?.programs ?? []).some(p => p.id === e.course_id && String(p.department_id) === this.draft().dept)) &&
+    (!this.draft().sem || String(e.semester_number) === this.draft().sem) &&
+    (!this.draft().pub || (this.draft().pub === 'published' ? e.status === 'published' : e.status !== 'published'))));
   readonly hasFilters = computed(() => { const a = this.applied(); return !!(a.exam || a.dept || a.course || a.sem || a.pub); });
   readonly pageNumbers = computed(() => {
     const p = this.pagination();
@@ -113,18 +117,12 @@ export class ExaminationReports {
     const W = 760, H = 310, L = 56, R = 56, T = 28, B = 66;
     const plotW = W - L - R, plotH = H - T - B;
     if (!data.length) return { W, H, L, R, T, B, plotW, plotH, empty: true, bars: [], points: [], path: '', left: [], right: [], base: T + plotH, barW: 0 };
-    const minPass = Math.min(...data.map(d => d.pass_rate));
-    const lo = Math.max(0, Math.floor((minPass - 6) / 10) * 10);
-    const hi = 100;
-    const minAvg = Math.min(...data.map(d => d.avg_score)), maxAvg = Math.max(...data.map(d => d.avg_score));
-    const rlo = Math.max(0, Math.floor((minAvg - 10) / 10) * 10);
-    let rhi = Math.min(100, Math.ceil((maxAvg + 5) / 10) * 10);
-    if (rhi <= rlo) rhi = rlo + 10;
+    const lo = 0, hi = 100, rlo = 0, rhi = 100;
     const y = (v: number) => T + plotH * (1 - (v - lo) / (hi - lo));
     const yr = (v: number) => T + plotH * (1 - (v - rlo) / (rhi - rlo));
     const slot = plotW / data.length;
     const barW = Math.min(72, slot * 0.6);
-    const label = (d: ChartPoint) => { const n = d.name ?? d.label ?? ''; return n.length > 15 ? `${n.slice(0, 14)}…` : n; };
+    const label = (d: ChartPoint) => { const n = d.name ?? d.label ?? ''; const max = data.length > 6 ? 9 : 15; return n.length > max ? `${n.slice(0, max - 1)}…` : n; };
     const bars = data.map((d, i) => { const cx = L + slot * (i + 0.5); return { x: cx - barW / 2, cx, y: y(d.pass_rate), h: T + plotH - y(d.pass_rate), value: d.pass_rate, label: label(d), full: d.name ?? d.label ?? '' }; });
     const points = data.map((d, i) => ({ x: L + slot * (i + 0.5), y: yr(d.avg_score), value: d.avg_score }));
     const step = (hi - lo) <= 30 ? 5 : 10, rstep = (rhi - rlo) <= 30 ? 5 : 10;
@@ -190,8 +188,8 @@ export class ExaminationReports {
   // ---------- key findings text ----------
   passText() {
     const f = this.overview()?.findings;
-    if (!f || f.pass_rate === null) return 'No marks have been entered for these filters yet.';
-    if (f.pass_rate_previous === null) return 'There is no earlier year to compare with.';
+    if (!f || f.pass_rate === null) return 'No approved scored marks are available for these filters.';
+    if (f.pass_rate_previous === null) return 'No comparable previous-year results are available.';
     const d = Math.round((f.pass_rate - f.pass_rate_previous) * 10) / 10;
     return d === 0 ? `Same as the previous year (${f.pass_rate_previous}%).` : `${d > 0 ? 'Up' : 'Down'} by ${Math.abs(d)} percentage points from ${f.pass_rate_previous}% (previous year).`;
   }
@@ -202,6 +200,7 @@ export class ExaminationReports {
   attentionText() {
     const f = this.overview()?.findings;
     if (!f) return '';
+    if (f.pass_rate === null) return 'No approved scored marks are available to assess subjects.';
     if (!f.attention_count) return `No subject has a pass rate below ${this.overview()!.attention_below}%.`;
     const named = f.attention_examples.map(x => `${x.name} (${x.pass_rate}%)`).join(' and ');
     return `Pass rate below ${this.overview()!.attention_below}%, including ${named}.`;
@@ -229,7 +228,7 @@ export class ExaminationReports {
       case 'subjects': return this.fetchPage(this.service.distribution({ ...q, sortBy: this.sortBy(), sortOrder: this.sortBy() ? this.sortOrder() : '' }), r => { this.cards.set(r.data); this.bandLabels.set(r.band_labels); }, 'Unable to load the subject analysis.');
       case 'programs': return this.fetchPage(this.service.programs(q), r => this.programs.set(r.data), 'Unable to load the program reports.');
       case 'performers': return this.fetchPage(this.service.performers({ ...q, kind: this.kind() }), r => this.performers.set(r.data), 'Unable to load the performers.');
-      default: return this.fetchPage(this.service.runs({ academic_year_id: this.applied().year, page: this.page(), limit: 10 }), r => this.runs.set(r.data), 'Unable to load the report history.');
+      default: return this.fetchPage(this.service.runs({ ...this.filterQuery(), page: this.page(), limit: 10 }), r => this.runs.set(r.data), 'Unable to load the report history.');
     }
   }
   private fetchPage<T extends { data: unknown[]; pagination: Pagination }>(call: import('rxjs').Observable<T>, apply: (r: T) => void, fallback: string) {
@@ -260,11 +259,11 @@ export class ExaminationReports {
       const next = { ...d, [key]: value };
       if (key === 'year') next.exam = '';
       if (key === 'dept' && next.course && !(this.options()?.programs ?? []).some(p => String(p.id) === next.course && (!value || String(p.department_id) === value))) next.course = '';
-      if ((key === 'course' || key === 'year') && next.exam && !this.examStillValid(next)) next.exam = '';
+      if ((key === 'course' || key === 'year' || key === 'dept' || key === 'sem' || key === 'pub') && next.exam && !this.examStillValid(next)) next.exam = '';
       return next;
     });
   }
-  private examStillValid(f: Filters) { const e = (this.options()?.examinations ?? []).find(x => String(x.id) === f.exam); return !!e && (!f.year || String(e.academic_year_id) === f.year) && (!f.course || String(e.course_id) === f.course); }
+  private examStillValid(f: Filters) { const e = (this.options()?.examinations ?? []).find(x => String(x.id) === f.exam); return !!e && (!f.year || String(e.academic_year_id) === f.year) && (!f.course || String(e.course_id) === f.course) && (!f.dept || (this.options()?.programs ?? []).some(p => p.id === e.course_id && String(p.department_id) === f.dept)) && (!f.sem || String(e.semester_number) === f.sem) && (!f.pub || (f.pub === 'published' ? e.status === 'published' : e.status !== 'published')); }
   apply() { this.applied.set({ ...this.draft() }); this.page.set(1); this.reloadAll(); }
   clear() {
     const fresh: Filters = { year: this.defaultYear() || this.applied().year, exam: '', dept: '', course: '', sem: '', pub: '' };
@@ -284,12 +283,12 @@ export class ExaminationReports {
   @HostListener('document:click') closeMenu() { this.menuFor.set(null); }
   toggleMenu(ev: Event, id: number) { ev.stopPropagation(); this.menuFor.set(this.menuFor() === id ? null : id); }
   openDetail(row: SubjectRow) {
-    this.menuFor.set(null); this.detail.set(row); this.detailBands.set(row.bands ?? null);
+    this.menuFor.set(null); this.detail.set(row); this.detailBands.set(row.bands ?? null); this.detailBandsError.set('');
     this.detailDialog?.nativeElement.showModal();
     if (!row.bands) {
       this.service.distribution({ ...this.filterQuery(), examination_id: row.examination_id, search: row.code, limit: 20 }).subscribe({
-        next: r => this.detailBands.set(r.data.find(x => x.schedule_id === row.schedule_id)?.bands ?? null),
-        error: () => this.detailBands.set(null),
+        next: r => { if (this.detail()?.schedule_id !== row.schedule_id) return; const bands = r.data.find(x => x.schedule_id === row.schedule_id)?.bands; if (bands) this.detailBands.set(bands); else this.detailBandsError.set('Score distribution is unavailable.'); },
+        error: () => { if (this.detail()?.schedule_id === row.schedule_id) this.detailBandsError.set('Unable to load the score distribution.'); },
       });
     }
   }
@@ -303,42 +302,57 @@ export class ExaminationReports {
   // ---------- reports ----------
   generate(type: ReportType, format: ReportFormat) {
     if (this.working()) return;
+    const filters = this.filterBody();
+    const preparedAt = new Date();
     let popup: Window | null = null;
     if (format === 'pdf') {
       popup = window.open('', '_blank');
-      if (!popup) { this.error.set('Allow pop-ups for this site to download the PDF, then try again.'); return; }
+      if (!popup) { this.error.set('Allow pop-ups for this site to open the print view, then try again.'); return; }
       popup.document.write('<p style="font:14px sans-serif;padding:24px">Preparing the report…</p>');
     }
     this.working.set(`${type}:${format}`);
-    this.service.generate(type, format, this.filterBody()).subscribe({
+    this.service.generate(type, format, filters).subscribe({
       next: r => {
         this.working.set('');
         const cols = COLUMNS[type];
-        if (format === 'csv') this.download(cols, r.data.rows, `examination-${type}-report.csv`);
-        else if (popup) this.printReport(popup, r.data.run.label, cols, r.data.rows);
-        this.toast.success(`${r.data.run.label}: ${r.data.run.row_count} row${r.data.run.row_count === 1 ? '' : 's'}.`);
+        if (format === 'csv') this.download(cols, r.data.rows, `examination-${type}-report.csv`, filters, preparedAt, type === 'performers');
+        else if (popup) this.printReport(popup, r.data.run.label, cols, r.data.rows, filters, preparedAt, type === 'performers');
+        this.toast.success(format === 'pdf' ? `Print view prepared with ${r.data.run.row_count} rows. Use your browser to print or save as PDF.` : `CSV prepared with ${r.data.run.row_count} rows.`);
         this.loadOverview();
         if (this.tab() === 'export') this.loadTab();
       },
       error: e => { this.working.set(''); popup?.close(); this.error.set(this.message(e, 'Unable to generate the report.')); },
     });
   }
-  private download(cols: { key: string; label: string }[], rows: Record<string, unknown>[], file: string) {
+  private reportContext(filters: ReportFilters, preparedAt: Date, provisional: boolean): string[][] {
+    return [
+      ['Prepared at', preparedAt.toISOString()],
+      ['Academic year ID', String(filters.academic_year_id ?? 'All')],
+      ['Examination ID', String(filters.examination_id ?? 'All')],
+      ['Department ID', String(filters.department_id ?? 'All')],
+      ['Program ID', String(filters.course_id ?? 'All')],
+      ['Semester', String(filters.semester_number ?? 'All')],
+      ['Examination publication', filters.publication ?? 'All'],
+      ['Definition', provisional ? 'Approved present marks; rankings are provisional and eligibility is not verified.' : 'Score metrics use approved present examination marks; counts may represent subject attempts.'],
+    ];
+  }
+  private download(cols: { key: string; label: string }[], rows: Record<string, unknown>[], file: string, filters = this.filterBody(), preparedAt = new Date(), provisional = false) {
     const lines = rows.map(r => cols.map(c => csvCell(r[c.key])).join(','));
-    const blob = new Blob([[cols.map(c => csvCell(c.label)).join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const context = this.reportContext(filters, preparedAt, provisional).map(r => r.map(csvCell).join(','));
+    const blob = new Blob([[...context, '', cols.map(c => csvCell(c.label)).join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = file; a.click();
     URL.revokeObjectURL(url);
   }
-  private printReport(w: Window, title: string, cols: { key: string; label: string }[], rows: Record<string, unknown>[]) {
+  private printReport(w: Window, title: string, cols: { key: string; label: string }[], rows: Record<string, unknown>[], filters: ReportFilters, preparedAt: Date, provisional: boolean) {
     const head = cols.map(c => `<th>${htmlEsc(c.label)}</th>`).join('');
     const body = rows.map(r => `<tr>${cols.map(c => `<td>${htmlEsc(r[c.key])}</td>`).join('')}</tr>`).join('');
     w.document.open();
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${htmlEsc(title)}</title><style>
-      body{font:12px Arial,sans-serif;color:#1b103b;margin:24px}h1{font-size:18px;margin:0 0 4px;color:#4c1d95}p{margin:0 0 14px;color:#64748b}
-      table{width:100%;border-collapse:collapse}th{background:#f3edff;color:#4c1d95;text-align:left}th,td{padding:6px 8px;border:1px solid #e4d9fb}</style></head>
-      <body><h1>${htmlEsc(title)}</h1><p>Generated ${htmlEsc(this.fmtStamp(new Date().toISOString()))}</p><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></body></html>`);
+      @page{size:landscape;margin:12mm}body{font:10px Arial,sans-serif;color:#1b103b;margin:12px}h1{font-size:18px;margin:0 0 8px;color:#4c1d95}p{margin:0 0 8px;color:#64748b}
+      table{width:100%;border-collapse:collapse;table-layout:fixed}thead{display:table-header-group}tr{break-inside:avoid}th{background:#f3edff;color:#4c1d95;text-align:left}th,td{padding:5px;border:1px solid #e4d9fb;overflow-wrap:anywhere}</style></head>
+      <body><h1>${htmlEsc(title)}</h1>${this.reportContext(filters, preparedAt, provisional).map(([key, value]) => `<p><strong>${htmlEsc(key)}:</strong> ${htmlEsc(value)}</p>`).join('')}<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></body></html>`);
     w.document.close();
     w.focus();
     setTimeout(() => w.print(), 250);

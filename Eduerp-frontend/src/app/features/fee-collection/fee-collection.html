@@ -35,8 +35,8 @@
 <section class="panel" [attr.aria-busy]="loading()">
   <!-- filter bar -->
   <form class="toolbar" (submit)="onEnter($event)" role="search">
-    <label class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span><span class="sr-only">Search</span>
-      <input type="search" name="q" [placeholder]="tab() === 'log' ? 'Search student, receipt or note...' : tab() === 'dues' ? 'Search student, enrollment ID or fee...' : 'Search student or receipt number...'" [value]="draft().search" (input)="setField('search', $any($event.target).value)"></label>
+    <label class="search-field"><span>Search</span><span class="search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input type="search" name="q" [placeholder]="tab() === 'log' ? 'Search student, receipt or note...' : tab() === 'dues' ? 'Search student, enrollment ID or fee...' : 'Search student or receipt number...'" [value]="draft().search" (input)="setField('search', $any($event.target).value)"></span></label>
     @if (tab() === 'desk' || tab() === 'dues') {
     <label class="field inline"><span>Program</span><select name="course" (change)="setField('course', $any($event.target).value)"><option value="" [selected]="!draft().course">All Programs</option>@for (p of options()?.programs ?? []; track p.id) {<option [value]="p.id" [selected]="'' + p.id === draft().course">{{ p.name }}</option>}</select></label>
     }
@@ -62,10 +62,10 @@
     <label class="field inline"><span>From</span><input type="date" name="from" [value]="draft().from" (change)="setField('from', $any($event.target).value)"></label>
     <label class="field inline"><span>To</span><input type="date" name="to" [value]="draft().to" (change)="setField('to', $any($event.target).value)"></label>
     }
-    <button type="submit" class="primary small search-btn"><span class="material-symbols-outlined" aria-hidden="true">filter_alt</span>Apply</button>
+    <div class="toolbar-actions"><button type="submit" class="primary small search-btn"><span class="material-symbols-outlined" aria-hidden="true">filter_alt</span>Apply</button>
     <button type="button" class="ghost" (click)="reset()"><span class="material-symbols-outlined" aria-hidden="true">refresh</span>Reset</button>
     @if (tab() === 'desk') {<button type="button" class="ghost" (click)="exportCsv()"><span class="material-symbols-outlined" aria-hidden="true">download</span>Export</button>}
-    @if (tab() === 'dues') {<button type="button" class="ghost" (click)="openDue()" [disabled]="!options()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Add Due</button>}
+    @if (tab() === 'dues') {<button type="button" class="ghost" (click)="openDue()" [disabled]="!options()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Add Due</button>}</div>
   </form>
 
   <!-- COLLECTION DESK -->
@@ -94,8 +94,8 @@
           <td data-label="Receipt No."><span class="receipt-chip">{{ r.receipt_no || 'No receipt' }}</span></td>
           <td data-label="Status"><span class="status pay-{{ r.effective_status }}"><span class="dot"></span>{{ paymentLabel(r.effective_status) }}</span></td>
           <td class="c-act"><span class="actions">
-            <button type="button" class="icon-btn" (click)="openView(r)" [attr.aria-label]="'View ' + r.receipt_no" title="View receipt"><span class="material-symbols-outlined">visibility</span></button>
-            <button type="button" class="icon-btn" (click)="openEdit(r)" [disabled]="r.status !== 'received' || r.reconciled" [attr.aria-label]="'Edit ' + r.receipt_no" title="Edit reference or note"><span class="material-symbols-outlined">edit</span></button>
+            <button type="button" class="icon-btn" (click)="openView(r)" [attr.aria-label]="'View ' + r.receipt_no" title="View receipt" data-act="basic"><span class="material-symbols-outlined">visibility</span><span class="act-label">View</span></button>
+            <button type="button" class="icon-btn" (click)="openEdit(r)" [disabled]="r.status !== 'received' || r.reconciled" [attr.aria-label]="'Edit ' + r.receipt_no" title="Edit reference or note" data-act="basic"><span class="material-symbols-outlined">edit</span><span class="act-label">Edit</span></button>
             <span class="more"><button type="button" class="icon-btn" (click)="toggleMenu($event, r.id)" [attr.aria-expanded]="menuFor() === r.id" aria-haspopup="menu" [attr.aria-label]="'More actions for ' + r.receipt_no"><span class="material-symbols-outlined">more_vert</span></button>
               @if (menuFor() === r.id) {<span class="menu" role="menu">
                 <button type="button" role="menuitem" (click)="openView(r)"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>View receipt</button>
@@ -142,7 +142,7 @@
           <td data-label="Status"><span class="status due-{{ d.state }}"><span class="dot"></span>{{ dueLabel(d.state) }}@if (d.days_overdue) { · {{ d.days_overdue }}d }</span></td>
           <td class="c-act"><span class="actions">
             @if (d.status === 'open' && d.balance > 0) {<button type="button" class="btn solid" (click)="openCollect(d)"><span class="material-symbols-outlined" aria-hidden="true">payments</span>Collect</button>}
-            <button type="button" class="icon-btn" (click)="openDue(d)" [disabled]="d.status !== 'open'" [attr.aria-label]="'Edit ' + d.title" title="Edit due"><span class="material-symbols-outlined">edit</span></button>
+            <button type="button" class="icon-btn" (click)="openDue(d)" [disabled]="d.status !== 'open'" [attr.aria-label]="'Edit ' + d.title" title="Edit due" data-act="basic"><span class="material-symbols-outlined">edit</span><span class="act-label">Edit</span></button>
             <span class="more"><button type="button" class="icon-btn" (click)="toggleMenu($event, d.id)" [attr.aria-expanded]="menuFor() === d.id" aria-haspopup="menu" [attr.aria-label]="'More actions for ' + d.title"><span class="material-symbols-outlined">more_vert</span></button>
               @if (menuFor() === d.id) {<span class="menu" role="menu">
                 <button type="button" role="menuitem" class="warn" [disabled]="d.status !== 'open' || d.amount_paid > 0" (click)="askCancelDue(d)"><span class="material-symbols-outlined" aria-hidden="true">cancel</span>Cancel due</button>

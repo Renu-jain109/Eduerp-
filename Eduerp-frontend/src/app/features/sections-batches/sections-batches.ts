@@ -73,7 +73,6 @@ export class SectionsBatches implements OnInit {
   readonly search = signal('');
   readonly status = signal('');
   readonly divisionFilter = signal('');
-  readonly batchFiltersOpen = signal(false);
   readonly sort = signal<NonNullable<BatchQuery['sortBy']>>('name');
   readonly courseFilter = signal('');
   readonly yearFilter = signal(String(this.yearContext.viewingYearId() ?? ''));

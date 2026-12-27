@@ -202,6 +202,43 @@ describe('AcademicCalendar (API driven)', () => {
       expect(c.timeline().map(g => g.label)).toEqual(['August 2026', 'September 2026']);
     });
 
+    it('opens every event of a busy date from "+N more", including multi-day events', () => {
+      boot({ global: 36, events: [
+        dto(1, 36, { title: 'Long exam week', start_date: '2026-08-10', end_date: '2026-08-14' }),
+        dto(2, 36, { start_date: '2026-08-12', end_date: '2026-08-12' }),
+        dto(3, 36, { start_date: '2026-08-12', end_date: '2026-08-12', category: 'holiday' }),
+        dto(4, 36, { start_date: '2026-08-12', end_date: '2026-08-12' }),
+      ] });
+      c.view.set('calendar');
+      fixture.detectChanges();
+      const more = el().querySelector<HTMLButtonElement>('.cell .more')!;
+      expect(more.textContent).toContain('+2 more');
+      expect(more.getAttribute('aria-label')).toContain('Show all 4 events on Wednesday, 12 August 2026');
+      more.click();
+      fixture.detectChanges();
+      expect(c.dayEvents().map(e => e.id)).toEqual([1, 2, 3, 4]);
+      const items = el().querySelectorAll('.day-list li');
+      expect(items.length).toBe(4);
+      (items[0].querySelector('button') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(c.selected()?.id).toBe(1);
+    });
+
+    it('shares one date heading per day in the timeline and keeps every event', () => {
+      boot({ global: 36, events: [
+        dto(1, 36, { start_date: '2026-08-05', end_date: '2026-08-05' }),
+        dto(2, 36, { start_date: '2026-08-05', end_date: '2026-08-07' }),
+        dto(3, 36, { start_date: '2026-08-20', end_date: '2026-08-20' }),
+      ] });
+      c.view.set('timeline');
+      fixture.detectChanges();
+      const [aug] = c.timeline();
+      expect(aug.days.map(d => [d.iso, d.items.map(e => e.id)])).toEqual([['2026-08-05', [1, 2]], ['2026-08-20', [3]]]);
+      expect(el().querySelectorAll('.tl-day h4').length).toBe(2);
+      expect(el().querySelectorAll('.tl-row').length).toBe(3);
+      expect(el().querySelector('.tl-daycount')?.textContent).toContain('2 events');
+    });
+
     it('derives Completed, Ongoing and Upcoming from the dates', () => {
       const day = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return c.iso(d); };
       fixture = TestBed.createComponent(AcademicCalendar);
@@ -293,19 +330,54 @@ describe('AcademicCalendar (API driven)', () => {
     });
   });
 
-  describe('removing events', () => {
-    it('deletes drafts and archives published events, then reloads', () => {
+  describe('deactivating and activating events', () => {
+    it('deactivates through the archive endpoint for drafts and published events, never DELETE', () => {
       boot({ global: 8, events: [dto(1, 8, { status: 'draft' }), dto(2, 8, { status: 'published' })] });
       const [draft, published] = c.filtered();
-      c.askDelete(draft);
-      c.remove();
-      http.expectOne(r => r.method === 'DELETE' && r.url.endsWith('/academic-calendar/1')).flush({ success: true, message: 'ok' });
+      c.askState(draft);
+      expect(c.stateMode()).toBe('deactivate');
+      c.applyState();
+      http.expectOne(r => r.method === 'POST' && r.url.endsWith('/academic-calendar/1/archive')).flush({ success: true, message: 'ok', data: dto(1, 8, { status: 'archived' }) });
       eventsReq().flush(eventPage([dto(2, 8)]));
-      c.askDelete(published);
-      c.remove();
-      http.expectOne(r => r.method === 'POST' && r.url.endsWith('/academic-calendar/2/archive')).flush({ success: true, message: 'ok', data: dto(2, 8) });
+      c.askState(published);
+      c.applyState();
+      http.expectOne(r => r.method === 'POST' && r.url.endsWith('/academic-calendar/2/archive')).flush({ success: true, message: 'ok', data: dto(2, 8, { status: 'archived' }) });
       eventsReq().flush(eventPage([]));
+      http.expectNone(r => r.method === 'DELETE');
       expect(c.events().length).toBe(0);
+    });
+
+    it('shows inactive events under Status: Inactive and activates them with restore then publish', () => {
+      boot({ global: 8, events: [dto(1, 8)] });
+      c.setFilter('status', 'Inactive');
+      http.expectOne(r => r.method === 'GET' && r.url.endsWith('/academic-calendar') && r.params.get('status') === 'archived')
+        .flush(eventPage([dto(5, 8, { status: 'archived', title: 'Old fair' })]));
+      fixture.detectChanges();
+      expect(c.filtered().map(e => [e.id, e.inactive])).toEqual([[5, true]]);
+      expect(c.stats().total).toBe(1);
+      expect(el().textContent).toContain('Inactive');
+      expect(el().querySelector('[aria-label="Activate Old fair"]')).toBeTruthy();
+      expect(el().querySelector('[aria-label="Edit Old fair"]')).toBeNull();
+
+      c.askState(c.filtered()[0]);
+      expect(c.stateMode()).toBe('activate');
+      c.applyState();
+      http.expectOne(r => r.method === 'POST' && r.url.endsWith('/academic-calendar/5/restore')).flush({ success: true, message: 'ok', data: dto(5, 8, { status: 'draft' }) });
+      http.expectOne(r => r.method === 'POST' && r.url.endsWith('/academic-calendar/5/publish')).flush({ success: true, message: 'ok', data: dto(5, 8) });
+      http.expectOne(r => r.method === 'GET' && r.url.endsWith('/academic-calendar') && !r.params.get('status')).flush(eventPage([dto(1, 8), dto(5, 8)]));
+      http.expectOne(r => r.method === 'GET' && r.params.get('status') === 'archived').flush(eventPage([]));
+      expect(c.filtered()).toEqual([]);
+      c.setFilter('status', '');
+      expect(c.filtered().map(e => e.id)).toEqual([1, 5]);
+    });
+
+    it('keeps the dialog open with the server message when deactivation fails', () => {
+      boot({ global: 8, events: [dto(1, 8)] });
+      c.askState(c.filtered()[0]);
+      c.applyState();
+      fail(http.expectOne(r => r.url.endsWith('/1/archive')), 403, 'Access denied.');
+      expect(c.stateError()).toBe('Access denied.');
+      expect(c.stateBusy()).toBe(false);
     });
   });
 

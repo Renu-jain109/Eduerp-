@@ -3,8 +3,9 @@ import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Observable, interval, map } from 'rxjs';
+import { Observable, interval, map, tap } from 'rxjs';
 import { API_BASE_URL } from '../../../core/api-config';
+import { AcademicYearService } from '../../../core/services/academic-year.service';
 import { ExaminationService } from '../../../core/services/examination.service';
 import { TimetableEntry, TimetableService } from '../../../core/services/timetable.service';
 
@@ -78,6 +79,7 @@ const campusTime = new Intl.DateTimeFormat('en-GB', {
 })
 export class StudentDashboard {
   private readonly http = inject(HttpClient);
+  private readonly yearState = inject(AcademicYearService);
   private readonly timetableService = inject(TimetableService);
   private readonly examinationService = inject(ExaminationService);
   private readonly destroy = inject(DestroyRef);
@@ -211,7 +213,12 @@ export class StudentDashboard {
     });
   }
 
-  protected loadProfile(): void { this.load(this.profile, this.dashboard<Profile | null>('profile')); }
+  /** Also shares the student's own enrolment year with the header, as the other Student Portal pages do. */
+  protected loadProfile(): void {
+    this.load(this.profile, this.dashboard<Profile | null>('profile').pipe(tap(profile => {
+      if (profile?.academic_year) this.yearState.ownYearName.set(profile.academic_year);
+    })));
+  }
   protected loadAttendance(): void { this.load(this.attendance, this.dashboard<AttendanceData>('attendance')); }
   protected loadCalendar(): void { this.load(this.calendar, this.dashboard<CalendarEvent[]>('calendar')); }
   protected loadNotices(): void { this.load(this.notices, this.dashboard<Notice[] | null>('notices')); }

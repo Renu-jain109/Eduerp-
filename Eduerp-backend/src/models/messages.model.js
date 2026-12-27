@@ -9,6 +9,9 @@ const effectiveStatus = "CASE WHEN m.status='scheduled' AND m.scheduled_at<=UTC_
 const PRIORITIES = ['low', 'medium', 'high'];
 const BOXES = ['inbox', 'sent', 'scheduled', 'draft'];
 const MODES = ['reply', 'all'];
+const MAX_ATTACHMENTS = 3;
+const ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
+const ATTACHMENT_TYPES = { 'application/pdf': /\.pdf$/i, 'image/jpeg': /\.jpe?g$/i, 'image/png': /\.png$/i };
 
 /** Message text is plain text. Control characters are removed and line endings are normalised; the screen escapes the rest. */
 function cleanText(value) {
@@ -121,10 +124,11 @@ async function thread(auth, id) {
       AND (x.sender_user_id=? OR (EXISTS(SELECT 1 FROM message_recipients r WHERE r.message_id=x.id AND r.recipient_user_id=?) AND (x.status='sent' OR (x.status='scheduled' AND x.scheduled_at<=UTC_TIMESTAMP()))))
     ORDER BY COALESCE(x.sent_at,x.scheduled_at,x.created_at) ASC,x.id ASC LIMIT 200`, [auth.id, m.id, auth.id, auth.id]);
   const out = [];
+  const files = await attachmentsFor(rows.map((r) => r.id));
   for (const r of rows) {
     const people = await recipientList(r.id, false);
     const open = r.is_sender || auth.role === 'admin';
-    out.push({ ...r, is_sender: !!r.is_sender, recipient_count: people.length, recipients: open ? people.map((p) => p.name) : [] });
+    out.push({ ...r, is_sender: !!r.is_sender, recipient_count: people.length, recipients: open ? people.map((p) => p.name) : [], attachments: files.get(r.id) ?? [] });
   }
   return { thread_id: m.id, current_id: m.id, messages: out };
 }
@@ -303,6 +307,117 @@ async function reply(auth, id, input, opts = {}) {
   return create(auth, body, { parent, key: opts.key });
 }
 
+// ---- student-initiated messages ----
+
+/**
+ * Who a student may start a conversation with, read from real records only:
+ * - the assigned mentor (mentor_allocations, status active),
+ * - faculty with an active subject allocation for the student's current course, semester and section (and lab batch),
+ * - active administrators.
+ * Students are never listed, so student-to-student messaging is not possible.
+ */
+async function studentRecipients(auth) {
+  if (auth.role !== 'student') throw fail(403, 'Forbidden.');
+  const [[me]] = await db.execute(`SELECT s.id,s.course_id,s.semester_id,s.section_id,s.batch_id FROM students s JOIN users u ON u.identity_id=s.identity_id WHERE u.id=? LIMIT 1`, [auth.id]);
+  if (!me) return [];
+  const out = new Map();
+  const add = (id, name, role, relation, detail) => {
+    const seen = out.get(id);
+    if (seen) { if (!seen.relations.includes(relation)) seen.relations.push(relation); if (detail && !seen.details.includes(detail)) seen.details.push(detail); return; }
+    out.set(id, { id, name, role, relations: [relation], details: detail ? [detail] : [] });
+  };
+  const [mentorRows] = await db.execute(`SELECT u.id user_id,i.full_name name FROM mentor_allocations ma JOIN faculty f ON f.id=ma.faculty_id JOIN institutional_identities i ON i.id=f.identity_id JOIN users u ON u.identity_id=i.id JOIN roles r ON r.id=i.role_id
+    WHERE ma.student_id=? AND ma.status='active' AND u.status='active' AND i.status='active' AND r.name='faculty'`, [me.id]);
+  for (const m of mentorRows) add(m.user_id, m.name, 'faculty', 'mentor', 'Your mentor');
+  if (me.section_id && me.course_id && me.semester_id) {
+    const [teachers] = await db.execute(`SELECT u.id user_id,i.full_name name,sub.name subject FROM subject_allocations a JOIN course_subjects cs ON cs.id=a.course_subject_id JOIN subjects sub ON sub.id=cs.subject_id
+      JOIN faculty f ON f.id=a.faculty_id JOIN institutional_identities i ON i.id=f.identity_id JOIN users u ON u.identity_id=i.id JOIN roles r ON r.id=i.role_id
+      WHERE a.status='active' AND a.section_id=? AND (a.batch_id IS NULL OR a.batch_id <=> ?) AND cs.course_id=? AND cs.semester_id=? AND cs.status='active'
+        AND u.status='active' AND i.status='active' AND r.name='faculty' ORDER BY i.full_name,sub.name`, [me.section_id, me.batch_id, me.course_id, me.semester_id]);
+    for (const t of teachers) add(t.user_id, t.name, 'faculty', 'teacher', t.subject);
+  }
+  const [admins] = await db.execute(`SELECT u.id user_id,i.full_name name FROM users u JOIN institutional_identities i ON i.id=u.identity_id JOIN roles r ON r.id=i.role_id
+    WHERE u.status='active' AND i.status='active' AND r.name='admin' ORDER BY i.full_name,u.id LIMIT 50`);
+  for (const a of admins) add(a.user_id, a.name, 'admin', 'administration', 'Administration');
+  return [...out.values()].filter((p) => p.id !== auth.id);
+}
+
+/** A student starts a conversation with exactly one permitted person. The message is always sent at once. */
+async function createAsStudent(auth, input, opts = {}) {
+  if (auth.role !== 'student') throw fail(403, 'Forbidden.');
+  const ids = input?.recipientIds;
+  if (!Array.isArray(ids) || ids.length !== 1 || !Number.isSafeInteger(ids[0]) || ids[0] <= 0) throw fail(400, 'Choose one person to message.');
+  const allowed = await studentRecipients(auth);
+  if (!allowed.some((p) => p.id === ids[0])) throw fail(403, 'You can message only your mentor, your current subject teachers and the administration.');
+  return create(auth, { subject: input.subject, body: input.body, priority: 'medium', status: 'sent', scheduledAt: null, recipientIds: [ids[0]] }, { key: opts.key });
+}
+
+// ---- attachments ----
+// Reuses the message_attachments table from migration 147 (also used by Faculty Messages). Files are stored in the
+// database after a strict content check, and are added to the sender's own message right after it is sent.
+// There is no virus scanner.
+let attachmentTable = { at: 0, ok: false };
+async function attachmentsEnabled() {
+  if (Date.now() - attachmentTable.at < 60000) return attachmentTable.ok;
+  const [rows] = await db.execute("SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='message_attachments'");
+  attachmentTable = { at: Date.now(), ok: Number(rows?.[0]?.n) === 1 };
+  return attachmentTable.ok;
+}
+const unavailable = () => fail(503, 'Attachments are not available yet. Send the message without a file.');
+
+function checkFile(filename, mime, contents) {
+  const name = typeof filename === 'string' ? filename.trim() : '';
+  if (!ATTACHMENT_TYPES[mime]) throw fail(415, 'Only PDF, JPG and PNG files are allowed.');
+  if (!name || name.length > 180 || /[\\/\u0000-\u001f\u007f"]/.test(name)) throw fail(400, 'Choose a file with a valid name.');
+  if (!Buffer.isBuffer(contents) || !contents.length) throw fail(400, 'Choose a file that is not empty.');
+  if (contents.length > ATTACHMENT_MAX_BYTES) throw fail(413, 'Each file can be at most 5 MB.');
+  const { formats } = require('./sharedDocuments.model');
+  const check = { 'application/pdf': formats.pdf, 'image/jpeg': formats.jpeg, 'image/png': formats.png }[mime];
+  if (!check || !ATTACHMENT_TYPES[mime].test(name) || !check(contents)) throw fail(422, 'Only PDF, JPG and PNG files are allowed, and the file name, type and contents must match.');
+  return { name, mime, contents };
+}
+
+/** Adds a file to a message the caller sent. Only the sender of a sent message may attach, at most 3 files. */
+async function uploadAttachment(auth, messageId, filename, mime, contents) {
+  if (!(await attachmentsEnabled())) throw unavailable();
+  const f = checkFile(filename, mime, contents);
+  // The message row is locked so parallel uploads are counted one at a time and the 3-file limit holds.
+  const c = await db.getConnection();
+  let r;
+  try {
+    await c.beginTransaction();
+    const [[m]] = await c.execute("SELECT id FROM messages WHERE id=? AND sender_user_id=? AND status='sent' FOR UPDATE", [messageId, auth.id]);
+    if (!m) throw fail(404, 'Message not found.');
+    const [[n]] = await c.execute('SELECT COUNT(*) n FROM message_attachments WHERE message_id=?', [messageId]);
+    if (Number(n.n) >= MAX_ATTACHMENTS) throw fail(409, `A message can have up to ${MAX_ATTACHMENTS} files.`);
+    [r] = await c.execute('INSERT INTO message_attachments (message_id,uploaded_by,original_filename,mime_type,byte_size,contents) VALUES (?,?,?,?,?,?)', [messageId, auth.id, f.name, f.mime, f.contents.length, f.contents]);
+    await c.commit();
+  } catch (error) { await c.rollback(); throw error; } finally { c.release(); }
+  audit(auth, 'created', messageId, 'Messages: file attached to a sent message.');
+  return { id: r.insertId, name: f.name, mime_type: f.mime, byte_size: f.contents.length };
+}
+
+async function attachmentsFor(messageIds) {
+  if (!messageIds.length || !(await attachmentsEnabled())) return new Map();
+  const [rows] = await db.execute(`SELECT id,message_id,original_filename name,mime_type,byte_size FROM message_attachments WHERE message_id IN (${messageIds.map(() => '?').join(',')}) ORDER BY id`, messageIds);
+  const map = new Map();
+  for (const r of rows) { if (!map.has(r.message_id)) map.set(r.message_id, []); map.get(r.message_id).push({ id: r.id, name: r.name, mime_type: r.mime_type, byte_size: r.byte_size }); }
+  return map;
+}
+
+/** Only someone who may open the message (its sender, or a recipient once delivered) may download its files. */
+async function downloadAttachment(auth, messageId, attachmentId) {
+  if (!(await attachmentsEnabled())) throw fail(404, 'File not found.');
+  await access(auth, messageId);
+  const [[file]] = await db.execute('SELECT id,original_filename name,mime_type,byte_size,contents FROM message_attachments WHERE id=? AND message_id=?', [attachmentId, messageId]);
+  if (!file) throw fail(404, 'File not found.');
+  return file;
+}
+
+function attachmentConfig() {
+  return attachmentsEnabled().then((enabled) => ({ enabled, max_bytes: ATTACHMENT_MAX_BYTES, max_files: MAX_ATTACHMENTS, types: Object.keys(ATTACHMENT_TYPES), virus_scanning: false }));
+}
+
 // ---- templates ----
 
 function validateTemplate(input) {
@@ -348,5 +463,6 @@ async function removeTemplate(auth, id) {
 module.exports = {
   BOXES, PRIORITIES, MODES, cleanText, validate, validateTemplate, recipients, list, exportRows, summary, detail, thread, create, update, send, cancel, remove, markRead,
   replyTargets, reply, templates, createTemplate, updateTemplate, removeTemplate,
-  __resetIdempotencyCache() { idemColumns = { at: 0, ok: false }; idemMemory.clear(); },
+  studentRecipients, createAsStudent, checkFile, uploadAttachment, downloadAttachment, attachmentConfig, ATTACHMENT_MAX_BYTES,
+  __resetIdempotencyCache() { idemColumns = { at: 0, ok: false }; idemMemory.clear(); attachmentTable = { at: 0, ok: false }; },
 };

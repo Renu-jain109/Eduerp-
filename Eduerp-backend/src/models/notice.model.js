@@ -142,7 +142,7 @@ function visibilityQuery(auth, advanced, id) {
             WHERE s.status='active' AND s.enrollment_status='enrolled'
               AND s.identity_id=u.identity_id
               AND (t.department_id=s.department_id OR t.course_id=s.course_id)))))` : '';
-  return { sql:`SELECT n.id,n.title,n.description,n.audience,n.priority,
+  return { sql:`SELECT n.id,n.title,n.description,n.audience,n.priority,n.creator_name,
       DATE_FORMAT(n.publish_date,'%Y-%m-%d') AS publish_date
       ${advanced ? ",(SELECT nr.read_at FROM notice_reads nr JOIN users u ON u.identity_id=nr.identity_id WHERE nr.notice_id=n.id AND u.id=?) AS read_at" : ',NULL AS read_at'}
     FROM notices n WHERE n.status='published' AND n.publish_date<=CURDATE()

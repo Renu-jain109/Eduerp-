@@ -39,7 +39,9 @@ test('every Fee Reports endpoint is for administrators only', async (t) => {
   const { call, queries } = await boot(t, () => [[]]);
   for (const p of PATHS) {
     assert.equal((await call(p)).status, 401, `${p} without a session`);
-    for (const role of ['faculty', 'student', 'parent']) assert.equal((await call(p, role)).status, 403, `${p} as ${role}`);
+    for (const role of ['faculty', 'student']) assert.equal((await call(p, role)).status, 403, `${p} as ${role}`);
+    // The parent role was removed from the product: its sessions are rejected as unauthenticated.
+    assert.equal((await call(p, 'parent')).status, 401, `${p} as parent`);
   }
   assert.equal(queries.filter((q) => q.sql.includes('fee_dues')).length, 0, 'no fee table is read for a denied caller');
 });

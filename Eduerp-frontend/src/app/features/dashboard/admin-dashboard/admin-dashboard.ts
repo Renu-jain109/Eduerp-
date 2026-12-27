@@ -23,7 +23,19 @@ export class AdminDashboardComponent {
   get trend() { return this.extras().enrollmentTrend?.value || []; }
   get chartPoints() { const rows = this.trend; return rows.map((row, i) => ({ ...row, x: rows.length === 1 ? 50 : 6 + i * 88 / (rows.length - 1), y: 85 - (this.maxTrend ? Number(row.total) / this.maxTrend * 70 : 0) })); }
   get chartLine() { return this.chartPoints.map(p => p.x + ',' + p.y).join(' '); }
-  get chartArea() { const points = this.chartPoints; return points.length ? '6,85 ' + this.chartLine + ' 94,85' : ''; }
+  get chartArea() { const points = this.chartPoints; return points.length > 1 ? '6,85 ' + this.chartLine + ' 94,85' : ''; }
+  /** Display form of a stored activity code, e.g. "signed_in" -> "Signed in". Stored data is unchanged. */
+  actionLabel(action: string | null | undefined): string { const text = String(action ?? '').replace(/[_-]+/g, ' ').trim(); return text ? text.charAt(0).toUpperCase() + text.slice(1) : 'Activity'; }
+  /** Top of the y axis: a round number at or above the real peak, split into 5 steps. */
+  get axisMax() { const max = this.maxTrend; if (!max) return 5; const raw = max / 5; const mag = Math.pow(10, Math.floor(Math.log10(raw))); const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw) ?? 10 * mag; return Math.max(5, Math.ceil(step) * 5); }
+  get axisTicks() { const max = this.axisMax; return [5, 4, 3, 2, 1, 0].map(i => Math.round(max * i / 5)); }
+  private static readonly MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  /** One bar per real month returned by the API; nothing is added or estimated. */
+  get bars() { const rows = this.trend; const n = rows.length; return rows.map((row, i) => { const m = /^(\d{4})-(\d{2})/.exec(String(row.month)); const total = Number(row.total) || 0; return { total, label: m ? AdminDashboardComponent.MONTHS[Number(m[2]) - 1] ?? row.month : String(row.month), year: m ? m[1] : '', x: (i + 0.5) / n * 100, h: total / this.axisMax * 100 }; }); }
+  get barLine() { return this.bars.map(b => `${b.x},${100 - b.h}`).join(' '); }
+  get peakBar() { const bars = this.bars; return bars.length ? bars.reduce((best, b) => b.total > best.total ? b : best) : null; }
+  get totalAdmissions() { return this.bars.reduce((sum, b) => sum + b.total, 0); }
+  get chartSummary() { return 'Monthly admissions: ' + this.bars.map(b => `${b.label} ${b.year} ${b.total}`).join(', '); }
   get maxTrend() { return Math.max(0, ...this.trend.map(x => Number(x.total))); }
   get roles() { const rows = this.extras().userDistribution?.value || []; return ['student','faculty','admin'].map((role, i) => ({ role, label: role === 'faculty' ? 'Faculty' : role === 'admin' ? 'Admin' : role === 'student' ? 'Students' : 'Students', total: Number(rows.find(x => x.role === role)?.total || 0), color: ['#6d28d9','#8b5cf6','#bba5fa','#dcd2fb'][i] })); }
   get totalUsers() { return this.roles.reduce((sum, role) => sum + role.total, 0); }

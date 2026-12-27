@@ -77,10 +77,10 @@
         <span class="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>Clear Filters
       </button></div>
   @if(directoryView() === 'list'){<div class="table-scroll">
-    <table class="course-list-table">
+    <table class="course-list-table erp-serial-table">
       <thead>
         <tr>
-          <th>Code</th>
+          <th class="serial-heading" scope="col">#</th><th>Code</th>
           <th>Course / Program</th>
           <th>Department &amp; Degree</th>
           <th>Semesters</th>
@@ -90,12 +90,12 @@
         </tr>
       </thead>
       <tbody>@if(loading()){<tr>
-          <td colspan="7" class="empty">Loading records...</td>
+          <td colspan="8" class="empty">Loading records...</td>
         </tr>}@else if(error()){<tr>
-          <td colspan="7" class="empty">Records are unavailable.</td>
+          <td colspan="8" class="empty">Records are unavailable.</td>
         </tr>}@else if(!items().length){<tr>
-          <td colspan="7"><div class="erp-empty-state"><span class="erp-empty-icon material-symbols-outlined" aria-hidden="true">add_box</span><strong>No courses found</strong><p>Create a record or change your filters.</p><button type="button" class="erp-empty-button" (click)="open()">+ Add Course</button></div></td>
-        </tr>}@else{@for(item of items();track item.id){<tr class="record-row">
+          <td colspan="8"><div class="erp-empty-state"><span class="erp-empty-icon material-symbols-outlined" aria-hidden="true">add_box</span><strong>No courses found</strong><p>Create a record or change your filters.</p><button type="button" class="erp-empty-button" (click)="open()">+ Add Course</button></div></td>
+        </tr>}@else{@for(item of items();track item.id){<tr class="record-row"><td class="serial-cell" data-label="No."><span>{{ (page() - 1) * 10 + $index + 1 }}</span></td>
           <td data-label="Code"><span class="course-list-code">{{item.code}}</span></td>
           <td data-label="Course / Program">
             <strong>{{item.name}}</strong>
@@ -111,9 +111,9 @@
           </td>
           <td data-label="Actions">
             <div class="actions"><button type="button" title="View" [attr.aria-label]="'View '+item.name"
-                (click)="open(item,true)"><span class="material-symbols-outlined">visibility</span></button><button
-                type="button" class="edit" title="Edit" [attr.aria-label]="'Edit '+item.name" (click)="open(item)"><span
-                  class="material-symbols-outlined">edit_square</span></button>@if(item.status === 'active'){<button
+                (click)="open(item,true)" data-act="basic"><span class="material-symbols-outlined">visibility</span><span class="act-label">View</span></button><button
+                type="button" class="edit" title="Edit" [attr.aria-label]="'Edit '+item.name" (click)="open(item)" data-act="basic"><span
+                  class="material-symbols-outlined">edit_square</span><span class="act-label">Edit</span></button>@if(item.status === 'active'){<button
                 type="button" class="archive course-list-status-action" [attr.aria-label]="'Deactivate '+item.name"
                 (click)="confirm(item,'archive')">Deactivate</button>}@else{<button type="button" class="restore course-list-status-action"
                 [attr.aria-label]="'Restore '+item.name" (click)="confirm(item,'restore')">Restore</button>}</div>
@@ -129,7 +129,7 @@
           <div class="curriculum-group-heading">
             <h3>{{parentName(group.departmentId)}}</h3>
             <span>{{group.courses.length}} {{group.courses.length === 1 ? 'Course' : 'Courses'}}
-              • {{group.semesters}} Semesters • {{group.credits ?? '—'}} Credits</span>
+              • {{group.semesters}} {{group.semesters === 1 ? 'Semester' : 'Semesters'}} • {{group.credits ?? '—'}} Credits</span>
           </div>
           @for(item of group.courses;track item.id){
             <div class="curriculum-course">
@@ -280,13 +280,13 @@
     </footer>
   </form>}
 </dialog>
-<dialog #confirmDialog class="course-confirm" [attr.aria-label]="action() + ' Course'">
-  <h2>{{ action() === 'archive' ? 'Archive' : 'Restore' }} Course?</h2>
-  <p>{{ action() === 'archive' ? 'Deactivate' : 'Reactivate' }} {{ selected()?.name }}?</p>@if (formError()) { <p
+<dialog #confirmDialog class="course-confirm" [attr.aria-label]="(action() === 'archive' ? 'Deactivate' : 'Activate') + ' Course'" [class.erp-status-off]="action() === 'archive'" [class.erp-status-on]="action() === 'restore'"><span class="erp-status-icon material-symbols-outlined" aria-hidden="true">{{ action() === 'archive' ? 'power_settings_new' : 'check_circle' }}</span>
+  <h2>{{ action() === 'archive' ? 'Deactivate' : 'Activate' }} Course?</h2>
+  <p>{{ action() === 'archive' ? 'Deactivate' : 'Activate' }} <strong class="erp-status-name">{{ selected()?.name }}</strong>?</p>@if (formError()) { <p
     class="form-error" role="alert">{{ formError() }}</p> }<footer><button type="button" [disabled]="saving()"
       (click)="closeConfirm()">Cancel</button><button type="button" [class.destructive]="action() === 'archive'"
       [class.primary]="action() === 'restore'" [disabled]="saving()" (click)="perform()">{{ saving() ? 'Working...' :
-      action() === 'archive' ? 'Archive' : 'Restore' }}</button></footer>
+      action() === 'archive' ? 'Deactivate' : 'Activate' }}</button></footer>
 </dialog>
 <dialog #relatedDialog class="related-dialog" aria-labelledby="related-title">
   <header>

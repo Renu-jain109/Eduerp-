@@ -186,12 +186,13 @@ button { font: inherit; }
 
 /* modal */
 .modal-backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; background: #1a0e31a1; }
-.modal-card { width: min(460px, 100%); max-height: 88vh; overflow: auto; padding: 18px; border-radius: 18px; background: #fff; box-shadow: 0 12px 45px #25133a40; }
-.modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-.modal-head h2 { margin: 6px 0 2px; font-size: 1.15rem; }
-.modal-head small { color: var(--muted); }
-.close-btn { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 9px; background: #fff; cursor: pointer; }
-.detail-list { display: grid; }
+.modal-card { width: min(500px, 100%); max-height: calc(100dvh - 32px); overflow: auto; border-radius: 20px; background: #fff; box-shadow: 0 24px 60px #25133a59; }
+.modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 20px; color: #fff; background: linear-gradient(110deg, #24104f, #5b21b6); }
+.modal-head h2 { margin: 8px 0 2px; color: #fff; font-size: 1.15rem; overflow-wrap: anywhere; }
+.modal-head small { color: #e9ddff; }
+.close-btn { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border: 1px solid #ffffff40; border-radius: 10px; background: #ffffff20; color: #fff; cursor: pointer; }
+.close-btn:hover { background: #ffffff38; } .close-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.detail-list { display: grid; margin: 0; padding: 12px 20px 20px; }
 .detail-list > div { display: flex; justify-content: space-between; gap: 14px; padding: 9px 0; border-top: 1px solid #f0ebf5; font-size: .84rem; }
 .detail-list dt { color: var(--muted); }
 .detail-list dd { text-align: right; font-weight: 600; overflow-wrap: anywhere; }

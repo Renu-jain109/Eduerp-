@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Component,ElementRef,OnInit,ViewChild,computed,inject,signal } from '@angular/core';
 import { HttpClient,HttpErrorResponse,HttpParams } from '@angular/common/http';
 import { FormBuilder,ReactiveFormsModule,Validators } from '@angular/forms';
-import { Subscription,catchError,expand,forkJoin,map,of,reduce } from 'rxjs';
+import { Subscription,catchError,expand,firstValueFrom,forkJoin,map,of,reduce } from 'rxjs';
 import { API_BASE_URL } from '../../core/api-config';
 import { openRecordLink } from '../../core/open-record-link';
 import { Faculty as FacultyRecord,FacultyInput } from '../../core/models/faculty.model';
@@ -176,6 +176,39 @@ export class Faculty implements OnInit {
     this.loadChoices();
     this.loadDesignations();
     this.loadFacultyChoices();
+  }
+
+  readonly exporting = signal(false);
+
+  /** CSV of the directory with the current search and filters (all pages, 100 rows per request). */
+  async exportCsv(): Promise<void> {
+    if (this.exporting()) return;
+    this.exporting.set(true);
+    this.error.set('');
+    try {
+      const rows: FacultyRecord[] = [];
+      for (let page = 1; page <= 100; page++) {
+        const r = await firstValueFrom(this.service.list({
+          page, limit: 100, search: this.search().trim(), status: this.status(), department_id: this.department(),
+          employment_status: this.employmentFilter(), sortBy: this.sort(), sortOrder: 'asc'
+        }));
+        if (!r.success || !Array.isArray(r.data) || !r.pagination) throw new Error('Unexpected directory response.');
+        rows.push(...r.data);
+        if (page >= r.pagination.totalPages) break;
+      }
+      // A spreadsheet formula in a cell would run when the file is opened, so a leading = + - @ tab or CR is neutralised.
+      const cell = (value: unknown) => { let text = String(value ?? ''); if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`; return `"${text.replace(/"/g, '""')}"`; };
+      const lines = [['Faculty ID', 'Name', 'Email', 'Department', 'Designation', 'Joining Date', 'Employment Status', 'Status'].map(cell).join(',')];
+      for (const f of rows) lines.push([f.faculty_code, f.full_name, f.email, f.department_name ?? this.choiceName(this.departments(), f.department_id), f.designation, f.joining_date, f.employment_status, f.status].map(cell).join(','));
+      const url = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url; link.download = 'faculty-directory.csv'; link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      this.error.set('Could not export the faculty directory. Try again.');
+    } finally {
+      this.exporting.set(false);
+    }
   }
 
   load(): void {

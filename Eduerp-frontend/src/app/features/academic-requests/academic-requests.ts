@@ -163,7 +163,7 @@ export class AcademicRequests {
   totalFor(report: RequestReport, key: string): number { return report.totals[key as RequestStatus] ?? 0; }
 
   isOpen(row: { status: RequestStatus }): boolean { return row.status === 'pending' || row.status === 'under_review'; }
-  pendingTotal(): number | string { const s = this.summary(); return s ? s.pending + s.under_review : '—'; }
+  pendingTotal(): number | string { const s = this.summary(); const n = s ? Number(s.pending) + Number(s.under_review) : NaN; return Number.isFinite(n) ? n : '—'; }
   activeTypes() { return (this.options()?.types ?? []).filter(type => type.status === 'active'); }
 
   pageItems(current: number, total: number): number[] {

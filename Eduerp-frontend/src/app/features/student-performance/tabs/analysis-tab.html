@@ -4,7 +4,7 @@
     <app-student-picker label="Search student" [selected]="current()" (picked)="select($event)" />
     @if (data(); as d) {
       <h3 style="margin-top: 14px">Profile</h3>
-      <dl class="muted" style="display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0">
+      <dl class="profile-dl">
         <dt>Name</dt><dd style="margin:0;color:#1e293b">{{ d.profile.name }}</dd>
         <dt>Student ID</dt><dd style="margin:0;color:#1e293b">{{ d.profile.studentCode }}</dd>
         <dt>Program</dt><dd style="margin:0;color:#1e293b">{{ d.profile.program }}</dd>
@@ -34,10 +34,10 @@
           </div>
         </div>
         <div class="stats" style="margin-top: 12px">
-          <div class="stat"><span>CGPA</span><strong>{{ d.cgpa && d.cgpa.cgpa !== null ? (d.cgpa.cgpa | number: '1.2-2') : '-' }}</strong></div>
-          <div class="stat"><span>Credits earned</span><strong>{{ d.cgpa ? d.cgpa.creditsEarned : '-' }}</strong></div>
-          <div class="stat"><span>Attendance</span><strong>{{ d.attendance.percentage === null ? '-' : (d.attendance.percentage | number: '1.0-2') + '%' }}</strong></div>
-          <div class="stat"><span>Backlogs</span><strong>{{ d.backlogs.length }}</strong></div>
+          <div class="stat"><span class="material-symbols-outlined stat-ico" aria-hidden="true">school</span><span>CGPA</span><strong>{{ d.cgpa && d.cgpa.cgpa !== null ? (d.cgpa.cgpa | number: '1.2-2') : '-' }}</strong></div>
+          <div class="stat"><span class="material-symbols-outlined stat-ico" aria-hidden="true">workspace_premium</span><span>Credits earned</span><strong>{{ d.cgpa ? d.cgpa.creditsEarned : '-' }}</strong></div>
+          <div class="stat"><span class="material-symbols-outlined stat-ico" aria-hidden="true">event_available</span><span>Attendance</span><strong>{{ d.attendance.percentage === null ? '-' : (d.attendance.percentage | number: '1.0-2') + '%' }}</strong></div>
+          <div class="stat"><span class="material-symbols-outlined stat-ico" aria-hidden="true">assignment_late</span><span>Backlogs</span><strong>{{ d.backlogs.length }}</strong></div>
         </div>
         @if (d.unpublishedResults > 0) { <p class="banner info" style="margin-top: 12px">{{ d.unpublishedResults }} result(s) are not published and are excluded.</p> }
       </section>
@@ -72,8 +72,8 @@
         <section class="card">
           <div class="actions" style="justify-content: space-between">
             <h2 style="margin: 0">Subject-wise marks and grades</h2>
-            <label class="field" style="flex: 0 1 260px">Semester
-              <select [ngModel]="d.selectedSemesterResultId" (ngModelChange)="onSemesterChange($event)" aria-label="Select semester">
+            <label class="field term-field">Semester
+              <select class="term-select" [ngModel]="d.selectedSemesterResultId" (ngModelChange)="onSemesterChange($event)" aria-label="Select semester" [attr.title]="selectedTermLabel(d)">
                 @for (s of d.semesters; track s.id) { <option [ngValue]="s.id">{{ s.semester }} ({{ s.academicYear }})</option> }
               </select>
             </label>
@@ -104,13 +104,17 @@
           <h2>Attendance</h2>
           <p class="muted">Present {{ d.attendance.present }} · Late {{ d.attendance.late }} · Absent {{ d.attendance.absent }} · Excused {{ d.attendance.excused }} (minimum {{ d.attendance.minimum }}%)</p>
           @for (a of d.attendanceBySubject; track a.code) {
-            <p style="margin: 4px 0">{{ a.name }}: <strong>{{ a.percentage === null ? '-' : (a.percentage | number: '1.0-2') + '%' }}</strong></p>
+            <div class="att-row">
+  <span class="att-name" [attr.title]="a.name">{{ a.name }}</span>
+  <span class="att-track" role="img" [attr.aria-label]="a.name + ' attendance ' + (a.percentage === null ? 'not recorded' : (a.percentage | number: '1.0-2') + ' percent')"><i [style.width.%]="a.percentage === null ? 0 : (a.percentage > 100 ? 100 : a.percentage)" [class.low]="a.percentage !== null && a.percentage < d.attendance.minimum"></i></span>
+  <strong class="att-pct" [class.low]="a.percentage !== null && a.percentage < d.attendance.minimum">{{ a.percentage === null ? '-' : (a.percentage | number: '1.0-2') + '%' }}</strong>
+</div>
           } @empty { <p class="muted">No attendance recorded.</p> }
         </section>
         <section class="card">
           <h2>Backlogs</h2>
           @for (b of d.backlogs; track b.code) { <p style="margin: 4px 0">{{ b.code }} - {{ b.name }} <span class="chip" [attr.data-v]="b.resultStatus">{{ b.resultStatus }}</span></p> }
-          @empty { <p class="muted">No open backlogs in published results.</p> }
+          @empty { <div class="mini-state ok"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span><div><strong>No backlogs</strong><span>No open backlogs in published results.</span></div></div> }
         </section>
       </div>
 
@@ -118,7 +122,7 @@
         <h2>Strengths and areas needing attention</h2>
         <p class="muted">Rule-based only. Strength: passed with 75% or more. Attention: fail, absent or supplementary result, or attendance below the minimum.</p>
         @for (o of d.observations; track $index) {
-          <p style="margin: 6px 0"><span class="chip" [class.ok]="o.type === 'strength'" [class.warn]="o.type === 'attention'">{{ o.type === 'strength' ? 'Strength' : 'Needs attention' }}</span> <strong>{{ o.subject }}</strong> <span class="muted">{{ o.rule }}</span></p>
+          <div class="obs-row" [class.is-strength]="o.type === 'strength'" [class.is-attention]="o.type === 'attention'"><span class="obs-ico material-symbols-outlined" aria-hidden="true">{{ o.type === 'strength' ? 'trending_up' : 'priority_high' }}</span><span class="chip" [class.ok]="o.type === 'strength'" [class.warn]="o.type === 'attention'">{{ o.type === 'strength' ? 'Strength' : 'Needs attention' }}</span><strong>{{ o.subject }}</strong><span class="muted">{{ o.rule }}</span></div>
         } @empty { <p class="muted">No observations match the documented rules.</p> }
       </section>
     }

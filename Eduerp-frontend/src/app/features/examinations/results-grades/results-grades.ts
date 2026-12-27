@@ -1,4 +1,4 @@
-﻿import { DecimalPipe } from '@angular/common';
+import { DecimalPipe, DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, ViewChild, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -19,7 +19,7 @@ import { SemesterRef, Course } from '../../../core/models/student.model';
 
 @Component({
   selector: 'app-results-grades',
-  imports: [DecimalPipe, FormsModule, SuccessToastComponent],
+  imports: [DecimalPipe, DatePipe, FormsModule, SuccessToastComponent],
   templateUrl: './results-grades.html',
   styleUrl: './results-grades.css',
 })
@@ -82,6 +82,11 @@ export class ResultsGrades {
   }
   get filteredSemesters(): SemesterRef[] { const q = this.semesterSearch.toLowerCase(); return this.allSemesters().filter(s => (!this.reportCourse || String(s.course_id) === this.reportCourse) && s.name.toLowerCase().includes(q)); }
   get filteredExams(): Examination[] { const q = this.examSearch.toLowerCase(); return this.examChoices().filter(e => (!this.reportCourse || String(e.course_id) === this.reportCourse) && (!this.reportSemester || String(e.semester_id) === this.reportSemester) && (!this.reportYear || String(e.academic_year_id) === this.reportYear) && (e.title + ' ' + e.code).toLowerCase().includes(q)); }
+  /** Time zone shown next to audit times (the browser's own zone; stored values are not changed). */
+  readonly tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  readonly tzShort = new Intl.DateTimeFormat('en', { timeZoneName: 'short' }).formatToParts(new Date()).find(p => p.type === 'timeZoneName')?.value ?? '';
+  /** Name of the academic year currently used to load results; empty when none is selected. */
+  get selectedYearName(): string { return this.years().find(y => String(y.id) === String(this.selectedYearId))?.name ?? ''; }
   get subjectPassRate(): number | null { const s = this.adminReport()?.summary; if (!s) return null; const pass = Number(s.passed_subjects ?? 0), total = pass + Number(s.failed_subjects ?? 0) + Number(s.absent_subjects ?? 0) + Number(s.supplementary_subjects ?? 0); return total ? 100 * pass / total : null; }
   get analysisGroups(): {name: string; records: number; pass: number; fail: number; backlog: number; rate: number | null; sgpa: number | null; cgpa: number | null}[] {
     return buildAnalysisGroups(this.analysisRows(), this.reportKind);
@@ -271,6 +276,8 @@ export class ResultsGrades {
     const semId = Number(this.selectedSemesterId);
     const yearId = Number(this.selectedYearId);
     if (!semId || !yearId) { this.reportError.set('Select an academic year and semester first.'); return; }
+    // A valid load means an earlier validation message from Process Results or Publish Approved is out of date.
+    this.actionError.set('');
     this.loadingReport.set(true);
     this.reportError.set('');
     this.reportLoaded.set(false);
@@ -300,7 +307,7 @@ export class ResultsGrades {
   generateBulk(): void {
     const semId = Number(this.selectedSemesterId);
     const yearId = Number(this.selectedYearId);
-    if (!semId || !yearId) { this.actionError.set('Select an academic year and semester first.'); return; }
+    if (!semId || !yearId) { this.actionError.set('Process Results: select an academic year and semester first.'); return; }
     this.generatingBulk.set(true);
     this.actionError.set('');
     this.bulkResults.set([]);
@@ -342,7 +349,7 @@ export class ResultsGrades {
   publishBulk(): void {
     const semId = Number(this.selectedSemesterId);
     const yearId = Number(this.selectedYearId);
-    if (!semId || !yearId) { this.actionError.set('Select an academic year and semester first.'); return; }
+    if (!semId || !yearId) { this.actionError.set('Publish Approved: select an academic year and semester first.'); return; }
     this.generatingBulk.set(true);
     this.actionError.set('');
     this.api.publishBulk(semId, yearId)

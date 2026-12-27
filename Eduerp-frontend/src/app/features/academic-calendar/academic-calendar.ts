@@ -1,13 +1,17 @@
 ﻿import { Component, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { NgTemplateOutlet } from '@angular/common';
 import { AcademicCalendarEventDto, AcademicCalendarService, CalendarCategory } from '../../core/services/academic-calendar.service';
 import { AcademicYearService } from '../../core/services/academic-year.service';
+import { PermissionService } from '../../core/services/permission.service';
 
 export type EventType = 'Academic' | 'Examination' | 'Holiday' | 'Event';
 export type EventStatus = 'Completed' | 'Upcoming' | 'Ongoing';
 export type Audience = 'Everyone' | 'Students' | 'Faculty' | 'Staff';
 export type CalendarView = 'list' | 'calendar' | 'timeline';
-export interface CalendarEvent { id: number; year: string; academicYearId?: number; title: string; type: EventType; start: string; end: string; status: EventStatus; rawStatus?: string; description: string; location: string; audience: Audience; }
+export interface CalendarEvent { id: number; year: string; academicYearId?: number; title: string; type: EventType; start: string; end: string; status: EventStatus; rawStatus?: string; inactive?: boolean; description: string; location: string; audience: Audience; }
+/** Status filter value that shows deactivated (archived) events instead of active ones. */
+export const INACTIVE = 'Inactive';
 
 const CATEGORY_TO_TYPE: Record<string, EventType> = { academic: 'Academic', examination: 'Examination', holiday: 'Holiday', milestone: 'Academic', enrollment: 'Academic', event: 'Event' };
 const TYPE_TO_CATEGORY: Record<EventType, CalendarCategory> = { Academic: 'academic', Examination: 'examination', Holiday: 'holiday', Event: 'event' };
@@ -18,14 +22,36 @@ const API_TO_AUDIENCE: Record<string, Audience> = { all: 'Everyone', students: '
 const ICONS: Record<EventType, string> = { Academic: 'menu_book', Examination: 'assignment', Holiday: 'beach_access', Event: 'celebration' };
 const PAGE_SIZE = 5;
 
-@Component({ selector: 'app-academic-calendar', imports: [ReactiveFormsModule], styleUrl: './academic-calendar.css', templateUrl: './academic-calendar.html' })
+@Component({ selector: 'app-academic-calendar', imports: [ReactiveFormsModule, NgTemplateOutlet], styleUrl: './academic-calendar.css', templateUrl: './academic-calendar.html' })
 export class AcademicCalendar {
   private readonly fb = inject(FormBuilder);
   private readonly calendarService = inject(AcademicCalendarService);
   private readonly academicYearService = inject(AcademicYearService);
+  private readonly permissions = inject(PermissionService);
   @ViewChild('formDialog') private formDialog?: ElementRef<HTMLDialogElement>;
   @ViewChild('viewDialog') private viewDialog?: ElementRef<HTMLDialogElement>;
   @ViewChild('deleteDialog') private deleteDialog?: ElementRef<HTMLDialogElement>;
+  @ViewChild('dayDialog') private dayDialog?: ElementRef<HTMLDialogElement>;
+
+  /** Buttons follow the Roles & Permissions matrix; the server still checks every request. */
+  readonly canCreate = computed(() => this.permissions.can('academic_calendar', 'create'));
+  readonly canEdit = computed(() => this.permissions.can('academic_calendar', 'edit'));
+  readonly canDelete = computed(() => this.permissions.can('academic_calendar', 'delete'));
+  /** Deactivate = POST /:id/archive, which the server checks as the `delete` action. */
+  readonly canDeactivate = this.canDelete;
+  /** Activate = POST /:id/restore (edit) then POST /:id/publish (publish). */
+  readonly canActivate = computed(() => this.permissions.can('academic_calendar', 'edit') && this.permissions.can('academic_calendar', 'publish'));
+  /** Deactivated (archived) events, loaded only when the Inactive status filter is chosen. */
+  readonly archived = signal<CalendarEvent[]>([]);
+  private archivedLoaded = false;
+  readonly stateMode = signal<'deactivate' | 'activate'>('deactivate');
+  readonly stateBusy = signal(false);
+  readonly stateError = signal('');
+  /** Events shown per calendar day before "+N more". */
+  readonly cellLimit = 2;
+  /** Date whose full event list is open in the day dialog. */
+  readonly dayIso = signal<string | null>(null);
+  readonly dayEvents = computed(() => { const iso = this.dayIso(); return iso ? this.filtered().filter(e => e.start <= iso && iso <= e.end) : []; });
 
   readonly academicYears = signal<{ id: number; name: string; is_current: boolean }[]>([]);
   readonly yearId = signal<number | null>(null);
@@ -36,6 +62,7 @@ export class AcademicCalendar {
 
   readonly types: EventType[] = ['Academic', 'Examination', 'Holiday', 'Event'];
   readonly statuses: EventStatus[] = ['Completed', 'Upcoming', 'Ongoing'];
+  readonly statusOptions = [...this.statuses, INACTIVE];
   readonly audiences: Audience[] = ['Everyone', 'Students', 'Faculty', 'Staff'];
   readonly weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   readonly events = signal<CalendarEvent[]>([]);
@@ -52,7 +79,12 @@ export class AcademicCalendar {
 
   readonly yearEvents = computed(() => this.events().filter(e => e.academicYearId === this.yearId()));
   readonly stats = computed(() => { const e = this.yearEvents(); return { total: e.length, upcoming: e.filter(x => x.status === 'Upcoming').length, completed: e.filter(x => x.status === 'Completed').length, holidays: e.filter(x => x.type === 'Holiday').length }; });
-  readonly filtered = computed(() => { const q = this.search().trim().toLowerCase(); return this.yearEvents().filter(e => (!q || e.title.toLowerCase().includes(q)) && (!this.type() || e.type === this.type()) && (!this.status() || e.status === this.status())).sort((a, b) => a.start.localeCompare(b.start) || a.id - b.id); });
+  readonly filtered = computed(() => {
+    const q = this.search().trim().toLowerCase();
+    const inactive = this.status() === INACTIVE;
+    const source = inactive ? this.archived().filter(e => e.academicYearId === this.yearId()) : this.yearEvents();
+    return source.filter(e => (!q || e.title.toLowerCase().includes(q)) && (!this.type() || e.type === this.type()) && (inactive || !this.status() || e.status === this.status())).sort((a, b) => a.start.localeCompare(b.start) || a.id - b.id);
+  });
   readonly pageCount = computed(() => Math.max(1, Math.ceil(this.filtered().length / PAGE_SIZE)));
   readonly pageItems = computed(() => this.filtered().slice((this.page() - 1) * PAGE_SIZE, this.page() * PAGE_SIZE));
   readonly pages = computed(() => Array.from({ length: this.pageCount() }, (_, i) => i + 1));
@@ -63,7 +95,21 @@ export class AcademicCalendar {
     const list = this.filtered();
     return Array.from({ length: 42 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); const iso = this.iso(d); return { iso, day: d.getDate(), other: d.getMonth() !== m.getMonth(), today: iso === this.iso(new Date()), events: list.filter(e => e.start <= iso && iso <= e.end) }; });
   });
-  readonly timeline = computed(() => { const groups: { label: string; items: CalendarEvent[] }[] = []; for (const e of this.filtered()) { const label = new Date(e.start + 'T00:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }); const g = groups.find(x => x.label === label); g ? g.items.push(e) : groups.push({ label, items: [e] }); } return groups; });
+  /** Month groups, each split into one heading per start date. Every filtered event appears exactly once. */
+  readonly timeline = computed(() => {
+    const groups: { label: string; items: CalendarEvent[]; days: { iso: string; items: CalendarEvent[] }[] }[] = [];
+    for (const e of this.filtered()) {
+      const label = new Date(e.start + 'T00:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+      let g = groups.find(x => x.label === label);
+      if (!g) { g = { label, items: [], days: [] }; groups.push(g); }
+      g.items.push(e);
+      const d = g.days.find(x => x.iso === e.start);
+      d ? d.items.push(e) : g.days.push({ iso: e.start, items: [e] });
+    }
+    return groups;
+  });
+  /** True when the displayed month is the current month. */
+  readonly showingToday = computed(() => { const m = this.month(); const t = new Date(); return m.getFullYear() === t.getFullYear() && m.getMonth() === t.getMonth(); });
 
   icon(t: EventType) { return ICONS[t]; }
   iso(d: Date) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
@@ -73,8 +119,17 @@ export class AcademicCalendar {
   mon(s: string) { return new Date(s + 'T00:00:00').toLocaleDateString('en-GB', { month: 'short' }); }
   range(e: CalendarEvent) { return e.start === e.end ? this.fmt(e.start) : `${this.short(e.start)} – ${this.fmt(e.end)}`; }
   statusIcon(s: EventStatus) { return s === 'Completed' ? 'check' : s === 'Upcoming' ? 'schedule' : 'play_circle'; }
+  /** Long date for headings, e.g. "Monday, 10 August 2026". */
+  longDate(s: string) { return new Date(s + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); }
+  chipLabel(e: CalendarEvent) { return `${e.title}, ${e.type}, ${this.range(e)}, ${e.status}`; }
+  openDay(iso: string) { this.dayIso.set(iso); this.dayDialog?.nativeElement.showModal(); }
+  /** Opens an event from the day list: the day list closes first so only one dialog is open. */
+  fromDay(e: CalendarEvent, action: 'view' | 'edit' | 'state') {
+    this.dayDialog?.nativeElement.close();
+    if (action === 'view') this.openView(e); else if (action === 'edit') this.openForm(e); else this.askState(e);
+  }
 
-  setFilter(kind: 'search' | 'type' | 'status', v: string) { this[kind].set(v); this.page.set(1); }
+  setFilter(kind: 'search' | 'type' | 'status', v: string) { this[kind].set(v); this.page.set(1); if (kind === 'status' && v === INACTIVE && !this.archivedLoaded) this.loadArchived(); }
   setYear(value: string | number | null) {
     const id = Number(value);
     this.yearId.set(Number.isInteger(id) && id > 0 ? id : null);
@@ -101,7 +156,8 @@ export class AcademicCalendar {
 
   openForm(e?: CalendarEvent) { this.editing.set(e ?? null); this.formError.set(''); this.form.reset(e ? { title: e.title, type: e.type, start: e.start, end: e.end, status: e.status, audience: e.audience, location: e.location, description: e.description } : { title: '', type: 'Academic', start: '', end: '', status: 'Upcoming', audience: 'Everyone', location: '', description: '' }); this.formDialog?.nativeElement.showModal(); }
   openView(e: CalendarEvent) { this.selected.set(e); this.viewDialog?.nativeElement.showModal(); }
-  askDelete(e: CalendarEvent) { this.selected.set(e); this.deleteDialog?.nativeElement.showModal(); }
+  /** Opens the Deactivate (active event) or Activate (inactive event) confirmation. */
+  askState(e: CalendarEvent) { this.selected.set(e); this.stateMode.set(e.inactive ? 'activate' : 'deactivate'); this.stateError.set(''); this.deleteDialog?.nativeElement.showModal(); }
   close(d: HTMLDialogElement) { d.close(); }
   constructor() {
     this.academicYearService.onViewingYearChange(id => {
@@ -140,6 +196,7 @@ export class AcademicCalendar {
       end: dto.end_date,
       status,
       rawStatus: dto.status,
+      inactive: dto.status === 'archived',
       description: dto.description || '',
       location: dto.venue || '',
       audience: API_TO_AUDIENCE[dto.audience] || 'Everyone'
@@ -191,18 +248,35 @@ export class AcademicCalendar {
       }
     });
   }
-  remove() {
+  /**
+   * Deactivate archives the event (POST /:id/archive): it leaves the default lists and the student and faculty feeds,
+   * and is never deleted. Activate restores it (archived -> draft) and publishes it again (draft -> published).
+   */
+  applyState() {
     const s = this.selected();
-    if (!s) { this.deleteDialog?.nativeElement.close(); return; }
-    const req$ = s.rawStatus === 'draft' ? this.calendarService.remove(s.id) : this.calendarService.archive(s.id);
-    req$.subscribe({
-      next: () => {
-        this.deleteDialog?.nativeElement.close();
-        this.loadEvents();
-      },
-      error: () => {
-        this.deleteDialog?.nativeElement.close();
-      }
+    if (!s || this.stateBusy()) { if (!s) this.deleteDialog?.nativeElement.close(); return; }
+    this.stateBusy.set(true);
+    this.stateError.set('');
+    const done = () => { this.stateBusy.set(false); this.deleteDialog?.nativeElement.close(); this.loadEvents(); if (this.archivedLoaded) this.loadArchived(); };
+    const failed = (err: { error?: { message?: string } }, fallback: string) => { this.stateBusy.set(false); this.stateError.set(err?.error?.message || fallback); };
+    if (this.stateMode() === 'deactivate') {
+      this.calendarService.archive(s.id).subscribe({ next: done, error: err => failed(err, 'Unable to deactivate this event.') });
+      return;
+    }
+    this.calendarService.restore(s.id).subscribe({
+      next: () => this.calendarService.publish(s.id).subscribe({
+        next: done,
+        error: err => { failed(err, 'The event was restored as a draft but could not be published.'); this.loadEvents(); if (this.archivedLoaded) this.loadArchived(); },
+      }),
+      error: err => failed(err, 'Unable to activate this event.'),
+    });
+  }
+
+  loadArchived(): void {
+    this.archivedLoaded = true;
+    this.calendarService.list({ status: 'archived', limit: 100 }).subscribe({
+      next: res => this.archived.set((res.data || []).map(d => this.mapDto(d))),
+      error: err => this.apiError.set(this.friendlyError(err, 'Unable to load inactive events.')),
     });
   }
 }

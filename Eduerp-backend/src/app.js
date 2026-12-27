@@ -3,14 +3,12 @@ const cors = require('cors');
 const helmet = require('helmet');
 const app = express();
 app.use(helmet());
-const allowedOrigins = [
-  process.env.FRONTEND_ORIGIN || 'http://localhost:4200',
-  'http://localhost:4200',
-  'http://127.0.0.1:4200',
-  'http://localhost:4500',
-  'http://localhost:5343',
-  'http://localhost:51380'
-];
+// Deployment-sensitive settings (CORS origins, cookie flags, proxy trust) come from the environment and are validated at start-up.
+// See src/config/security.js and project-documentation/deployment-hardening.md.
+const security = require('./config/security');
+app.set('trust proxy', security.trustProxy());
+security.sessionCookieOptions(); // fail fast on an unsafe cookie configuration
+const allowedOrigins = security.allowedOrigins();
 app.use(cors({
   origin: allowedOrigins,
   credentials: true,
@@ -18,6 +16,8 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key']
 }));
+// CSRF: an unsafe request from a browser origin that is not allowed is refused before any route runs.
+app.use('/api', security.originGuard(allowedOrigins));
 app.use('/api/auth', (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !allowedOrigins.includes(req.get('origin'))) {
@@ -49,7 +49,6 @@ app.use('/api/dashboard', require('./routes/dashboard.routes'));
 app.use('/api/student-services', require('./routes/studentServices.routes'));
 app.use('/api/student-portal', require('./routes/studentPortal.routes'));
 app.use('/api/search', require('./routes/search.routes'));
-app.use('/api/student-portal', require('./routes/studentPortal.routes'));
 app.use('/api/sections', require('./routes/section.routes'));
 app.use('/api/batches', require('./routes/batch.routes'));
 app.use('/api/subjects', require('./routes/subject.routes'));

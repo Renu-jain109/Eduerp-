@@ -1,9 +1,16 @@
 'use strict';
 // Self-contained test: examination marks lifecycle
-// All tests run in rolled-back transactions.
 // Skips gracefully if migrations 110-113 have not been applied.
+//
+// ISOLATION GUARD. The model functions under test open their own pool connections and COMMIT, so a rolled-back transaction in this
+// file does not make the run harmless. It therefore connects only to a disposable database that is configured explicitly
+// (TEST_DB_*, see src/tests/support/disposableDb.js), never to the application database in .env. Without that configuration it
+// exits before opening a connection. The disposable database needs migrations 110-113 and some seed data (for example a restored
+// copy of a backup); tests report SKIP when the rows they need are missing.
 
-const db = require('../config/db');
+const guard = require('../tests/support/disposableDb');
+const TEST = guard.requireOrExit('examination.marks (writes marks on a disposable database)');
+const db = require('../config/db'); // created after the guard pointed DB_* at the disposable database
 
 let passed = 0;
 let failed = 0;
@@ -47,7 +54,7 @@ async function findFacultyUserId(conn, facultyId) {
   return rows[0] ? rows[0].id : null;
 }
 async function findOtherFacultyUserId(conn, excludeFacultyId) {
-  const [rows] = await conn.query(`SELECT u.id FROM users u JOIN institutional_identities ii ON ii.id=u.identity_id JOIN faculty f ON f.identity_id=ii.id WHERE f.id<>? AND f.status='active' AND u.role='faculty' LIMIT 1`, [excludeFacultyId]);
+  const [rows] = await conn.query(`SELECT u.id FROM users u JOIN institutional_identities ii ON ii.id=u.identity_id JOIN roles r ON r.id=ii.role_id JOIN faculty f ON f.identity_id=ii.id WHERE f.id<>? AND f.status='active' AND r.name='faculty' LIMIT 1`, [excludeFacultyId]);
   return rows[0] ? rows[0].id : null;
 }
 async function findIssuedCardStudent(conn, examId) {
@@ -59,8 +66,13 @@ async function findPublishedExamWithStudent(conn) {
   return rows[0] || null;
 }
 async function findOtherStudentUserId(conn, studentId) {
-  const [rows] = await conn.query(`SELECT u.id FROM users u JOIN institutional_identities ii ON ii.id=u.identity_id JOIN students st ON st.identity_id=ii.id WHERE st.id<>? AND u.role='student' LIMIT 1`, [studentId]);
+  const [rows] = await conn.query(`SELECT u.id FROM users u JOIN institutional_identities ii ON ii.id=u.identity_id JOIN roles r ON r.id=ii.role_id JOIN students st ON st.identity_id=ii.id WHERE st.id<>? AND r.name='student' LIMIT 1`, [studentId]);
   return rows[0] ? rows[0].id : null;
+}
+async function findAdminUserId(conn) {
+  const [rows] = await conn.query(`SELECT u.id FROM users u JOIN institutional_identities ii ON ii.id=u.identity_id JOIN roles r ON r.id=ii.role_id WHERE r.name='admin' AND u.status='active' ORDER BY u.id LIMIT 1`);
+  if (!rows[0]) throw new Error('The disposable database has no active admin user.');
+  return rows[0].id;
 }
 async function findStudentUserIdForStudent(conn, studentId) {
   const [rows] = await conn.query(`SELECT u.id FROM users u JOIN institutional_identities ii ON ii.id=u.identity_id JOIN students st ON st.identity_id=ii.id WHERE st.id=? LIMIT 1`, [studentId]);
@@ -70,6 +82,7 @@ async function findStudentUserIdForStudent(conn, studentId) {
 const Examination = require('./examination.model');
 
 async function runTests() {
+  await guard.assertConnected(db, TEST); // the pool is on the disposable database, or nothing below runs
   const conn = await db.getConnection();
   const schemaOk = await checkSchema(conn);
   if (!schemaOk) {
@@ -208,10 +221,11 @@ async function runTests() {
             if (!existingMark) {
               await conn.query(`INSERT INTO examination_marks (result_id,schedule_id,marks_obtained,attendance_status,is_absent) VALUES (?,?,?,?,?)`, [resultId, sched.id, sched.max_marks * 0.5, 'present', 0]);
             }
-            const auth = { id: 1, role: 'admin' };
+            const auth = { id: await findAdminUserId(conn), role: 'admin' }; // a real admin user: approved_by/corrected_by reference users(id)
             const result = await Examination.approveMarks(sched.id, auth);
             if (result && (result.approved > 0 || result.alreadyApproved)) {
-              const [[checkMark]] = await conn.query(`SELECT locked_at FROM examination_marks WHERE result_id=? AND schedule_id=? LIMIT 1`, [resultId, sched.id]);
+              // read through the pool: the model committed, and this test's open transaction still sees its older snapshot
+              const [[checkMark]] = await db.query(`SELECT locked_at FROM examination_marks WHERE result_id=? AND schedule_id=? LIMIT 1`, [resultId, sched.id]);
               if (result.alreadyApproved || checkMark.locked_at) {
                 ok(label);
               } else {
@@ -249,13 +263,16 @@ async function runTests() {
               const [r] = await conn.query(`INSERT INTO examination_results (examination_id,student_id,status) VALUES (?,?,'draft')`, [exam.id, studentId]);
               resultId = r.insertId;
             }
-            // Insert a locked mark directly
-            const [ins] = await conn.query(`INSERT INTO examination_marks (result_id,schedule_id,marks_obtained,attendance_status,is_absent,locked_at) VALUES (?,?,?,?,?,NOW())`, [resultId, sched.id, sched.max_marks * 0.4, 'present', 0]);
-            const markId = ins.insertId;
-            const auth = { id: 1, role: 'admin' };
-            const result = await Examination.correctMark(markId, { marksObtained: sched.max_marks * 0.6, attendanceStatus: 'present', reason: 'Test correction' }, auth);
-            if (result && result.corrected) {
-              const [[log]] = await conn.query(`SELECT id FROM examination_marks_corrections WHERE marks_id=?`, [markId]);
+            // Use the existing mark for this result/schedule (one per pair, unique key) or insert a locked one.
+            const [[existing]] = await conn.query(`SELECT id, locked_at FROM examination_marks WHERE result_id=? AND schedule_id=?`, [resultId, sched.id]);
+            const markId = existing ? existing.id : (await conn.query(`INSERT INTO examination_marks (result_id,schedule_id,marks_obtained,attendance_status,is_absent,locked_at) VALUES (?,?,?,?,?,NOW())`, [resultId, sched.id, sched.max_marks * 0.4, 'present', 0]))[0].insertId;
+            const auth = { id: await findAdminUserId(conn), role: 'admin' }; // a real admin user: approved_by/corrected_by reference users(id)
+            const result = (existing && !existing.locked_at) ? null
+              : await Examination.correctMark(markId, { marksObtained: sched.max_marks * 0.6, attendanceStatus: 'present', reason: 'Test correction' }, auth);
+            if (existing && !existing.locked_at) {
+              skip(label, 'Existing mark is not locked (the approve case must run first)');
+            } else if (result && result.corrected) {
+              const [[log]] = await db.query(`SELECT id FROM examination_marks_corrections WHERE marks_id=?`, [markId]);
               if (log) ok(label);
               else fail(label, 'No correction log entry found');
             } else {
@@ -271,32 +288,35 @@ async function runTests() {
   // ── Test 6: publishResults sets exam to published ───────────────────────
   {
     const label = 'publishResults sets exam status to published and results to published';
-    await conn.beginTransaction();
+    // publishResults runs on the model's own pool and commits, so the exam and its result are created through the pool too
+    // (rows in this file's open transaction would be invisible to it) and removed again at the end. Disposable database only.
+    let examId = null;
     try {
-      // Create a minimal completed exam for this test
-      const [[ay]] = await conn.query(`SELECT id FROM academic_years WHERE status='active' LIMIT 1`);
-      const [[course]] = await conn.query(`SELECT id FROM courses WHERE status='active' LIMIT 1`);
-      const [[sem]] = await conn.query(`SELECT id FROM semesters WHERE course_id=? AND status='active' LIMIT 1`, [course ? course.id : 0]);
-      if (!ay || !course || !sem) { skip(label, 'No active academic year/course/semester'); }
+      // The cohort of an enrolled student, so the exam has someone to publish for.
+      const [[cohort]] = await db.query(`SELECT st.id student_id, st.academic_year_id, st.course_id, st.semester_id FROM students st
+        WHERE st.status='active' AND st.enrollment_status='enrolled' AND st.semester_id IS NOT NULL ORDER BY st.id LIMIT 1`);
+      if (!cohort) { skip(label, 'No enrolled student in the disposable database'); }
       else {
-        const [ins] = await conn.query(`INSERT INTO examinations (title,code,academic_year_id,course_id,semester_id,exam_type,status) VALUES (?,?,?,?,?,'mid_semester','completed')`, ['Test Publish Exam', 'TST-PUB-' + Date.now(), ay.id, course.id, sem.id]);
-        const examId = ins.insertId;
-        const [[student]] = await conn.query(`SELECT id FROM students WHERE academic_year_id=? AND course_id=? AND semester_id=? AND status='active' AND enrollment_status='enrolled' LIMIT 1`, [ay.id, course.id, sem.id]);
-        if (student) {
-          await conn.query(`INSERT INTO examination_results (examination_id,student_id,status) VALUES (?,?,'draft')`, [examId, student.id]);
-        }
-        const auth = { id: 1, role: 'admin' };
+        const [ins] = await db.query(`INSERT INTO examinations (title,code,academic_year_id,course_id,semester_id,exam_type,status) VALUES (?,?,?,?,?,'mid_semester','completed')`,
+          ['Test Publish Exam', 'TST-PUB-' + Date.now(), cohort.academic_year_id, cohort.course_id, cohort.semester_id]);
+        examId = ins.insertId;
+        await db.query(`INSERT INTO examination_results (examination_id,student_id,status) VALUES (?,?,'draft')`, [examId, cohort.student_id]);
+        const auth = { id: await findAdminUserId(db), role: 'admin' };
         const result = await Examination.publishResults(examId, auth);
-        if (result && typeof result.published === 'number') {
-          const [[exam]] = await conn.query(`SELECT status FROM examinations WHERE id=?`, [examId]);
-          if (exam.status === 'published') ok(label);
-          else fail(label, 'Exam status not published, got: ' + exam.status);
-        } else {
-          fail(label, 'Unexpected result: ' + JSON.stringify(result));
-        }
+        const [[exam]] = await db.query(`SELECT status FROM examinations WHERE id=?`, [examId]);
+        const [[draftLeft]] = await db.query(`SELECT COUNT(*) n FROM examination_results WHERE examination_id=? AND status<>'published'`, [examId]);
+        if (!result || typeof result.published !== 'number') fail(label, 'Unexpected result: ' + JSON.stringify(result));
+        else if (exam.status !== 'published') fail(label, 'Exam status not published, got: ' + exam.status);
+        else if (Number(draftLeft.n) !== 0) fail(label, `${draftLeft.n} result(s) still not published`);
+        else ok(label);
       }
     } catch (e) { fail(label, e); }
-    finally { await conn.rollback(); }
+    finally {
+      if (examId) {
+        await db.query('DELETE FROM examination_results WHERE examination_id=?', [examId]).catch(() => {});
+        await db.query('DELETE FROM examinations WHERE id=?', [examId]).catch(() => {});
+      }
+    }
   }
 
   // ── Test 7: Student can read own results, cannot read another student's ─
@@ -327,9 +347,15 @@ async function runTests() {
           if (!otherId) { skip(label + ' (cross-read)', 'No other student user'); }
           else {
             const otherStudentAuth = { id: otherId, role: 'student' };
+            // Current contract: a student session ignores the requested student id and is always served its OWN results.
+            // So a cross-read must never return the target student's rows (403 is also acceptable if the contract tightens).
             try {
-              await Examination.getStudentResults(pubRow.student_id, otherStudentAuth);
-              fail(label + ' (cross-read must fail)', 'Should have thrown 403');
+              const ownRows = await Examination.getStudentResults(pubRow.student_id, ownAuth);
+              const otherRows = await Examination.getStudentResults(pubRow.student_id, otherStudentAuth);
+              const ownIds = new Set(ownRows.map(r => r.result_id));
+              const leaked = otherRows.filter(r => ownIds.has(r.result_id));
+              if (leaked.length) fail(label + ' (cross-read must not leak)', `${leaked.length} row(s) of the other student returned`);
+              else ok(label + ' (cross-read returns only the caller\'s own rows)');
             } catch (e) {
               if (e.status === 403) ok(label + ' (cross-read blocked)');
               else fail(label + ' (cross-read)', e);

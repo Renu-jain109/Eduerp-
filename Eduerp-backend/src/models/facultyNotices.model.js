@@ -277,6 +277,14 @@ async function publish(userId, id, publishDate, actor) {
     if (!isDate(date) || date < today()) throw fail(400, 'The publish date cannot be in the past.');
     const [[t]] = await conn.execute('SELECT COUNT(*) AS n FROM notice_targets WHERE notice_id = ?', [id]);
     if (!num(t.n)) throw fail(409, 'This notice has no audience. Edit it and select who should receive it.');
+    // A draft may be older than the faculty member's current teaching load: re-check the audience at publish time.
+    const fac = await me(userId);
+    const mine = new Set((await allocatedCourses(fac.id, conn)).map((c) => Number(c.id)));
+    const [targets] = await conn.execute('SELECT course_id, department_id FROM notice_targets WHERE notice_id = ?', [id]);
+    for (const row of targets) {
+      if (row.course_id != null && !mine.has(Number(row.course_id))) throw fail(403, 'You no longer teach a course this notice is addressed to. Edit its audience first.');
+      if (row.department_id != null && Number(row.department_id) !== Number(fac.department_id)) throw fail(403, 'This notice is addressed to a department you no longer belong to. Edit its audience first.');
+    }
     await conn.execute("UPDATE notices SET status = 'published', publish_date = ? WHERE id = ?", [date, id]);
     await audit(conn, actor, 'updated', cur, date > today() ? `Notice "${cur.title}" scheduled for ${date}.` : `Notice "${cur.title}" published.`);
   });

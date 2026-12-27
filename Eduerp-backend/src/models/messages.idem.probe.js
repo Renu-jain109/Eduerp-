@@ -27,7 +27,7 @@ const host = process.env.EDUERP_ISOLATED_MYSQL_HOST || ['127', '0', '0', '1'].jo
   } else {
     const data = await messages.create(
       { id: user, role: 'admin', name: 'Probe' },
-      { subject: 'Fee reminder', body: 'Please pay the second instalment.', priority: 'medium', status: 'sent', recipientIds: [6, 7, 8] },
+      { subject: 'Fee reminder', body: 'Please pay the second instalment.', priority: 'medium', status: 'sent', recipientIds: [6, 7] }, // same payload as the main test (parents are not recipients)
       { key },
     );
     out = { id: data.id, duplicate: !!data.duplicate };

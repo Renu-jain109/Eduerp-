@@ -19,6 +19,9 @@ function fake() {
   const exec = async (sql, a = []) => {
     if (sql.includes('FROM auth_sessions')) return [[{ id: Number(a[1]), full_name: 'U', role: a[2] }]];
     if (sql.includes('FROM faculty f JOIN users u')) return [FAC[a[0]] ? [{ id: FAC[a[0]] }] : []];
+    if (sql.includes('SELECT a.id AS allocation_id, cs.subject_id') && sql.includes('FOR UPDATE')) return [Number(a[0]) === 11 && Number(a[1]) === 5 ? [ALLOC] : []];
+    if (sql.startsWith('SELECT * FROM study_materials WHERE id = ? AND uploaded_by = ? FOR UPDATE')) return [s.rows.filter(r => r.id === Number(a[0]) && r.uploaded_by === Number(a[1]))];
+    if (sql.startsWith('SELECT material_id FROM study_material_files')) return [s.files.some(f => f.material_id === Number(a[0])) || s.rows.some(r => r.id === Number(a[0]) && r.original_filename) ? [{ material_id: Number(a[0]) }] : []];
     if (sql.includes('FROM subject_allocations a') && sql.includes('WHERE a.id = ? AND a.faculty_id = ?')) return [Number(a[0]) === 11 && a[1] === 9 ? [ALLOC] : []];
     if (sql.includes('FROM subject_allocations a') && sql.includes('WHERE a.faculty_id = ?')) return [a[0] === 9 ? [ALLOC] : []];
     if (sql.startsWith('SELECT id FROM syllabus_units')) return [Number(a[0]) === 50 && Number(a[1]) === 11 ? [{ id: 50 }] : []];
@@ -41,6 +44,7 @@ function fake() {
         const r = s.rows.find((x) => x.id === Number(a[a.length - 2]));
         if (r && sql.includes("status = 'pending'")) r.status = 'pending';
         if (r && sql.includes("status = 'archived'")) r.status = 'archived';
+        if (r && sql.includes("status='published'")) r.status = 'published';
       }
       if (sql.startsWith('DELETE FROM study_materials')) s.rows = s.rows.filter((r) => r.id !== Number(a[0]));
       return [{ affectedRows: 1 }];
@@ -57,6 +61,7 @@ async function boot(t) {
   t.after(() => { if (original === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = original; });
   const { s, exec } = fake();
   t.mock.method(db, 'execute', exec);
+  t.mock.method(db, 'getConnection', async () => ({ execute: exec, beginTransaction: async () => {}, commit: async () => {}, rollback: async () => {}, release: () => {} }));
   t.mock.method(ActivityLog, 'recordInTransaction', async () => {});
   const server = app.listen(0, '127.0.0.1');
   await new Promise((r) => server.once('listening', r));

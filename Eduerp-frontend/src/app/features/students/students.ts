@@ -20,6 +20,7 @@ import { AcademicYearService } from '../../core/services/academic-year.service';
 import { SuccessToastComponent, SuccessToastService } from '../../shared/success-toast';
 import { BulkSelection } from '../../shared/bulk-selection';
 import { ActivityLogService } from '../../core/services/activity-log.service';
+import { PermissionService } from '../../core/services/permission.service';
 import { ActivityEntry, ActivityLogPage, ActivityLogQuery } from '../../core/models/activity-log.model';
 import { DocumentDirectory } from '../document-management/document-directory';
 import { AdmissionDocumentDraft } from '../../core/services/admission-document-draft';
@@ -50,6 +51,12 @@ export class Students implements OnDestroy {
   private readonly accounts = inject(UserAccountService);
   private readonly yearContext = inject(AcademicYearService);
   private readonly notifications = inject(SuccessToastService);
+  private readonly permissions = inject(PermissionService);
+  /** Buttons follow the Roles & Permissions matrix; the server still checks every request. */
+  readonly canEditStudent = computed(() => this.permissions.can('students', 'edit'));
+  readonly canArchiveStudent = computed(() => this.permissions.can('students', 'delete'));
+  /** Approve and Reject are both checked as the `approve` action by the server. */
+  readonly canReviewRequest = computed(() => this.permissions.can('students', 'approve'));
   private readonly formDestroy$ = new Subject<void>();
   readonly enrollmentAction = signal<'transfer' | 'withdraw' | null>(null);
   readonly enrollmentChoices = signal<AcademicChoices | null>(null);
@@ -84,9 +91,9 @@ export class Students implements OnDestroy {
     guardian_name: ['', Validators.maxLength(150)],
     guardian_email: ['', [Validators.email, Validators.maxLength(254)]],
     guardian_relationship: ['', Validators.maxLength(64)],
-    guardian_mobile: ['', Validators.maxLength(32)],
+    guardian_mobile: ['', [Validators.maxLength(32), Validators.pattern(/^[0-9]*$/)]],
     emergency_contact_name: ['', Validators.maxLength(150)],
-    emergency_contact_mobile: ['', Validators.maxLength(32)],
+    emergency_contact_mobile: ['', [Validators.maxLength(32), Validators.pattern(/^[0-9]*$/)]],
     current_address: ['', Validators.maxLength(500)],
     permanent_address: ['', Validators.maxLength(500)],
     enrollment_status: ['enrolled' as 'enrolled' | 'graduated' | 'withdrawn' | 'suspended']
@@ -103,13 +110,12 @@ export class Students implements OnDestroy {
   readonly viewing = signal<Student | null>(null);
   readonly profileLoading = signal(false);
   readonly profileError = signal('');
-  readonly profileTabs = ['Overview', 'Personal Information', 'Academic Information', 'Parent & Guardian',
+  readonly profileTabs = ['Overview', 'Personal Information', 'Academic Information',
     'Documents', 'Account & Access', 'Enrollment History'] as const;
   readonly profileTabTitles: Record<typeof this.profileTabs[number], { label: string; icon: string }> = {
     Overview: { label: 'Overview', icon: 'dashboard' },
     'Personal Information': { label: 'Personal', icon: 'person' },
     'Academic Information': { label: 'Academics', icon: 'school' },
-    'Parent & Guardian': { label: 'Family', icon: 'family_restroom' },
     Documents: { label: 'Documents', icon: 'folder' },
     'Account & Access': { label: 'Access', icon: 'manage_accounts' },
     'Enrollment History': { label: 'History', icon: 'history' }
@@ -139,12 +145,18 @@ export class Students implements OnDestroy {
   readonly admissionDocumentTypes = computed<DocumentCategory[]>(() => [
     ...requiredDocuments(this.draftFiles.entryType()).filter(type => type !== 'photograph'), 'supporting'
   ]);
-  readonly incompleteProfileFields = computed(() => {
+  readonly incompleteProfileFields = computed(() => this.missingProfileFields().length > 0);
+  /** Names of the profile fields that are empty for the student being viewed (same fields as before). */
+  readonly missingProfileFields = computed(() => {
     const student = this.viewing();
-    if (!student) return false;
-    return [student.date_of_birth, student.gender, student.email, student.mobile, student.current_address, student.permanent_address,
-      student.guardian_name, student.guardian_relationship, student.guardian_email, student.guardian_mobile,
-      student.emergency_contact_name, student.emergency_contact_mobile].some(value => !value?.trim());
+    if (!student) return [] as string[];
+    const fields: [string, string | null | undefined][] = [
+      ['Date of birth', student.date_of_birth], ['Gender', student.gender], ['Email', student.email], ['Mobile', student.mobile],
+      ['Current address', student.current_address], ['Permanent address', student.permanent_address],
+      ['Guardian name', student.guardian_name], ['Guardian relationship', student.guardian_relationship],
+      ['Guardian email', student.guardian_email], ['Guardian mobile', student.guardian_mobile],
+      ['Emergency contact name', student.emergency_contact_name], ['Emergency contact phone', student.emergency_contact_mobile]];
+    return fields.filter(([, value]) => !String(value ?? '').trim()).map(([label]) => label);
   });
   readonly admissionStepError = signal('');
   readonly directoryView = signal<'list' | 'grid' | 'card'>('list');
@@ -1161,6 +1173,13 @@ export class Students implements OnDestroy {
     });
   }
 
+  digitsOnly(event: Event, field: 'guardian_mobile' | 'emergency_contact_mobile'): void {
+    const input = event.target as HTMLInputElement;
+    const digits = input.value.replace(/[^0-9]/g, '');
+    if (input.value !== digits) input.value = digits;
+    this.form.controls[field].setValue(digits);
+  }
+
   admissionNext(): void {
     const step = this.admissionStep();
     if (step >= 4 || !this.validateAdmissionStep(step)) return;
@@ -1287,12 +1306,21 @@ export class Students implements OnDestroy {
   }
 
   selectProfileTab(tab: typeof this.profileTabs[number]): void {
+    const changed = this.profileTab() !== tab;
     this.profileTab.set(tab);
     this.profileActionError.set('');
     const student = this.viewing();
     if (student && !this.progression() && (tab === 'Academic Information' || tab === 'Enrollment History')) {
       this.loadProgression(student.id);
     }
+    // A new tab starts at its top, so the previous tab's scroll offset never cuts off its heading.
+    if (changed) requestAnimationFrame(() => {
+      const body = document.querySelector<HTMLElement>('.student-profile-dialog[open] .student-profile-body');
+      if (!body) return;
+      body.scrollTop = 0;
+      const heading = body.querySelector<HTMLElement>('h3, h2');
+      if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
+    });
   }
 
   openEnrollmentChange(action: 'transfer' | 'withdraw'): void {

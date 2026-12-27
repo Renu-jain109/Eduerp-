@@ -59,7 +59,7 @@ export class Notifications {
 
   readonly readCount = computed(() => {
     const unread = this.unread();
-    return unread === null ? null : Math.max(0, this.totalCount() - unread);
+    const read = unread === null ? NaN : this.totalCount() - unread; return Number.isFinite(read) ? Math.max(0, read) : null;
   });
 
   constructor() {

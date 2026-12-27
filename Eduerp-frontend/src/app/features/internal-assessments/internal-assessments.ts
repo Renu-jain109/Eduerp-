@@ -33,6 +33,9 @@ export class InternalAssessments {
   readonly rosterError = signal('');
   readonly rosterLoading = signal(false);
   readonly rosterComponent = signal<number | null>(null);
+  /** Submission status per component id of the open configuration (read from the API). */
+  readonly componentStatus = signal<Record<number, string>>({});
+  private static readonly SELECTION_KEY = 'eduerp.admin.ia.selection';
   readonly submission = signal<AssessmentSubmission | null>(null);
   readonly submissionError = signal('');
   readonly history = signal<AssessmentCorrection[] | null>(null);
@@ -133,6 +136,33 @@ export class InternalAssessments {
     return status === 'locked' ? 'Locked' : status === 'published' ? 'Published' : 'Draft';
   }
 
+  /** Keeps the open configuration and component across a page refresh (this browser tab only). */
+  private remember(configId: number, componentId: number | null) {
+    try { sessionStorage.setItem(InternalAssessments.SELECTION_KEY, JSON.stringify({ configId, componentId })); } catch { /* storage unavailable */ }
+  }
+
+  private restoreSelection(rows: AssessmentConfig[]) {
+    if (this.selected()) return;
+    let saved: { configId?: number; componentId?: number | null } | null = null;
+    try { saved = JSON.parse(sessionStorage.getItem(InternalAssessments.SELECTION_KEY) ?? 'null'); } catch { saved = null; }
+    const config = saved?.configId ? rows.find(r => r.id === saved!.configId) : undefined;
+    if (config) this.select(config, saved?.componentId ?? null);
+  }
+
+  /** Components of the open configuration that have no approved submission yet (what Lock checks). */
+  get unapprovedComponents() {
+    const status = this.componentStatus();
+    return (this.detail()?.components ?? []).filter(c => status[c.id] !== undefined && status[c.id] !== 'approved');
+  }
+  get unapprovedNames() { return this.unapprovedComponents.map(c => c.name).join(', '); }
+
+  /** Display helper only: readable local date/time with the zone name; the raw value stays in the datetime attribute. */
+  fmtTs(v: string | null | undefined): string {
+    if (!v) return '—';
+    const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(v) ? v : v.replace(' ', 'T'));
+    return isNaN(d.getTime()) ? v : d.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
+  }
+
   get rows() {
     const status = this.statusFilter();
     const subject = this.subjectFilter();
@@ -194,7 +224,7 @@ export class InternalAssessments {
     this.api.listConfigs(page, this.year ?? undefined, this.allocation ?? undefined)
       .pipe(takeUntilDestroyed(this.destroy), finalize(() => this.loading.set(false)))
       .subscribe({
-        next: result => this.page.set(result),
+        next: result => { this.page.set(result); this.restoreSelection(result.data); },
         error: error => {
           this.page.set(null);
           this.listError.set(this.message(error, 'Could not load configurations.'));
@@ -238,9 +268,10 @@ export class InternalAssessments {
     return (this.page()?.data ?? []).filter(row => row.title.toLowerCase().includes(search));
   }
 
-  select(config: AssessmentConfig) {
+  select(config: AssessmentConfig, restoreComponent: number | null = null) {
     this.clearSelection();
     this.selected.set(config);
+    this.remember(config.id, null);
     this.loadingDetail.set(true);
     this.loadingScores.set(true);
     this.api.getConfig(config.id).pipe(
@@ -249,6 +280,14 @@ export class InternalAssessments {
       next: response => {
         this.detail.set(response.data);
         this.selected.set(response.data);
+        // Submission state is stored per component, so read it for every component.
+        for (const item of response.data.components) {
+          this.api.getSubmission(item.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+            next: r => this.componentStatus.update(m => ({ ...m, [item.id]: r.data.status })),
+            error: () => this.componentStatus.update(m => ({ ...m, [item.id]: 'unknown' })),
+          });
+        }
+        if (restoreComponent && response.data.components.some(c => c.id === restoreComponent)) this.loadRoster(restoreComponent);
       },
       error: error => this.detailError.set(this.message(error, 'Could not load assessment components.')),
     });
@@ -366,12 +405,15 @@ export class InternalAssessments {
     this.roster.set(null);
     this.rosterComponent.set(null);
     this.submission.set(null);
+    this.componentStatus.set({});
     this.detailError.set('');
     this.scoresError.set('');
   }
 
   loadRoster(componentId: number) {
     this.rosterComponent.set(componentId);
+    const cfg = this.selected();
+    if (cfg) this.remember(cfg.id, componentId);
     this.roster.set(null);
     this.submission.set(null);
     this.submissionError.set('');
@@ -384,7 +426,10 @@ export class InternalAssessments {
       error: error => this.rosterError.set(this.message(error, 'Could not load the student roster.')),
     });
     this.api.getSubmission(componentId).pipe(takeUntilDestroyed(this.destroy)).subscribe({
-      next: response => this.submission.set(response.data),
+      next: response => {
+        this.submission.set(response.data);
+        this.componentStatus.update(m => ({ ...m, [componentId]: response.data.status }));
+      },
       error: error => this.submissionError.set(this.message(error, 'Could not load submission status.')),
     });
   }

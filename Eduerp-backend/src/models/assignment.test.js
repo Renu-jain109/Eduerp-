@@ -9,6 +9,10 @@ const path = require('path');
 const calls = [];
 let handler = () => [[]];
 const fakeDb = { execute: async (sql, params = []) => { calls.push({ sql, params }); return handler(sql, params); } };
+fakeDb.getConnection = async () => ({
+  execute: async (sql, params) => sql === 'SELECT id FROM assignments WHERE id = ? FOR UPDATE' ? [[{ id: params[0] }]] : fakeDb.execute(sql, params),
+  beginTransaction: async () => {}, commit: async () => {}, rollback: async () => {}, release: () => {},
+});
 const dbPath = require.resolve(path.join(__dirname, '../config/db'));
 require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: fakeDb };
 const Model = require('./assignment.model');
@@ -43,7 +47,7 @@ test('publish needs a draft with a future due date', async () => {
   await rejects(Model.setStatus(5, 'publish', { id: 1 }), 409);
   reset(() => [[asg({ due_at: '2000-01-01 10:00' })]]);
   await rejects(Model.setStatus(5, 'publish', { id: 1 }), 409, /future/);
-  reset((sql) => (sql.startsWith('UPDATE') ? [{}] : [[asg()]]));
+  reset((sql) => (sql.startsWith('UPDATE') ? [{ affectedRows: 1 }] : [[asg()]]));
   await Model.setStatus(5, 'publish', { id: 1, name: 'A' });
   assert.ok(calls.some((c) => c.sql.startsWith('UPDATE assignments SET status') && c.params[0] === 'published'));
 });

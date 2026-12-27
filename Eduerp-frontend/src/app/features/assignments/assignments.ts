@@ -128,6 +128,9 @@ export class Assignments {
     const d = this.toDate(v);
     return !d || isNaN(d.getTime()) ? '-' : `${this.fmtDate(v)}, ${d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`;
   }
+  tzName() {
+    return new Intl.DateTimeFormat('en-IN', { timeZoneName: 'short' }).formatToParts(new Date()).find(p => p.type === 'timeZoneName')?.value ?? '';
+  }
   initials(n: string) { return n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'; }
   color(n: string) { let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) >>> 0; return AVATARS[h % AVATARS.length]; }
   programLine(a: Assignment) { return a.course_name ? `${a.course_name}${a.semester_number ? ' · Semester ' + a.semester_number : ''}` : 'All programs'; }

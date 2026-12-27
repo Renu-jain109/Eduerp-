@@ -356,7 +356,7 @@
                   </td>
                   <td class="no-print">
                     <div class="row-actions">
-                      <button type="button" class="icon-btn" [attr.aria-label]="'View ' + p.code + ' details'" title="View details" (click)="openDetail(p)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button>
+                      <button type="button" class="icon-btn" [attr.aria-label]="'View ' + p.code + ' details'" title="View details" (click)="openDetail(p)" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="act-label">View</span></button>
                       <button type="button" class="icon-btn" [attr.aria-label]="'Show funnel for ' + p.code" title="Show funnel for this program" (click)="focusProgram(p)"><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span></button>
                       <span class="menu-wrap">
                         <button type="button" class="icon-btn" [attr.aria-label]="'More actions for ' + p.code" aria-haspopup="menu" [attr.aria-expanded]="menuFor() === p.courseId" (click)="toggleMenu(p.courseId)"><span class="material-symbols-outlined" aria-hidden="true">more_horiz</span></button>

@@ -31,7 +31,7 @@ async function get(userId) {
   const curriculumId = current?.curriculum_id;
   const [[version]] = curriculumId ? await db.execute(
     `SELECT title, version_number, required_credits, program_semester_count,
-      DATE_FORMAT(published_at,'%Y-%m-%d') AS published_on FROM curriculum_versions WHERE id=? AND published_at IS NOT NULL`, [curriculumId]
+      DATE_FORMAT(published_at,'%Y-%m-%d') AS published_on FROM curriculum_versions WHERE id=? AND course_id=? AND published_at IS NOT NULL`, [curriculumId, row.course_id]
   ) : [[]];
   const [termRows] = await db.execute(`
     SELECT id, name AS title, semester_number AS number,

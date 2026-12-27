@@ -1,4 +1,4 @@
-﻿import { TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Timetable } from './timetable';
@@ -45,4 +45,5 @@ describe('Timetable',()=>{let component:Timetable;let http:HttpTestingController
   expect(component.form.controls.allocation.value).toBe('');
   expect(component.matchingAllocations()).toEqual([]);
  });
+ it('class view shows only the selected class and week, and an empty result when nothing matches',()=>{const entry=(id:number,section:number,extra:Partial<TimetableEntry>={})=>({id,weekday:1,start_time:'09:00',end_time:'10:00',effective_from:null,effective_to:null,academic_year_id:1,course_id:2,semester_id:3,section_id:section,batch_id:null,...extra}) as TimetableEntry;component.items.set([entry(1,10),entry(2,11),entry(3,10,{effective_from:'2999-01-01'}),entry(4,10,{effective_to:'2000-01-01'})]);component.view.set('class');component.setClassFilter(0,'1');component.filterDepartment.set('5');component.filterCourse.set('2');component.filterSemester.set('3');component.filterSection.set('10');expect(component.visibleSessions().map(x=>x.id)).toEqual([1]);component.filterSection.set('99');expect(component.visibleSessions().length).toBe(0);});
 });

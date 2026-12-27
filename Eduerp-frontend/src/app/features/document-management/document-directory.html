@@ -173,22 +173,28 @@
         </tr>
         } @empty {
         <tr>
-          <td colspan="7" class="document-empty"><span class="material-symbols-outlined">folder_open</span><strong>No
-              documents found</strong><small>No documents match the current filters.</small></td>
+          <td colspan="7" class="document-empty"><span class="material-symbols-outlined" aria-hidden="true">folder_open</span>
+            @if (search().trim() || status() || category()) {
+              <strong>No matching documents</strong><small>No documents match the current filters. Clear the search or filters to see all documents.</small>
+            } @else {
+              <strong>No documents uploaded yet</strong><small>Uploaded documents will appear here.</small>
+            }</td>
         </tr>
         }
       </tbody>
     </table>
   </div>
+  @if (totalPages() > 0) {
   <nav class="document-pagination" aria-label="Document pages">
     <span>Showing {{ documents().length }} of {{ total() }} documents</span>
     <div>
       <button type="button" class="document-button" [disabled]="page() <= 1" (click)="load(page()-1)">Previous</button>
-      <span class="document-page">{{ page() }} / {{ totalPages() }}</span>
+      <span class="document-page">Page {{ page() }} of {{ totalPages() }}</span>
       <button type="button" class="document-button" [disabled]="page() >= totalPages()"
         (click)="load(page()+1)">Next</button>
     </div>
   </nav>
+  }
   }
 </section>
 <dialog #detailsDialog class="erp-record-editor document-dialog" aria-labelledby="document-review-title"

@@ -85,8 +85,8 @@ svg {
 
 .fd-page-heading h1 {
   margin: 0;
-  font-size: 26px;
-  font-weight: 750;
+  font-size: 28px;
+  font-weight: 700;
   letter-spacing: -0.7px;
   color: var(--fd-dark);
 }
@@ -255,11 +255,11 @@ svg {
 .fd-kpi-card {
   position: relative;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 13px;
-  min-height: 125px;
+  min-height: 104px;
   min-width: 0;
-  padding: 19px 16px;
+  padding: 16px;
   background: linear-gradient(145deg, #ffffff, #fbf9ff);
   border: 1px solid var(--fd-border);
   border-radius: 12px;
@@ -312,24 +312,24 @@ svg {
 }
 
 .fd-kpi-card>div>span {
-  font-size: 12px;
-  font-weight: 550;
+  font-size: 13px;
+  font-weight: 600;
   line-height: 1.4;
   color: #69617b;
 }
 
 .fd-kpi-card strong {
-  font-size: 29px;
+  font-size: 26px;
   font-weight: 750;
-  letter-spacing: -0.8px;
+  font-variant-numeric: tabular-nums; letter-spacing: -0.5px;
   line-height: 1.1;
   color: #2a1947;
 }
 
 .fd-kpi-card small {
-  font-size: 10.5px;
-  line-height: 1.5;
-  color: #817990;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #6b6680;
 }
 
 /* DASHBOARD CONTENT GRID */
@@ -369,7 +369,7 @@ svg {
   align-items: center;
   gap: 10px;
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.4;
   font-weight: 700;
   color: #281c40;
@@ -877,7 +877,7 @@ svg {
 .fd-hero-content { max-width: 52%; padding: 22px 28px; }
 .fd-workspace-tag { gap: 8px; padding: 6px 14px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .16); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .04em; }
 .fd-workspace-tag .material-symbols-outlined { font-size: 18px; }
-.fd-hero-content h2 { margin: 14px 0 8px; font-size: clamp(24px, 2.4vw, 32px); font-weight: 800; letter-spacing: -.02em; color: #fff; }
+.fd-hero-content h2 { margin: 12px 0 8px; font-family: 'Playfair Display', Georgia, 'Times New Roman', serif; font-size: clamp(26px, 2.5vw, 36px); font-weight: 700; line-height: 1.12; letter-spacing: -.005em; color: #fff; text-shadow: 0 2px 10px rgba(20, 8, 40, .45); overflow-wrap: anywhere; }
 .fd-hero-content .fd-hero-lead { margin: 0; font-size: 14px; line-height: 1.5; color: #f1eaff; }
 .fd-hero-actions { gap: 14px; margin-top: 18px; }
 .fd-hero-actions button { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 18px; border-radius: 8px; font-size: 13px; font-weight: 600; backdrop-filter: none; cursor: pointer; transition: transform .15s, box-shadow .15s, background .15s; }
@@ -898,3 +898,54 @@ svg {
 
 .fd-error { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid #fecaca; border-radius: 12px; background: #fef2f2; color: #991b1b; font-size: 13px; }
 .fd-error button { padding: 6px 14px; border: 1px solid #991b1b; border-radius: 8px; background: #fff; color: #991b1b; font: inherit; cursor: pointer; }
+
+/* ===== Reference layout (lower sections). Breakpoints included so earlier phone rules still apply. ===== */
+@media (min-width: 1201px) {
+  .fd-main-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1fr); align-items: stretch; gap: 16px }
+  .fd-bottom-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: 16px }
+  .fd-action-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px }
+}
+@media (min-width: 761px) and (max-width: 1200px) {
+  .fd-main-grid, .fd-bottom-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .fd-action-grid { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)) }
+}
+.fd-main-grid .fd-panel, .fd-bottom-grid .fd-panel { padding: 14px 16px; border-radius: 14px; min-height: 0 }
+.fd-panel-heading { margin-bottom: 10px }
+.fd-panel-heading h2 { font-size: 15.5px; font-weight: 700 }
+
+/* Teaching schedule */
+.fd-tabs { gap: 6px; padding-bottom: 10px; margin-bottom: 0; border-bottom: 0 }
+.fd-tabs button { min-height: 30px; padding: 0 12px; border-radius: 7px; font-size: 12px; font-weight: 600 }
+.fd-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 0; padding: 14px 12px; border: 1px solid #e3d8f3; border-radius: 10px; background: #f4eefd; font-size: 12px; color: #4b3d63; text-align: center }
+.fd-empty strong { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: #4c1d95 }
+.fd-empty strong .material-symbols-outlined { font-size: 18px; color: #6d28d9 }
+.fd-empty small { font-size: 11.5px; color: #4b3d63 }
+.fd-empty small b { font-weight: 700; color: #1f1534 }
+
+/* Teaching overview */
+.fd-overview { flex-direction: row; align-items: center; gap: 22px }
+.fd-ring { flex: none; width: 108px; height: 108px; border-width: 10px }
+.fd-metrics { flex: 1; min-width: 0; gap: 8px; padding-left: 18px; border-left: 1px solid #eeeaf3; font-size: 12.5px }
+.fd-main-grid .fd-panel > .fd-muted { margin-top: 8px; font-size: 11px; line-height: 1.4 }
+
+/* My classes */
+.fd-class-row { padding: 8px 0; gap: 12px; align-items: flex-start }
+.fd-class-row .fd-row-copy { min-width: 0 }
+.fd-class-row .fd-row-copy strong { display: block; font-size: 13px; font-weight: 700; line-height: 1.35; color: #1f1534; overflow-wrap: anywhere }
+.fd-class-row .fd-row-copy small, .fd-class-row .fd-row-copy span { font-size: 11.5px; line-height: 1.4; color: #6b6680; overflow-wrap: anywhere }
+
+/* Quick actions: icon + label, compact */
+.fd-action-grid button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 6px 10px; border-radius: 9px; font-size: 12.5px; font-weight: 600; line-height: 1.2; text-align: center }
+.fd-action-grid button .material-symbols-outlined { flex: none; font-size: 19px; color: #6d28d9 }
+.fd-action-grid button:focus-visible, .fd-tabs button:focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px }
+
+/* Lower cards */
+.fd-timeline-row { padding: 8px 0; gap: 12px }
+.fd-mentor-metrics { gap: 12px }
+.fd-mentor-metrics > * { padding: 12px 14px; border-radius: 10px }
+
+@media (max-width: 760px) {
+  .fd-overview { flex-direction: column }
+  .fd-metrics { padding-left: 0; border-left: 0 }
+  .fd-action-grid button { justify-content: flex-start }
+}

@@ -1,6 +1,6 @@
-<div class="shell" [class.admin-shell]="role() === 'admin' || role() === 'faculty'" [class.student-shell]="role() === 'student'" [class.faculty-shell]="role() === 'faculty'" [class.collapsed]="collapsed()"
+<div class="shell" [class.admin-shell]="role() === 'admin' || role() === 'faculty'" [class.admin-portal]="role() === 'admin'" [class.admin-rail]="railMode()" [class.student-shell]="role() === 'student'" [class.faculty-shell]="role() === 'faculty'" [class.collapsed]="collapsed()"
   [class.mobile-open]="mobileOpen()"
-  (keydown.escape)="mobileOpen.set(false); closeNavbarPanels(); notificationsOpen.set(false)">
+  (keydown.escape)="mobileOpen.set(false); closeNavbarPanels(); notificationsOpen.set(false); closeFlyout(true)">
   <header class="navbar">
     @if (role() === 'faculty') {
       <div class="faculty-aurora" aria-hidden="true">
@@ -189,9 +189,11 @@
                 <button type="button" [disabled]="!navbarNotificationUnread()" (click)="markNavbarAllRead($event)">
                   <span class="material-symbols-outlined" aria-hidden="true">done_all</span> Mark All as Read
                 </button>
-                <a [routerLink]="'/' + (role() || 'admin') + '/notifications'" (click)="navbarNotificationsOpen.set(false)">
+                @if (role() === 'admin') {
+                <a routerLink="/admin/notifications" (click)="navbarNotificationsOpen.set(false)">
                   View All Notifications<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
                 </a>
+                }
               </footer>
             }
           </div>
@@ -287,18 +289,25 @@
         <kbd aria-hidden="true">Ctrl + K</kbd>
       </label>
     }
-    <nav class="nav-list" aria-label="Workspace navigation">
+    <nav class="nav-list" #navList aria-label="Workspace navigation" (scroll)="onNavScroll()">
       @for (section of visibleSections(); track section.label) {
       <div class="nav-section" [class.nav-tree-section]="role() === 'admin' || role() === 'student' || role() === 'faculty'">
         @if (role() === 'admin' || role() === 'student' || role() === 'faculty') {
           <button type="button"
-          class="section-toggle" [attr.aria-label]="section.label" [attr.aria-expanded]="!!searchTerm() || isGroupOpen(section)"
-          [attr.aria-disabled]="searchTerm() ? true : null" (click)="!searchTerm() && toggleGroup(section)"><span
+          class="section-toggle" [class.has-active]="role() === 'admin' && sectionActive(section)"
+          [class.flyout-open]="flyout()?.label === section.label"
+          [attr.aria-label]="section.label"
+          [attr.aria-haspopup]="railMode() ? 'true' : null"
+          [attr.aria-controls]="railMode() && flyout()?.label === section.label ? 'nav-flyout' : null"
+          [attr.aria-expanded]="railMode() ? flyout()?.label === section.label : !!searchTerm() || isGroupOpen(section)"
+          [attr.aria-disabled]="searchTerm() && !railMode() ? true : null" (click)="sectionClick(section, $event)"
+          (mouseenter)="showTip(section, $event.currentTarget)" (mouseleave)="hideTip()"
+          (focus)="showTip(section, $event.currentTarget)" (blur)="hideTip()"><span
             class="group-name"><span class="material-symbols-outlined"
               aria-hidden="true">{{sectionIcon(section.label)}}</span><span>{{section.label.toLowerCase()}}</span></span><span
             class="material-symbols-outlined group-chevron" aria-hidden="true">{{ searchTerm() || isGroupOpen(section) ? 'expand_less' :
             'expand_more' }}</span></button> } @else { <p class="section-label">{{ section.label }}</p> }
-        @if (role() !== 'admin' && role() !== 'student' && role() !== 'faculty' || searchTerm() || isGroupOpen(section)) {
+        @if (!railMode() && (role() !== 'admin' && role() !== 'student' && role() !== 'faculty' || searchTerm() || isGroupOpen(section))) {
         <div class="section-items">
         @for (item of section.items; track item.label) {
         @if (item.path === '/admin/notifications' && !isAvailable(item)) {
@@ -357,6 +366,30 @@
     </div>
     }
   </aside>
+  @if (flyoutSection(); as fly) {
+    <div class="nav-flyout" id="nav-flyout" role="group" [attr.aria-label]="sectionTitle(fly.label)"
+      [style.top.px]="flyout()!.top" [style.left.px]="flyout()!.left" [style.max-height]="'calc(100dvh - ' + (flyout()!.top + 12) + 'px)'"
+      (keydown)="flyoutKey($event)" (focusout)="flyoutFocusOut($event)">
+      <p class="flyout-title"><span class="material-symbols-outlined" aria-hidden="true">{{ sectionIcon(fly.label) }}</span>{{ sectionTitle(fly.label) }}</p>
+      <div class="flyout-items">
+        @for (item of fly.items; track item.label) {
+          @if (isAvailable(item)) {
+            <a class="flyout-item" [routerLink]="item.path || ('/' + role() + '/dashboard')" routerLinkActive="active"
+              [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page" (click)="closeFlyout(false)">
+              <span class="material-symbols-outlined" aria-hidden="true">{{ item.icon }}</span><span>{{ item.label }}</span>
+            </a>
+          } @else {
+            <button class="flyout-item unavailable" type="button" disabled [attr.aria-label]="item.label + ', unavailable'">
+              <span class="material-symbols-outlined" aria-hidden="true">{{ item.icon }}</span><span>{{ item.label }}</span><small>Soon</small>
+            </button>
+          }
+        }
+      </div>
+    </div>
+  }
+  @if (tooltip(); as tip) {
+    <div class="nav-tooltip" aria-hidden="true" [style.top.px]="tip.top" [style.left.px]="tip.left">{{ tip.text }}</div>
+  }
   <div class="main-area">
     <main class="content"><router-outlet /></main>
   </div>

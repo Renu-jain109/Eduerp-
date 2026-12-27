@@ -36,7 +36,7 @@
     <div class="actions">
       <button type="submit" class="primary">Search</button>
       <button type="button" class="secondary" (click)="clear()">Clear Filters</button>
-      <button *appCan="'student_performance:create'" type="button" class="primary" (click)="openCreate()" [disabled]="blocked()">Add Intervention</button>
+      <button *appCan="'student_performance:create'" type="button" class="primary push-right" (click)="openCreate()" [disabled]="blocked()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Add Intervention</button>
     </div>
   </form>
   @if (filterStudent(); as s) { <p class="muted">Showing records for <strong>{{ s.name }}</strong> ({{ s.code }}). Use Clear Filters to see all.</p> }
@@ -65,8 +65,8 @@
               <td>{{ r.followUpDate ? r.followUpDate.slice(0, 10) : '-' }}</td>
               <td>{{ r.updatedAt.slice(0, 10) }}</td>
               <td>
-                <button *appCan="'student_performance:edit'" type="button" class="link-btn" (click)="openEdit(r)" [attr.aria-label]="'Edit intervention for ' + r.studentName">Edit</button>
-                <button type="button" class="link-btn" (click)="openHistory(r)" [attr.aria-label]="'View history for ' + r.studentName">History</button>
+                <button *appCan="'student_performance:edit'" type="button" class="icon-action" title="Edit" (click)="openEdit(r)" [attr.aria-label]="'Edit intervention for ' + r.studentName"><span class="material-symbols-outlined" aria-hidden="true">edit</span></button>
+                <button type="button" class="icon-action" title="History" (click)="openHistory(r)" [attr.aria-label]="'View history for ' + r.studentName"><span class="material-symbols-outlined" aria-hidden="true">history</span></button>
               </td>
             </tr>
           }
@@ -83,9 +83,9 @@
   }
 </section>
 
-<dialog #formDialog aria-labelledby="int-form-title">
+<dialog #formDialog class="int-dialog" aria-labelledby="int-form-title">
   <div class="dialog-head">
-    <h2 id="int-form-title">{{ editing() ? 'Edit Intervention' : 'Add Intervention / Remark' }}</h2>
+    <h2 id="int-form-title"><span class="material-symbols-outlined title-ico" aria-hidden="true">{{ editing() ? 'edit_note' : 'add_task' }}</span>{{ editing() ? 'Edit Intervention' : 'Add Intervention / Remark' }}</h2>
     <button type="button" (click)="closeForm()" aria-label="Close dialog">×</button>
   </div>
   <form [formGroup]="form" (ngSubmit)="save()" novalidate>
@@ -93,50 +93,50 @@
       <div class="form-grid">
         <div class="full">
           @if (editing()) {
-            <p><strong>{{ formStudent()?.name }}</strong> ({{ formStudent()?.code }})</p>
+            <div class="student-card"><span class="material-symbols-outlined" aria-hidden="true">person</span><div><span class="student-label">Student</span><strong>{{ formStudent()?.name }}</strong> <span class="muted">({{ formStudent()?.code }})</span></div></div>
           } @else {
             <app-student-picker label="Student" [selected]="formStudent()" (picked)="formStudent.set($event)" />
           }
         </div>
-        <label class="field">Concern category
+        <label class="field half">Concern category
           <select formControlName="category" [attr.aria-invalid]="invalid('category')">
             <option value="">Select category</option>
             @for (c of categories; track c) { <option [value]="c">{{ categoryLabels[c] }}</option> }
           </select>
           @if (invalid('category')) { <span class="error">Choose a category.</span> }
         </label>
-        <label class="field">Related subject / term
+        <label class="field half">Related subject / term
           <input formControlName="context" maxlength="200" placeholder="e.g. Mathematics, Semester 3" [attr.aria-invalid]="invalid('context')" />
         </label>
-        <label class="field full">Academic observation / remark
+        <label class="field half">Academic observation / remark
           <textarea formControlName="remark" maxlength="2000" [attr.aria-invalid]="invalid('remark')"></textarea>
           @if (invalid('remark')) { <span class="error">Enter at least 3 characters.</span> }
         </label>
-        <label class="field full">Recommended support action
+        <label class="field half">Recommended support action
           <textarea formControlName="recommendedAction" maxlength="2000"></textarea>
         </label>
-        <label class="field">Responsible staff
+        <label class="field third">Responsible staff
           <select formControlName="assignedTo">
             <option value="">Unassigned</option>
             @for (s of staff(); track s.id) { <option [ngValue]="s.id">{{ s.name }}</option> }
           </select>
         </label>
-        <label class="field">Follow-up date
+        <label class="field third">Follow-up date
           <input type="date" formControlName="followUpDate" [attr.aria-invalid]="invalid('followUpDate')" />
           @if (invalid('followUpDate')) { <span class="error">Date cannot be in the past.</span> }
         </label>
-        <label class="field">Status
+        <label class="field third">Status
           <select formControlName="status">
             @for (s of statuses; track s) { <option [value]="s">{{ statusLabels[s] }}</option> }
           </select>
         </label>
         @if (editing()) {
-          <label class="field">Change note (kept in history)
+          <label class="field full">Change note (kept in history)
             <input formControlName="note" maxlength="1000" />
           </label>
         }
       </div>
-      <p class="muted">Remarks are visible to administrators only. They are not shown to students or faculty.</p>
+      <p class="privacy-strip"><span class="material-symbols-outlined" aria-hidden="true">shield_person</span>Remarks are visible to administrators only. They are not shown to students or faculty.</p>
       @if (formError()) { <p class="error-text" role="alert">{{ formError() }}</p> }
     </div>
     <div class="dialog-foot">
@@ -158,7 +158,7 @@
         <p style="margin: 8px 0"><span class="chip">{{ h.action.replace('_', ' ') }}</span>
           {{ h.fromStatus ? h.fromStatus + ' → ' : '' }}{{ h.toStatus }} · {{ h.changedBy || 'Unknown user' }} · {{ h.changedAt.slice(0, 16).replace('T', ' ') }}
           @if (h.note) { <br /><span class="muted">{{ h.note }}</span> }</p>
-      } @empty { <p class="muted">No history recorded.</p> }
+      } @empty { <div class="state"><span class="material-symbols-outlined" aria-hidden="true">history</span><strong>No history recorded</strong>Changes to this intervention will be listed here.</div> }
     }
   </div>
   <div class="dialog-foot"><button type="button" class="secondary" (click)="closeHistory()">Close</button></div>

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const bcrypt = require('bcryptjs');
-const { sharedConfig, connect, connectQa, REGISTRY_DDL, QA_EMAIL_DOMAIN } = require('./lib');
+const { sharedConfig, qaConfig, assertIsolated, connect, connectQa, REGISTRY_DDL, QA_EMAIL_DOMAIN } = require('./lib');
 
 const MIGRATIONS = path.join(__dirname, '..', '..', 'database', 'migrations');
 // Migrations the code expects but the shared DB has not applied. Applied to the QA database ONLY.
@@ -19,10 +19,34 @@ const PENDING = [
 const BASELINE = ['roles', 'academic_years', 'departments', 'designations', 'courses', 'semesters', 'subjects', 'course_subjects',
   'grading_scales', 'grade_bands', 'curriculum_versions', 'curriculum_elective_groups', 'curriculum_version_subjects', 'curriculum_prerequisites'];
 
-async function run({ withPending = true } = {}) {
-  const sharedCfg = sharedConfig();
-  const shared = await connect(sharedCfg);
+/**
+ * baselineFrom: name of an existing eduerp_qa_* database ON THE ISOLATED QA SERVER whose schema and academic baseline are copied instead of the shared database.
+ * Used by the throw-away integration test so that it does not depend on how the shared academic data looks today (it was renamed to DEMO-* codes).
+ */
+/**
+ * Where db-init READS schema and baseline from. Pure (no connection), so it is unit-tested.
+ *  - no baselineFrom: the shared database from .env, opened read-only (the documented default).
+ *  - baselineFrom: an eduerp_qa_* database that must pass the same isolation guard as the write target
+ *    (loopback, a different server from the shared database), and must not be the write target itself.
+ */
+function baselineSource(baselineFrom, shared = sharedConfig(), env = process.env) {
+  if (!baselineFrom) return { cfg: shared, admin: false, kind: 'shared-read-only' };
+  if (!/^eduerp_qa_[a-z0-9_]+$/.test(baselineFrom)) throw new Error('baselineFrom must be an eduerp_qa_* database on the QA server.');
+  const target = qaConfig(env === process.env ? {} : env);
+  const cfg = { ...target, database: baselineFrom };
+  assertIsolated(shared, cfg, false);
+  if (baselineFrom === target.database) throw new Error('baselineFrom must differ from the target QA database.');
+  return { cfg, admin: true, kind: 'qa' };
+}
+
+async function run({ withPending = true, baselineFrom = process.env.QA_BASELINE_SOURCE } = {}) {
+  const source = baselineSource(baselineFrom);
+  const shared = await connect(source.cfg, { admin: source.admin });
   await shared.query('SET SESSION TRANSACTION READ ONLY');
+  if (source.kind === 'qa') {
+    const [[who]] = await shared.query('SELECT DATABASE() db, @@port port');
+    if (who.db !== source.cfg.database || Number(who.port) !== Number(source.cfg.port)) { await shared.end(); throw new Error('Baseline source server/database does not match the QA configuration.'); }
+  }
   const { c, cfg } = await connectQa({ requireMarker: false });
   const log = [];
   try {
@@ -102,4 +126,4 @@ async function passwordHash() {
   return bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
 }
 
-module.exports = { run, passwordHash, PENDING, BASELINE };
+module.exports = { run, passwordHash, baselineSource, PENDING, BASELINE };

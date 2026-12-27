@@ -28,6 +28,17 @@ export interface ExamTimetableRow { code: string; title: string; subject_name: s
 export interface ExamListRow { id: number; code: string; title: string; exam_type: string; status: string; start_date?: string; end_date?: string }
 export interface StudentDue { id: number; title: string; academic_year_name: string; semester_name: string | null; due_date: string; amount: number; amount_paid: number; balance: number; state: string; days_overdue: number }
 export interface StudentFees { dues: StudentDue[]; summary: { total: number; paid: number; balance: number; overdue: number; next_due: string | null } }
+export type InstalmentState = 'paid' | 'partial' | 'pending' | 'overdue';
+export interface FeeInstalment { id: number; title: string; due_date: string; academic_year_name: string; structure_name: string | null; amount: number; amount_paid: number; balance: number; state: InstalmentState; days_overdue: number }
+export interface FeeStructureRow { key: string; name: string; category: string | null; academic_year_name: string; structure_amount: number | null; instalments: number; net_payable: number; paid: number; balance: number }
+export interface FeesOverview {
+  student: { code: string; name: string; program: string; academic_year_name: string; semester_name: string; enrollment_status: string; historical_records: boolean };
+  adjustments_supported: boolean;
+  summary: { has_fees: boolean; total_payable: number; total_paid: number; outstanding: number; overdue_amount: number; overdue_count: number; instalments: number; completion_percent: number | null; over_paid: number };
+  next_payment: FeeInstalment | null; structures: FeeStructureRow[]; instalments: FeeInstalment[];
+}
+export interface FeePaymentRow { id: number; receipt_no: string | null; amount: number; mode: string; reference_no: string | null; paid_at: string; status: string; counted_as_paid: boolean; verification: string; receipt_available: boolean; due_title: string; academic_year_name: string; reversed_at: string | null }
+export interface FeeReceipt { id: number; receipt_no: string; student_name: string; student_code: string; program: string; academic_year_name: string; fee: string; amount: number; mode: string; reference_no: string | null; paid_at: string; status: string; verification: string; reversed_at: string | null; reversal_reason: string | null }
 export interface StudentPayment { id: number; receiptNo: string | null; studentCode: string; program: string; academicYear: string; amount: number; paymentMode: string; referenceNo: string | null; paidAt: string; status: string; refundedAt: string | null; refundReason: string | null }
 export interface StudentDocument { id: number; category: string; original_filename: string; mime_type: string; byte_size: number; uploaded_at: string; status: string }
 export interface AdmitCard { id: number; admit_card_number: string; title: string; code: string }
@@ -57,6 +68,13 @@ export class StudentServicesService {
   cancelRequest(id: number) { return this.http.post<{ data: StudentRequest }>(`${this.base}/requests/${id}/cancel`, {}, this.opt).pipe(this.data()); }
 
   fees() { return this.http.get<{ data: StudentFees }>(`${this.base}/fees`, this.opt).pipe(this.data()); }
+  feesOverview() { return this.http.get<{ data: FeesOverview }>(`${this.base}/fees/overview`, this.opt).pipe(this.data()); }
+  feePayments(page = 1, limit = 10, receiptsOnly = false) {
+    const params = new HttpParams().set('page', page).set('limit', limit).set('receiptsOnly', receiptsOnly);
+    return this.http.get<{ data: { data: FeePaymentRow[]; pagination: { page: number; limit: number; total: number; totalPages: number } } }>(`${this.base}/fees/payments`, { ...this.opt, params }).pipe(this.data());
+  }
+  feeReceipt(id: number) { return this.http.get<{ data: FeeReceipt }>(`${this.base}/fees/receipts/${id}`, this.opt).pipe(this.data()); }
+  feeReceiptFile(id: number) { return this.http.get(`${this.base}/fees/receipts/${id}/download`, { ...this.opt, responseType: 'blob' }); }
   payments(page = 1, limit = 10) {
     return this.http.get<{ data: { data: StudentPayment[]; pagination: { page: number; limit: number; total: number; totalPages: number } } }>(`${this.base}/payments`,
       { ...this.opt, params: new HttpParams().set('page', page).set('limit', limit) }).pipe(this.data());

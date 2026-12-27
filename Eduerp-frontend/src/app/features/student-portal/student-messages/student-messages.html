@@ -1,0 +1,193 @@
+<div class="sx-page sm-page">
+  @if (composing()) {
+    <section class="sm-chat" aria-labelledby="sm-new-title">
+      <div class="sm-strip"><span class="material-symbols-outlined" aria-hidden="true">chat</span>Messages</div>
+      <button type="button" class="sm-back" (click)="closeCompose()" [disabled]="sending()"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Back to inbox</button>
+      <div class="sm-card sm-compose-card">
+        <h2 id="sm-new-title" class="sm-h2"><span class="material-symbols-outlined" aria-hidden="true">edit_square</span>New message</h2>
+        @if (recipientsError()) { <p class="sm-err" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span>{{ recipientsError() }} <button type="button" class="sm-link" (click)="loadRecipients()">Try again</button></p> }
+        @else if (recipients() === null) { <p class="sm-note" role="status">Loading the people you can message...</p> }
+        @else if (!recipients()!.length) {
+          <div class="sm-empty"><span class="material-symbols-outlined" aria-hidden="true">person_off</span><b>There is nobody you can message yet.</b>
+            <span>You can message your mentor, your current subject teachers and the administration once they are assigned to you.</span></div>
+        } @else {
+          <label class="sm-field">To
+            <select [value]="toId()" (change)="toId.set(+$any($event.target).value)" [disabled]="sending()">
+              <option value="0">Choose a person</option>
+              @for (g of groups(); track g.id) {
+                <optgroup [label]="g.label">@for (p of g.people; track p.id) { <option [value]="p.id">{{ p.name }}{{ relationText(p) ? ' - ' + relationText(p) : '' }}</option> }</optgroup>
+              }
+            </select></label>
+          <label class="sm-field">Subject<input maxlength="160" [value]="newSubject()" (input)="newSubject.set($any($event.target).value)" [disabled]="sending()" /></label>
+          <label class="sm-field">Message<textarea rows="6" maxlength="10000" [value]="newBody()" (input)="newBody.set($any($event.target).value)" [disabled]="sending()"></textarea></label>
+          <ng-container *ngTemplateOutlet="filePicker" />
+          @if (composeError()) { <p class="sm-err" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span>{{ composeError() }}</p> }
+          <div class="sm-compose-actions">
+            <button type="button" class="sx-btn light" (click)="closeCompose()" [disabled]="sending()">Cancel</button>
+            <button type="button" class="sm-send" (click)="sendNew()" [disabled]="sending()"><span class="material-symbols-outlined" aria-hidden="true">send</span>{{ sending() ? 'Sending...' : composeError() ? 'Retry' : 'Send' }}</button>
+          </div>
+        }
+      </div>
+    </section>
+  } @else if (!active()) {
+    <section class="sm-hero" aria-labelledby="sm-title">
+      <img class="sm-hero-art" src="images/student-images/messages-hero-banner.png" alt="" aria-hidden="true">
+      <div class="sm-hero-copy">
+        <span class="sx-tag"><span class="material-symbols-outlined" aria-hidden="true">chat</span>COMMUNICATION</span>
+        <h1 id="sm-title">Messages</h1>
+        <p>Stay connected with your campus.</p>
+      </div>
+    </section>
+
+    <section class="sm-inbox">
+      <div class="sm-list">
+        <div class="sm-listhead">
+          <h2 class="sm-h2"><span class="material-symbols-outlined" aria-hidden="true">forum</span>Conversations</h2>
+          <button type="button" class="sm-new" (click)="openCompose()"><span class="material-symbols-outlined" aria-hidden="true">edit_square</span>New message</button>
+        </div>
+        <div class="sm-tools">
+          <label class="sm-search"><span class="material-symbols-outlined" aria-hidden="true">search</span>
+            <input type="search" placeholder="Search conversations by name, subject, or keyword..." aria-label="Search conversations" [value]="search()" (input)="onSearch($any($event.target).value)" /></label>
+          <div class="sm-seg" role="group" aria-label="Show">
+            <button type="button" [class.on]="filter() === 'all'" [attr.aria-pressed]="filter() === 'all'" (click)="setFilter('all')">All</button>
+            <button type="button" [class.on]="filter() === 'unread'" [attr.aria-pressed]="filter() === 'unread'" (click)="setFilter('unread')">Unread{{ unread() !== null ? ' (' + unread() + ')' : '' }}</button>
+            <button type="button" [class.on]="filter() === 'sent'" [attr.aria-pressed]="filter() === 'sent'" (click)="setFilter('sent')">Sent</button>
+          </div>
+        </div>
+
+        @if (loading()) { <div class="sm-card sx-state" role="status">Loading your messages...</div> }
+        @else if (error()) { <div class="sm-card sx-state" role="alert"><b>{{ error() }}</b><button type="button" class="sx-btn" (click)="load(page())">Retry</button></div> }
+        @else if (!rows().length) {
+          <div class="sm-card sm-empty"><span class="material-symbols-outlined" aria-hidden="true">{{ search() || filter() === 'unread' ? 'search_off' : 'mark_email_read' }}</span>
+            <b>{{ search() ? 'No conversations match your search.' : filter() === 'unread' ? 'You have no unread messages.' : filter() === 'sent' ? 'You have not sent any messages yet.' : 'Your inbox is empty.' }}</b>
+            <span>{{ search() || filter() === 'unread' ? 'Try a different word or show all conversations.' : 'Messages from your faculty and the administration will appear here.' }}</span></div>
+        } @else {
+          <ul class="sm-rows">
+            @for (r of rows(); track r.id) {
+              <li><button type="button" class="sm-card sm-row" [class.new]="!r.read_at" (click)="open(r)" [attr.aria-label]="'Open conversation: ' + r.subject + ' from ' + r.sender_name + (r.read_at ? '' : ', unread')">
+                <span class="sm-av"><span class="material-symbols-outlined" aria-hidden="true">person</span></span>
+                <span class="sm-row-copy">
+                  <span class="sm-row-top"><b>{{ filter() === 'sent' ? 'You' : r.sender_name }}</b><small>{{ shortDate(r.sent_at || r.created_at) }}</small></span>
+                  <strong>{{ r.subject }}</strong>
+                  <span class="sm-prev">{{ preview(r.body) }}</span>
+                </span>
+                @if (!r.read_at) { <span class="sm-unread"><i></i>Unread</span> }
+              </button></li>
+            }
+          </ul>
+          @if (totalPages() > 1) {
+            <div class="sm-pager">
+              <button type="button" class="sx-btn light" [disabled]="page() <= 1" (click)="load(page() - 1)">Previous</button>
+              <span>Page {{ page() }} of {{ totalPages() }}</span>
+              <button type="button" class="sx-btn light" [disabled]="page() >= totalPages()" (click)="load(page() + 1)">Next</button>
+            </div>
+          }
+        }
+      </div>
+
+      <aside class="sm-card sm-select" aria-hidden="true">
+        <svg viewBox="0 0 200 150" focusable="false">
+          <ellipse cx="100" cy="138" rx="70" ry="7" fill="#7c3aed" fill-opacity=".1"/>
+          <path d="M30 120c-6-18 0-34 12-42-4 14 0 28 8 36zM170 120c6-18 0-34-12-42 4 14 0 28-8 36z" fill="#c4b5fd" fill-opacity=".6"/>
+          <path d="M50 70l50-34 50 34v58H50z" fill="#8b5cf6"/>
+          <rect x="62" y="44" width="76" height="62" rx="5" fill="#fff" stroke="#d9cbfb"/>
+          <rect x="74" y="56" width="52" height="5" rx="2.5" fill="#a78bfa"/><rect x="74" y="68" width="40" height="4" rx="2" fill="#ddd2fb"/><rect x="74" y="78" width="46" height="4" rx="2" fill="#ddd2fb"/>
+          <path d="M50 70l50 36 50-36v58H50z" fill="#a78bfa"/><path d="M50 128l40-30M150 128l-40-30" stroke="#7c3aed" stroke-opacity=".35" stroke-width="2"/>
+          <g stroke="#8b5cf6" stroke-width="3" stroke-linecap="round"><path d="M150 32l8-10"/><path d="M162 46l12-3"/><path d="M140 24l1-12"/></g>
+        </svg>
+        <h2>Select a conversation</h2>
+        <p>Choose a conversation from the list to open it here in Messages, where you can read, reply and stay in touch with your faculty and university administration.</p>
+        <i class="sm-line"></i>
+      </aside>
+    </section>
+  } @else {
+    @let a = active()!;
+    <section class="sm-chat" aria-label="Conversation">
+      <div class="sm-strip"><span class="material-symbols-outlined" aria-hidden="true">chat</span>Messages</div>
+      <button type="button" class="sm-back" (click)="back()"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Back to inbox</button>
+
+      <header class="sm-card sm-chat-head">
+        <span class="sm-av lg"><span class="material-symbols-outlined" aria-hidden="true">person</span></span>
+        <div class="sm-who"><b>{{ participant()?.name || a.sender_name }}</b>
+          <span>@if (participant()?.role) { {{ label(participant()!.role) }} <i>|</i> }<strong>{{ a.subject }}</strong></span></div>
+      </header>
+
+      <div class="sm-card sm-conv">
+        <div class="sm-scroll" #scroller tabindex="0" aria-label="Messages in this conversation" aria-live="polite">
+          @if (threadLoading() && !thread().length) { <div class="sx-state" role="status">Loading conversation...</div> }
+          @else if (threadError()) { <div class="sx-state" role="alert"><b>{{ threadError() }}</b><button type="button" class="sx-btn" (click)="loadThread()">Retry</button></div> }
+          @else if (!thread().length) { <div class="sx-state">No messages in this conversation yet.</div> }
+          @else {
+            @for (g of days(); track g.day) {
+              <div class="sm-day"><span>{{ g.day }}</span></div>
+              @for (m of g.items; track m.id) {
+                <div class="sm-msg" [class.me]="m.is_sender">
+                  @if (!m.is_sender) { <span class="sm-av sm"><span class="material-symbols-outlined" aria-hidden="true">person</span></span> }
+                  <div class="sm-bubble">
+                    <div class="sm-bhead"><b>{{ m.is_sender ? 'You' : m.sender_name }}</b><time>{{ clock(m.at) }}</time></div>
+                    <p>{{ m.body }}</p>
+                    @if (m.attachments?.length) {
+                      <ul class="sm-files">@for (f of m.attachments!; track f.id) {
+                        <li><button type="button" class="sm-file" [disabled]="downloading() === f.id" (click)="download(m, f)" [attr.aria-label]="'Download ' + f.name">
+                          <span class="material-symbols-outlined" aria-hidden="true">{{ f.mime_type === 'application/pdf' ? 'picture_as_pdf' : 'image' }}</span>
+                          <span class="sm-fname">{{ f.name }}</span><small>{{ size(f.byte_size) }}</small>
+                          <span class="material-symbols-outlined" aria-hidden="true">download</span></button></li>
+                      }</ul>
+                    }
+                  </div>
+                  @if (m.is_sender) { <span class="sm-me" aria-hidden="true">{{ initials() }}</span> }
+                </div>
+              }
+            }
+          }
+        </div>
+
+        <div class="sm-compose">
+          @if (sendError()) { <p class="sm-err" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span>{{ sendError() }} Your text is kept below.</p> }
+          @if (readError()) { <p class="sm-note" role="status">{{ readError() }} <button type="button" class="sm-link" (click)="markRead()">Try again</button></p> }
+          @if (replyBlocked()) { <p class="sm-note" role="status">{{ replyBlocked() }}</p> }
+          <ng-container *ngTemplateOutlet="fileNotices" />
+          @if (files().length) { <ng-container *ngTemplateOutlet="fileChips" /> }
+          <div class="sm-compose-row">
+            @if (attach()?.enabled) {
+              <label class="sm-clip" [class.off]="!replyOptions() || !!replyBlocked() || sending()" title="Attach PDF, JPG or PNG (up to 5 MB)">
+                <span class="material-symbols-outlined" aria-hidden="true">attach_file</span><span class="sm-sr">Attach files</span>
+                <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" (change)="pickFiles($any($event.target))" [disabled]="!replyOptions() || !!replyBlocked() || sending()" /></label>
+            }
+            <label class="sm-sr" for="sm-input">Write a message</label>
+            <textarea id="sm-input" rows="1" placeholder="Write a message..." maxlength="5000" [value]="draft()" (input)="draft.set($any($event.target).value)" (keydown)="onKey($event)"
+              [disabled]="!replyOptions() || !!replyBlocked()" aria-describedby="sm-hint"></textarea>
+            <button type="button" class="sm-send" [disabled]="sending() || !draft().trim() || !replyOptions() || !!replyBlocked()" (click)="send()">
+              <span class="material-symbols-outlined" aria-hidden="true">send</span>{{ sending() ? 'Sending...' : sendError() ? 'Retry' : 'Send' }}</button>
+          </div>
+          <small id="sm-hint" class="sm-hint">Enter to send, Shift + Enter for a new line.</small>
+        </div>
+      </div>
+    </section>
+  }
+</div>
+
+<ng-template #fileChips>
+  <ul class="sm-chips" aria-label="Files to attach">@for (f of files(); track $index; let i = $index) {
+    <li><span class="material-symbols-outlined" aria-hidden="true">{{ f.type === 'application/pdf' ? 'picture_as_pdf' : 'image' }}</span>{{ f.name }} <small>{{ size(f.size) }}</small>
+      <button type="button" [attr.aria-label]="'Remove ' + f.name" (click)="removeFile(i)" [disabled]="sending()"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></li>
+  }</ul>
+</ng-template>
+
+<ng-template #fileNotices>
+  @if (fileError()) {
+    <p class="sm-err" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span>{{ fileError() }}
+      @if (pendingFiles()) { <button type="button" class="sm-link" (click)="retryFiles()" [disabled]="sending()">Try attaching again</button> }</p>
+  }
+</ng-template>
+
+<ng-template #filePicker>
+  @if (attach()?.enabled) {
+    <div class="sm-field">Files <small class="sm-hint">PDF, JPG or PNG, up to 5 MB each, at most {{ attach()!.max_files }}. Files are not virus-scanned.</small>
+      <label class="sm-pick" [class.off]="sending()"><span class="material-symbols-outlined" aria-hidden="true">attach_file</span>Choose files
+        <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" (change)="pickFiles($any($event.target))" [disabled]="sending()" /></label>
+      @if (files().length) { <ng-container *ngTemplateOutlet="fileChips" /> }
+      <ng-container *ngTemplateOutlet="fileNotices" />
+    </div>
+  }
+</ng-template>

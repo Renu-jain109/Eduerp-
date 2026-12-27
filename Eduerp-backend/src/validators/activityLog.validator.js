@@ -1,11 +1,12 @@
 const { query } = require('express-validator');
-const { ACTION_VALUES, EVENT_ACTIONS, EVENT_TYPES, OUTCOMES, ROLES } = require('../models/activityLog.model');
+const { ACTION_VALUES, EVENT_ACTIONS, EVENT_TYPES, OUTCOMES } = require('../models/activityLog.model');
 
 const listActivityLogValidator = [
   query('search').optional().isString().bail().trim().isLength({ max: 250 }),
   query('module').optional().isString().bail().matches(/^[a-z0-9][a-z0-9_-]{0,59}$/i),
   query('action').optional().isString().bail().isIn([...ACTION_VALUES, ...EVENT_ACTIONS]),
-  query('role').optional().isString().bail().isIn([...ROLES, 'unknown']),
+  // Role names come from the roles table (the filter list offers every stored role, including parent), so check the shape, not a fixed list.
+  query('role').optional().isString().bail().matches(/^(unknown|[a-z][a-z0-9_-]{0,29})$/),
   query('status').optional().isString().bail().isIn([...OUTCOMES, 'unknown']),
   query('category').optional().isString().bail().isIn(EVENT_TYPES),
   query('date_from').optional().isString().bail().isISO8601({ strict: true }),

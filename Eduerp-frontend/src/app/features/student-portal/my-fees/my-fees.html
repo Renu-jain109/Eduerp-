@@ -1,31 +1,253 @@
-<div class="sx-page">
-  <section class="sx-hero"><div>
-    <span class="sx-tag"><span class="material-symbols-outlined" aria-hidden="true">payments</span>FINANCE</span>
-    <h1>My Fees</h1><p>Your fee dues and balances. Pay at the accounts office; payments appear here once recorded.</p>
-  </div><a class="sx-btn light" routerLink="/student/payment-history">Payment History</a></section>
+<div class="sx-page mf-page">
+  <section class="sx-hero mf-hero" aria-labelledby="mf-title">
+    <div class="mf-hero-copy">
+      <span class="sx-tag"><span class="material-symbols-outlined" aria-hidden="true">payments</span>FEES &amp; FINANCE</span>
+      <h1 id="mf-title">My Fees</h1>
+      <p>Your academic finances, clearly in view.</p>
+      @if (contextLine()) { <p class="mf-context"><span class="material-symbols-outlined" aria-hidden="true">school</span>{{ contextLine() }}</p> }
+    </div>
+    <img class="mf-hero-art" src="images/student-images/my-fees-hero-banner.png" alt="" aria-hidden="true">
+  </section>
 
-  @if (loading()) { <div class="sx-card sx-state">Loading your fees...</div> }
-  @else if (error()) { <div class="sx-card sx-state" role="alert"><b>{{ error() }}</b><button type="button" class="sx-btn" (click)="load()">Retry</button></div> }
-  @else if (data(); as d) {
-    <section class="sx-kpis">
-      <div class="sx-kpi"><small>Total Fees</small><b>{{ inr(d.summary.total) }}</b></div>
-      <div class="sx-kpi"><small>Paid</small><b>{{ inr(d.summary.paid) }}</b></div>
-      <div class="sx-kpi"><small>Balance</small><b>{{ inr(d.summary.balance) }}</b></div>
-      <div class="sx-kpi"><small>Next Due</small><b>{{ d.summary.next_due || '-' }}</b></div>
-    </section>
-    @if (d.summary.overdue) { <p class="sx-note bad" role="status">{{ d.summary.overdue }} due(s) are past the due date.</p> }
-    <section class="sx-card">
-      <h2>Fee Dues</h2>
-      @if (!d.dues.length) { <div class="sx-state">No fees have been set for you yet.</div> }
-      @else {
-        <div class="sx-table-wrap"><table class="sx-table"><thead><tr><th>Fee</th><th>Due Date</th><th>Amount</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead><tbody>
-          @for (x of d.dues; track x.id) {
-            <tr><td><b>{{ x.title }}</b><small>{{ x.academic_year_name }}{{ x.semester_name ? ' | ' + x.semester_name : '' }}</small></td><td>{{ x.due_date }}</td>
-              <td>{{ inr(x.amount) }}</td><td>{{ inr(x.amount_paid) }}</td><td><b>{{ inr(x.balance) }}</b></td>
-              <td><span [class]="'sx-chip ' + chip(x.state, x.days_overdue)">{{ label(x.state, x.days_overdue) }}</span></td></tr>
+  @if (loading()) {
+    <div class="sx-card sx-state" role="status">Loading your financial records...</div>
+  } @else if (error()) {
+    <div class="sx-card sx-state" role="alert"><b>{{ error() }}</b><button type="button" class="sx-btn" (click)="load()">Retry</button></div>
+  } @else if (data(); as d) {
+    @if (!d.summary.has_fees) {
+      <div class="sx-card sx-state mf-empty"><b>No fee structure has been assigned to you yet</b>
+        <span>Fees appear here once the accounts office assigns them to your enrollment.</span></div>
+    } @else {
+      <section class="sx-kpis mf-kpis" aria-label="Financial summary">
+        <div class="sx-kpi mf-k-purple">
+          <span class="mf-tile"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span></span>
+          <div class="mf-kbody"><small>Total Payable</small><b>{{ inr(d.summary.total_payable) }}</b></div>
+          <div class="mf-kfoot"><i></i><span class="mf-sub">{{ d.summary.instalments }} {{ d.summary.instalments === 1 ? 'instalment' : 'instalments' }}</span></div>
+        </div>
+        <div class="sx-kpi mf-k-green">
+          <span class="mf-tile"><span class="material-symbols-outlined" aria-hidden="true">verified</span></span>
+          <div class="mf-kbody"><small>Total Paid</small><b>{{ inr(d.summary.total_paid) }}</b></div>
+          <div class="mf-kfoot"><i></i><span class="mf-sub">Recorded by the accounts office</span></div>
+        </div>
+        <div class="sx-kpi mf-k-neutral" [class.mf-k-amber]="d.summary.outstanding > 0" [class.mf-warn]="d.summary.outstanding > 0">
+          <span class="mf-tile"><span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span></span>
+          <div class="mf-kbody"><small>Outstanding Balance</small><b>{{ inr(d.summary.outstanding) }}</b></div>
+          <div class="mf-kfoot"><i></i><span class="mf-sub">{{ d.summary.outstanding > 0 ? 'Still to be paid' : 'No outstanding dues' }}</span></div>
+        </div>
+        <div class="sx-kpi mf-k-neutral" [class.mf-bad]="d.summary.overdue_amount > 0">
+          <span class="mf-tile"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span></span>
+          <div class="mf-kbody"><small>Overdue Amount</small><b>{{ inr(d.summary.overdue_amount) }}</b></div>
+          <div class="mf-kfoot"><i></i><span class="mf-sub">{{ d.summary.overdue_count ? d.summary.overdue_count + (d.summary.overdue_count === 1 ? ' instalment overdue' : ' instalments overdue') : 'Nothing overdue' }}</span></div>
+        </div>
+      </section>
+
+      <section class="mf-split">
+        <div class="sx-card mf-overview" aria-labelledby="mf-overview-title">
+          <div class="mf-head"><span class="mf-hico"><span class="material-symbols-outlined" aria-hidden="true">bar_chart</span></span>
+            <div><h2 id="mf-overview-title">Payment Overview</h2><p class="mf-lede">Your fee settlement progress</p></div></div>
+          <div class="mf-ov-grid">
+            @if (percent() !== null) {
+              <div class="mf-ring-wrap">
+                <div class="mf-ring" role="progressbar" aria-label="Fees paid" [attr.aria-valuenow]="percent()" aria-valuemin="0" aria-valuemax="100">
+                  <svg viewBox="0 0 140 140" aria-hidden="true" focusable="false">
+                    <defs>
+                      <linearGradient id="mf-ring-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6ee7b7"/><stop offset="1" stop-color="#059669"/></linearGradient>
+                      <radialGradient id="mf-disc" cx=".5" cy=".35" r=".8"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#f1ebfc"/></radialGradient>
+                      <filter id="mf-rsh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#4c1d95" flood-opacity=".22"/></filter>
+                    </defs>
+                    <circle cx="70" cy="70" r="66" fill="#f6f2fd"/>
+                    <circle class="mf-ring-track" [class.due]="d.summary.outstanding > 0" cx="70" cy="70" r="56"/>
+                    <circle class="mf-ring-bar" cx="70" cy="70" r="56" [attr.stroke-dasharray]="ring().dash * 56 / 52 + ' ' + ring().full * 56 / 52" filter="url(#mf-rsh)"/>
+                    <circle cx="70" cy="70" r="43" fill="url(#mf-disc)" stroke="#e6def6"/>
+                  </svg>
+                  <div class="mf-ring-text"><b>{{ percent() }}%</b><span>of fees paid</span></div>
+                </div>
+              </div>
+            } @else { <p class="mf-muted mf-ring-na">Completion cannot be shown because there is no payable amount.</p> }
+            <div class="mf-ov-side">
+              <div class="mf-ov-total"><span><i class="mf-dot ref"></i>Total payable</span><b>{{ inr(d.summary.total_payable) }}</b></div>
+              @if (percent() !== null) {
+                <div class="mf-stack" aria-hidden="true"><span class="p" [style.width.%]="percent()"></span><span class="o" [class.due]="d.summary.outstanding > 0" [style.width.%]="100 - (percent() ?? 0)"></span></div>
+              }
+              <dl class="mf-ov-tiles">
+                <div class="mf-ot paid"><dt><i class="mf-dot green"></i>Amount paid</dt><dd>{{ inr(d.summary.total_paid) }}</dd></div>
+                <div class="mf-ot" [class.due]="d.summary.outstanding > 0"><dt><i class="mf-dot" [class.amber]="d.summary.outstanding > 0" [class.grey]="d.summary.outstanding <= 0"></i>Outstanding</dt><dd>{{ inr(d.summary.outstanding) }}</dd></div>
+              </dl>
+            </div>
+          </div>
+          @if (d.summary.over_paid > 0) { <p class="sx-note" role="status">{{ inr(d.summary.over_paid) }} was received above the payable amount. Contact the accounts office.</p> }
+        </div>
+
+        <div class="sx-card mf-next" [class.mf-next-clear]="!d.next_payment" aria-labelledby="mf-next-title">
+          <div class="mf-head"><span class="mf-hico"><span class="material-symbols-outlined" aria-hidden="true">event_upcoming</span></span>
+            <div><h2 id="mf-next-title">Next Payment</h2><p class="mf-lede">Upcoming financial obligations</p></div></div>
+          @if (d.next_payment; as n) {
+            <div class="mf-next-grid">
+              <div class="mf-next-copy">
+                <b class="mf-ntitle">{{ n.title }}</b>
+                <strong class="mf-amount">{{ inr(n.balance) }}</strong>
+                <span class="mf-due"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>Due {{ date(n.due_date) }}</span>
+                <span class="mf-sub">{{ n.academic_year_name }}</span>
+                <span [class]="'sx-chip ' + stateChip(n.state)">{{ stateLabel(n) }}</span>
+              </div>
+              <svg class="mf-next-art" viewBox="0 0 150 130" aria-hidden="true" focusable="false">
+                <defs><linearGradient id="mf-ca" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#e3d8fb"/></linearGradient><linearGradient id="mf-ch" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7c3aed"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs>
+                <circle cx="80" cy="66" r="56" fill="#f1eafe"/><circle cx="80" cy="66" r="40" fill="none" stroke="#e1d6fa" stroke-dasharray="3 4"/>
+                <rect x="40" y="26" width="76" height="78" rx="10" fill="url(#mf-ca)" stroke="#d9cdf6"/>
+                <path d="M40 36 a10 10 0 0 1 10 -10 h56 a10 10 0 0 1 10 10 v14 h-76Z" fill="url(#mf-ch)"/>
+                <rect x="56" y="20" width="5" height="14" rx="2.5" fill="#5b21b6"/><rect x="95" y="20" width="5" height="14" rx="2.5" fill="#5b21b6"/>
+                <g fill="#c4b5fd"><rect x="52" y="60" width="12" height="9" rx="2.5"/><rect x="72" y="60" width="12" height="9" rx="2.5"/><rect x="92" y="60" width="12" height="9" rx="2.5"/><rect x="52" y="76" width="12" height="9" rx="2.5"/><rect x="72" y="76" width="12" height="9" rx="2.5" fill="#7c3aed"/></g>
+              </svg>
+            </div>
+          } @else {
+            <div class="mf-next-grid mf-allpaid">
+              <div class="mf-next-copy">
+                <span class="mf-okpill"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span>Account settled</span>
+                <b class="mf-ntitle">You're all paid up!</b>
+                <span class="mf-sub">All assigned instalments are settled.</span>
+                <span class="sx-chip ok">No outstanding dues</span>
+                <span class="mf-settled"><small>Total settled</small><b>{{ inr(d.summary.total_paid) }}</b></span>
+              </div>
+              <svg class="mf-next-art" viewBox="0 0 150 130" aria-hidden="true" focusable="false">
+                <defs>
+                  <radialGradient id="mf-seal" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#6ee7b7"/><stop offset=".6" stop-color="#10b981"/><stop offset="1" stop-color="#047857"/></radialGradient>
+                  <linearGradient id="mf-sp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#e3f3ea"/></linearGradient>
+                  <filter id="mf-nsh" x="-30%" y="-30%" width="170%" height="170%"><feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#064e3b" flood-opacity=".28"/></filter>
+                </defs>
+                <circle cx="82" cy="66" r="58" fill="#e8f7ef"/><circle cx="82" cy="66" r="44" fill="none" stroke="#bfe8d3" stroke-dasharray="2 5"/>
+                <g transform="rotate(-9 60 66)" filter="url(#mf-nsh)"><rect x="30" y="22" width="62" height="84" rx="7" fill="url(#mf-sp)" stroke="#cfe9dc"/>
+                  <rect x="40" y="34" width="30" height="5" rx="2.5" fill="#34d399"/><rect x="40" y="46" width="42" height="4" rx="2" fill="#a7dcc3"/><rect x="40" y="56" width="36" height="4" rx="2" fill="#a7dcc3"/><rect x="40" y="66" width="42" height="4" rx="2" fill="#a7dcc3"/></g>
+                <g filter="url(#mf-nsh)"><circle cx="96" cy="76" r="27" fill="url(#mf-seal)"/><circle cx="96" cy="76" r="22" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.6"/>
+                  <path d="M85 77l8 8 15-17" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>
+                <g stroke="#34d399" stroke-width="2.4" stroke-linecap="round"><path d="M124 30l6-8"/><path d="M134 44l9-3"/><path d="M114 20l1-9"/></g>
+              </svg>
+            </div>
           }
-        </tbody></table></div>
-      }
+        </div>
+      </section>
+
+      <section class="sx-card mf-records" aria-labelledby="mf-records-title">
+        <div class="mf-records-head">
+          <div class="mf-head"><span class="mf-hico"><span class="material-symbols-outlined" aria-hidden="true">account_balance_wallet</span></span>
+            <div><h2 id="mf-records-title">Financial Records</h2>
+            @if (d.student.academic_year_name) { <p class="mf-lede">Academic year {{ d.student.academic_year_name }}</p> }</div></div>
+          @if (d.student.enrollment_status === 'enrolled') { <span class="mf-enrol"><span class="material-symbols-outlined" aria-hidden="true">badge</span>Current enrollment</span> }
+        </div>
+        <div class="mf-tabs" role="tablist" aria-label="Fee records">
+          @for (t of tabs; track t.id; let i = $index) {
+            <button type="button" role="tab" [id]="'mf-tab-' + t.id" [attr.aria-selected]="tab() === t.id" [attr.aria-controls]="'mf-panel-' + t.id"
+              [attr.tabindex]="tab() === t.id ? 0 : -1" [class.on]="tab() === t.id" (click)="selectTab(t.id)" (keydown)="onTabKey($event, i)"><span class="material-symbols-outlined" aria-hidden="true">{{ t.icon }}</span>{{ t.label }}</button>
+          }
+        </div>
+
+        <div role="tabpanel" class="mf-panel" [id]="'mf-panel-' + tab()" [attr.aria-labelledby]="'mf-tab-' + tab()" tabindex="0">
+        @switch (tab()) {
+          @case ('structure') {
+            <p class="mf-muted">Applicable to {{ d.student.academic_year_name }}{{ d.student.semester_name ? ', ' + d.student.semester_name : '' }}. Amounts are the net payable per fee. No concession, scholarship or waiver records are linked to fees, so none are shown.</p>
+            <div class="sx-table-wrap"><table class="sx-table"><caption class="sr-only">Fee structure</caption>
+              <thead><tr><th scope="col">Fee</th><th scope="col">Academic year</th><th scope="col" class="num">Net payable</th><th scope="col" class="num">Paid</th><th scope="col" class="num">Balance</th></tr></thead>
+              <tbody>
+                @for (s of d.structures; track s.key) {
+                  <tr><td><b>{{ s.name }}</b><small>{{ s.category ? s.category + ' | ' : '' }}{{ s.instalments }} {{ s.instalments === 1 ? 'instalment' : 'instalments' }}</small></td><td>{{ s.academic_year_name }}</td>
+                    <td class="num">{{ inr(s.net_payable) }}</td><td class="num">{{ inr(s.paid) }}</td><td class="num"><b>{{ inr(s.balance) }}</b></td></tr>
+                }
+              </tbody>
+              <tfoot><tr><th scope="row" colspan="2">Total</th><td class="num">{{ inr(d.summary.total_payable) }}</td><td class="num">{{ inr(d.summary.total_paid) }}</td><td class="num"><b>{{ inr(d.summary.outstanding) }}</b></td></tr></tfoot>
+            </table></div>
+          }
+          @case ('instalments') {
+            @if (!d.instalments.length) { <div class="sx-state">No instalment schedule has been set.</div> }
+            @else {
+              <div class="sx-table-wrap"><table class="sx-table"><caption class="sr-only">Instalment schedule</caption>
+                <thead><tr><th scope="col">Instalment</th><th scope="col">Due date</th><th scope="col" class="num">Amount</th><th scope="col" class="num">Paid</th><th scope="col" class="num">Balance</th><th scope="col">Status</th></tr></thead>
+                <tbody>
+                  @for (i of d.instalments; track i.id) {
+                    <tr><td><b>{{ i.title }}</b><small>{{ i.academic_year_name }}</small></td><td>{{ date(i.due_date) }}</td>
+                      <td class="num">{{ inr(i.amount) }}</td><td class="num">{{ inr(i.amount_paid) }}</td><td class="num"><b>{{ inr(i.balance) }}</b></td>
+                      <td><span [class]="'sx-chip ' + stateChip(i.state)">{{ stateLabel(i) }}</span></td></tr>
+                  }
+                </tbody>
+              </table></div>
+            }
+          }
+          @case ('history') {
+            @if (history().loading && !history().loaded) { <div class="sx-state" role="status">Loading payments...</div> }
+            @else if (history().error) { <div class="sx-state" role="alert"><b>Could not load your payment history.</b><button type="button" class="sx-btn" (click)="loadList('history', history().page)">Retry</button></div> }
+            @else if (!history().rows.length) { <div class="sx-state">No payments have been recorded for you yet.</div> }
+            @else {
+              <div class="sx-table-wrap"><table class="sx-table"><caption class="sr-only">Payment history</caption>
+                <thead><tr><th scope="col">Reference</th><th scope="col">Date</th><th scope="col" class="num">Amount</th><th scope="col">Method</th><th scope="col">Status</th><th scope="col">Receipt</th></tr></thead>
+                <tbody>
+                  @for (p of history().rows; track p.id) {
+                    <tr><td><b>{{ p.reference_no || p.receipt_no || '-' }}</b><small>{{ p.due_title }}</small></td><td>{{ when(p.paid_at) }}</td>
+                      <td class="num" [class.mf-struck]="!p.counted_as_paid">{{ inr(p.amount) }}</td><td>{{ mode(p.mode) }}</td>
+                      <td><span [class]="'sx-chip ' + statusChip(p)">{{ statusLabel(p) }}</span><small>{{ verifyLabel(p.verification) }}</small></td>
+                      <td>@if (p.receipt_available) { <button type="button" class="mf-link" [disabled]="receiptBusy() === p.id" (click)="selectTab('receipts'); viewReceipt(p.id)">{{ p.receipt_no }}</button> } @else { <span class="mf-muted">Not available</span> }</td></tr>
+                  }
+                </tbody>
+              </table></div>
+              <div class="mf-pager">
+                <span class="mf-count">Showing {{ history().total }} {{ history().total === 1 ? 'record' : 'records' }}</span>
+                @if (history().totalPages > 1) { <span class="mf-pager-ctl">
+                  <button type="button" class="mf-pg" aria-label="Previous page" [disabled]="history().page <= 1" (click)="loadList('history', history().page - 1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>Previous</button>
+                  <span>Page {{ history().page }} of {{ history().totalPages }}</span>
+                  <button type="button" class="mf-pg" aria-label="Next page" [disabled]="history().page >= history().totalPages" (click)="loadList('history', history().page + 1)">Next<span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+                </span> }
+              </div>
+            }
+          }
+          @case ('receipts') {
+            @if (receiptError()) { <p class="sx-note bad" role="alert">{{ receiptError() }}</p> }
+            @if (receipt(); as r) {
+              <article class="mf-receipt" aria-labelledby="mf-receipt-title">
+                <header><h3 id="mf-receipt-title">Receipt {{ r.receipt_no }}</h3><button type="button" class="sx-btn light" (click)="closeReceipt()">Close</button></header>
+                <dl>
+                  <div><dt>Student</dt><dd>{{ r.student_name }} ({{ r.student_code }})</dd></div><div><dt>Program</dt><dd>{{ r.program }}</dd></div>
+                  <div><dt>Fee</dt><dd>{{ r.fee }}</dd></div><div><dt>Academic year</dt><dd>{{ r.academic_year_name }}</dd></div>
+                  <div><dt>Amount</dt><dd>{{ inr(r.amount) }}</dd></div><div><dt>Method</dt><dd>{{ mode(r.mode) }}</dd></div>
+                  <div><dt>Reference</dt><dd>{{ r.reference_no || '-' }}</dd></div><div><dt>Paid on</dt><dd>{{ r.paid_at }}</dd></div>
+                  <div><dt>Status</dt><dd>{{ verifyLabel(r.verification) }}</dd></div>
+                </dl>
+                <button type="button" class="sx-btn" [disabled]="receiptBusy() === r.id" (click)="downloadReceipt(r.id, r.receipt_no)">Download receipt</button>
+              </article>
+            }
+            @if (receipts().loading && !receipts().loaded) { <div class="sx-state" role="status">Loading receipts...</div> }
+            @else if (receipts().error) { <div class="sx-state" role="alert"><b>Could not load your receipts.</b><button type="button" class="sx-btn" (click)="loadList('receipts', receipts().page)">Retry</button></div> }
+            @else if (!receipts().rows.length) { <div class="sx-state">No receipts are available yet.</div> }
+            @else {
+              <div class="sx-table-wrap"><table class="sx-table"><caption class="sr-only">Receipts</caption>
+                <thead><tr><th scope="col">Receipt</th><th scope="col">Date</th><th scope="col">Fee</th><th scope="col" class="num">Amount</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+                <tbody>
+                  @for (p of receipts().rows; track p.id) {
+                    <tr><td><span class="mf-rid"><span class="mf-rtile"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span></span><b>{{ p.receipt_no }}</b></span></td><td>{{ when(p.paid_at) }}</td><td>{{ p.due_title }}</td><td class="num">{{ inr(p.amount) }}</td>
+                      <td><span [class]="'sx-chip ' + statusChip(p)">{{ statusLabel(p) }}</span></td>
+                      <td class="mf-actions"><button type="button" class="mf-act" [disabled]="receiptBusy() === p.id" (click)="viewReceipt(p.id)"><span class="material-symbols-outlined" aria-hidden="true">visibility</span>View</button>
+                        <button type="button" class="mf-act primary" [disabled]="receiptBusy() === p.id" (click)="downloadReceipt(p.id, p.receipt_no)"><span class="material-symbols-outlined" aria-hidden="true">download</span>Download</button></td></tr>
+                  }
+                </tbody>
+              </table></div>
+              <div class="mf-pager">
+                <span class="mf-count">Showing {{ receipts().total }} {{ receipts().total === 1 ? 'record' : 'records' }}</span>
+                @if (receipts().totalPages > 1) { <span class="mf-pager-ctl">
+                  <button type="button" class="mf-pg" aria-label="Previous page" [disabled]="receipts().page <= 1" (click)="loadList('receipts', receipts().page - 1)"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>Previous</button>
+                  <span>Page {{ receipts().page }} of {{ receipts().totalPages }}</span>
+                  <button type="button" class="mf-pg" aria-label="Next page" [disabled]="receipts().page >= receipts().totalPages" (click)="loadList('receipts', receipts().page + 1)">Next<span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></button>
+                </span> }
+              </div>
+            }
+          }
+        }
+        </div>
+      </section>
+    }
+
+    <section class="sx-card mf-support" aria-labelledby="mf-support-title">
+      <span class="mf-support-ico"><span class="material-symbols-outlined" aria-hidden="true">headset_mic</span></span>
+      <div class="mf-support-copy">
+        <h2 id="mf-support-title">Accounts Department</h2>
+        <p>Online payment is not available. Pay at the accounts office; the payment appears here once the office records it.</p>
+      </div>
+      <a class="sx-btn mf-support-btn" routerLink="/student/academic-requests"><span class="material-symbols-outlined" aria-hidden="true">chat_bubble</span>Raise a fee query<span class="material-symbols-outlined mf-arrow" aria-hidden="true">arrow_forward</span></a>
     </section>
   }
 </div>

@@ -1,36 +1,67 @@
-<div class="sx-page">
-  <section class="sx-hero"><div>
-    <span class="sx-tag"><span class="material-symbols-outlined" aria-hidden="true">support_agent</span>SUPPORT</span>
-    <h1>Help &amp; Support</h1><p>Ask the administration for help, or reach your mentor.</p>
-  </div></section>
-
-  @if (toast()) { <p class="sx-note" role="status">{{ toast() }}</p> }
-
-  <section class="sx-kpis">
-    <div class="sx-kpi"><small>My Mentor</small><b>{{ mentor() === undefined ? '...' : mentor()?.name || 'Not assigned' }}</b></div>
-    <div class="sx-kpi"><small>Open Requests</small><b>{{ requests() === null ? '-' : open().length }}</b></div>
-    <div class="sx-kpi"><small>All Requests</small><b>{{ requests() === null ? '-' : requests()!.length }}</b></div>
-    <div class="sx-kpi"><small>Messages</small><b><a routerLink="/student/messages">Open inbox</a></b></div>
-  </section>
-
-  <section class="sx-card">
-    <h2>Ask for Help</h2>
-    <div class="sx-form">
-      <label>Topic<select [value]="form().type_id" (change)="patch({ type_id: +$any($event.target).value })" [disabled]="!types().length">
-        @for (t of types(); track t.id) { <option [value]="t.id" [selected]="t.id === form().type_id">{{ t.name }}</option> }
-      </select></label>
-      <label>Subject<input maxlength="150" [value]="form().subject" (input)="patch({ subject: $any($event.target).value })" /></label>
-      <label>Details<textarea maxlength="2000" [value]="form().description" (input)="patch({ description: $any($event.target).value })"></textarea></label>
-      @if (formError()) { <p class="sx-error" role="alert">{{ formError() }}</p> }
-      <div class="sx-actions"><button type="button" class="sx-btn" [disabled]="saving() || !types().length" (click)="send()">{{ saving() ? 'Sending...' : 'Send Request' }}</button></div>
+<div class="sx-page hs-page">
+  <section class="hs-hero" aria-labelledby="hs-title">
+    <img class="hs-hero-art" src="images/student-images/help-and-support-hero-banner.png" alt="" aria-hidden="true">
+    <div class="hs-hero-copy">
+      <span class="sx-tag"><span class="material-symbols-outlined" aria-hidden="true">support_agent</span>SUPPORT</span>
+      <h1 id="hs-title">Help &amp; Support</h1>
+      <p>Ask the administration for help, or reach your mentor.</p>
     </div>
   </section>
 
-  <section class="sx-card">
-    <h2>Open Requests</h2>
+  @if (toast()) { <p class="sx-note" role="status">{{ toast() }}</p> }
+
+  <section class="hs-kpis" aria-label="Support summary">
+    <div class="hs-kpi"><span class="hs-ico"><span class="material-symbols-outlined" aria-hidden="true">person</span></span>
+      <div><small>My Mentor</small><b>{{ mentor() === undefined ? '...' : mentor()?.name || 'Not assigned' }}</b></div></div>
+    <div class="hs-kpi"><span class="hs-ico"><span class="material-symbols-outlined" aria-hidden="true">inbox</span></span>
+      <div><small>Open Requests</small><b>{{ requests() === null ? '-' : open().length }}</b></div></div>
+    <div class="hs-kpi"><span class="hs-ico"><span class="material-symbols-outlined" aria-hidden="true">stacks</span></span>
+      <div><small>All Requests</small><b>{{ requests() === null ? '-' : requests()!.length }}</b></div></div>
+    <div class="hs-kpi"><span class="hs-ico"><span class="material-symbols-outlined" aria-hidden="true">mail</span></span>
+      <div><small>Messages</small><b><a routerLink="/student/messages">Open inbox</a></b></div></div>
+  </section>
+
+  <section class="hs-split">
+    <div class="hs-card hs-form" aria-labelledby="hs-form-title">
+      <div class="hs-head"><span class="material-symbols-outlined hs-hico" aria-hidden="true">headset_mic</span>
+        <div><h2 id="hs-form-title">Ask for Help</h2><p>Tell us what you need help with, and we'll get back to you soon.</p></div></div>
+      <label class="hs-field">Topic
+        <select [value]="form().type_id" (change)="patch({ type_id: +$any($event.target).value })" [disabled]="!types().length">
+          @for (t of types(); track t.id) { <option [value]="t.id" [selected]="t.id === form().type_id">{{ t.name }}</option> }
+        </select></label>
+      <label class="hs-field">Subject<input maxlength="150" [value]="form().subject" (input)="patch({ subject: $any($event.target).value })" /></label>
+      <label class="hs-field">Details<textarea maxlength="2000" rows="3" [value]="form().description" (input)="patch({ description: $any($event.target).value })"></textarea></label>
+      @if (formError()) { <p class="sx-error" role="alert">{{ formError() }}</p> }
+      <div class="hs-actions"><button type="button" class="hs-send" [disabled]="saving() || !types().length" (click)="send()">{{ saving() ? 'Sending...' : 'Send Request' }}</button></div>
+    </div>
+
+    <aside class="hs-card hs-guide" aria-labelledby="hs-guide-title">
+      <div class="hs-head"><span class="material-symbols-outlined hs-hico" aria-hidden="true">info</span>
+        <div><h2 id="hs-guide-title">Support Guidance</h2><p>Get the right help, faster.</p></div></div>
+      <ul class="hs-steps">
+        <li><span class="material-symbols-outlined" aria-hidden="true">chat</span><div><b>Choose the right topic</b><span>Select the option that best matches your request.</span></div></li>
+        <li><span class="material-symbols-outlined" aria-hidden="true">description</span><div><b>Be clear and specific</b><span>Briefly describe what you need, including key details.</span></div></li>
+        <li><span class="material-symbols-outlined" aria-hidden="true">schedule</span><div><b>What happens next?</b><span>We'll review your request and get back to you through your inbox.</span></div></li>
+      </ul>
+    </aside>
+  </section>
+
+  <section class="hs-card hs-open" aria-labelledby="hs-open-title">
+    <div class="hs-head"><span class="material-symbols-outlined hs-hico" aria-hidden="true">stacks</span><h2 id="hs-open-title">Open Requests</h2></div>
     @if (requests() === null) { <div class="sx-state" role="alert">Could not load your requests. <button type="button" class="sx-btn light" (click)="loadRequests()">Retry</button></div> }
-    @else if (!open().length) { <div class="sx-state">You have no open requests.</div> }
-    @else { <ul class="sx-list">@for (r of open(); track r.id) { <li><b>{{ r.subject }}</b> <span class="sx-chip info">{{ label(r.status) }}</span><br /><small>{{ r.type_name }} | {{ r.submitted_at }}</small></li> }</ul> }
-    <p><a routerLink="/student/academic-requests">See all requests and decisions</a></p>
+    @else if (!open().length) {
+      <div class="hs-empty">
+        <span class="hs-empty-ico"><span class="material-symbols-outlined" aria-hidden="true">mail</span></span>
+        <b>You have no open requests.</b>
+        <span>When you send a request, it will appear here so you can track the progress.</span>
+      </div>
+    } @else {
+      <ul class="hs-list">@for (r of open(); track r.id) {
+        <li><span class="material-symbols-outlined hs-lico" aria-hidden="true">assignment</span>
+          <div><b>{{ r.subject }}</b><small>{{ r.type_name }} | {{ r.submitted_at }}</small></div>
+          <span class="hs-chip" [class.warn]="r.status === 'under_review'">{{ label(r.status) }}</span></li>
+      }</ul>
+    }
+    <p class="hs-all"><a routerLink="/student/academic-requests">See all requests</a></p>
   </section>
 </div>

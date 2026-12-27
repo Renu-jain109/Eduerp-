@@ -229,7 +229,7 @@ test('downloads only serve stored backup files inside the backup folder', async 
   const file = await svc.prepareDownload(7, { id: 1, name: 'Admin' });
   assert.equal(file.name, NAME);
   assert.ok(file.size > 0);
-  assert.ok(file.full.startsWith(fs.realpathSync(dir)));
+  assert.equal(path.dirname(file.full), await fs.promises.realpath(dir));
   t.mock.restoreAll();
   mockDb(t, () => [[row({ status: 'failed', file_name: null })]]);
   await assert.rejects(svc.prepareDownload(7, { id: 1 }), (e) => e.status === 409);

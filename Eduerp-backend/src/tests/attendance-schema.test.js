@@ -10,15 +10,20 @@
  * that is ALWAYS rolled back — nothing is committed to the live database.
  *
  * DDL (the ALTER TABLE from migration 109) still requires ALTER privilege.
- * Run with DBA credentials if the app user lacks them:
- *   DB_DDL_USER=root DB_DDL_PASSWORD=secret node src/tests/attendance-schema.test.js
+ * Runs ONLY against a disposable database (TEST_DB_*, TEST_DB_ALLOW_DDL=1), never the application database:
+ *   npm run test:integration            (see project-documentation/deployment-hardening.md)
+ * An account with ALTER rights on that disposable server is needed (TEST_DB_DDL_USER / TEST_DB_DDL_PASSWORD if different).
  *
  * Exit 0 = all tests passed (or migration already applied externally).
  * Exit 1 = one or more tests failed.
  */
-require('dotenv').config({ path: require('path').join(__dirname, '../../.env') });
+// ISOLATION GUARD. This script runs ALTER TABLE and inserts, so it connects only to a disposable database that is configured
+// explicitly (TEST_DB_*, TEST_DB_ALLOW_DDL=1). The application database from .env is never used. Without that configuration
+// the script exits before opening any connection (see src/tests/support/disposableDb.js).
+const guard = require('./support/disposableDb');
+const TEST = guard.requireOrExit('attendance-schema (runs ALTER TABLE on a disposable database)', { needsDdl: true });
 const mysql = require('mysql2/promise');
-const db    = require('../config/db');
+const db    = require('../config/db'); // created after the guard pointed DB_* at the disposable database
 
 // ── DDL statements ────────────────────────────────────────────────────────────
 const DDL = {
@@ -58,13 +63,16 @@ async function idxExists(c, table, key) {
 
 // ── DDL connection (may be root or app user) ──────────────────────────────────
 async function makeDdlConn() {
-  return mysql.createConnection({
-    host:     process.env.DB_HOST     || 'localhost',
-    port:     Number(process.env.DB_PORT) || 3306,
-    user:     process.env.DB_DDL_USER     || process.env.DB_USER,
-    password: process.env.DB_DDL_PASSWORD || process.env.DB_PASSWORD,
-    database: process.env.DB_NAME         || 'eduerp_db',
+  // Same disposable database as the pool. A separate DDL account may be given for the same server (TEST_DB_DDL_USER / _PASSWORD).
+  const conn = await mysql.createConnection({
+    host:     TEST.host,
+    port:     TEST.port,
+    user:     process.env.TEST_DB_DDL_USER || TEST.user,
+    password: process.env.TEST_DB_DDL_USER ? String(process.env.TEST_DB_DDL_PASSWORD ?? '') : TEST.password,
+    database: TEST.database,
   });
+  await guard.assertConnected(conn, TEST);
+  return conn;
 }
 
 // ── Fixture builder ───────────────────────────────────────────────────────────
@@ -212,6 +220,7 @@ async function main() {
   let ddlConn;
   let ddlApplied = false;
   try {
+    await guard.assertConnected(db, TEST); // the pool is on the disposable database, or nothing below runs
     ddlConn = await makeDdlConn();
   } catch (e) {
     console.error('[setup] Cannot open DDL connection:', e.message);
@@ -238,7 +247,7 @@ async function main() {
                      (ddlErr.message || '').toLowerCase().includes('denied');
       if (denied) {
         console.log('\n[setup] NOTE: DB user lacks ALTER privilege.');
-        console.log('        Re-run:  DB_DDL_USER=root DB_DDL_PASSWORD=<pw> node src/tests/attendance-schema.test.js');
+        console.log('        Re-run with TEST_DB_DDL_USER / TEST_DB_DDL_PASSWORD set for an account on the disposable server.');
         console.log('[setup] Skipping DDL-dependent tests. Exit 0.\n');
         await ddlConn.end();
         await db.end();

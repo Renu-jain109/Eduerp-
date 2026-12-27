@@ -4,7 +4,7 @@
     <app-student-picker label="Search student" [selected]="current()" (picked)="select($event)" />
     @if (loadingTerms()) { <p class="muted" role="status">Loading published terms...</p> }
     @if (current() && !loadingTerms() && terms().length < 2 && !error()) {
-      <p class="banner info" style="margin-top: 12px">This student needs at least two published terms to compare.</p>
+      <p class="muted compare-note" role="status">{{ terms().length }} of 2 eligible results. Details are shown on the right.</p>
     }
     @if (terms().length >= 2) {
       <form (ngSubmit)="compare()" style="display: grid; gap: 12px; margin-top: 12px">
@@ -35,7 +35,13 @@
   <div>
     @if (error()) { <div class="banner error" role="alert">{{ error() }}</div> }
     @if (!result() && !error()) {
-      <section class="card"><div class="state"><span class="material-symbols-outlined" aria-hidden="true">compare_arrows</span><strong>No comparison yet</strong>Choose a student and two published terms.</div></section>
+      <section class="card compare-main">
+  @if (current() && !loadingTerms() && terms().length < 2) {
+    <div class="elig" role="status"><span class="material-symbols-outlined" aria-hidden="true">compare_arrows</span><div><strong>Comparison is not available for {{ current()?.name }}</strong><p>Comparison needs at least two <b>published or locked</b> semester results. Draft results are not included.</p><p class="elig-count"><b>{{ terms().length }} of 2</b> eligible results available{{ terms().length === 1 ? ': ' + terms()[0].semester + ' (' + terms()[0].academicYear + ')' : '' }}.</p></div></div>
+  } @else {
+    <div class="elig"><span class="material-symbols-outlined" aria-hidden="true">compare_arrows</span><div><strong>No comparison yet</strong><p>Choose a student, then two published terms.</p></div></div>
+  }
+</section>
     }
     @if (result(); as r) {
       <section class="card">

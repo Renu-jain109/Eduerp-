@@ -229,11 +229,27 @@ async function publishConfig(configId, auth) {
   }
 }
 
+// Match the same current enrollment and allocation dimensions used by the marks roster.
+const STUDENT_CONFIG_SCOPE = `EXISTS (
+  SELECT 1 FROM subject_allocations student_sa
+  JOIN course_subjects student_cs ON student_cs.id = student_sa.course_subject_id
+  JOIN sections student_sec ON student_sec.id = student_sa.section_id
+  JOIN students student_st ON student_st.section_id = student_sa.section_id
+    AND student_st.course_id = student_cs.course_id AND student_st.semester_id = student_cs.semester_id
+    AND student_st.academic_year_id = student_sec.academic_year_id
+    AND (student_sa.batch_id IS NULL OR student_st.batch_id = student_sa.batch_id)
+  JOIN institutional_identities student_ii ON student_ii.id = student_st.identity_id
+  JOIN users student_u ON student_u.identity_id = student_st.identity_id
+  WHERE student_sa.id = iac.subject_allocation_id AND student_st.academic_year_id = iac.academic_year_id
+    AND student_u.id = ? AND student_st.status = 'active' AND student_st.enrollment_status = 'enrolled'
+    AND student_ii.status = 'active')`;
+
 async function getConfig(configId, auth) {
   let statusFilter = '';
   const params = [configId];
   if (auth.role === 'student') {
-    statusFilter = "AND iac.status IN ('published','locked')";
+    statusFilter = `AND iac.status IN ('published','locked') AND ${STUDENT_CONFIG_SCOPE}`;
+    params.push(auth.id);
   } else if (auth.role === 'faculty') {
     // Faculty sees own configs
     statusFilter = 'AND iac.created_by IN (SELECT u.id FROM users u WHERE u.id = ?)';
@@ -253,8 +269,11 @@ async function getConfig(configId, auth) {
   if (!config) throw fail(404, 'Assessment config not found.');
 
   const [components] = await db.execute(
-    'SELECT * FROM assessment_components WHERE config_id = ? ORDER BY sequence, id',
-    [configId]
+    auth.role === 'student'
+      ? `SELECT ac.* FROM assessment_components ac JOIN internal_assessment_configs iac ON iac.id = ac.config_id
+         WHERE ac.config_id = ? AND iac.status IN ('published','locked') AND ${STUDENT_CONFIG_SCOPE} ORDER BY ac.sequence, ac.id`
+      : 'SELECT * FROM assessment_components WHERE config_id = ? ORDER BY sequence, id',
+    auth.role === 'student' ? [configId, auth.id] : [configId]
   );
   return { ...config, components };
 }
@@ -270,6 +289,8 @@ async function listConfigs(query, auth) {
     params.push(auth.id);
   } else if (auth.role === 'student') {
     where.push("iac.status IN ('published','locked')");
+    where.push(STUDENT_CONFIG_SCOPE);
+    params.push(auth.id);
   }
   // admin sees all
 
@@ -609,9 +630,11 @@ async function correctMark(markId, { marksObtained, status, reason }, auth) {
     await c.beginTransaction();
 
     const [[old]] = await c.execute(
-      `SELECT am.id, am.marks_obtained, am.status AS mark_status, am.approved_at,
-              am.locked_at, ac.max_marks
+      `SELECT am.id, am.student_id, am.marks_obtained, am.status AS mark_status, am.approved_at,
+              am.locked_at, ac.max_marks, iac.academic_year_id, sa.course_subject_id
        FROM assessment_marks am JOIN assessment_components ac ON ac.id = am.component_id
+       JOIN internal_assessment_configs iac ON iac.id = ac.config_id
+       JOIN subject_allocations sa ON sa.id = iac.subject_allocation_id
        WHERE am.id = ? FOR UPDATE`,
       [markId]
     );
@@ -650,7 +673,23 @@ async function correctMark(markId, { marksObtained, status, reason }, auth) {
       ]
     );
 
+    // Results that used this subject are not changed here. Draft/approved ones now fail the stale check on
+    // approval/publication until they are regenerated; published/locked ones need the result correction workflow.
+    const [affected] = await c.execute(
+      `SELECT sr.id AS semester_result_id, sr.status, sg.id AS subject_grade_id
+       FROM semester_results sr JOIN subject_grades sg ON sg.semester_result_id = sr.id
+       WHERE sr.student_id = ? AND sr.academic_year_id = ? AND sg.course_subject_id = ?`,
+      [old.student_id, old.academic_year_id, old.course_subject_id]
+    );
+
     await c.commit();
+    return {
+      corrected: true,
+      affectedResults: affected.map(r => ({
+        semesterResultId: r.semester_result_id, subjectGradeId: r.subject_grade_id, status: r.status,
+        action: ['published', 'locked'].includes(r.status) ? 'requires_result_correction' : 'regenerate_before_approval',
+      })),
+    };
   } catch (e) {
     await c.rollback();
     throw e;

@@ -72,7 +72,7 @@ test('permission matrix against a real MySQL server', { skip: !port || !director
 
   await t.test('administrator lockout protection holds against the real database', async () => {
     const adminId = await roleId('admin');
-    const all = await q('SELECT id, code FROM access_permission_groups');
+    const all = await q("SELECT id, code FROM access_permission_groups WHERE code <> 'parents'"); // the Parent portal group is retired and refused by the model
     const without = (code) => all.filter((g) => g.code !== code).map((g) => ({ group_id: g.id, can_view: true, can_create: true, can_edit: true, can_delete: true }));
     for (const code of permissions.PROTECTED_GROUPS) {
       await assert.rejects(() => Model.setPermissions(adminId, without(code), actor), (e) => e.status === 409 && e.message.includes(code), code);
@@ -116,7 +116,7 @@ test('permission matrix against a real MySQL server', { skip: !port || !director
   await t.test('escalation: nobody can grant an action they do not hold, and the refusal changes nothing', async () => {
     const adminId = await roleId('admin');
     const facultyId = await roleId('faculty');
-    const all = await q('SELECT id, code FROM access_permission_groups');
+    const all = await q("SELECT id, code FROM access_permission_groups WHERE code <> 'parents'"); // the Parent portal group is retired and refused by the model
     // admin loses students:delete (legal: students is not protected)
     await Model.setPermissions(adminId, all.map((g) => ({ group_id: g.id, can_view: true, can_create: true, can_edit: true, can_delete: g.code !== 'students' })), actor);
     const before = await q('SELECT group_id, can_view, can_create, can_edit, can_delete FROM access_role_permissions WHERE role_id = ? ORDER BY group_id', [facultyId]);
@@ -182,7 +182,7 @@ test('permission matrix against a real MySQL server', { skip: !port || !director
   await t.test('after 139: escalation also covers approve, publish and export', async () => {
     const adminId = await roleId('admin');
     const facultyId = await roleId('faculty');
-    const all = await q('SELECT id, code FROM access_permission_groups');
+    const all = await q("SELECT id, code FROM access_permission_groups WHERE code <> 'parents'"); // the Parent portal group is retired and refused by the model
     const full = (g, extra = {}) => ({ group_id: g.id, can_view: true, can_create: true, can_edit: true, can_delete: true, can_approve: true, can_publish: true, can_export: true, ...extra });
     await Model.setPermissions(adminId, all.map((g) => full(g, g.code === 'results' ? { can_export: false } : {})), actor);
     await assert.rejects(() => Model.setPermissions(facultyId, [{ group_id: all.find((g) => g.code === 'results').id, can_view: true, can_export: true }], actor),

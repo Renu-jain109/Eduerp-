@@ -66,8 +66,15 @@ export class AttendanceAnalytics implements OnDestroy {
   readonly menu = signal<{ row: BreakdownRow; top: number; left: number } | null>(null);
   readonly notice = signal('');
 
-  readonly courseOptions = computed(() => (this.options()?.courses ?? []).filter((c) => !this.depId || String(c.department_id) === this.depId));
-  readonly semesterOptions = computed(() => (this.options()?.semesters ?? []).filter((s) => !this.courseId || String(s.course_id) === this.courseId));
+  // Dependent filter lists. These were computed() signals that read the plain depId/courseId
+  // fields; a computed only re-runs when a signal it reads changes, so both lists were built once
+  // (all programs, all semesters) and never narrowed. Plain methods re-evaluate on every check.
+  courseOptions() { return (this.options()?.courses ?? []).filter((c) => !this.depId || String(c.department_id) === this.depId); }
+  /** Semesters of the selected program, or of every program in the selected department. */
+  semesterOptions() {
+    const courses = new Set(this.courseOptions().map((c) => String(c.id)));
+    return (this.options()?.semesters ?? []).filter((s) => this.courseId ? String(s.course_id) === this.courseId : !this.depId || courses.has(String(s.course_id)));
+  }
   readonly minimum = computed(() => this.overview()?.minimum_percentage ?? this.options()?.minimum_percentage ?? 75);
   readonly dailyAllowed = computed(() => {
     const a = this.applied();
@@ -154,6 +161,7 @@ export class AttendanceAnalytics implements OnDestroy {
     if (this.to < this.from) { this.error.set('The end date must be on or after the start date.'); return; }
     if (this.rangeDays() > 400) { this.error.set('Choose a date range of up to 400 days.'); return; }
     this.error.set('');
+    this.dropStaleSelections();
     const a: AnalyticsQuery = { department_id: this.depId, course_id: this.courseId, semester_id: this.semId, date_from: this.from, date_to: this.to, status: this.status, search: this.search.trim() };
     this.applied.set(a);
     if (this.granularity() === 'daily' && !this.dailyAllowed()) this.granularity.set('weekly');
@@ -206,6 +214,49 @@ export class AttendanceAnalytics implements OnDestroy {
   }
   onDepartmentChange() { this.courseId = ''; this.semId = ''; }
   onCourseChange() { this.semId = ''; }
+  /** A child filter that no longer belongs to its parent is cleared, so a stale value is never sent. */
+  private dropStaleSelections() {
+    if (!this.options()) return;
+    if (this.courseId && !this.courseOptions().some((c) => String(c.id) === this.courseId)) this.courseId = '';
+    if (this.semId && !this.semesterOptions().some((s) => String(s.id) === this.semId)) this.semId = '';
+  }
+  /** Full selected names, shown as tooltips when a select box cuts them off. */
+  /** Applied scope in words, for empty states: "for X · Y from 01 Aug 2026 to 28 Aug 2026". */
+  scopeText() {
+    const a = this.applied(), o = this.options();
+    const dep = o?.departments.find((d) => String(d.id) === String(a['department_id'] ?? ''))?.name;
+    const prog = o?.courses.find((c) => String(c.id) === String(a['course_id'] ?? ''))?.code;
+    const sem = o?.semesters.find((s) => String(s.id) === String(a['semester_id'] ?? ''))?.name;
+    const parts = [dep, prog, sem].filter(Boolean).join(' · ');
+    return `${parts ? 'for ' + parts + ' ' : ''}from ${this.fmtDate(String(a['date_from'] ?? ''))} to ${this.fmtDate(String(a['date_to'] ?? ''))}`;
+  }
+  /** Applied filters as label/value pairs, for the compact context box in empty states. */
+  scopeParts() {
+    const a = this.applied(), o = this.options();
+    const dep = o?.departments.find((d) => String(d.id) === String(a['department_id'] ?? ''))?.name;
+    const prog = o?.courses.find((c) => String(c.id) === String(a['course_id'] ?? ''))?.code;
+    const sem = o?.semesters.find((s) => String(s.id) === String(a['semester_id'] ?? ''))?.name;
+    return [
+      { label: 'Department', value: dep || 'All departments' },
+      { label: 'Program', value: prog || 'All programs' },
+      ...(sem ? [{ label: 'Semester', value: sem }] : []),
+      { label: 'Date range', value: `${this.fmtDate(String(a['date_from'] ?? ''))} – ${this.fmtDate(String(a['date_to'] ?? ''))}` },
+    ];
+  }
+  /** Program filter that was applied, shown in the department popup. */
+  appliedProgram() {
+    const id = this.applied()['course_id'];
+    const c = id ? this.options()?.courses.find((x) => String(x.id) === String(id)) : undefined;
+    return c ? `${c.code} · ${c.name}` : '';
+  }
+  /** Single valid monthly point: the chart gets a short note. */
+  singleMonth() {
+    const t = this.trend();
+    return !!t && t.granularity === 'monthly' && t.current.filter((p) => p.percentage !== null).length === 1;
+  }
+  depLabel() { return (this.options()?.departments ?? []).find((d) => String(d.id) === this.depId)?.name ?? 'All Departments'; }
+  courseLabel() { const c = this.courseOptions().find((x) => String(x.id) === this.courseId); return c ? `${c.code} · ${c.name}` : 'All Programs'; }
+  semLabel() { return this.semesterOptions().find((s) => String(s.id) === this.semId)?.name ?? 'All Semesters'; }
 
   // ---- chart ----
   readonly chart = computed(() => {
@@ -249,7 +300,11 @@ export class AttendanceAnalytics implements OnDestroy {
       text: l.change_percent === null ? 'No previous-period late check-ins to compare.' : `A ${Math.abs(l.change_percent)}% ${l.change_percent <= 0 ? 'decrease' : 'increase'} from the previous period (${this.num(l.previous)}).` });
     const t = this.trend();
     const vals = (t?.current ?? []).filter((p) => p.percentage !== null);
-    if (t && vals.length) {
+    if (t && vals.length === 1) {
+      // One point: "highest" and "lowest" would be the same period, so state it once.
+      const only = vals[0];
+      out.push({ icon: 'calendar_month', tone: 'info', title: `Attendance in ${this.label(only.label, t.granularity)}: ${only.percentage}%`, text: 'This is the only period with attendance in the selected range.' });
+    } else if (t && vals.length) {
       const hi = vals.reduce((m, p) => (p.percentage! > m.percentage! ? p : m)), lo = vals.reduce((m, p) => (p.percentage! < m.percentage! ? p : m));
       out.push({ icon: 'calendar_month', tone: 'info', title: `Highest attendance: ${hi.percentage}% (${this.label(hi.label, t.granularity)})`, text: `Lowest attendance: ${lo.percentage}% (${this.label(lo.label, t.granularity)}).` });
     }
@@ -258,8 +313,8 @@ export class AttendanceAnalytics implements OnDestroy {
 
   spark(row: BreakdownRow) {
     const v = row.trend.filter((p): p is number => p !== null);
-    if (v.length === 0) return '';
-    if (v.length === 1) return '2,12 58,12';
+    // One month is not a trend; a flat line would suggest "no change". The cell says so instead.
+    if (v.length < 2) return '';
     const lo = Math.min(...v), hi = Math.max(...v), span = hi - lo || 1;
     return v.map((p, i) => `${(2 + (i * 56) / (v.length - 1)).toFixed(1)},${(21 - ((p - lo) * 18) / span).toFixed(1)}`).join(' ');
   }

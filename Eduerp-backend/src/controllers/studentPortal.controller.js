@@ -154,40 +154,17 @@ async function getAcademicCalendar(req, res) {
     res.status(500).json({ success: false, message: 'Internal server error.' });
   }
 }
-let noticeCache = null; // in-memory fallback while the notices table is not migrated yet
-
-/**
- * Published notices visible to students (audience 'all' or 'students').
- * If the notices table has not been created yet, serve from the in-memory cache
- * instead of failing, so the dashboard keeps working without a DB change.
- */
+/** Published notices using the same audience and targeting policy as the notice feed. */
 async function getMyNotices(req, res) {
   try {
     const page = Math.max(1, Number(req.query.page) || 1);
     const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 5));
-    const offset = (page - 1) * limit;
-    try {
-      const audienceFilter = `n.status = 'published' AND n.audience IN ('all','students') AND n.publish_date <= UTC_TIMESTAMP()`;
-      const [countRows] = await db.execute(`SELECT COUNT(*) AS total FROM notices n WHERE ${audienceFilter}`);
-      const [notices] = await db.execute(
-        `SELECT n.id, n.title, n.description, n.priority, n.publish_date, n.creator_name
-         FROM notices n WHERE ${audienceFilter}
-         ORDER BY n.publish_date DESC, n.id DESC LIMIT ? OFFSET ?`,
-        [limit, offset]
-      );
-      noticeCache = null; // table exists again — stop serving fallback data
-      const total = countRows[0]?.total || 0;
-      return res.json({ success: true, data: notices, pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) } });
-    } catch (tableMissing) {
-      const isMissingTable = tableMissing.code === 'ER_NO_SUCH_TABLE';
-      if (!isMissingTable) throw tableMissing;
-      const all = Array.isArray(noticeCache) ? noticeCache : [];
-      const slice = all.slice(offset, offset + limit);
-      return res.json({ success: true, data: slice, pagination: { page, limit, total: all.length, totalPages: Math.max(1, Math.ceil(all.length / limit)) } });
-    }
+    const result = await require('../models/notice.model').visiblePage(req.auth, page, limit);
+    res.set('Cache-Control', 'private, no-store');
+    return res.json({ success: true, data: result.data, pagination: { page, limit, total: result.total, totalPages: Math.max(1, Math.ceil(result.total / limit)) } });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ success: false, message: 'Internal server error.' });
+    const status = err.status || (err.code === 'ER_NO_SUCH_TABLE' ? 503 : 500);
+    res.status(status).json({ success: false, message: err.status ? err.message : status === 503 ? 'Notices are unavailable.' : 'Internal server error.' });
   }
 }
 

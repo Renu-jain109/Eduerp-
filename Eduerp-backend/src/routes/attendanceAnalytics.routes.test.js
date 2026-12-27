@@ -48,7 +48,9 @@ test('every endpoint is for administrators only', async (t) => {
   const { call, queries } = await boot(t);
   for (const p of ENDPOINTS) {
     assert.equal((await call(p)).status, 401, `${p} without a session`);
-    for (const role of ['faculty', 'student', 'parent']) assert.equal((await call(p, { role })).status, 403, `${p} as ${role}`);
+    for (const role of ['faculty', 'student']) assert.equal((await call(p, { role })).status, 403, `${p} as ${role}`);
+    // The parent role was removed from the product: its sessions are rejected as unauthenticated.
+    assert.equal((await call(p, { role: 'parent' })).status, 401, `${p} as parent`);
   }
   assert.equal(queries.filter((q) => /attendance_|departments|courses/.test(q.sql)).length, 0, 'no attendance data is read for a denied caller');
 });

@@ -183,25 +183,69 @@ async function assertOffering(userId, d) {
   if (!ok) throw fail(403, 'You can only create assignments for subjects allocated to you.');
 }
 
+async function transaction(work) {
+  const conn = await db.getConnection();
+  try { await conn.beginTransaction(); const result = await work(conn); await conn.commit(); return result; }
+  catch (error) { await conn.rollback(); throw error; } finally { conn.release(); }
+}
+
+async function lockOffering(conn, userId, d) {
+  const [rows] = await conn.execute(`SELECT al.id, f.id AS faculty_id FROM subject_allocations al
+    JOIN faculty f ON f.id=al.faculty_id JOIN users u ON u.identity_id=f.identity_id
+    JOIN course_subjects cs ON cs.id=al.course_subject_id JOIN semesters sm ON sm.id=cs.semester_id
+    JOIN sections sec ON sec.id=al.section_id WHERE u.id=? AND f.status='active' AND f.employment_status='active'
+    AND al.status='active' AND cs.subject_id=? AND cs.course_id=? AND sm.semester_number=? AND sec.academic_year_id=? FOR UPDATE`,
+  [userId, d.subject_id, d.course_id, d.semester_number, d.academic_year_id]);
+  if (!rows.length) throw fail(404, 'Assignment or class not found.');
+  return rows[0];
+}
+
+async function lockAssignment(conn, userId, id) {
+  const [[row]] = await conn.execute(`SELECT a.* FROM assignments a JOIN faculty f ON f.id=a.faculty_id
+    JOIN users u ON u.identity_id=f.identity_id WHERE a.id=? AND u.id=? AND f.status='active' AND f.employment_status='active' FOR UPDATE`, [id, userId]);
+  if (!row) throw fail(404, 'Assignment not found.');
+  await lockOffering(conn, userId, row);
+  return row;
+}
+
+async function lockStudent(conn, userId, assignmentId, studentId) {
+  const [rows] = await conn.execute(`SELECT st.id FROM students st JOIN assignments a ON a.id=?
+    JOIN subject_allocations al ON al.section_id=st.section_id
+    JOIN faculty f ON f.id=al.faculty_id JOIN users u ON u.identity_id=f.identity_id
+    JOIN course_subjects cs ON cs.id=al.course_subject_id JOIN semesters sm ON sm.id=cs.semester_id
+    JOIN sections sec ON sec.id=al.section_id WHERE st.id=? AND u.id=? AND f.id=a.faculty_id
+    AND al.status='active' AND cs.subject_id=a.subject_id AND cs.course_id=a.course_id
+    AND sm.semester_number=a.semester_number AND sec.academic_year_id=a.academic_year_id
+    AND st.course_id=cs.course_id AND st.semester_id=cs.semester_id AND (al.batch_id IS NULL OR st.batch_id=al.batch_id)
+    AND st.status='active' AND st.enrollment_status='enrolled' FOR UPDATE`, [assignmentId, studentId, userId]);
+  if (!rows.length) throw fail(404, 'Submission or student not found.');
+}
+
 async function create(userId, d, actor) {
-  const fid = await facultyId(userId);
+  await facultyId(userId);
   await assertOffering(userId, d);
-  return base.create({ ...d, faculty_id: fid }, actor);
+  return transaction(async conn => { const allocation = await lockOffering(conn, userId, d); return base.create({ ...d, faculty_id: allocation.faculty_id }, actor, conn); });
 }
 
 async function update(userId, id, d, actor) {
-  const fid = await owned(userId, id);
+  await owned(userId, id);
   const cur = await base.get(id);
   const next = {
     subject_id: d.subject_id ?? cur.subject_id, course_id: d.course_id ?? cur.course_id,
     semester_number: d.semester_number ?? cur.semester_number, academic_year_id: d.academic_year_id ?? cur.academic_year_id,
   };
   if (['subject_id', 'course_id', 'semester_number', 'academic_year_id'].some(k => d[k] !== undefined)) await assertOffering(userId, next);
-  return base.update(id, { ...d, faculty_id: fid }, actor);
+  return transaction(async conn => {
+    const current = await lockAssignment(conn, userId, id);
+    const offering = { subject_id: d.subject_id ?? current.subject_id, course_id: d.course_id ?? current.course_id,
+      semester_number: d.semester_number ?? current.semester_number, academic_year_id: d.academic_year_id ?? current.academic_year_id };
+    await lockOffering(conn, userId, offering);
+    return base.update(id, { ...d, faculty_id: current.faculty_id }, actor, conn);
+  });
 }
 
-async function setStatus(userId, id, action, actor) { await owned(userId, id); return base.setStatus(id, action, actor); }
-async function remove(userId, id, actor) { await owned(userId, id); return base.remove(id, actor); }
+async function setStatus(userId, id, action, actor) { await owned(userId, id); return base.setStatus(id, action, actor, userId); }
+async function remove(userId, id, actor) { await owned(userId, id); return transaction(async conn => { await lockAssignment(conn, userId, id); return base.remove(id, actor, conn); }); }
 
 async function submissions(userId, id, q = {}) {
   await owned(userId, id);
@@ -237,7 +281,7 @@ async function pendingStudents(userId, id, search = '') {
 async function addSubmission(userId, id, d, actor) {
   await owned(userId, id);
   if (!(await myStudentIds(userId, id)).has(d.student_id)) throw fail(403, 'This student is not in one of your sections for this assignment.');
-  return base.addSubmission(id, d, actor);
+  return transaction(async conn => { await lockAssignment(conn, userId, id); await lockStudent(conn, userId, id, d.student_id); return base.addSubmission(id, d, actor, conn); });
 }
 
 async function ownedSubmission(userId, submissionId) {
@@ -246,7 +290,17 @@ async function ownedSubmission(userId, submissionId) {
   if (!(await myStudentIds(userId, sub.assignment_id)).has(sub.student_id)) throw fail(404, 'Submission not found.');
   return sub;
 }
-async function evaluate(userId, sid, d, actor) { await ownedSubmission(userId, sid); return base.evaluate(sid, d, actor); }
-async function reopenSubmission(userId, sid, actor) { await ownedSubmission(userId, sid); return base.reopenSubmission(sid, actor); }
+async function mutateSubmission(userId, sid, actor, operation, input) {
+  const sub = await ownedSubmission(userId, sid);
+  return transaction(async conn => {
+    await lockAssignment(conn, userId, sub.assignment_id);
+    const [[current]] = await conn.execute('SELECT id, assignment_id, student_id FROM assignment_submissions WHERE id=? FOR UPDATE', [sid]);
+    if (!current || Number(current.assignment_id) !== Number(sub.assignment_id)) throw fail(404, 'Submission not found.');
+    await lockStudent(conn, userId, current.assignment_id, current.student_id);
+    return operation === 'evaluate' ? base.evaluate(sid, input, actor, conn) : base.reopenSubmission(sid, actor, conn);
+  });
+}
+async function evaluate(userId, sid, d, actor) { return mutateSubmission(userId, sid, actor, 'evaluate', d); }
+async function reopenSubmission(userId, sid, actor) { return mutateSubmission(userId, sid, actor, 'reopen'); }
 
 module.exports = { offerings, list, summary, recentSubmissions, get, create, update, setStatus, remove, submissions, pendingStudents, addSubmission, evaluate, reopenSubmission, ownedSubmission };

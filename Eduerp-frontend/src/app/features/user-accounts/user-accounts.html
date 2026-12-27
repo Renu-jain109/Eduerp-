@@ -1,17 +1,16 @@
-﻿<nav class="breadcrumb" aria-label="Breadcrumb"><span>Admin Portal</span><span aria-hidden="true">/</span><span>People
+<nav class="breadcrumb" aria-label="Breadcrumb"><span>Admin Portal</span><span aria-hidden="true">/</span><span>People
     Management</span><span aria-hidden="true">/</span><span aria-current="page">User Accounts</span></nav>
 
 <header class="ua-hero">
   <div class="ua-hero-text">
     <span class="ua-hero-kicker">USER ACCOUNTS</span>
     <h2 class="ua-hero-title">User Accounts</h2>
-    <p>Manage institutional identities, user accounts, roles, and access across students, faculty, and staff,
-      securely and efficiently.</p>
+    <p>Manage institutional identities, user accounts, roles, and access across students, faculty and administrators.</p>
     <ul class="ua-chips" aria-label="Capabilities">
       <li><span class="material-symbols-outlined" aria-hidden="true">groups</span> Institutional Directory</li>
       <li><span class="material-symbols-outlined" aria-hidden="true">admin_panel_settings</span> Role-based Access</li>
       <li><span class="material-symbols-outlined" aria-hidden="true">sync</span> Account Lifecycle</li>
-      <li><span class="material-symbols-outlined" aria-hidden="true">lock</span> Secure &amp; Compliant</li>
+      <li><span class="material-symbols-outlined" aria-hidden="true">key</span> One-time Activation Codes</li>
     </ul>
   </div>
 </header>
@@ -28,28 +27,33 @@
 
 <section class="ua-stats" aria-label="Account summary">
   <article>
-    <div><span class="ua-stat-label">Total Identities</span><strong>{{ totalIdentities() === null ? 'â€”' :
-        (totalIdentities() | number) }}</strong><small>All institutional identities</small></div>
+    <div><span class="ua-stat-label">Total Identities</span><strong>{{ totalIdentities() === null ? '—' :
+        (totalIdentities() | number) }}</strong><small>Every identity, with or without an account</small></div>
     <span class="ua-stat-icon material-symbols-outlined" aria-hidden="true">groups</span>
   </article>
   <article>
-    <div><span class="ua-stat-label">Active Accounts</span><strong>{{ activeAccounts() === null ? 'â€”' :
+    <div><span class="ua-stat-label">Active Accounts</span><strong>{{ activeAccounts() === null ? '—' :
         (activeAccounts() | number) }}</strong><small>Accounts fully activated</small></div>
     <span class="ua-stat-icon material-symbols-outlined" aria-hidden="true">verified_user</span>
   </article>
   <article>
-    <div><span class="ua-stat-label">Pending Activation</span><strong>{{ pendingActivation() === null ? 'â€”' :
+    <div><span class="ua-stat-label">Pending Activation</span><strong>{{ pendingActivation() === null ? '—' :
         (pendingActivation() | number) }}</strong><small>Awaiting first login</small></div>
     <span class="ua-stat-icon material-symbols-outlined" aria-hidden="true">schedule</span>
   </article>
   <article>
-    <div><span class="ua-stat-label">Suspended</span><strong>{{ suspendedAccounts() === null ? 'â€”' :
+    <div><span class="ua-stat-label">Suspended</span><strong>{{ suspendedAccounts() === null ? '—' :
         (suspendedAccounts() | number) }}</strong><small>Access temporarily restricted</small></div>
     <span class="ua-stat-icon material-symbols-outlined" aria-hidden="true">block</span>
   </article>
 </section>
 @if (summaryError()) { <p class="summary-warning" role="status">Some summary data could not be loaded. <button
     type="button" (click)="refreshSummary()">Retry</button></p> }
+@if (totalIdentities() !== null && activeAccounts() !== null && pendingActivation() !== null && suspendedAccounts() !== null) {
+  <p class="ua-summary-note"><span class="material-symbols-outlined" aria-hidden="true">info</span>
+    Active, Pending and Suspended count user accounts. Total also includes identities with no account or an inactive identity
+    ({{ totalIdentities()! - activeAccounts()! - pendingActivation()! - suspendedAccounts()! | number }} here). Counts cover all roles and ignore the directory filters.</p>
+}
 
 <section class="ua-panel" aria-labelledby="accounts-heading">
   <div class="ua-panel-head">
@@ -57,9 +61,7 @@
       <h2 id="accounts-heading">User Accounts Directory</h2>
       <p>Review and manage identity and account states for your institution.</p>
     </div>
-    <button class="ua-add" type="button" disabled
-      title="Identities are created from the Students and Faculty modules."><span
-        class="material-symbols-outlined" aria-hidden="true">add</span> Add User Account</button>
+    <p class="ua-create-note" role="note"><span class="material-symbols-outlined" aria-hidden="true">info</span>Add students or faculty from their respective modules, then activate their accounts here.</p>
   </div>
 
   <div class="ua-filters">
@@ -135,7 +137,7 @@
         <tr>
           <td>
             <span class="ua-user"><span class="ua-avatar">{{ initials(account.full_name) }}</span><span
-                class="ua-user-text"><strong>{{ account.full_name }}</strong><small>{{ account.email || 'â€”'
+                class="ua-user-text"><strong>{{ account.full_name }}</strong><small [class.ua-missing]="!account.email">{{ account.email || 'No email recorded'
                   }}</small></span></span>
           </td>
           <td class="ua-id">{{ account.institutional_id }}</td>
@@ -149,26 +151,27 @@
               Identity</span> }
             @else { <span class="ua-status none">No Account</span> }
           </td>
-          <td class="ua-last">{{ formatDateTime(account.last_active) }}</td>
+          <td class="ua-last">@if (account.last_active) { <span class="ua-last-date">{{ formatDateTime(account.last_active) }}</span> } @else { <span class="ua-missing" [title]="!account.user_id ? 'This identity has no user account yet' : !account.activated_at ? 'The account has not been activated' : 'Only the start of a current, unexpired session is recorded here; older sign-ins are not available'">{{ !account.user_id ? 'No account' : !account.activated_at ? 'Not activated' : 'Not available' }}</span> }</td>
           <td>
             <div class="ua-row-actions">
-              <button type="button" (click)="openView(account)"
+              <button type="button" class="ua-act ua-act-view" (click)="openView(account)"
                 [attr.aria-label]="'View details for ' + account.full_name"><span class="material-symbols-outlined"
                   aria-hidden="true">visibility</span><span class="lbl">View</span></button>
-              <button type="button"
-                [disabled]="saving() || !((account.account_status === 'no_account' || account.account_status === 'pending_activation') && !account.user_id)"
-                (click)="generateCode(account)"
-                [attr.aria-label]="'Generate activation code for ' + account.full_name"><span
-                  class="material-symbols-outlined" aria-hidden="true">play_arrow</span><span
-                  class="lbl">Activate</span></button>
-              <button type="button" [disabled]="account.account_status !== 'active' || isSelf()(account)"
-                (click)="confirmSuspend(account)" [attr.aria-label]="'Suspend ' + account.full_name"><span
-                  class="material-symbols-outlined" aria-hidden="true">pause</span><span
-                  class="lbl">Suspend</span></button>
-              <button type="button" class="reactivate" [disabled]="saving() || account.account_status !== 'suspended'"
-                (click)="confirmReactivate(account)" [attr.aria-label]="'Reactivate ' + account.full_name"><span
-                  class="material-symbols-outlined" aria-hidden="true">sync</span><span
-                  class="lbl">Reactivate</span></button>
+              @if ((account.account_status === 'no_account' || account.account_status === 'pending_activation') && !account.user_id) {
+              <button type="button" class="ua-act ua-act-activate" [disabled]="saving()" (click)="generateCode(account)"
+                [attr.aria-label]="'Generate activation code for ' + account.full_name" title="Generate a one-time activation code"><span
+                  class="material-symbols-outlined" aria-hidden="true">key</span><span class="lbl">Activate</span></button>
+              } @else if (account.account_status === 'active') {
+              <button type="button" class="ua-act ua-act-suspend" [disabled]="isSelf()(account)" (click)="confirmSuspend(account)"
+                [attr.aria-label]="'Suspend ' + account.full_name" [title]="isSelf()(account) ? 'You cannot suspend your own account' : 'Suspend this account'"><span
+                  class="material-symbols-outlined" aria-hidden="true">pause_circle</span><span class="lbl">Suspend</span></button>
+              } @else if (account.account_status === 'suspended') {
+              <button type="button" class="ua-act ua-act-reactivate" [disabled]="saving()" (click)="confirmReactivate(account)"
+                [attr.aria-label]="'Reactivate ' + account.full_name" title="Restore this account"><span
+                  class="material-symbols-outlined" aria-hidden="true">play_circle</span><span class="lbl">Reactivate</span></button>
+              } @else {
+              <span class="ua-act-none" [title]="account.account_status === 'identity_inactive' ? 'The identity is inactive' : 'No account action is available'">No action</span>
+              }
             </div>
           </td>
         </tr>
@@ -178,7 +181,7 @@
   </div>
 
   <div class="ua-footer">
-    <span>{{ total() === null ? 'Pagination unavailable' : 'Showing ' + firstRecord + 'â€“' + lastRecord + ' of ' +
+    <span>{{ total() === null ? 'Pagination unavailable' : 'Showing ' + firstRecord + '–' + lastRecord + ' of ' +
       total() + ' accounts' }}</span>
     <div class="ua-pager">
       <button type="button" [disabled]="!serviceAvailable() || page() <= 1" (click)="changePage(-1)"><span
@@ -208,9 +211,9 @@
     <div class="detail-row"><span class="detail-label">Full Name</span><span class="detail-value">{{
         viewingAccount()!.full_name }}</span></div>
     <div class="detail-row"><span class="detail-label">Email</span><span class="detail-value">{{ viewingAccount()!.email
-        || 'â€”' }}</span></div>
+        || 'Not recorded' }}</span></div>
     <div class="detail-row"><span class="detail-label">Mobile</span><span class="detail-value">{{
-        viewingAccount()!.mobile || 'â€”' }}</span></div>
+        viewingAccount()!.mobile || 'Not recorded' }}</span></div>
     <div class="detail-row"><span class="detail-label">Role</span><span class="detail-value"><span class="badge"
           [class]="'badge ' + viewingAccount()!.role">{{ viewingAccount()!.role }}</span></span></div>
     <div class="detail-row"><span class="detail-label">Account Status</span><span class="detail-value">
@@ -225,7 +228,7 @@
     <div class="detail-row"><span class="detail-label">Activated At</span><span class="detail-value">{{
         formatDate(viewingAccount()!.activated_at) }}</span></div>
     <div class="detail-row"><span class="detail-label">Last Active</span><span class="detail-value">{{
-        formatDate(viewingAccount()!.last_active) }}</span></div>
+        viewingAccount()!.last_active ? formatDate(viewingAccount()!.last_active) : 'Not available' }}<small class="detail-hint">Start of the current session, when one is open</small></span></div>
     <div class="detail-row"><span class="detail-label">Code Expires At</span><span class="detail-value">{{
         formatDate(viewingAccount()!.code_expires_at) }}</span></div>
   </div>
@@ -257,7 +260,7 @@
       <p>Share this code with <strong>{{ activationCodeIdentity()?.full_name }}</strong>.</p>
     </div>
   </div>
-  <p class="code-warning" role="alert"><strong>This code is shown only once.</strong> Copy it now â€” it cannot be
+  <p class="code-warning" role="alert"><strong>This code is shown only once.</strong> Copy it now — it cannot be
     retrieved after closing this dialog.</p>
   <p class="code-warning">The code expires after 15 minutes. Generating another code invalidates this one.</p>
   <div class="code-box" aria-label="Activation code">{{ activationCode() }}</div>

@@ -270,14 +270,16 @@ describe('correctMark', () => {
     const origExecute = mockConn.execute;
     mockConn._responses = [
       // SELECT old mark FOR UPDATE
-      [[{ id: 77, marks_obtained: '30.00', mark_status: 'present', approved_at: '2026-01-01', locked_at: '2026-01-01', max_marks: '50.00' }]],
+      [[{ id: 77, student_id: 5, marks_obtained: '30.00', mark_status: 'present', approved_at: '2026-01-01', locked_at: '2026-01-01', max_marks: '50.00', academic_year_id: 36, course_subject_id: 62 }]],
       // INSERT into assessment_marks_corrections
       [{ insertId: 500 }],
       // UPDATE assessment_marks
       [{ affectedRows: 1 }],
+      // SELECT results that used this subject (read only)
+      [[{ semester_result_id: 9, status: 'draft', subject_grade_id: 90 }, { semester_result_id: 10, status: 'published', subject_grade_id: 91 }]],
     ];
 
-    await IA.correctMark(
+    const result = await IA.correctMark(
       77,
       { marksObtained: 35, status: 'present', reason: 'Recheck after review' },
       { id: 1, role: 'admin' }
@@ -285,6 +287,9 @@ describe('correctMark', () => {
 
     // Verify: the correction row was inserted (mockConn._responses should be empty)
     assert.equal(mockConn._responses.length, 0, 'All mock responses should have been consumed');
+    // Results are not changed; the caller is told which ones need regeneration or a result correction.
+    assert.deepEqual(result.affectedResults.map(r => [r.semesterResultId, r.action]),
+      [[9, 'regenerate_before_approval'], [10, 'requires_result_correction']]);
   });
 
   it('rejects correction with empty reason', async () => {

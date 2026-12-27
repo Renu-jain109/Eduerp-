@@ -134,7 +134,14 @@ export class Login implements OnInit {
     const identifier = v.userId;
     this.auth.activate(this.currentRole(), (identifier || '').trim(), v.password || '', (v.activationCode || '').trim()).subscribe({
       next: r => { this.loading.set(false); this.signInForm.controls.email.setValue((identifier || '').trim()); this.signUpForm.controls.activationCode.reset(); this.signUpForm.controls.password.reset(); this.message.set(r.message); this.isSignUp.set(false); },
-      error: (error: HttpErrorResponse) => { this.loading.set(false); this.message.set(error.status === 429 ? 'Too many attempts. Please wait before trying again.' : error.status === 0 ? 'Cannot reach the server. Please try again.' : 'Activation failed. Check your details and code. If you already activated your account, try signing in.'); }
+      error: (error: HttpErrorResponse) => {
+        this.loading.set(false);
+        const serverMessage = error.error?.message;
+        this.message.set(error.status === 429 ? 'Too many attempts. Please wait before trying again.'
+          : error.status === 0 ? 'Cannot reach the server. Please try again.'
+          : error.status === 400 && typeof serverMessage === 'string' ? serverMessage
+          : 'Activation failed. Please try again later.');
+      }
     });
   }
 }

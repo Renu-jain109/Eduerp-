@@ -75,7 +75,7 @@ test('messages idempotency against a real MySQL server', { skip: !port || !direc
   const faculty = { id: 6, role: 'faculty', name: 'Farid Khan' };
   const student = { id: 7, role: 'student', name: 'Aarav Rai' };
   const parent = { id: 8, role: 'parent', name: 'Meera Rai' };
-  const payload = (o = {}) => ({ subject: 'Fee reminder', body: 'Please pay the second instalment.', priority: 'medium', status: 'sent', recipientIds: [6, 7, 8], ...o });
+  const payload = (o = {}) => ({ subject: 'Fee reminder', body: 'Please pay the second instalment.', priority: 'medium', status: 'sent', recipientIds: [6, 7], ...o }); // the Parent portal is retired: parents are not message recipients
 
   await t.test('the unique index itself refuses a second row for the same sender and key', async () => {
     await pool.query("INSERT INTO messages (sender_user_id,subject,body,status,sent_at,idempotency_key,idempotency_hash) VALUES (5,'x','x','sent',UTC_TIMESTAMP(),'rawkey-0000000000aaaa','deadbeef')");
@@ -92,7 +92,7 @@ test('messages idempotency against a real MySQL server', { skip: !port || !direc
     const rows = await q('SELECT COUNT(*) n FROM messages WHERE idempotency_key=?', [key]);
     assert.equal(Number(rows[0].n), 1);
     const people = await q('SELECT recipient_user_id id FROM message_recipients WHERE message_id=? ORDER BY id', [a.id]);
-    assert.deepEqual(people.map((p) => Number(p.id)), [6, 7, 8]);
+    assert.deepEqual(people.map((p) => Number(p.id)), [6, 7]);
   });
 
   await t.test('an identical retry is reported as a duplicate and adds no row', async () => {
@@ -138,9 +138,10 @@ test('messages idempotency against a real MySQL server', { skip: !port || !direc
     assert.equal(counted.count, beforeProbe, 'the restart did not create a second message');
   });
 
-  await t.test('faculty, student and parent reply securely: sender only, same thread, no chosen recipients', async () => {
+  await t.test('faculty and student reply securely: sender only, same thread, no chosen recipients; a parent is not a recipient', async () => {
     const original = await messages.create(admin, payload({ subject: 'Term dates' }), { key: 'thread-key-000000005' });
-    for (const person of [faculty, student, parent]) {
+    await assert.rejects(() => messages.create(admin, payload({ recipientIds: [8] }), { key: 'parent-key-0000000009' }), (e) => e.status === 400, 'a parent account cannot be messaged');
+    for (const person of [faculty, student]) {
       const r = await messages.reply(person, original.id, { mode: 'reply', body: 'Understood.' });
       const people = await q('SELECT recipient_user_id id FROM message_recipients WHERE message_id=?', [r.id]);
       assert.deepEqual(people.map((p) => Number(p.id)), [5], `the reply for ${person.role} reaches only the sender`);

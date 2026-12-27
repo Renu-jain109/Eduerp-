@@ -197,7 +197,7 @@
                   <td data-label="Active" class="num">{{ r.activeResponsibilities === null ? '-' : r.activeResponsibilities }}</td>
                   <td data-label="Overdue" class="num">{{ r.overdueResponsibilities === null ? '-' : r.overdueResponsibilities }}</td>
                 }
-                <td data-label="Actions" class="no-print"><button type="button" class="icon-btn" (click)="openDetail(r)" [attr.aria-label]="'View report for ' + r.name" title="View details"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></button></td>
+                <td data-label="Actions" class="no-print"><button type="button" class="icon-btn" (click)="openDetail(r)" [attr.aria-label]="'View report for ' + r.name" title="View details" data-act="basic"><span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="act-label">View</span></button></td>
               </tr>
             }
           </tbody>

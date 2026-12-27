@@ -300,20 +300,20 @@ export class UserAccounts {
   get lastRecord(): number { return this.items().length ? (this.page() - 1) * 10 + this.items().length : 0; }
 
   formatDateTime(value: string | null | undefined): string {
-    if (!value) return '—';
+    if (!value) return 'Not recorded';
     const d = new Date(value);
-    if (isNaN(d.getTime())) return '—';
+    if (isNaN(d.getTime())) return 'Not recorded';
     const date = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
     const time = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
     return date + ', ' + time;
   }
 
   formatDate(value: string | null | undefined): string {
-    if (!value) return '—';
+    if (!value) return 'Not recorded';
     try {
       return new Date(value).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
     } catch {
-      return '—';
+      return 'Not recorded';
     }
   }
 }

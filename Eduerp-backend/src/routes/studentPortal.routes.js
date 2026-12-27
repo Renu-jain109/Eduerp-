@@ -17,9 +17,6 @@ router.get('/my-subjects', controller.getMySubjects);
 // Get my curriculum roadmap
 router.get('/my-curriculum', controller.getMyCurriculum);
 
-// Get complete My Program details (read-only)
-router.get('/my-program', controller.getMyProgram);
-
 // Get authenticated student's published Results & Grades (read-only)
 router.get('/my-results', controller.getMyResults);
 

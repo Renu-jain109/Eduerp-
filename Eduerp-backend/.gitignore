@@ -6,3 +6,10 @@ node_modules/
 dist/
 coverage/
 backups/
+!.env.test.example
+
+# Database dumps and backups must never be committed (keep them outside the repository)
+*.sql.sha256
+*.dump
+*.bak
+qa-db.env

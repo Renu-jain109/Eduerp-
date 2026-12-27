@@ -312,6 +312,46 @@ test('real authenticate() applies the matrix to staff on authenticate-only route
   } finally { server.close(); base.execute = original; }
 });
 
+test('Faculty Portal APIs follow a configured Faculty matrix and stay open while it is unconfigured', async () => {
+  reset();
+  const base = require.cache[dbPath].exports;
+  const original = base.execute;
+  base.execute = async (sql, params = []) => (sql.includes('FROM auth_sessions s') ? [[{ id: 5, full_name: 'T', role: 'faculty' }]] : original(sql, params));
+  const app = express();
+  permissionGate.mount(app);
+  const hit = (rq, rs) => rs.json({ ok: true });
+  for (const p of ['/api/faculty-assignments', '/api/faculty-study-materials', '/api/faculty-attendance', '/api/faculty-notices', '/api/faculty-results', '/api/faculty-classes']) {
+    app.get(p, authenticate, authorize('faculty'), hit);
+    app.post(p, authenticate, authorize('faculty'), hit);
+  }
+  app.post('/api/faculty-notices/notices/3/publish', authenticate, authorize('faculty'), hit);
+  app.get('/api/faculty-study-materials/4/download', authenticate, authorize('faculty'), hit);
+  const server = await listen(app);
+  const base_url = `http://${HOST}:${server.address().port}`;
+  const token = jwt.sign({ role: 'faculty', jti: 'a'.repeat(64) }, process.env.JWT_SECRET, { subject: '5', algorithm: 'HS256' });
+  const send = async (method, url) => (await fetch(base_url + url, { method, headers: { cookie: `eduerp_session=${token}` } })).status;
+  try {
+    // unconfigured Faculty matrix: existing access is preserved
+    for (const p of ['/api/faculty-assignments', '/api/faculty-attendance', '/api/faculty-notices']) {
+      assert.equal(await send('GET', p), 200, `legacy GET ${p}`);
+      assert.equal(await send('POST', p), 200, `legacy POST ${p}`);
+    }
+    // configured: assignments view-only, attendance full, nothing else
+    state.codes = [...ALL_CODES, 'assignments', 'study_materials', 'mentoring', 'messages']; // migration 139 applied
+    state.roles = { faculty: { perms: [only('assignments', 'view'), full('attendance'), only('study_materials', 'view')] } };
+    permissions.invalidate();
+    assert.equal(await send('GET', '/api/faculty-assignments'), 200);
+    assert.equal(await send('POST', '/api/faculty-assignments'), 403, 'revoked create cannot be bypassed through the Faculty API');
+    assert.equal(await send('POST', '/api/faculty-attendance'), 200);
+    assert.equal(await send('GET', '/api/faculty-notices'), 403, 'group never granted');
+    assert.equal(await send('POST', '/api/faculty-notices/notices/3/publish'), 403);
+    assert.equal(await send('GET', '/api/faculty-results'), 403);
+    assert.equal(await send('GET', '/api/faculty-study-materials/4/download'), 200, 'download of readable material is a view');
+    assert.equal(await send('POST', '/api/faculty-study-materials'), 403);
+    assert.equal(await send('GET', '/api/faculty-classes'), 200, 'own roster is not matrix controlled');
+  } finally { server.close(); base.execute = original; }
+});
+
 /* ------------------------------------------- explicit actions, catalogue and extended flags */
 test('explicit action rules classify the sensitive routes', () => {
   const cases = [

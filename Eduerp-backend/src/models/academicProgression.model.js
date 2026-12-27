@@ -27,6 +27,7 @@ async function facts(conn, students, lock = false) {
   const courses = [...new Set(students.map(row => row.course_id))];
   const suffix = lock ? ' FOR UPDATE' : '';
   const [periods] = await conn.execute(`SELECT p.*, cv.published_at AS curriculum_published, cv.required_credits, cv.program_semester_count,
+      cv.course_id AS curriculum_course_id,
       (SELECT MAX(vs.semester_number) FROM curriculum_version_subjects vs JOIN course_subjects cs ON cs.id=vs.mapping_id
         WHERE vs.curriculum_id=p.curriculum_id AND cs.semester_id=p.semester_id) AS semester_number
     FROM student_enrollment_periods p JOIN curriculum_versions cv ON cv.id=p.curriculum_id
@@ -144,7 +145,21 @@ async function placement(conn, studentId) {
   return student;
 }
 
+/**
+ * A curriculum version belongs to exactly one program (curriculum_versions.course_id).
+ * An enrollment period may only point at a curriculum of the program it is enrolled in.
+ * The database does not enforce this (see database/proposed/curriculum-mismatch), so every period is opened through here.
+ */
+async function assertCurriculumMatchesProgram(conn, curriculumId, courseId) {
+  const [[version]] = await conn.execute('SELECT id, course_id FROM curriculum_versions WHERE id=?', [curriculumId]);
+  if (!version) throw fail(422, 'The curriculum version does not exist.');
+  if (String(version.course_id) !== String(courseId)) {
+    throw fail(422, 'This curriculum belongs to a different program. Select a published curriculum of the student\'s own program.');
+  }
+}
+
 async function openPeriod(conn, studentId, curriculumId, target, actor) {
+  await assertCurriculumMatchesProgram(conn, curriculumId, target.course_id);
   const [result] = await conn.execute(`INSERT INTO student_enrollment_periods
     (student_id,curriculum_id,course_id,academic_year_id,semester_id,section_id,batch_id,opened_by,opened_at)
     VALUES (?,?,?,?,?,?,?,?,UTC_TIMESTAMP())`, [studentId, curriculumId, target.course_id, target.academic_year_id,
@@ -171,7 +186,7 @@ async function applicableCurricula(conn, student, curriculumId) {
     JOIN academic_years ay ON ay.id=v.academic_year_id JOIN academic_years intake ON intake.id=?
     WHERE v.course_id=? AND v.status='published' AND ay.start_date<=intake.start_date
       AND EXISTS (SELECT 1 FROM curriculum_version_subjects vs JOIN course_subjects cs ON cs.id=vs.mapping_id
-        WHERE vs.curriculum_id=v.id AND cs.semester_id=?)
+        WHERE vs.curriculum_id=v.id AND cs.course_id=v.course_id AND cs.semester_id=?)
     ${curriculumId ? 'AND v.id=? FOR UPDATE' : 'ORDER BY ay.start_date DESC, v.version_number DESC'}`,
   [student.academic_year_id, student.course_id, student.semester_id, ...(curriculumId ? [curriculumId] : [])]);
   return versions;
@@ -421,4 +436,4 @@ async function changeEnrollment(studentId, input, actor, context) {
   });
 }
 
-module.exports = { list, get, bind, bindInTransaction, applicableCurricula, electives, preview, commit, changeEnrollment };
+module.exports = { list, get, bind, bindInTransaction, applicableCurricula, electives, preview, commit, changeEnrollment, assertCurriculumMatchesProgram };

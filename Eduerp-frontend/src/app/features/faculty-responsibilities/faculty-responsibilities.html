@@ -70,8 +70,8 @@
     @if (tab() === 'schedule') {
     <label class="select"><span class="sr-only">Duty status</span>
       <select (change)="setScheduleFilter('status', $any($event.target).value)"><option value="" [selected]="!scheduleStatus()">All Status</option>@for (s of scheduleStatuses; track s) {<option [value]="s" [selected]="s === scheduleStatus()">{{ scheduleLabel(s) }}</option>}</select></label>
-    <label class="select date"><span class="sr-only">From date</span><input type="date" [value]="scheduleFrom()" (change)="setScheduleFilter('from', $any($event.target).value)" aria-label="From date"></label>
-    <label class="select date"><span class="sr-only">To date</span><input type="date" [value]="scheduleTo()" (change)="setScheduleFilter('to', $any($event.target).value)" aria-label="To date"></label>
+    <label class="select date labeled"><span class="date-label">From date</span><input type="date" [value]="scheduleFrom()" (change)="setScheduleFilter('from', $any($event.target).value)" aria-label="From date"></label>
+    <label class="select date labeled"><span class="date-label">To date</span><input type="date" [value]="scheduleTo()" (change)="setScheduleFilter('to', $any($event.target).value)" aria-label="To date"></label>
     }
     @if (tab() === 'history') {
     <label class="select"><span class="sr-only">Action</span>
@@ -122,8 +122,8 @@
             <td data-label="Duration" class="nowrap"><span class="dur"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>{{ duration(r) }}</span></td>
             <td data-label="Status"><span class="status st-{{ r.effective_status }}"><span class="dot"></span>{{ statusLabel(r.effective_status) }}</span></td>
             <td class="c-act"><span class="actions">
-              <button type="button" class="icon-btn" (click)="openView(r)" [attr.aria-label]="'View ' + r.code" title="View"><span class="material-symbols-outlined">visibility</span></button>
-              <button type="button" class="icon-btn" (click)="openForm(r)" [disabled]="r.status === 'cancelled'" [attr.aria-label]="'Edit ' + r.code" title="Edit"><span class="material-symbols-outlined">edit</span></button>
+              <button type="button" class="icon-btn" (click)="openView(r)" [attr.aria-label]="'View ' + r.code" title="View" data-act="basic"><span class="material-symbols-outlined">visibility</span><span class="act-label">View</span></button>
+              <button type="button" class="icon-btn" (click)="openForm(r)" [disabled]="r.status === 'cancelled'" [attr.aria-label]="'Edit ' + r.code" title="Edit" data-act="basic"><span class="material-symbols-outlined">edit</span><span class="act-label">Edit</span></button>
               <span class="more"><button type="button" class="icon-btn" (click)="toggleMenu($event, r.id)" [attr.aria-expanded]="menuFor() === r.id" aria-haspopup="menu" [attr.aria-label]="'More actions for ' + r.code"><span class="material-symbols-outlined">more_horiz</span></button>
                 @if (menuFor() === r.id) {<span class="menu" role="menu">
                   @if (r.status === 'active') {
@@ -136,7 +136,7 @@
                 </span>}</span>
             </span></td>
           </tr>
-          } @empty { @if (!loading()) {<tr class="empty"><td colspan="9"><span class="material-symbols-outlined" aria-hidden="true">assignment_ind</span><strong>{{ error() ? 'Responsibilities could not be loaded' : hasFilters() ? 'No responsibilities match your filters' : 'No responsibilities assigned yet' }}</strong></td></tr>} }
+          } @empty { @if (!loading()) {<tr class="empty"><td colspan="9"><span class="material-symbols-outlined" aria-hidden="true">assignment_ind</span><strong>{{ error() ? 'Responsibilities could not be loaded' : hasFilters() ? 'No responsibilities match your filters' : 'No responsibilities assigned yet' }}</strong><p>{{ error() ? 'Check your connection and try again.' : hasFilters() ? 'Try a different search or clear the filters.' : 'Assign a responsibility to a faculty member to see it here.' }}</p>@if (error()) {<button type="button" class="empty-action" (click)="loadTab()">Retry</button>} @else if (hasFilters()) {<button type="button" class="empty-action" (click)="clear()">Clear filters</button>} @else if (options()) {<button type="button" class="empty-action primary" (click)="openForm()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Assign Responsibility</button>}</td></tr>} }
         </tbody>
       </table>
     </div>
@@ -204,7 +204,7 @@
             } @else { <span class="muted">—</span> }
           </span></td>
         </tr>
-        } @empty { @if (!tabLoading()) {<tr class="empty"><td colspan="7"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span><strong>No duties scheduled</strong></td></tr>} }
+        } @empty { @if (!tabLoading()) {<tr class="empty"><td colspan="7"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span><strong>No duties scheduled</strong><p>{{ scheduleFrom() || scheduleTo() || scheduleStatus() ? 'No duties match the selected dates or status.' : 'Scheduled duties for active responsibilities appear here.' }}</p>@if (options()) {<button type="button" class="empty-action primary" (click)="openDuty()"><span class="material-symbols-outlined" aria-hidden="true">add</span>Schedule Duty</button>}</td></tr>} }
       </tbody>
     </table>
   </div>
@@ -217,11 +217,11 @@
     <li><span class="feed-ico tone-{{ eventMeta(e.action).tone }} material-symbols-outlined" aria-hidden="true">{{ eventMeta(e.action).icon }}</span>
       <div class="feed-body"><strong>{{ eventMeta(e.action).title }}: “{{ e.title }}”</strong><p>{{ e.faculty_name }}@if (e.code) { · {{ e.code }} } · {{ e.description }}</p></div>
       <div class="feed-when">{{ fmtStamp(e.created_at) }}<small>by {{ e.performer_name || 'System' }}</small></div></li>
-    } @empty { @if (!tabLoading()) {<li class="empty-row"><span class="material-symbols-outlined" aria-hidden="true">history</span>No history recorded yet.</li>} }
+    } @empty { @if (!tabLoading()) {<li class="empty-row"><span class="material-symbols-outlined" aria-hidden="true">history</span><strong>{{ search().trim() || eventAction() ? 'No matching history' : 'No history recorded yet' }}</strong><p>{{ search().trim() || eventAction() ? 'Try a different search or action filter.' : 'Assignments, updates, duties and status changes will be listed here.' }}</p></li>} }
   </ol>
   }
 
-  <footer class="pager"><span>{{ rangeText() }}</span>
+  <footer class="pager" [hidden]="!currentPage().total"><span>{{ rangeText() }}</span>
     <nav aria-label="Pagination">
       <button type="button" class="pg" [disabled]="currentPage().page === 1" (click)="go(currentPage().page - 1)" aria-label="Previous page"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
       @for (p of pageNumbers(); track p) {<button type="button" class="pg" [class.current]="p === currentPage().page" [attr.aria-current]="p === currentPage().page ? 'page' : null" (click)="go(p)">{{ p }}</button>}

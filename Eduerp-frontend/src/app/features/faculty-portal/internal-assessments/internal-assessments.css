@@ -1,7 +1,9 @@
-:host { display: block; width: 100%; }
-.ia-page {
+:host {
   --v: #7c3aed; --v-deep: #5b21b6; --v-soft: #f3edff; --line: #e9e2fa; --ink: #1e1b3a; --muted: #6b6488;
   --ok: #15803d; --ok-bg: #e6f7ee; --warn: #b45309; --warn-bg: #fff1dd; --bad: #b91c1c; --bad-bg: #fef2f2; --info: #1d4ed8; --info-bg: #e6f1fe;
+  display: block; width: 100%;
+}
+.ia-page {
   display: grid; gap: 18px; width: 100%; color: var(--ink); font-size: 13px; line-height: 1.45;
 }
 .ia-page *, .ia-modal * { box-sizing: border-box; }
@@ -94,8 +96,9 @@
 .ia-modal form { display: grid; grid-template-rows: 1fr auto; min-height: 0; }
 .ia-modal > header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; color: #fff; background: linear-gradient(110deg, #1d0b4e, #5b21b6); }
 .ia-modal h2 { margin: 0; font-size: 17px; } .ia-modal .icon { color: #fff; }
+.ia-modal > header .icon:hover { background: rgba(255,255,255,.18); }
 .ia-modal .body { display: grid; gap: 12px; align-content: start; padding: 18px 20px; overflow-y: auto; }
-.ia-modal footer { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--line); background: #faf8ff; }
+.ia-modal footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--line); background: #faf8ff; }
 .f { display: grid; gap: 4px; min-width: 0; } .f > span { font-weight: 600; font-size: 12px; } .f small { color: var(--muted); } .f .bad, .f input.bad, .f select.bad { border-color: #f87171; background: #fff7f7; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 

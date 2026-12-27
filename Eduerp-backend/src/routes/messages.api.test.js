@@ -56,7 +56,11 @@ test('every write and admin endpoint refuses anonymous callers and non-administr
     ['GET', '/templates'], ['POST', '/templates', {}], ['PUT', '/templates/3', {}], ['DELETE', '/templates/3'], ['GET', '/export'], ['GET', '/recipients?search=ab']];
   for (const [method, p, body] of writes) {
     assert.equal((await call(p, { method, body })).status, 401, `${method} ${p} anonymous`);
-    for (const role of ['faculty', 'student']) assert.equal((await call(p, { role, method, body })).status, 403, `${method} ${p} as ${role}`);
+    // Students may start a conversation (POST /) under their own rules; see messages.student.test.js.
+    for (const role of ['faculty', 'student']) {
+      if (role === 'student' && method === 'POST' && p === '') continue;
+      assert.equal((await call(p, { role, method, body })).status, 403, `${method} ${p} as ${role}`);
+    }
   }
   assert.equal(wrote(queries, /INSERT|UPDATE messages|DELETE/).length, 0);
 });
