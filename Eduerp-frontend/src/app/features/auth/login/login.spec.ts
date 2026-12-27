@@ -37,4 +37,14 @@ describe('Login', () => {
     expect(component.signUpForm.controls.activationCode.value).toBeNull();
     TestBed.inject(HttpTestingController).verify();
   });
+  it('shows the password policy returned by the server during activation', () => {
+    component.currentRole.set('student');
+    component.signUpForm.setValue({ userId: 'STU0001', fullName: 'Test', email: 'test@example.invalid', password: 'test-password-123', activationCode: 'a'.repeat(64) });
+    component.onSignUp();
+    const request = TestBed.inject(HttpTestingController).expectOne(r => r.url.endsWith('/auth/activate'));
+    request.flush({ success: false, message: 'Password must include an uppercase letter.' }, { status: 400, statusText: 'Bad Request' });
+    expect(component.message()).toBe('Password must include an uppercase letter.');
+    expect(component.loading()).toBe(false);
+    TestBed.inject(HttpTestingController).verify();
+  });
 });

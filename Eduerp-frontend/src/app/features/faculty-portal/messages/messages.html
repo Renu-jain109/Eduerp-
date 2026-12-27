@@ -241,9 +241,14 @@
 
   @if (dialog() === 'compose') {
     <div class="fm-backdrop" (click)="closeDialog()"></div>
-    <div class="fm-dialog" role="dialog" aria-modal="true" aria-label="New message" (keydown.escape)="closeDialog()">
-      <h2>New Message</h2>
+    <div class="fm-dialog" role="dialog" aria-modal="true" aria-labelledby="fm-compose-title" (keydown.escape)="closeDialog()">
+      <header class="fm-dialog-header">
+        <span class="fm-dialog-icon material-symbols-outlined" aria-hidden="true">mail</span>
+        <div><h2 id="fm-compose-title">New Message</h2><p>Send a message to your academic community.</p></div>
+        <button type="button" class="fm-dialog-close" (click)="closeDialog()" aria-label="Close"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+      </header>
       <form class="fm-form" (ngSubmit)="submitCompose()">
+        <div class="fm-dialog-body">
         <label>Send to
           <select name="kind" [ngModel]="form().kind" (ngModelChange)="patchForm({ kind: $event })">
             <option value="student">Students (one by one)</option><option value="class">A whole class</option><option value="faculty">Faculty colleagues</option><option value="admin">Administration</option></select></label>
@@ -272,6 +277,7 @@
         <label>Message<textarea name="body" rows="5" maxlength="10000" [ngModel]="form().body" (ngModelChange)="patchForm({ body: $event })"></textarea></label>
         <label>Attachment (optional)<input type="file" (change)="onComposeFile($event)" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.ppt,.pptx,.xls,.xlsx" /></label>
         @if (dialogError()) { <p class="fm-form-error" role="alert">{{ dialogError() }}</p> }
+        </div>
         <div class="fm-dialog-actions">
           <button type="button" class="fm-btn ghost" (click)="closeDialog()">Cancel</button>
           <button type="submit" class="fm-btn" [disabled]="busy()">{{ busy() ? 'Sending...' : 'Send' }}</button>

@@ -91,9 +91,9 @@ export class Students implements OnDestroy {
     guardian_name: ['', Validators.maxLength(150)],
     guardian_email: ['', [Validators.email, Validators.maxLength(254)]],
     guardian_relationship: ['', Validators.maxLength(64)],
-    guardian_mobile: ['', Validators.maxLength(32)],
+    guardian_mobile: ['', [Validators.maxLength(32), Validators.pattern(/^[0-9]*$/)]],
     emergency_contact_name: ['', Validators.maxLength(150)],
-    emergency_contact_mobile: ['', Validators.maxLength(32)],
+    emergency_contact_mobile: ['', [Validators.maxLength(32), Validators.pattern(/^[0-9]*$/)]],
     current_address: ['', Validators.maxLength(500)],
     permanent_address: ['', Validators.maxLength(500)],
     enrollment_status: ['enrolled' as 'enrolled' | 'graduated' | 'withdrawn' | 'suspended']
@@ -1171,6 +1171,13 @@ export class Students implements OnDestroy {
         this.admissionCapabilitiesError.set(`Admission field availability could not be checked${error.status ? ' (HTTP ' + error.status + ')' : ''}. ${advice}`);
       }
     });
+  }
+
+  digitsOnly(event: Event, field: 'guardian_mobile' | 'emergency_contact_mobile'): void {
+    const input = event.target as HTMLInputElement;
+    const digits = input.value.replace(/[^0-9]/g, '');
+    if (input.value !== digits) input.value = digits;
+    this.form.controls[field].setValue(digits);
   }
 
   admissionNext(): void {

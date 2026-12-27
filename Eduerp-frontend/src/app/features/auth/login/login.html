@@ -54,7 +54,7 @@
                     <label>Create Password</label>
                     <div class="password-wrapper">
                         <input [type]="showSignUpPassword() ? 'text' : 'password'" placeholder="Minimum 12 characters"
-                            formControlName="password" />
+                            formControlName="password" autocomplete="new-password" />
                         <button type="button" class="eye-btn" (click)="showSignUpPassword.set(!showSignUpPassword())">
                             {{ showSignUpPassword() ? 'Hide' : 'Show' }}
                         </button>
@@ -96,7 +96,7 @@
                     <label>Password</label>
                     <div class="password-wrapper">
                         <input [type]="showSignInPassword() ? 'text' : 'password'" placeholder="••••••••••••"
-                            formControlName="password" />
+                            formControlName="password" autocomplete="current-password" />
                         <button type="button" class="eye-btn" (click)="showSignInPassword.set(!showSignInPassword())">
                             {{ showSignInPassword() ? 'Hide' : 'Show' }}
                         </button>
