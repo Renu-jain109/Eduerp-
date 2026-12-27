@@ -1,6 +1,6 @@
 /* Shared look for Student Portal self-service pages (Examinations, Assignments, Academic Requests, Mentoring). */
 :host { display: block; width: 100%; }
-.sx-page { --v: #7c3aed; --v-soft: #f3edff; --line: #e2e8f0; --ink: #1e293b; --muted: #64748b; display: grid; gap: 24px; color: var(--ink); font-size: 13px; }
+.sx-page { --v: #7c3aed; --v-soft: #f3edff; --line: #e8e1f2; --ink: #251b3c; --muted: #655d77; display: grid; gap: 20px; min-width: 0; color: var(--ink); font-size: 13px; line-height: 1.5; }
 .sx-page *, .sx-modal * { box-sizing: border-box; }
 .material-symbols-outlined { font-size: 18px; vertical-align: middle; }
 .sx-hero { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; min-height: 155px; padding: 24px 32px; border-radius: 20px; color: #fff; background: radial-gradient(ellipse at 95% 20%, #8e5cd44d, transparent 48%), linear-gradient(110deg, #1d0b4e, #3b1587 65%, #5b21b6); box-shadow: 0 8px 22px #3b158733; }
@@ -8,17 +8,20 @@
 .sx-hero h1 { margin: 10px 0 4px; border: 0; font-size: clamp(22px, 2vw, 28px); font-weight: 600; line-height: 1.15; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .sx-hero p { margin: 0; color: #e8dff8; font-size: 14px; line-height: 1.45; }
 .sx-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.sx-kpi { display: grid; gap: 2px; padding: 16px; border-radius: 12px; background: #fff; border: 1px solid var(--line); }
+.sx-kpi { display: grid; gap: 4px; min-width: 0; padding: 18px; border-radius: 16px; background: linear-gradient(145deg, #fff, #fbf9ff); border: 1px solid var(--line); box-shadow: 0 4px 16px rgba(57, 30, 100, .05); }
 .sx-kpi small { color: var(--muted); font-weight: 600; font-size: 12px; }
-.sx-kpi b { font-size: 24px; font-weight: 800; }
-.sx-card { padding: 16px; border-radius: 12px; background: #fff; border: 1px solid var(--line); }
-.sx-card h2 { margin: 0 0 12px; font-size: 15px; }
+.sx-kpi b { font-size: 24px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.sx-card { min-width: 0; padding: 18px; border-radius: 16px; background: #fff; border: 1px solid var(--line); box-shadow: 0 4px 16px rgba(57, 30, 100, .05); }
+.sx-card h2 { margin: 0 0 12px; color: var(--ink); font-size: 15px; line-height: 1.35; }
 .sx-state { display: grid; justify-items: center; gap: 8px; padding: 28px 16px; color: var(--muted); text-align: center; }
 .sx-state b { color: var(--ink); }
 .sx-note { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--v-soft); color: var(--v); }
 .sx-note.bad { background: #fef2f2; color: #991b1b; }
 .sx-btn { padding: 8px 16px; border-radius: 10px; border: 1px solid var(--v); background: var(--v); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 .sx-btn.light { background: #fff; color: var(--v); }
+.sx-btn:hover:not(:disabled) { background: #5b21b6; border-color: #5b21b6; }
+.sx-btn.light:hover:not(:disabled) { background: #f3edff; color: #4c1d95; }
+.sx-page :focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; }
 .sx-btn:disabled { opacity: .5; cursor: not-allowed; }
 .sx-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .sx-tabs button { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
@@ -37,12 +40,13 @@
 .sx-list li { padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
 .sx-list small { color: var(--muted); }
 .sx-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, .35); z-index: 40; }
-.sx-modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(560px, 94vw); max-height: 90vh; overflow-y: auto; padding: 20px; border-radius: 12px; background: #fff; z-index: 41; display: grid; gap: 12px; color: var(--ink, #1e293b); font-size: 13px; }
-.sx-modal h2 { margin: 0; font-size: 17px; }
-.sx-modal label { display: grid; gap: 6px; font-weight: 600; color: #64748b; font-size: 12px; }
-.sx-modal input, .sx-modal select, .sx-modal textarea { padding: 9px 12px; border: 1px solid #e2e8f0; border-radius: 10px; font: inherit; color: #1e293b; }
+.sx-modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 0 20px 20px; border: 1px solid #e7ddf4; border-radius: 20px; background: #fff; box-shadow: 0 24px 65px rgba(30, 12, 60, .3); z-index: 41; display: grid; gap: 12px; color: var(--ink, #251b3c); font-size: 13px; line-height: 1.5; }
+.sx-modal h2 { margin: 0 -20px 4px; padding: 18px 20px; background: linear-gradient(110deg, #24104f, #5b21b6); color: #fff; font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }
+.sx-modal p { margin: 0; overflow-wrap: anywhere; } .sx-modal small { color: #655d77; overflow-wrap: anywhere; }
+.sx-modal label { display: grid; gap: 6px; min-width: 0; font-weight: 600; color: #51435f; font-size: 12px; }
+.sx-modal input, .sx-modal select, .sx-modal textarea { width: 100%; min-width: 0; padding: 9px 12px; border: 1px solid #ddd2ee; border-radius: 10px; background: #faf8fe; font: inherit; color: #251b3c; }
 .sx-modal textarea { min-height: 110px; resize: vertical; }
-.sx-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.sx-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding-top: 12px; border-top: 1px solid #eee8f7; }
 .sx-error { color: #b91c1c; margin: 0; }
 @media (max-width: 900px) { .sx-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 480px) { .sx-kpis { grid-template-columns: 1fr; } .sx-hero { padding: 20px; } }
