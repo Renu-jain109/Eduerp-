@@ -25,6 +25,14 @@ test('DNS connection uses trusted CA, peer validation and identity verification'
   assert.equal(config.stream, undefined);
 });
 
+test('serverless configuration accepts a PEM CA from the environment', () => {
+  const config = databaseConfig({ ...base, DB_HOST: 'mysql.example.test', DB_TLS_ENABLED: 'true', DB_TLS_CA_PEM: ca.replace(/\n/g, '\\n') });
+  assert.equal(config.ssl.ca, ca.trim());
+  assert.equal(config.ssl.verifyIdentity, true);
+  assert.throws(() => databaseConfig({ ...base, DB_TLS_ENABLED: 'true', DB_TLS_CA: 'ca.pem', DB_TLS_CA_PEM: ca }), /only one/);
+  assert.throws(() => databaseConfig({ ...base, DB_TLS_CA_PEM: ca }), /require DB_TLS_ENABLED/);
+});
+
 test('IP transport requires a DNS certificate identity and retains the IP as socket destination', t => {
   const socket = {};
   const connect = t.mock.method(net, 'connect', () => socket);

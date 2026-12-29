@@ -1,0 +1,11 @@
+.env
+.env.*
+backups/**
+**/*.sql
+**/*.sql.gz
+**/*.sql.zip
+**/*.sql.tar
+**/*.sql.tar.gz
+**/*.dump
+**/*.bak
+node_modules/**

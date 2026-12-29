@@ -22,4 +22,8 @@ async function startServer() {
     }
 }
 
-startServer();
+// Vercel invokes the exported Express application; it does not run a persistent
+// listener or an in-process backup scheduler.
+if (require.main === module && !process.env.VERCEL) startServer();
+
+module.exports = app;

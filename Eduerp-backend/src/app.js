@@ -6,6 +6,7 @@ app.use(helmet());
 // Deployment-sensitive settings (CORS origins, cookie flags, proxy trust) come from the environment and are validated at start-up.
 // See src/config/security.js and project-documentation/deployment-hardening.md.
 const security = require('./config/security');
+if (process.env.VERCEL) require('./middleware/session').secret();
 app.set('trust proxy', security.trustProxy());
 security.sessionCookieOptions(); // fail fast on an unsafe cookie configuration
 const allowedOrigins = security.allowedOrigins();

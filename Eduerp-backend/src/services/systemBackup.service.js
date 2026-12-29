@@ -73,6 +73,7 @@ async function pruneOldBackups(retentionDays) {
 }
 
 async function run(trigger, auth, opts = {}) {
+  if (process.env.VERCEL) throw settings.fail(503, 'Backups require a persistent backup service on this deployment.');
   const release = lock.acquire('backup');
   try { return await runLocked(trigger, auth, opts); } finally { release(); }
 }
@@ -142,6 +143,7 @@ async function checkSchedule() {
   }
 }
 function startScheduler() {
+  if (process.env.VERCEL) return;
   if (timer) return;
   timer = setInterval(checkSchedule, 15 * 60 * 1000);
   timer.unref();

@@ -15,16 +15,18 @@ function databaseConfig(env = process.env, readFile = fs.readFileSync) {
   const mode = String(env.DB_TLS_ENABLED || '').trim().toLowerCase();
   if (!['', 'false', 'true'].includes(mode)) throw new Error('DB_TLS_ENABLED must be true or false.');
   const caPath = String(env.DB_TLS_CA || '').trim();
+  const caPem = String(env.DB_TLS_CA_PEM || '').trim().replace(/\\n/g, '\n');
   const identity = String(env.DB_TLS_SERVER_NAME || '').trim();
   if (mode !== 'true') {
-    if (caPath || identity) throw new Error('DB_TLS_CA and DB_TLS_SERVER_NAME require DB_TLS_ENABLED=true.');
+    if (caPath || caPem || identity) throw new Error('DB_TLS_CA, DB_TLS_CA_PEM and DB_TLS_SERVER_NAME require DB_TLS_ENABLED=true.');
     return config;
   }
   if (!targetHost || !Number.isInteger(port) || port < 1 || port > 65535) throw new Error('TLS requires a valid DB_HOST and DB_PORT.');
-  if (!caPath) throw new Error('DB_TLS_CA must identify a trusted CA certificate file.');
+  if (caPath && caPem) throw new Error('Specify only one of DB_TLS_CA and DB_TLS_CA_PEM.');
+  if (!caPath && !caPem) throw new Error('DB_TLS_CA or DB_TLS_CA_PEM must identify a trusted CA certificate.');
   let ca;
   try {
-    ca = readFile(caPath, 'utf8');
+    ca = caPem || readFile(caPath, 'utf8');
     if (!ca.includes('-----BEGIN CERTIFICATE-----')) throw new Error('missing certificate');
     tls.createSecureContext({ ca });
   } catch {
